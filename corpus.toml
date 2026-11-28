@@ -1,0 +1,189 @@
+# refl-cpp-workbench target manifest
+#
+# Injection modes:
+#   - fetchcontent    : passes -DFETCHCONTENT_SOURCE_DIR_<UPPER_NAME>=<reflect_cpp_dir>
+#   - cpm             : passes -DCPM_<name>_SOURCE=<reflect_cpp_dir>
+#   - submodule_swap  : replaces/symlinks a submodule dir inside an isolated variant worktree
+#   - vcpkg_overlay   : generates a local vcpkg overlay port pointing at <reflect_cpp_dir>
+#                       (or uses -DCMAKE_PREFIX_PATH when --no-vcpkg is passed)
+#   - direct_subdir   : passes -DWORKBENCH_REFLECTCPP_DIR=<reflect_cpp_dir> (for local benchmarks)
+
+[reflect_cpp]
+repo = "https://github.com/clockblocker/reflect-cpp.git"
+upstream = "https://github.com/munich-data-engineering/reflect-cpp.git"
+default_branch = "main"
+default_rev = "290bdb24b7d6e9a1bbd578f817079802f3f0cdc9"
+
+# ---------------------------------------------------------------------------
+# Tier 0: Built-in zero-dependency synthetic compile-time, golden & perf suite
+# ---------------------------------------------------------------------------
+[targets.synthetic]
+tier = 0
+kind = "local"
+source_dir = "benchmarks"
+platforms = ["windows", "linux", "macos"]
+injection = "direct_subdir"
+cmake_source_var = "WORKBENCH_REFLECTCPP_DIR"
+cmake_args = [
+  "-DCMAKE_CXX_STANDARD=20",
+]
+build_targets = ["wb_compile_stress_small", "wb_compile_stress_large", "wb_runtime_golden"]
+ctest_enabled = true
+bench_command = ["{build_dir}/wb_runtime_golden{exe_ext}", "--bench"]
+notes = "Instant local A/B signal: compile-time scaling, JSON golden equivalence, runtime throughput, binary size."
+
+# ---------------------------------------------------------------------------
+# Tier 0: reflect-cpp's own self-tests (JSON + bundled deps, fast subset)
+# ---------------------------------------------------------------------------
+[targets.reflect-cpp-self]
+tier = 0
+kind = "reflect_cpp_self"
+platforms = ["windows", "linux", "macos"]
+injection = "self"
+cmake_args = [
+  "-DREFLECTCPP_BUILD_TESTS=ON",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_JSON=ON",
+]
+ctest_enabled = true
+notes = "Upstream reflect-cpp test suite (requires GTest installed on system when REFLECTCPP_USE_VCPKG=OFF, or pass --use-vcpkg)."
+
+# ---------------------------------------------------------------------------
+# Tier 1: Fast cross-platform real OSS consumers
+# ---------------------------------------------------------------------------
+[targets.sqlgen]
+tier = 1
+kind = "git"
+repo = "https://github.com/munich-data-engineering/sqlgen.git"
+rev = "265b0a174b661c5905b874f97b064aecb4cded70"
+submodules = ["vcpkg"]
+platforms = ["windows", "linux", "macos"]
+injection = "vcpkg_overlay"
+# When --no-vcpkg is passed, wb.py pre-installs reflect-cpp and passes -DSQLGEN_USE_VCPKG=OFF -DCMAKE_PREFIX_PATH=...
+cmake_args = [
+  "-DSQLGEN_SQLITE3=ON",
+  "-DSQLGEN_DUCKDB=OFF",
+  "-DSQLGEN_MYSQL=OFF",
+  "-DSQLGEN_POSTGRES=OFF",
+  "-DSQLGEN_BUILD_TESTS=ON",
+  "-DSQLGEN_BUILD_DRY_TESTS_ONLY=OFF",
+]
+cmake_args_no_vcpkg = [
+  "-DSQLGEN_USE_VCPKG=OFF",
+]
+reflect_cpp_install_args = [
+  "-DREFLECTCPP_JSON=ON",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_INSTALL=ON",
+]
+ctest_enabled = true
+notes = "Same org as reflect-cpp; heaviest compile-time reflection & metaprogramming consumer. SQLite3 tests run without external DB daemons."
+
+[targets.slang-server]
+tier = 1
+kind = "git"
+repo = "https://github.com/hudson-trading/slang-server.git"
+rev = "1b413a4655877a55b3f8a450c23e4ba6c2bf4267"
+submodules = ["external/slang"]
+platforms = ["windows", "linux", "macos"]
+injection = "submodule_swap"
+submodule_path = "external/reflect-cpp"
+cmake_args = [
+  "-DSLANG_SERVER_INCLUDE_TESTS=ON",
+  "-DSLANG_SERVER_INCLUDE_INSTALL=OFF",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+]
+ctest_enabled = true
+notes = "SystemVerilog LSP server; exercises huge nested JSON-RPC struct schemas, optionals, variants, and Catch2 tests."
+
+[targets.fanuc-libs]
+tier = 1
+kind = "git"
+repo = "https://github.com/FANUC-CORPORATION/fanuc_driver.git"
+rev = "da5db3f611cdc9dffe687e056c4e79bea584bf5c"
+source_subdir = "fanuc_libs"
+submodules = [
+  "fanuc_libs/dependencies/sockpp",
+  "fanuc_libs/dependencies/readerwriterqueue",
+  "fanuc_libs/dependencies/yaml-cpp",
+]
+platforms = ["linux", "macos"]
+injection = "fetchcontent"
+fetchcontent_name = "REFLECT-CPP"
+cmake_args = [
+  "-DBUILD_TESTING=ON",
+  "-DBUILD_EXAMPLES=OFF",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+  "-DREFLECTCPP_YAML=ON",
+  "-DREFLECTCPP_JSON=ON",
+]
+ctest_enabled = true
+ctest_jobs = 1
+notes = "Standalone fanuc_libs/ build (no ROS 2 needed; requires Eigen3). Exercises REFLECTCPP_YAML=ON + static PIC C++20 build + GTest suite (serial ctest due to fixed UDP port 60015)."
+
+# ---------------------------------------------------------------------------
+# Tier 2: Linux/macOS heavyweight networking consumer
+# ---------------------------------------------------------------------------
+[targets.moqx]
+tier = 2
+kind = "git"
+repo = "https://github.com/openmoq/moqx.git"
+rev = "60bab7f13925acbaf578670223e660d71e891547"
+platforms = ["linux", "macos"]
+injection = "cpm"
+cpm_name = "reflectcpp"
+cmake_args = [
+  "-DMOQX_BUILD_TESTS=ON",
+  "-DMOQX_MOXYGEN_PREBUILT=ON",
+  "-DREFLECTCPP_YAML=ON",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+]
+ctest_enabled = true
+notes = "OpenMOQ relay on moxygen/Folly; uses prebuilt moxygen cache + CPM reflectcpp with YAML support."
+
+# ---------------------------------------------------------------------------
+# Tier 3: Linux monoliths (recommended via pre-warmed Docker containers)
+# ---------------------------------------------------------------------------
+[targets.cuda-quantum]
+tier = 3
+kind = "git"
+repo = "https://github.com/NVIDIA/cuda-quantum.git"
+rev = "90e4aa08bc016395e03f45ca1e22a437bc8bcadc"
+platforms = ["linux"]
+injection = "fetchcontent"
+fetchcontent_name = "REFLECTCPP"
+docker_dir = "targets/cuda-quantum"
+cmake_args = [
+  "-DCUDAQ_BUILD_TESTS=ON",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+]
+# Only rebuild/test the target catalog component that consumes reflect-cpp (avoid rebuilding LLVM/MLIR)
+build_targets = ["cudaq-target-catalog"]
+ctest_regex = "Target|Catalog|Config"
+ctest_enabled = true
+notes = "NVIDIA CUDA-Q; uses reflect-cpp (YAML-only, JSON=OFF, hidden visibility) inside cudaq/lib/Target. Run inside pre-warmed Docker image."
+
+[targets.holoscan-sdk]
+tier = 3
+kind = "git"
+repo = "https://github.com/nvidia-holoscan/holoscan-sdk.git"
+rev = "358c772f2d2e88d117651a961d6f6bf9b650cf8d"
+platforms = ["linux"]
+injection = "cpm"
+cpm_name = "reflectcpp"
+docker_dir = "targets/holoscan-sdk"
+cmake_args = [
+  "-DHOLOSCAN_BUILD_TESTS=ON",
+  "-DHOLOSCAN_BUILD_EXAMPLES=OFF",
+  "-DHOLOSCAN_BUILD_PYTHON=OFF",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+]
+ctest_enabled = true
+notes = "NVIDIA Holoscan SDK v5+; uses rapids_cpm_find(reflectcpp) with JSON-only + bundled ctre/enchantum/yyjson. Run inside pre-warmed Docker image."

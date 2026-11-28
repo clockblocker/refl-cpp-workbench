@@ -1,0 +1,9 @@
+# Local checkouts, builds, caches, and run artifacts
+.work/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+Thumbs.db
+build/
+out/
