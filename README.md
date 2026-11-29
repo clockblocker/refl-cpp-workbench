@@ -9,8 +9,9 @@ Instead of maintaining downstream forks of consumer projects, `refl-cpp-workbenc
 Requires Python 3.9+ (3.11+ recommended), `git`, `cmake` (>= 3.23, >= 3.28 for `slang-server`), `ninja` (recommended), and a C++20 compiler (`clang++`, `g++`, or MSVC). Zero Python dependencies.
 
 ```bash
-# Editable install (exposes `refl-wb` on PATH; or invoke `./wb.py` directly)
-pip install -e . --no-build-isolation
+# Editable install (exposes `refl-wb` on PATH; or invoke `python wb.py` directly)
+# Add `--no-build-isolation` if offline with `setuptools` + `wheel` already installed
+pip install -e .
 
 # Check host CPUs/RAM/disk/compilers and see all commands + options
 refl-wb doctor

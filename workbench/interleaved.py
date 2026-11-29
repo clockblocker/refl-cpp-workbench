@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import statistics
@@ -11,13 +12,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .build import _extract_error_tail, _parse_gbench_json, run_target_variant
+from .build import (
+    _extract_error_tail,
+    _parse_gbench_json,
+    resolve_bench_command,
+    run_target_variant,
+)
 from .config import CorpusConfig, TargetConfig, select_targets
 from .env import (
     Toolchain,
     compiler_version,
     ensure_citm_catalog,
-    exe_ext,
     resolve_target_jobs,
 )
 from .git_ops import ResolvedVariant, ensure_target_checkout, resolve_reflect_cpp_variant
@@ -157,24 +162,88 @@ def parse_gnu_time_stats(text: str) -> dict[str, float | int]:
     return out
 
 
+def _exe_basename(token: str) -> str:
+    """Return lowercase executable basename regardless of POSIX or Windows path separators."""
+    return re.split(r"[/\\]", token)[-1].lower()
+
+
+def _is_msvc_cl(token: str) -> bool:
+    return _exe_basename(token) in ("cl", "cl.exe")
+
+
+def _split_windows_command(cmd: str) -> list[str]:
+    """Tokenize a Windows compile_commands.json command line per CommandLineToArgvW rules.
+
+    Unlike POSIX shlex.split(), backslashes in Windows paths (e.g. C:\\dir\\clang++.EXE)
+    are preserved verbatim unless immediately preceding a double quote.
+    """
+    args: list[str] = []
+    n = len(cmd)
+    i = 0
+    while i < n:
+        while i < n and cmd[i] in (" ", "\t", "\r", "\n"):
+            i += 1
+        if i >= n:
+            break
+        buf: list[str] = []
+        in_quotes = False
+        while i < n:
+            ch = cmd[i]
+            if not in_quotes and ch in (" ", "\t", "\r", "\n"):
+                break
+            if ch == "\\":
+                bs = 0
+                while i < n and cmd[i] == "\\":
+                    bs += 1
+                    i += 1
+                if i < n and cmd[i] == '"':
+                    buf.append("\\" * (bs // 2))
+                    if bs % 2 == 1:
+                        buf.append('"')
+                    else:
+                        in_quotes = not in_quotes
+                    i += 1
+                else:
+                    buf.append("\\" * bs)
+            elif ch == '"':
+                if in_quotes and i + 1 < n and cmd[i + 1] == '"':
+                    buf.append('"')
+                    i += 2
+                else:
+                    in_quotes = not in_quotes
+                    i += 1
+            else:
+                buf.append(ch)
+                i += 1
+        args.append("".join(buf))
+    return args
+
+
+def _split_compile_command(cmd: str, *, windows: bool | None = None) -> list[str]:
+    use_win = (os.name == "nt") if windows is None else windows
+    return _split_windows_command(cmd) if use_win else shlex.split(cmd)
+
+
 def strip_ccache_and_retarget(
     argv: list[str],
     output_path: Path,
     depfile_path: Path | None = None,
 ) -> list[str]:
-    """Strip ccache/sccache compiler wrapper and retarget -o (and optional -MF) to isolated paths."""
+    """Strip ccache/sccache compiler wrapper and retarget -o / /Fo (and -MF / /Fd) to isolated paths."""
     if not argv:
         raise ValueError("Empty compile command.")
     tokens = list(argv)
 
-    # Strip leading ccache/sccache executable (including full paths like /usr/bin/ccache)
-    while tokens and Path(tokens[0]).name.lower() in _CCACHE_NAMES:
+    # Strip leading ccache/sccache executable (including full POSIX or Windows paths)
+    while tokens and _exe_basename(tokens[0]) in _CCACHE_NAMES:
         tokens.pop(0)
 
     if not tokens:
         raise ValueError("Compile command contained only compiler cache wrapper.")
 
+    is_cl = _is_msvc_cl(tokens[0])
     out_str = output_path.as_posix()
+    pdb_str = output_path.with_suffix(".pdb").as_posix()
     dep_str = depfile_path.as_posix() if depfile_path is not None else None
     result: list[str] = []
     replaced_output = False
@@ -191,9 +260,24 @@ def strip_ccache_and_retarget(
             replaced_output = True
             i += 1
             continue
-        if tok.startswith("/Fo") and len(tok) > 3:
-            result.append(f"/Fo{out_str}")
+        if tok in ("/Fo", "-Fo") and i + 1 < len(tokens):
+            result.append(f"{tok}{out_str}")
             replaced_output = True
+            i += 2
+            continue
+        if (tok.startswith("/Fo") or tok.startswith("-Fo")) and len(tok) > 3:
+            prefix = tok[:4] if tok[3:4] == ":" else tok[:3]
+            result.append(f"{prefix}{out_str}")
+            replaced_output = True
+            i += 1
+            continue
+        if tok in ("/Fd", "-Fd") and i + 1 < len(tokens):
+            result.append(f"{tok}{pdb_str}")
+            i += 2
+            continue
+        if (tok.startswith("/Fd") or tok.startswith("-Fd")) and len(tok) > 3:
+            prefix = tok[:4] if tok[3:4] == ":" else tok[:3]
+            result.append(f"{prefix}{pdb_str}")
             i += 1
             continue
         if tok == "-MF" and i + 1 < len(tokens):
@@ -213,30 +297,36 @@ def strip_ccache_and_retarget(
         i += 1
 
     if not replaced_output:
-        result.extend(["-o", out_str])
+        if is_cl:
+            result.append(f"/Fo{out_str}")
+        else:
+            result.extend(["-o", out_str])
 
     return result
 
 
-def load_compile_commands(build_dir: Path) -> list[dict[str, Any]]:
+def load_compile_commands(build_dir: Path, generator: str | None = None) -> list[dict[str, Any]]:
     cc_path = build_dir / "compile_commands.json"
     if not cc_path.is_file():
-        raise FileNotFoundError(
-            f"compile_commands.json not found at {cc_path}. "
-            "Configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (automatic in wb.py)."
-        )
+        hint = "Configure with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (automatic in wb.py)."
+        if generator and "visual studio" in generator.lower():
+            hint = (
+                f"CMake's '{generator}' generator does not emit compile_commands.json. "
+                "Install Ninja (or pass --generator Ninja) for surgical TU benchmarks on Windows."
+            )
+        raise FileNotFoundError(f"compile_commands.json not found at {cc_path}. {hint}")
     data = json.loads(cc_path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise ValueError(f"Expected JSON array in {cc_path}")
     return data
 
 
-def _entry_argv(entry: dict[str, Any]) -> list[str]:
+def _entry_argv(entry: dict[str, Any], *, windows: bool | None = None) -> list[str]:
     if isinstance(entry.get("arguments"), list):
         return [str(x) for x in entry["arguments"]]
     cmd = entry.get("command")
     if isinstance(cmd, str) and cmd.strip():
-        return shlex.split(cmd)
+        return _split_compile_command(cmd, windows=windows)
     raise ValueError(f"compile_commands.json entry missing command/arguments: {entry.get('file')}")
 
 
@@ -673,14 +763,16 @@ def _execute_surgical_tu_compile(
     cwd = Path(str(entry.get("directory", ".")))
     tmp_dir.mkdir(parents=True, exist_ok=True)
     safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", src_file.name)
-    obj_path = tmp_dir / f"{variant_label}_r{repeat}_{safe_stem}.o"
-    time_stats_path = tmp_dir / f"{variant_label}_r{repeat}_{safe_stem}.time.txt"
-    if obj_path.exists():
-        obj_path.unlink()
-    if time_stats_path.exists():
-        time_stats_path.unlink()
-
     raw_argv = _entry_argv(entry)
+    is_cl = any(_is_msvc_cl(tok) for tok in raw_argv[:2])
+    obj_ext = ".obj" if is_cl else ".o"
+    obj_path = tmp_dir / f"{variant_label}_r{repeat}_{safe_stem}{obj_ext}"
+    pdb_path = obj_path.with_suffix(".pdb")
+    time_stats_path = tmp_dir / f"{variant_label}_r{repeat}_{safe_stem}.time.txt"
+    for stale in (obj_path, pdb_path, time_stats_path):
+        if stale.exists():
+            stale.unlink()
+
     cmd = strip_ccache_and_retarget(raw_argv, output_path=obj_path, depfile_path=None)
     exec_cmd = [tc.gnu_time, "-v", "-o", str(time_stats_path), *cmd] if tc.gnu_time else cmd
 
@@ -695,6 +787,7 @@ def _execute_surgical_tu_compile(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
         errors="replace",
     )
     wall_sec = time.perf_counter() - t0
@@ -704,11 +797,13 @@ def _execute_surgical_tu_compile(
         else {"peak_rss_kb": 0, "user_sec": 0.0, "sys_sec": 0.0}
     )
     obj_bytes = obj_path.stat().st_size if obj_path.is_file() else 0
-    if not keep_obj and obj_path.is_file():
-        try:
-            obj_path.unlink()
-        except OSError:
-            pass
+    if not keep_obj:
+        for artifact in (obj_path, pdb_path):
+            if artifact.is_file():
+                try:
+                    artifact.unlink()
+                except OSError:
+                    pass
 
     ok = proc.returncode == 0
     err = "" if ok else _extract_error_tail(proc.stdout)
@@ -860,14 +955,9 @@ def run_interleaved(
 
             def _run_bench_once(label: str, tag: str) -> tuple[bool, dict[str, float], dict[str, str], str]:
                 bdir = build_dirs[label]
-                bcmd = [
-                    tok.format(
-                        build_dir=str(bdir),
-                        exe_ext=exe_ext(),
-                        citm_catalog=str(citm_path) if citm_path else "",
-                    )
-                    for tok in target.bench_command
-                ]
+                bcmd = resolve_bench_command(
+                    target.bench_command, bdir, eff_build_type, citm_path=citm_path
+                )
                 bcmd.extend(extra_bench_args)
                 proc = subprocess.run(
                     bcmd,
@@ -876,6 +966,7 @@ def run_interleaved(
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     text=True,
+                    encoding="utf-8",
                     errors="replace",
                 )
                 log_file = logs_root / f"bench_{target.name}_{label}_{tag}.log"
@@ -933,7 +1024,7 @@ def run_interleaved(
 
             cc_by_variant: dict[str, list[dict[str, Any]]] = {}
             for label in variant_order:
-                cc_by_variant[label] = load_compile_commands(build_dirs[label])
+                cc_by_variant[label] = load_compile_commands(build_dirs[label], generator=tc.generator)
 
             # Optional control TU runs in the exact same interleaved cycle pattern
             if target_control_tu and control_summary is None:

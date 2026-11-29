@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -136,12 +137,14 @@ def _run_git(
     env: dict[str, str] | None = None,
     capture: bool = False,
 ) -> subprocess.CompletedProcess[str]:
-    cmd = ["git", *args]
+    cmd = ["git", "-c", "core.longpaths=true", *args] if os.name == "nt" else ["git", *args]
     return subprocess.run(
         cmd,
         cwd=str(cwd) if cwd else None,
         env=env,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=True,
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.PIPE if capture else None,
@@ -154,6 +157,8 @@ def _git_config_get(mirror: Path, key: str, env: dict[str, str]) -> str | None:
         cwd=str(mirror),
         env=env,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
     )
@@ -166,6 +171,8 @@ def _git_config_get_all(mirror: Path, key: str, env: dict[str, str]) -> list[str
         cwd=str(mirror),
         env=env,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
     )
@@ -330,6 +337,8 @@ def _try_resolve_local_ref(
             cwd=str(mirror),
             env=env,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
@@ -549,11 +558,43 @@ def prepare_submodule_swap_worktree(
     return wt_dir.resolve()
 
 
+def _is_junction(path: Path) -> bool:
+    """Return True if path is a Windows NTFS directory junction (Python 3.9+ safe)."""
+    if os.name != "nt":
+        return False
+    is_junc = getattr(path, "is_junction", None)
+    if callable(is_junc):
+        try:
+            return bool(is_junc())
+        except OSError:
+            return False
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    reparse_tag = getattr(st, "st_reparse_tag", 0)
+    io_mount_point = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+    if reparse_tag:
+        return reparse_tag == io_mount_point
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+    return bool(getattr(st, "st_file_attributes", 0) & reparse_flag) and not path.is_symlink()
+
+
 def _replace_with_link(src: Path, dst: Path) -> None:
-    if dst.is_symlink():
-        if dst.resolve() == src.resolve():
-            return
-        dst.unlink()
+    is_junc = _is_junction(dst)
+    if dst.is_symlink() or is_junc:
+        try:
+            if dst.resolve() == src.resolve():
+                return
+        except OSError:
+            pass
+        if is_junc:
+            dst.rmdir()
+        else:
+            try:
+                dst.unlink()
+            except OSError:
+                dst.rmdir()
     elif dst.exists():
         # Empty placeholder directory created by git checkout for an uninitialized submodule
         if dst.is_dir() and not any(dst.iterdir()):

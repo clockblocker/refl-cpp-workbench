@@ -88,6 +88,7 @@ def _run_logged(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
         errors="replace",
     )
     elapsed = time.perf_counter() - t0
@@ -335,6 +336,31 @@ def _parse_gbench_json(output: str) -> tuple[dict[str, float], list[str]]:
     return metrics, errors
 
 
+def resolve_bench_command(
+    bench_command: list[str],
+    build_dir: Path,
+    build_type: str,
+    citm_path: Path | None = None,
+) -> list[str]:
+    """Format a target bench_command, falling back to <build_dir>/<Config>/<exe> for multi-config generators."""
+    ext = exe_ext()
+    bcmd = [
+        tok.format(
+            build_dir=str(build_dir),
+            exe_ext=ext,
+            citm_catalog=str(citm_path) if citm_path else "",
+        )
+        for tok in bench_command
+    ]
+    if bcmd:
+        exe_path = Path(bcmd[0])
+        if not exe_path.is_file():
+            multi_cfg = build_dir / build_type / exe_path.name
+            if multi_cfg.is_file():
+                bcmd[0] = str(multi_cfg)
+    return bcmd
+
+
 def _inject_time_trace_flag(cfg_cmd: list[str], cxx: str | None) -> None:
     """Append Clang -ftime-trace or MSVC /Bt+ without clobbering existing CMAKE_CXX_FLAGS."""
     if not cxx:
@@ -545,14 +571,9 @@ def run_target_variant(
 
     # 4. Optional benchmark / golden command (supports WB_JSON: lines and Google Benchmark JSON)
     if target.bench_command:
-        bcmd = [
-            tok.format(
-                build_dir=str(build_dir),
-                exe_ext=exe_ext(),
-                citm_catalog=str(citm_path) if citm_path else "",
-            )
-            for tok in target.bench_command
-        ]
+        bcmd = resolve_bench_command(
+            target.bench_command, build_dir, eff_build_type, citm_path=citm_path
+        )
         print(f"[{target.name}][{variant.label}:{variant.rev}][{comp_slug}] bench...")
         rc, _, out, _ = _run_logged(
             bcmd, run_logs / "04_bench.log", cwd=build_dir, env=run_env

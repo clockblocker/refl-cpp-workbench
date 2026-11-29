@@ -9,6 +9,7 @@ from pathlib import Path
 from workbench.config import ReflectCppConfig
 from workbench.git_ops import (
     ParsedRemoteSpec,
+    _replace_with_link,
     ensure_reflect_cpp_mirror,
     parse_remote_spec,
     resolve_reflect_cpp_variant,
@@ -282,6 +283,28 @@ class TestMultiRemoteResolution(unittest.TestCase):
         v_fk = resolve_reflect_cpp_variant("B", "fork-only", self.rc, work_dir, self.env)
         self.assertEqual(v_up.rev, self.upstream_main_sha[:12])
         self.assertEqual(v_fk.rev, self.fork_only_sha[:12])
+
+    def test_replace_with_link_is_idempotent_and_retargets_safely(self) -> None:
+        src1 = self.root / "src1"
+        src2 = self.root / "src2"
+        src1.mkdir()
+        src2.mkdir()
+        (src1 / "marker.txt").write_text("one", encoding="utf-8")
+        (src2 / "marker.txt").write_text("two", encoding="utf-8")
+
+        dst = self.root / "sub" / "reflect-cpp"
+        # First link creation (uses symlink or Windows NTFS junction fallback)
+        _replace_with_link(src1, dst)
+        self.assertEqual((dst / "marker.txt").read_text(encoding="utf-8"), "one")
+
+        # Second call to the exact same target must succeed idempotently (junction reuse on Windows)
+        _replace_with_link(src1, dst)
+        self.assertEqual((dst / "marker.txt").read_text(encoding="utf-8"), "one")
+
+        # Retargeting to a different directory must swap cleanly without deleting src1 contents
+        _replace_with_link(src2, dst)
+        self.assertEqual((dst / "marker.txt").read_text(encoding="utf-8"), "two")
+        self.assertEqual((src1 / "marker.txt").read_text(encoding="utf-8"), "one")
 
 
 if __name__ == "__main__":

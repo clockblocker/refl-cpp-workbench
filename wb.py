@@ -637,7 +637,7 @@ def cmd_preset(args: argparse.Namespace) -> int:
     tc = detect_toolchain(
         cxx_override=args.compiler,
         generator_override=args.generator,
-        use_msvc_env=not args.dry_run,
+        use_msvc_env=True,
     )
     targets = resolve_preset_targets(
         preset,
@@ -1150,7 +1150,26 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _configure_stdio() -> None:
+    """Ensure stdout/stderr handle UTF-8 report symbols (e.g. Δ, —, ±) on Windows consoles/pipes."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        enc = (getattr(stream, "encoding", "") or "").lower()
+        if enc in ("utf-8", "utf8"):
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            try:
+                reconfigure(errors="replace")
+            except Exception:
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _configure_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "cmd", None):

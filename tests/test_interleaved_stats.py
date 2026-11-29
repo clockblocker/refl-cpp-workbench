@@ -9,11 +9,13 @@ from workbench.env import resolve_target_jobs
 from workbench.inject import _fetchcontent_cache_args
 from workbench.interleaved import (
     SurgicalTUSample,
+    _entry_argv,
     build_interleaved_schedule,
     compute_control_noise_floor,
     compute_stats,
     format_interleaved_markdown,
     format_pct,
+    load_compile_commands,
     parse_gnu_time_stats,
     parse_runtime_bench_output,
     parse_variant_specs,
@@ -115,6 +117,52 @@ class TestInterleavedStats(unittest.TestCase):
         cmd2 = ["sccache", "g++", "-O2", "-MFold.d", "-oold.o", "-c", "bar.cpp"]
         stripped2 = strip_ccache_and_retarget(cmd2, Path("/tmp/new.o"), depfile_path=Path("/tmp/new.d"))
         self.assertEqual(stripped2, ["g++", "-O2", "-MF/tmp/new.d", "-o/tmp/new.o", "-c", "bar.cpp"])
+
+    def test_windows_compile_command_parsing_and_msvc_retarget(self) -> None:
+        # Clang/MinGW Ninja entry on Windows with unquoted backslash paths
+        clang_entry = {
+            "command": (
+                r"C:\Tools\sccache.EXE C:\Tools\llvm-mingw\bin\clang++.EXE "
+                r"-IC:\src\include -O3 -o CMakeFiles\app.dir\foo.cpp.obj "
+                r"-c C:\Users\O'Brien\proj\foo.cpp"
+            ),
+            "file": r"C:\Users\O'Brien\proj\foo.cpp",
+        }
+        argv_clang = _entry_argv(clang_entry, windows=True)
+        self.assertEqual(argv_clang[0], r"C:\Tools\sccache.EXE")
+        self.assertEqual(argv_clang[1], r"C:\Tools\llvm-mingw\bin\clang++.EXE")
+        self.assertEqual(argv_clang[-1], r"C:\Users\O'Brien\proj\foo.cpp")
+        stripped_clang = strip_ccache_and_retarget(argv_clang, Path("/tmp/isolated.o"))
+        self.assertEqual(stripped_clang[0], r"C:\Tools\llvm-mingw\bin\clang++.EXE")
+        self.assertEqual(stripped_clang[stripped_clang.index("-o") + 1], "/tmp/isolated.o")
+
+        # MSVC cl.EXE entry with quoted path containing spaces, /Fo, /Fd, and escaped -D quotes
+        msvc_entry = {
+            "command": (
+                r'"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\cl.EXE" '
+                r'/nologo /TP -DNAME=\"hello\" '
+                r'/FoCMakeFiles\app.dir\foo.cpp.obj /FdCMakeFiles\app.dir\app.pdb '
+                r'-c "C:\my proj\foo.cpp"'
+            ),
+            "file": r"C:\my proj\foo.cpp",
+        }
+        argv_msvc = _entry_argv(msvc_entry, windows=True)
+        self.assertEqual(
+            argv_msvc[0],
+            r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\cl.EXE",
+        )
+        self.assertIn('-DNAME="hello"', argv_msvc)
+        self.assertEqual(argv_msvc[-1], r"C:\my proj\foo.cpp")
+        stripped_msvc = strip_ccache_and_retarget(argv_msvc, Path("/tmp/isolated.obj"))
+        self.assertIn("/Fo/tmp/isolated.obj", stripped_msvc)
+        self.assertIn("/Fd/tmp/isolated.pdb", stripped_msvc)
+        self.assertNotIn("-o", stripped_msvc)
+
+        # Missing compile_commands.json under Visual Studio generator gives actionable Ninja hint
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(FileNotFoundError) as cm:
+                load_compile_commands(Path(td), generator="Visual Studio 17 2022")
+            self.assertIn("Ninja", str(cm.exception))
 
     def test_parse_gnu_time_stats(self) -> None:
         sample_txt = (

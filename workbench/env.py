@@ -267,9 +267,16 @@ class Toolchain:
         return slug or "default"
 
 
+_MSVC_ENV_CACHE: dict[str, str] | None = None
+_VS_INSTALL_CACHE: tuple[bool, Path | None] = (False, None)
+
+
 def _find_vs_install() -> Path | None:
+    global _VS_INSTALL_CACHE
     if host_platform() != "windows":
         return None
+    if _VS_INSTALL_CACHE[0]:
+        return _VS_INSTALL_CACHE[1]
     vswhere = (
         Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
         / "Microsoft Visual Studio"
@@ -277,6 +284,7 @@ def _find_vs_install() -> Path | None:
         / "vswhere.exe"
     )
     if not vswhere.exists():
+        _VS_INSTALL_CACHE = (True, None)
         return None
     queries = [
         [
@@ -294,41 +302,74 @@ def _find_vs_install() -> Path | None:
     ]
     for q in queries:
         try:
-            out = subprocess.check_output(q, text=True, stderr=subprocess.DEVNULL).strip()
+            out = subprocess.check_output(
+                q, text=True, encoding="utf-8", errors="replace", stderr=subprocess.DEVNULL
+            ).strip()
             if out:
                 first = Path(out.splitlines()[0].strip())
                 if (first / "VC" / "Auxiliary" / "Build" / "vcvars64.bat").exists():
+                    _VS_INSTALL_CACHE = (True, first)
                     return first
         except Exception:
             continue
+    _VS_INSTALL_CACHE = (True, None)
     return None
+
+
+def _default_windows_vs_generator() -> str:
+    vs_root = _find_vs_install()
+    if vs_root is not None:
+        s = str(vs_root)
+        if "2026" in s or "\\18\\" in s:
+            return "Visual Studio 18 2026"
+        if "2022" in s:
+            return "Visual Studio 17 2022"
+        if "2019" in s:
+            return "Visual Studio 16 2019"
+    return "Visual Studio 17 2022"
+
+
+def _parse_windows_set_output(out: str) -> dict[str, str]:
+    """Parse `cmd.exe /c set` output into uppercase keys, skipping pseudo-vars like `=C:`."""
+    env: dict[str, str] = {}
+    for line in out.splitlines():
+        if "=" not in line or line.startswith("="):
+            continue
+        k, v = line.split("=", 1)
+        if k:
+            env[k.upper()] = v
+    return env
 
 
 def _load_msvc_env() -> dict[str, str]:
     """Capture environment variables from vcvars64.bat if cl.exe isn't already on PATH."""
+    global _MSVC_ENV_CACHE
     if host_platform() != "windows" or shutil.which("cl"):
         return {}
+    if _MSVC_ENV_CACHE is not None:
+        return dict(_MSVC_ENV_CACHE)
     vs_root = _find_vs_install()
     if not vs_root:
+        _MSVC_ENV_CACHE = {}
         return {}
     vcvars = vs_root / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
     if not vcvars.exists():
+        _MSVC_ENV_CACHE = {}
         return {}
     try:
         cmd_str = f'cmd.exe /c "call "{vcvars}" >nul 2>&1 && set"'
         out = subprocess.check_output(
             cmd_str,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             stderr=subprocess.DEVNULL,
         )
     except Exception:
+        _MSVC_ENV_CACHE = {}
         return {}
-    env: dict[str, str] = {}
-    for line in out.splitlines():
-        if "=" in line:
-            k, v = line.split("=", 1)
-            env[k] = v
-    return env
+    _MSVC_ENV_CACHE = _parse_windows_set_output(out)
+    return dict(_MSVC_ENV_CACHE)
 
 
 def _pair_c_compiler(cxx: str | None) -> str | None:
@@ -420,7 +461,7 @@ def detect_toolchain(
     elif ninja:
         generator = "Ninja"
     elif plat == "windows":
-        generator = "Visual Studio 17 2022"
+        generator = _default_windows_vs_generator()
     else:
         generator = "Unix Makefiles"
 
@@ -441,14 +482,35 @@ def detect_toolchain(
 
 
 def find_vcpkg_toolchain(env: dict[str, str] | None = None) -> Path | None:
-    """Return path to vcpkg.cmake if VCPKG_ROOT or /opt/vcpkg is available."""
+    """Return path to vcpkg.cmake if VCPKG_ROOT, vcpkg on PATH, or a standard install is found."""
     roots: list[Path] = []
     if env and env.get("VCPKG_ROOT"):
         roots.append(Path(env["VCPKG_ROOT"]))
     elif os.environ.get("VCPKG_ROOT"):
         roots.append(Path(os.environ["VCPKG_ROOT"]))
-    roots.append(Path("/opt/vcpkg"))
+
+    search_path = (env.get("PATH") or env.get("Path")) if env else os.environ.get("PATH")
+    vcpkg_exe = shutil.which("vcpkg", path=search_path)
+    if vcpkg_exe:
+        roots.append(Path(vcpkg_exe).resolve().parent)
+
+    if host_platform() == "windows":
+        roots.append(Path(r"C:\vcpkg"))
+        userprofile = (env.get("USERPROFILE") if env else None) or os.environ.get("USERPROFILE")
+        if userprofile:
+            roots.append(Path(userprofile) / "vcpkg")
+        vs_root = _find_vs_install()
+        if vs_root is not None:
+            roots.append(vs_root / "VC" / "vcpkg")
+    else:
+        roots.append(Path("/opt/vcpkg"))
+
+    seen: set[str] = set()
     for root in roots:
+        key = str(root).lower()
+        if key in seen:
+            continue
+        seen.add(key)
         tc_file = root / "scripts" / "buildsystems" / "vcpkg.cmake"
         if tc_file.is_file():
             return tc_file
@@ -458,13 +520,15 @@ def find_vcpkg_toolchain(env: dict[str, str] | None = None) -> Path | None:
 def _detect_gh_token(env: dict[str, str]) -> str | None:
     if env.get("GH_TOKEN") or env.get("GITHUB_TOKEN"):
         return None
-    gh = shutil.which("gh", path=env.get("PATH"))
+    gh = shutil.which("gh", path=env.get("PATH") or env.get("Path"))
     if not gh:
         return None
     try:
         tok = subprocess.check_output(
             [gh, "auth", "token"],
             text=True,
+            encoding="utf-8",
+            errors="replace",
             stderr=subprocess.DEVNULL,
             timeout=5,
         ).strip()
@@ -479,15 +543,22 @@ def build_subprocess_env(
     extra: dict[str, str] | None = None,
 ) -> dict[str, str]:
     env = os.environ.copy()
-    env.update(tc.env_overrides)
+    if host_platform() == "windows":
+        for k, v in tc.env_overrides.items():
+            if k:
+                env[k.upper()] = v
+    else:
+        env.update(tc.env_overrides)
     cache_dir = work_dir / "caches"
     env.setdefault("CPM_SOURCE_CACHE", str(cache_dir / "cpm"))
     env.setdefault("VCPKG_DEFAULT_BINARY_CACHE", str(cache_dir / "vcpkg-binary"))
     env.setdefault("VCPKG_DOWNLOADS", str(cache_dir / "vcpkg-downloads"))
     env.setdefault("VCPKG_MAX_CONCURRENCY", "2")
     env.setdefault("MOQX_DEPS_CACHE", str(cache_dir / "moqx-deps"))
-    if "VCPKG_ROOT" not in env and Path("/opt/vcpkg/vcpkg").is_file():
-        env["VCPKG_ROOT"] = "/opt/vcpkg"
+    if "VCPKG_ROOT" not in env:
+        vcpkg_tc = find_vcpkg_toolchain(env)
+        if vcpkg_tc is not None:
+            env["VCPKG_ROOT"] = str(vcpkg_tc.parents[2])
     gh_tok = _detect_gh_token(env)
     if gh_tok:
         env["GH_TOKEN"] = gh_tok
@@ -530,6 +601,8 @@ def compiler_version(cxx: str | None, env: dict[str, str]) -> str:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             env=env,
             timeout=10,
         )

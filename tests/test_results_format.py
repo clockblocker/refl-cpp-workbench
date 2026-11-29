@@ -11,7 +11,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import wb
-from workbench.build import RunResult
+from workbench.build import RunResult, resolve_bench_command
+from workbench.env import _parse_windows_set_output, exe_ext, find_vcpkg_toolchain
 from workbench.interleaved import write_interleaved_report
 from workbench.report import (
     GITHUB_COMMENT_MAX_CHARS,
@@ -182,6 +183,39 @@ class TestResultsDirectoryAndFormat(unittest.TestCase):
             self.assertEqual(
                 format_issue_post_hint(issue_md, None),
                 f"gh issue comment <ISSUE_NUMBER> --body-file {issue_md}",
+            )
+
+    def test_windows_env_vcpkg_and_multiconfig_bench_resolution(self) -> None:
+        # _parse_windows_set_output uppercases keys and drops cmd pseudo-vars (=C:)
+        parsed = _parse_windows_set_output("=C:=C:\\root\nPath=C:\\VS;C:\\Windows\nInclude=C:\\inc\n")
+        self.assertEqual(parsed, {"PATH": r"C:\VS;C:\Windows", "INCLUDE": r"C:\inc"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Multi-config Visual Studio layout: <build_dir>/Release/<exe>
+            bdir = root / "build"
+            rel_exe = bdir / "Release" / f"wb_runtime_golden{exe_ext()}"
+            rel_exe.parent.mkdir(parents=True)
+            rel_exe.write_bytes(b"")
+            resolved = resolve_bench_command(
+                ["{build_dir}/wb_runtime_golden{exe_ext}", "--bench"],
+                bdir,
+                "Release",
+            )
+            self.assertEqual(resolved, [str(rel_exe), "--bench"])
+
+            # vcpkg discovery via VCPKG_ROOT
+            vcpkg_root = root / "vcpkg"
+            tc = vcpkg_root / "scripts" / "buildsystems" / "vcpkg.cmake"
+            tc.parent.mkdir(parents=True)
+            tc.write_text("# vcpkg\n", encoding="utf-8")
+            self.assertEqual(find_vcpkg_toolchain({"VCPKG_ROOT": str(vcpkg_root)}), tc)
+
+            # Hint quotes paths containing spaces
+            spaced = root / "dir with spaces" / "issue-comment.md"
+            self.assertEqual(
+                format_issue_post_hint(spaced, "14"),
+                f'gh issue comment 14 --body-file "{spaced}"',
             )
 
 

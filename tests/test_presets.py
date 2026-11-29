@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 import wb
 from workbench.config import load_corpus
+from workbench.env import host_platform
 from workbench.interleaved import (
     filter_tu_patterns_for_target,
     resolve_control_tu_for_target,
@@ -49,6 +50,22 @@ class TestPresetsAndTargetScopedTUs(unittest.TestCase):
             )
         ]
         self.assertEqual(quick_plus, ["synthetic", "reflect-cpp-self", "fanuc-libs"])
+
+    def test_preset_targets_resolve_cleanly_on_windows(self) -> None:
+        corpus = load_corpus(ROOT)
+        quick_names = [t.name for t in resolve_preset_targets(PRESETS["quick"], corpus, "windows")]
+        self.assertEqual(quick_names, ["synthetic", "reflect-cpp-self"])
+
+        bench_names = [t.name for t in resolve_preset_targets(PRESETS["bench"], corpus, "windows")]
+        self.assertEqual(bench_names, ["synthetic", "reflect-cpp-bench-json"])
+
+        full_names = [t.name for t in resolve_preset_targets(PRESETS["full"], corpus, "windows")]
+        self.assertEqual(
+            full_names,
+            ["synthetic", "reflect-cpp-self", "reflect-cpp-bench-json", "sqlgen", "slang-server"],
+        )
+        for linux_only in ("fanuc-libs", "moqx", "wolf"):
+            self.assertNotIn(linux_only, full_names)
 
     def test_target_scoped_tu_and_control_filtering(self) -> None:
         known = {"synthetic", "reflect-cpp-bench-json"}
@@ -114,7 +131,8 @@ class TestPresetsAndTargetScopedTUs(unittest.TestCase):
                     "Preset Plan: full (ab)",
                     "build_type=Debug",
                     "ccache=off | clean=True",
-                    "wolf",
+                    "slang-server",
+                    *(["wolf"] if host_platform() == "linux" else []),
                 ],
             ),
         ):

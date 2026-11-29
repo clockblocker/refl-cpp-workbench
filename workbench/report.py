@@ -36,7 +36,10 @@ def write_issue_comment(report_dir: Path, markdown: str) -> Path:
 def format_issue_post_hint(issue_md: Path, issue: str | None = None) -> str:
     """Return a ready-to-run `gh issue comment` command for attaching results to a GitHub issue."""
     ref = issue.lstrip("#").strip() if issue else "<ISSUE_NUMBER>"
-    return f"gh issue comment {ref} --body-file {issue_md}"
+    path_str = str(issue_md)
+    if " " in path_str:
+        path_str = f'"{path_str}"'
+    return f"gh issue comment {ref} --body-file {path_str}"
 
 
 def _pct(a: float, b: float) -> str:
