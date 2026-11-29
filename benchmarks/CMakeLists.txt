@@ -42,7 +42,10 @@ add_library(wb_citm_bench STATIC src/citm_bench.cpp)
 target_include_directories(wb_citm_bench PRIVATE src)
 target_link_libraries(wb_citm_bench PUBLIC reflectcpp)
 
-# 5. Runtime correctness, deterministic JSON golden check, and throughput runner
+# 5. reflect-cpp-independent C++20 control TU (host noise-floor probe for interleaved benchmarks)
+add_library(wb_control_noop STATIC src/control_noop.cpp)
+
+# 6. Runtime correctness, deterministic JSON golden check, and throughput runner
 add_executable(wb_runtime_golden src/runtime_and_golden.cpp)
 target_include_directories(wb_runtime_golden PRIVATE src)
 target_link_libraries(

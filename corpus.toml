@@ -32,6 +32,7 @@ build_targets = [
   "wb_compile_stress_large",
   "wb_compile_stress_wide",
   "wb_citm_bench",
+  "wb_control_noop",
   "wb_runtime_golden",
 ]
 size_artifacts = [

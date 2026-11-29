@@ -24,6 +24,7 @@ from workbench.git_ops import (
 )
 from workbench.inject import prepare_injection
 from workbench.interleaved import parse_variant_specs, run_interleaved
+from workbench.presets import PRESETS, RunPreset, resolve_preset_targets
 from workbench.report import format_issue_post_hint, write_ab_report, write_single_report
 
 ROOT = Path(__file__).resolve().parent
@@ -85,6 +86,12 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(
             f"{t.name:<24} {t.tier:<5} {jobs_hint:<6} {t.injection:<15} {plats:<22} {t.notes}{marker}"
         )
+    print("\nPRESET (aliases)         ENGINE        SUMMARY")
+    print("-" * 109)
+    for preset in PRESETS.values():
+        alias_txt = f" ({', '.join(preset.aliases)})" if preset.aliases else ""
+        label = f"{preset.name}{alias_txt}"
+        print(f"{label:<24} {preset.engine:<13} {preset.summary}")
     return 0
 
 
@@ -255,7 +262,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
     )
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    report_dir = _resolve_report_dir(args, "ab", stamp, tc.compiler_slug, args.build_type)
+    run_prefix = getattr(args, "run_prefix", None) or "ab"
+    report_dir = _resolve_report_dir(args, run_prefix, stamp, tc.compiler_slug, args.build_type)
     logs_root = report_dir / "logs"
 
     print(f"=== refl-cpp-workbench A/B Run ({stamp}) ===")
@@ -319,6 +327,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         "candidate_spec": var_b.spec,
         "candidate_rev": var_b.rev,
         "issue": args.issue,
+        "preset": getattr(args, "preset_name", None),
     }
     md_path, json_path, has_regression = write_ab_report(report_dir, meta, results_a, results_b)
     issue_md = report_dir / "issue-comment.md"
@@ -380,6 +389,8 @@ def cmd_interleaved(args: argparse.Namespace) -> int:
         results_dir=_results_dir(args),
         output_dir=Path(args.output_dir) if args.output_dir else None,
         issue=args.issue,
+        run_prefix=getattr(args, "run_prefix", None) or "interleaved",
+        preset=getattr(args, "preset_name", None),
     )
     issue_md = md_path.parent / "issue-comment.md"
     print("\n" + md_path.read_text(encoding="utf-8"))
@@ -392,6 +403,147 @@ def cmd_interleaved(args: argparse.Namespace) -> int:
         f"  {format_issue_post_hint(issue_md, args.issue)}"
     )
     return 2 if has_failure else 0
+
+
+def _resolve_preset_candidate(args: argparse.Namespace, default_rev: str) -> tuple[str, str]:
+    pos = getattr(args, "candidate_pos", None)
+    flag = getattr(args, "candidate", None)
+    if pos and flag and pos != flag:
+        raise ValueError(
+            f"Specify candidate either positionally ('{pos}') or via --candidate ('{flag}'), not both."
+        )
+    baseline = getattr(args, "baseline", None) or default_rev
+    candidate = pos or flag or baseline
+    return baseline, candidate
+
+
+def cmd_preset(args: argparse.Namespace) -> int:
+    preset: RunPreset = PRESETS[args.preset_name]
+    corpus = load_corpus(ROOT)
+    tc = detect_toolchain(
+        cxx_override=args.compiler,
+        generator_override=args.generator,
+        use_msvc_env=not args.dry_run,
+    )
+    targets = resolve_preset_targets(
+        preset,
+        corpus,
+        platform=tc.platform,
+        extra_targets=args.extra_target or [],
+        include_unsupported=args.all_platforms,
+    )
+    if not targets:
+        print(f"No matching targets for preset '{preset.name}' on platform '{tc.platform}'.")
+        return 1
+
+    try:
+        baseline, candidate = _resolve_preset_candidate(args, corpus.reflect_cpp.default_rev)
+    except ValueError as ex:
+        print(f"ERROR: {ex}", file=sys.stderr)
+        return 2
+
+    build_type = args.build_type or preset.default_build_type
+    no_ccache = preset.default_no_ccache
+    if getattr(args, "no_ccache", False):
+        no_ccache = True
+    if getattr(args, "ccache", False):
+        no_ccache = False
+
+    clean = preset.default_clean
+    if getattr(args, "clean", False):
+        clean = True
+    if getattr(args, "no_clean", False):
+        clean = False
+
+    raw_variant_specs: list[str] = []
+    if preset.engine == "interleaved":
+        raw_variant_specs = [*(getattr(args, "variants", None) or []), *(getattr(args, "variant", None) or [])]
+        if not raw_variant_specs:
+            raw_variant_specs = [f"A={baseline}", f"B={candidate}"]
+
+    if args.dry_run:
+        results_root = _results_dir(args)
+        out_hint = (
+            Path(args.output_dir).resolve()
+            if args.output_dir
+            else (results_root / f"{preset.name}-<timestamp>-{tc.compiler_slug}-{build_type}")
+        )
+        print(f"=== Preset Plan: {preset.name} ({preset.engine}) ===")
+        print(f"  Summary    : {preset.summary}")
+        print(f"  Platform   : {tc.platform} | compiler={tc.compiler_slug} | build_type={build_type}")
+        print(f"  Targets    : {', '.join(t.name for t in targets)}")
+        if preset.engine == "interleaved":
+            repeats = args.repeats if args.repeats is not None else preset.default_repeats
+            print(f"  Variants   : {', '.join(raw_variant_specs)}")
+            print(f"  Mode/Reps  : mode={preset.interleaved_mode} | repeats={repeats} | warmup={args.warmup}")
+            print(f"  TUs        : {', '.join(preset.tu_patterns)}")
+            print(f"  Control TU : {preset.control_tu or 'none'}")
+        else:
+            print(f"  Baseline A : {baseline}")
+            print(f"  Candidate B: {candidate}")
+        print(f"  Cache/Clean: ccache={'off' if no_ccache else 'on'} | clean={clean}")
+        print(f"  Jobs       : {args.jobs if args.jobs is not None else 'adaptive'}")
+        print(f"  Output Dir : {out_hint}")
+        if args.issue:
+            print(f"  Issue      : #{args.issue.lstrip('#')}")
+        return 0
+
+    if preset.engine == "ab":
+        forwarded = argparse.Namespace(
+            work_dir=args.work_dir,
+            results_dir=args.results_dir,
+            output_dir=args.output_dir,
+            issue=args.issue,
+            preset_name=preset.name,
+            run_prefix=preset.name,
+            baseline=baseline,
+            candidate=candidate,
+            target=[t.name for t in targets],
+            tier=None,
+            max_tier=2,
+            all_platforms=args.all_platforms,
+            compiler=args.compiler,
+            generator=args.generator,
+            build_type=build_type,
+            jobs=args.jobs,
+            clean=clean,
+            no_ccache=no_ccache,
+            time_trace=args.time_trace,
+            no_vcpkg=args.no_vcpkg,
+            skip_tests=args.skip_tests,
+            refresh=args.refresh,
+            cmake_arg=args.cmake_arg or [],
+        )
+        return cmd_ab(forwarded)
+
+    forwarded_int = argparse.Namespace(
+        work_dir=args.work_dir,
+        results_dir=args.results_dir,
+        output_dir=args.output_dir,
+        issue=args.issue,
+        preset_name=preset.name,
+        run_prefix=preset.name,
+        variants=raw_variant_specs,
+        variant=[],
+        target=[t.name for t in targets],
+        mode=preset.interleaved_mode,
+        repeats=args.repeats if args.repeats is not None else preset.default_repeats,
+        warmup=args.warmup,
+        tu=list(preset.tu_patterns),
+        control_tu=preset.control_tu,
+        compiler=args.compiler,
+        generator=args.generator,
+        build_type=build_type,
+        jobs=args.jobs,
+        clean=clean,
+        no_ccache=no_ccache,
+        no_vcpkg=args.no_vcpkg,
+        refresh=args.refresh,
+        skip_build=args.skip_build,
+        cmake_arg=args.cmake_arg or [],
+        bench_arg=args.bench_arg or [],
+    )
+    return cmd_interleaved(forwarded_int)
 
 
 def _add_common_build_flags(p: argparse.ArgumentParser) -> None:
@@ -447,6 +599,127 @@ def _add_common_build_flags(p: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_preset_subparser(
+    sub: argparse._SubParsersAction[argparse.ArgumentParser], preset: RunPreset
+) -> None:
+    p = sub.add_parser(preset.name, aliases=list(preset.aliases), help=preset.summary)
+    p.add_argument(
+        "candidate_pos",
+        nargs="?",
+        metavar="candidate",
+        help="Candidate reflect-cpp git ref or local path (shorthand for --candidate)",
+    )
+    p.add_argument(
+        "--baseline",
+        help="Baseline reflect-cpp git ref or local path (default: corpus.toml default_rev)",
+    )
+    p.add_argument(
+        "--candidate",
+        help="Candidate reflect-cpp git ref or local path (alternative to positional candidate)",
+    )
+    p.add_argument(
+        "--extra-target",
+        action="append",
+        default=[],
+        help="Append an extra corpus target on top of this preset (repeatable)",
+    )
+    p.add_argument(
+        "--all-platforms", action="store_true", help="Include targets not marked for this OS"
+    )
+    p.add_argument("--compiler", help="Override C++ compiler (e.g. clang++, g++, cl)")
+    p.add_argument("--generator", help="Override CMake generator")
+    p.add_argument(
+        "--build-type",
+        default=None,
+        choices=["Debug", "RelWithDebInfo", "Release"],
+        help=f"Build type (default: {preset.default_build_type})",
+    )
+    p.add_argument(
+        "--jobs",
+        type=int,
+        default=None,
+        help="Override adaptive per-target recommended_jobs",
+    )
+    cache_grp = p.add_mutually_exclusive_group()
+    cache_grp.add_argument(
+        "--no-ccache", action="store_true", help="Disable ccache/sccache"
+    )
+    cache_grp.add_argument(
+        "--ccache", action="store_true", help="Force-enable ccache/sccache"
+    )
+    clean_grp = p.add_mutually_exclusive_group()
+    clean_grp.add_argument(
+        "--clean", action="store_true", help="Clean build dirs before configuring"
+    )
+    clean_grp.add_argument(
+        "--no-clean", action="store_true", help="Keep existing build dirs"
+    )
+    p.add_argument(
+        "--no-vcpkg",
+        action="store_true",
+        help="Skip vcpkg for vcpkg_overlay targets",
+    )
+    p.add_argument(
+        "--refresh", action="store_true", help="Fetch latest commits into reflect-cpp mirror"
+    )
+    p.add_argument(
+        "--cmake-arg", action="append", default=[], help="Extra -D... arg forwarded to CMake"
+    )
+    p.add_argument("--output-dir", help="Override run output directory inside results/")
+    p.add_argument(
+        "--issue",
+        help="Related GitHub issue number/ref (e.g. 14) for report metadata and gh comment hint",
+    )
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print resolved preset plan (targets, variants, flags, output dir) and exit",
+    )
+    if preset.engine == "ab":
+        p.add_argument(
+            "--time-trace", action="store_true", help="Enable Clang -ftime-trace or MSVC /Bt+"
+        )
+        p.add_argument(
+            "--skip-tests", action="store_true", help="Skip ctest execution (compile-only run)"
+        )
+    else:
+        p.add_argument(
+            "--variants",
+            nargs="+",
+            default=[],
+            metavar="NAME=SPEC",
+            help="Explicit 2+ variants to interleave (overrides --baseline/candidate)",
+        )
+        p.add_argument(
+            "--variant",
+            action="append",
+            default=[],
+            metavar="NAME=SPEC",
+            help="Repeatable variant spec (alternative to --variants)",
+        )
+        p.add_argument(
+            "--repeats",
+            type=int,
+            default=None,
+            help=f"Number of strictly interleaved cycles (default: {preset.default_repeats})",
+        )
+        p.add_argument(
+            "--warmup",
+            type=int,
+            default=0,
+            help="Optional unrecorded warmup cycles before timed repeats (default: 0)",
+        )
+        p.add_argument(
+            "--skip-build",
+            action="store_true",
+            help="Reuse existing built artifacts & compile_commands.json",
+        )
+        p.add_argument(
+            "--bench-arg", action="append", default=[], help="Extra arg forwarded to runtime benchmark binary"
+        )
+    p.set_defaults(func=cmd_preset, preset_name=preset.name)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="wb.py", description="reflect-cpp A/B regression & benchmark workbench"
@@ -454,6 +727,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--work-dir", help="Override .work directory location")
     p.add_argument("--results-dir", help="Override gitignored results/ output root directory")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    for preset in PRESETS.values():
+        _add_preset_subparser(sub, preset)
 
     p_doc = sub.add_parser("doctor", help="Check host toolchain and caches")
     p_doc.add_argument("--compiler", help="Override C++ compiler (e.g. clang++, g++, cl)")

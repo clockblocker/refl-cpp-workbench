@@ -25,12 +25,39 @@ Instead of merging `reflect-cpp` and downstream OSS projects into one monorepo (
 | **3** | `cuda-quantum` *(+ standalone canary)* | `fetchcontent` (`REFLECT-CPP`) | Linux | `REFLECTCPP_YAML=ON`, `REFLECTCPP_JSON=OFF`, hidden symbol visibility (`benchmarks/canaries/cuda_quantum_canary/`) |
 | **3** | `holoscan-sdk` | `cpm` (`reflectcpp`) | Linux (Docker) | `rapids_cpm_find`, JSON-only, bundled `yyjson`/`ctre`/`enchantum` |
 
-## Quick Start
+## Common Presets (Recommended)
+
+Three high-ROI preset commands cover the normal iteration-to-release workflow without memorizing long flag lists (all support `--baseline`, `--compiler`, `--build-type`, `--extra-target`, `--issue <N>`, and `--dry-run`):
+
+| Command | Typical Time | What It Runs | Default Settings |
+| :--- | :--- | :--- | :--- |
+| **`wb.py quick <candidate>`** | ~1–2 min | Tier 0 A/B (`synthetic`, `reflect-cpp-self`) — fast correctness, FNV-1a golden hash & compile/runtime sanity between edits | `Release`, warm `ccache`, adaptive jobs |
+| **`wb.py bench <candidate>`** | ~10–15 min | Strictly interleaved `N = 3` (`synthetic` runtime + surgical compiles `compile_stress_large`, `compile_stress_wide`, `citm_bench` + C++20 `control_noop` noise floor + `reflect-cpp-bench-json` runtime) | `Release`, cold (`--no-ccache`), `N = 3` medians |
+| **`wb.py full <candidate>`** *(alias: `battle`)* | ~30–60 min | Full cold clean A/B across all platform-supported Tier 0–2 OSS consumers (`synthetic`, `reflect-cpp-self`, `reflect-cpp-bench-json`, `sqlgen`, `slang-server`, `fanuc-libs`, `moqx`, `wolf`) | `Release`, `--no-ccache`, `--clean`, adaptive jobs |
+
+```bash
+# 1. Fast sanity check between edits
+python3 wb.py quick /path/to/local/reflect-cpp
+
+# 2. Publishable interleaved compile + runtime signal (ready to post to issue #14)
+python3 wb.py bench my-branch --compiler clang++ --issue 14
+
+#    ...or compare 3+ variants in one interleaved sweep
+python3 wb.py bench --variants A=main B=wave1 C=wave2 --repeats 5
+
+# 3. Full battle-test across the real-world OSS corpus before opening a PR
+python3 wb.py full my-branch --compiler clang++ --issue 14
+
+# Preview any preset's resolved targets, flags, and output path without building
+python3 wb.py full my-branch --dry-run
+```
+
+## Quick Start (Low-Level Commands)
 
 Requires Python 3.11+, `git`, `cmake` (>= 3.23, >= 3.28 for `slang-server`), `ninja` (recommended), and a C++20 compiler (`g++`, `clang++`, or MSVC).
 
 ```bash
-# List targets and check detected host toolchain
+# List targets, presets, and check detected host toolchain
 python3 wb.py doctor
 python3 wb.py list
 
@@ -39,13 +66,9 @@ python3 wb.py fetch --tier 0
 python3 wb.py fetch --target slang-server --target fanuc-libs --target wolf
 
 # Run single-variant build + test check
-python3 wb.py run \
-  --rev main \
-  --tier 0 \
-  --build-type Release \
-  --issue 14
+python3 wb.py run --rev main --tier 0 --build-type Release --issue 14
 
-# Run A/B comparison between two git refs OR local paths of reflect-cpp
+# Custom A/B comparison on specific targets
 python3 wb.py ab \
   --baseline main \
   --candidate /path/to/your/reflect-cpp-branch \
@@ -54,12 +77,14 @@ python3 wb.py ab \
   --no-ccache \
   --issue 14
 
-# Run N >= 3 strictly interleaved benchmark/TU timings with a control-TU noise floor
+# Custom N >= 3 interleaved surgical TU or runtime sweep
 python3 wb.py interleaved \
   --variant A=main \
   --variant B=my-branch \
   --target synthetic \
   --mode both \
+  --tu synthetic:compile_stress_large.cpp \
+  --control-tu synthetic:control_noop.cpp \
   --repeats 3 \
   --compiler clang++ \
   --no-ccache \
@@ -96,7 +121,7 @@ results/
     logs/              # Full configure / build / ctest / benchmark stdout+stderr logs
 ```
 
-Where `<kind>` is `run`, `ab`, or `interleaved`. Post a run directly to its GitHub issue with:
+Where `<kind>` is `quick`, `bench`, `full`, `run`, `ab`, or `interleaved`. Post a run directly to its GitHub issue with:
 
 ```bash
 gh issue comment <ISSUE_NUMBER> --body-file results/<run-dir>/issue-comment.md

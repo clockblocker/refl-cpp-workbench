@@ -240,6 +240,35 @@ def _entry_argv(entry: dict[str, Any]) -> list[str]:
     raise ValueError(f"compile_commands.json entry missing command/arguments: {entry.get('file')}")
 
 
+def filter_tu_patterns_for_target(
+    patterns: list[str], target_name: str, known_targets: set[str]
+) -> list[str]:
+    """Filter TU patterns for a target, supporting optional '<target>:<pattern>' scoping."""
+    matched: list[str] = []
+    for raw in patterns:
+        if ":" in raw:
+            prefix, rest = raw.split(":", 1)
+            if prefix in known_targets:
+                if prefix == target_name and rest:
+                    matched.append(rest)
+                continue
+        matched.append(raw)
+    return matched
+
+
+def resolve_control_tu_for_target(
+    control_tu: str | None, target_name: str, known_targets: set[str]
+) -> str | None:
+    """Resolve optional '<target>:<pattern>' scoping for --control-tu."""
+    if not control_tu:
+        return None
+    if ":" in control_tu:
+        prefix, rest = control_tu.split(":", 1)
+        if prefix in known_targets:
+            return rest if (prefix == target_name and rest) else None
+    return control_tu
+
+
 def select_compile_entry(entries: list[dict[str, Any]], pattern: str) -> dict[str, Any]:
     """Match a TU in compile_commands.json by exact basename, substring, or regex."""
     pat = pattern.strip()
@@ -722,6 +751,8 @@ def run_interleaved(
     results_dir: Path | None = None,
     output_dir: Path | None = None,
     issue: str | None = None,
+    run_prefix: str = "interleaved",
+    preset: str | None = None,
 ) -> tuple[Path, Path, bool]:
     """Run strictly interleaved N-repeat runtime benchmarks and/or surgical TU compiles."""
     targets = select_targets(
@@ -747,7 +778,7 @@ def run_interleaved(
     report_dir = (
         output_dir.resolve()
         if output_dir is not None
-        else (base_results_dir / f"interleaved-{stamp}-{tc.compiler_slug}-{build_type}")
+        else (base_results_dir / f"{run_prefix}-{stamp}-{tc.compiler_slug}-{build_type}")
     )
     logs_root = report_dir / "logs"
     surgical_tmp = report_dir / "surgical_tmp"
@@ -886,23 +917,33 @@ def run_interleaved(
 
         # 2. Surgical single-TU compiles (strictly interleaved A, B, C, A, B, C, ...)
         if mode in ("tu", "both") and not has_failure:
+            known_target_names = {t.name for t in targets}
+            active_tus = filter_tu_patterns_for_target(
+                list(tu_patterns), target.name, known_target_names
+            )
+            target_control_tu = resolve_control_tu_for_target(
+                control_tu, target.name, known_target_names
+            )
+            if not active_tus and not target_control_tu:
+                if mode == "tu" and not tu_patterns:
+                    raise ValueError(
+                        "Surgical TU mode requires at least one --tu <pattern> matching compile_commands.json."
+                    )
+                continue
+
             cc_by_variant: dict[str, list[dict[str, Any]]] = {}
             for label in variant_order:
                 cc_by_variant[label] = load_compile_commands(build_dirs[label])
 
-            active_tus = list(tu_patterns)
-            if not active_tus:
-                raise ValueError(
-                    "Surgical TU mode requires at least one --tu <pattern> matching compile_commands.json."
-                )
-
             # Optional control TU runs in the exact same interleaved cycle pattern
-            if control_tu and control_summary is None:
+            if target_control_tu and control_summary is None:
                 ctrl_entries = {
-                    label: select_compile_entry(cc_by_variant[label], control_tu)
+                    label: select_compile_entry(cc_by_variant[label], target_control_tu)
                     for label in variant_order
                 }
-                ctrl_name = Path(str(ctrl_entries[variant_order[0]].get("file", control_tu))).name
+                ctrl_name = Path(
+                    str(ctrl_entries[variant_order[0]].get("file", target_control_tu))
+                ).name
                 ctrl_samples: dict[str, list[SurgicalTUSample]] = {lbl: [] for lbl in variant_order}
                 for w in range(warmup):
                     for label in variant_order:
@@ -996,6 +1037,7 @@ def run_interleaved(
             "targets": [t.name for t in targets],
             "skip_build": skip_build,
             "issue": issue,
+            "preset": preset,
         },
         "variants": [
             {
