@@ -46,6 +46,9 @@ size_artifacts = [
 needs_citm_catalog = true
 recommended_jobs = 3
 recommended_jobs_by_build_type = { Release = 4 }
+ram_per_job_gib = 3.0
+ram_per_job_gib_by_build_type = { Debug = 4.0 }
+est_duration_sec = 45
 ctest_enabled = true
 bench_command = ["{build_dir}/wb_runtime_golden{exe_ext}", "--bench"]
 notes = "Instant local A/B signal: compile-time scaling (incl. 32/64/128-field wide structs; optional 256 via -DWB_ENABLE_WIDE_256=ON), citm_catalog.json throughput & golden equivalence, binary & .o size."
@@ -66,6 +69,9 @@ cmake_args = [
 ]
 size_artifacts = ["reflectcpp", "reflect-cpp-json-tests", "reflect-cpp-generic-tests"]
 recommended_jobs = 6
+ram_per_job_gib = 1.5
+ram_per_job_gib_by_build_type = { Debug = 2.5 }
+est_duration_sec = 90
 ctest_enabled = true
 notes = "Upstream reflect-cpp test suite (requires GTest installed on system when REFLECTCPP_USE_VCPKG=OFF)."
 
@@ -86,6 +92,10 @@ cmake_args = [
 build_targets = ["reflect_cpp_bench_json"]
 size_artifacts = ["reflect_cpp_bench_json", "reflectcpp"]
 recommended_jobs = 6
+ram_per_job_gib = 1.5
+ram_per_job_gib_by_build_type = { Debug = 2.5 }
+est_duration_sec = 45
+resource_locks = ["vcpkg"]
 ctest_enabled = true
 bench_command = [
   "{build_dir}/reflect_cpp_bench_json{exe_ext}",
@@ -125,6 +135,10 @@ reflect_cpp_install_args = [
 ]
 size_artifacts = ["sqlgen", "sqlgen-sqlite-tests"]
 recommended_jobs = 6
+ram_per_job_gib = 2.0
+ram_per_job_gib_by_build_type = { Debug = 3.5 }
+est_duration_sec = 180
+resource_locks = ["vcpkg"]
 ctest_enabled = true
 ctest_jobs = 1
 notes = "Same org as reflect-cpp; heaviest compile-time reflection & metaprogramming consumer. SQLite3 tests run serially (ctest_jobs = 1) to avoid lock contention on shared tests/sqlite/test.db."
@@ -147,6 +161,9 @@ cmake_args = [
 size_artifacts = ["slang-server", "server_unittests", "reflectcpp"]
 recommended_jobs = 3
 recommended_jobs_by_build_type = { Release = 4 }
+ram_per_job_gib = 3.5
+ram_per_job_gib_by_build_type = { Debug = 5.0 }
+est_duration_sec = 480
 ctest_enabled = true
 notes = "SystemVerilog LSP server; exercises huge nested JSON-RPC struct schemas, optionals, variants, and Catch2 tests."
 
@@ -174,6 +191,9 @@ cmake_args = [
 ]
 size_artifacts = ["reflectcpp", "rmi", "stream_motion", "fanuc_client", "gpio_config"]
 recommended_jobs = 6
+ram_per_job_gib = 1.8
+ram_per_job_gib_by_build_type = { Debug = 3.0 }
+est_duration_sec = 90
 ctest_enabled = true
 ctest_jobs = 1
 notes = "Standalone fanuc_libs/ build (no ROS 2 needed; requires Eigen3). Exercises REFLECTCPP_YAML=ON + static PIC C++20 build + GTest suite (serial ctest due to fixed UDP port 60015)."
@@ -201,6 +221,9 @@ cmake_args = [
 size_artifacts = ["moqx", "moqx_config_test", "reflectcpp"]
 recommended_jobs = 3
 recommended_jobs_by_build_type = { Release = 4 }
+ram_per_job_gib = 3.5
+ram_per_job_gib_by_build_type = { Debug = 4.5 }
+est_duration_sec = 240
 ctest_enabled = true
 ctest_regex = "^(ResolveConfig|ConfigSerializerTest|ConfigLoader|ConfigSchema|Pkcs12)\\.|^validate_config$"
 notes = "OpenMOQ relay on moxygen/Folly; uses prebuilt moxygen cache + CPM reflectcpp with YAML support (Debug maps to RelWithDebInfo due to prebuilt Folly ABI; ctest scoped to 220 config/schema/serializer/validate_config tests to avoid WSL2 QUIC/UDP loopback hangs in UpstreamProviderTest)."
@@ -215,6 +238,9 @@ injection = "fetchcontent"
 fetchcontent_name = "REFLECT-CPP"
 boost_root_cache = "boost-1.87"
 recommended_jobs = 6
+ram_per_job_gib = 2.0
+ram_per_job_gib_by_build_type = { Debug = 3.5 }
+est_duration_sec = 240
 cmake_args = [
   "-DCMAKE_CXX_STANDARD=20",
   "-DCMAKE_CXX_EXTENSIONS=OFF",

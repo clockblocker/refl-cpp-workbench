@@ -108,11 +108,20 @@ def write_single_report(
         f"- **Build Type**: `{meta.get('build_type')}` | **ccache**: `{meta.get('ccache')}`",
         f"- **Variant**: `{meta.get('variant_spec')}` (`{meta.get('variant_rev')}`)",
         "",
+    ]
+    if meta.get("parallel_targets"):
+        lines.extend([
+            "> **Note:** Executed with `--parallel-targets` (LPT RAM/CPU scheduler). "
+            "Test pass/fail, FNV-1a hashes, and `.o`/binary sizes are authoritative; "
+            "wall-clock timings are **non-benchmark** due to concurrent load.",
+            "",
+        ])
+    lines.extend([
         "## Summary",
         "",
         "| Target | Build Type | Status | Cfg (s) | Build (s) | Peak RSS (MiB) | Total `.o` | Max `.o` | Test (s) |",
         "| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
+    ])
 
     bench_rows: list[str] = []
     size_rows: list[str] = []
@@ -194,11 +203,20 @@ def write_ab_report(
         f"- **Baseline (A)**: `{meta.get('baseline_spec')}` (`{meta.get('baseline_rev')}`)",
         f"- **Candidate (B)**: `{meta.get('candidate_spec')}` (`{meta.get('candidate_rev')}`)",
         "",
+    ]
+    if meta.get("parallel_targets"):
+        lines.extend([
+            "> **Note:** Executed with `--parallel-targets` (LPT RAM/CPU scheduler). "
+            "Test pass/fail, FNV-1a hashes, and `.o`/binary sizes are authoritative; "
+            "wall-clock timings are **non-benchmark** due to concurrent load.",
+            "",
+        ])
+    lines.extend([
         "## Summary",
         "",
         "| Target | Build Type | A Status | B Status | Build A (s) | Build B (s) | Build Δ | Peak RSS A (MiB) | Peak RSS B (MiB) | RSS Δ | Test A (s) | Test B (s) |",
         "| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
+    ])
 
     golden_diffs: list[str] = []
     bench_rows: list[str] = []

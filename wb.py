@@ -13,6 +13,7 @@ from workbench.config import load_corpus, select_targets
 from workbench.env import (
     build_subprocess_env,
     compiler_version,
+    detect_host_resources,
     detect_toolchain,
     find_vcpkg_toolchain,
     resolve_target_jobs,
@@ -26,6 +27,7 @@ from workbench.inject import prepare_injection
 from workbench.interleaved import parse_variant_specs, run_interleaved
 from workbench.presets import PRESETS, RunPreset, resolve_preset_targets
 from workbench.report import format_issue_post_hint, write_ab_report, write_single_report
+from workbench.scheduler import ScheduledJob, build_parallel_plan, run_lpt_scheduler
 
 ROOT = Path(__file__).resolve().parent
 
@@ -52,9 +54,16 @@ def _resolve_report_dir(
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     tc = detect_toolchain(cxx_override=args.compiler, generator_override=args.generator)
-    env = build_subprocess_env(tc, _work_dir(args))
+    work_dir = _work_dir(args)
+    env = build_subprocess_env(tc, work_dir)
+    host = detect_host_resources(work_dir)
     vcpkg_tc = find_vcpkg_toolchain(env)
     print(f"Platform   : {tc.platform}")
+    print(
+        f"Host       : {host.cpu_count} CPUs | RAM {host.available_ram_gib:.1f}/{host.total_ram_gib:.1f} GiB "
+        f"(usable {host.usable_ram_gib:.1f} GiB)"
+        + (f" | Disk free {host.free_disk_gib:.1f} GiB" if host.free_disk_gib is not None else "")
+    )
     print(f"Git        : {tc.git or 'MISSING'}")
     print(f"CMake      : {tc.cmake or 'MISSING'}")
     print(f"CTest      : {tc.ctest or 'MISSING'}")
@@ -159,50 +168,108 @@ def cmd_run(args: argparse.Namespace) -> int:
     report_dir = _resolve_report_dir(args, "run", stamp, tc.compiler_slug, args.build_type)
     logs_root = report_dir / "logs"
 
+    host = detect_host_resources(work_dir)
+    parallel_targets = bool(getattr(args, "parallel_targets", False))
     print(f"=== refl-cpp-workbench Single Run ({stamp}) ===")
     print(f"  Variant  : {var.spec} -> {var.path} ({var.rev})")
     print(f"  Targets  : {', '.join(t.name for t in targets)}")
     jobs_desc = str(args.jobs) if args.jobs is not None else "adaptive"
+    print(
+        f"  Host     : {host.cpu_count} CPUs | usable RAM {host.usable_ram_gib:.1f} GiB"
+        + (" | mode=parallel-targets (LPT)" if parallel_targets else " | mode=sequential")
+    )
     print(
         f"  Compiler : {compiler_version(tc.cxx, env)} | {args.build_type} | "
         f"jobs={jobs_desc} | ccache={not args.no_ccache}\n"
     )
 
     results: dict[str, RunResult] = {}
-    for t in targets:
-        eff_jobs = resolve_target_jobs(t, args.jobs, args.build_type)
-        base_checkout = ensure_target_checkout(t, ROOT, work_dir, env)
-        plan = prepare_injection(
-            target=t,
-            base_checkout=base_checkout,
-            variant=var,
-            tc=tc,
-            work_dir=work_dir,
-            build_type=args.build_type,
-            jobs=eff_jobs,
-            env=env,
-            no_vcpkg=args.no_vcpkg,
-            corpus_root=ROOT,
-            clean=args.clean,
-        )
-        results[t.name] = run_target_variant(
-            target=t,
-            variant=var,
-            plan=plan,
-            tc=tc,
-            work_dir=work_dir,
-            logs_root=logs_root,
-            env=env,
-            build_type=args.build_type,
-            jobs=eff_jobs,
-            clean=args.clean,
-            use_ccache=not args.no_ccache,
-            time_trace=args.time_trace,
-            skip_tests=args.skip_tests,
-            extra_cmake_args=args.cmake_arg,
+    scheduler_meta: dict[str, object] | None = None
+    if parallel_targets and len(targets) > 1:
+        checkouts = {t.name: ensure_target_checkout(t, ROOT, work_dir, env) for t in targets}
+        target_by_name = {t.name: t for t in targets}
+        plan_jobs = build_parallel_plan(
+            targets, [var.label], host, args.build_type, requested_jobs=args.jobs
         )
 
-    meta = {
+        def _worker(job: ScheduledJob) -> RunResult:
+            t = target_by_name[job.target_name]
+            plan = prepare_injection(
+                target=t,
+                base_checkout=checkouts[t.name],
+                variant=var,
+                tc=tc,
+                work_dir=work_dir,
+                build_type=args.build_type,
+                jobs=job.cpu_slots,
+                env=env,
+                no_vcpkg=args.no_vcpkg,
+                corpus_root=ROOT,
+                clean=args.clean,
+            )
+            return run_target_variant(
+                target=t,
+                variant=var,
+                plan=plan,
+                tc=tc,
+                work_dir=work_dir,
+                logs_root=logs_root,
+                env=env,
+                build_type=args.build_type,
+                jobs=job.cpu_slots,
+                clean=args.clean,
+                use_ccache=not args.no_ccache,
+                time_trace=args.time_trace,
+                skip_tests=args.skip_tests,
+                extra_cmake_args=args.cmake_arg,
+            )
+
+        raw_res, sched_stats = run_lpt_scheduler(plan_jobs, host, _worker)
+        for t in targets:
+            results[t.name] = raw_res[f"{t.name}:{var.label}"]
+        scheduler_meta = {
+            "max_concurrent": sched_stats.max_concurrent,
+            "peak_scheduled_ram_gib": sched_stats.peak_scheduled_ram_gib,
+            "peak_scheduled_cpus": sched_stats.peak_scheduled_cpus,
+            "launch_order": sched_stats.launch_order,
+        }
+    else:
+        for t in targets:
+            eff_jobs = resolve_target_jobs(
+                t, args.jobs, args.build_type, cpus=host.cpu_count, mem_gib=host.available_ram_gib
+            )
+            base_checkout = ensure_target_checkout(t, ROOT, work_dir, env)
+            plan = prepare_injection(
+                target=t,
+                base_checkout=base_checkout,
+                variant=var,
+                tc=tc,
+                work_dir=work_dir,
+                build_type=args.build_type,
+                jobs=eff_jobs,
+                env=env,
+                no_vcpkg=args.no_vcpkg,
+                corpus_root=ROOT,
+                clean=args.clean,
+            )
+            results[t.name] = run_target_variant(
+                target=t,
+                variant=var,
+                plan=plan,
+                tc=tc,
+                work_dir=work_dir,
+                logs_root=logs_root,
+                env=env,
+                build_type=args.build_type,
+                jobs=eff_jobs,
+                clean=args.clean,
+                use_ccache=not args.no_ccache,
+                time_trace=args.time_trace,
+                skip_tests=args.skip_tests,
+                extra_cmake_args=args.cmake_arg,
+            )
+
+    meta: dict[str, object] = {
         "timestamp": stamp,
         "platform": tc.platform,
         "compiler": compiler_version(tc.cxx, env),
@@ -214,6 +281,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         "variant_spec": var.spec,
         "variant_rev": var.rev,
         "issue": args.issue,
+        "parallel_targets": parallel_targets,
+        "scheduler": scheduler_meta,
     }
     md_path, json_path, has_failure = write_single_report(report_dir, meta, results)
     issue_md = report_dir / "issue-comment.md"
@@ -266,11 +335,21 @@ def cmd_ab(args: argparse.Namespace) -> int:
     report_dir = _resolve_report_dir(args, run_prefix, stamp, tc.compiler_slug, args.build_type)
     logs_root = report_dir / "logs"
 
+    host = detect_host_resources(work_dir)
+    parallel_targets = bool(getattr(args, "parallel_targets", False))
     print(f"=== refl-cpp-workbench A/B Run ({stamp}) ===")
     print(f"  Baseline  A : {var_a.spec} -> {var_a.path} ({var_a.rev})")
     print(f"  Candidate B : {var_b.spec} -> {var_b.path} ({var_b.rev})")
     print(f"  Targets     : {', '.join(t.name for t in targets)}")
     jobs_desc = str(args.jobs) if args.jobs is not None else "adaptive"
+    print(
+        f"  Host        : {host.cpu_count} CPUs | usable RAM {host.usable_ram_gib:.1f} GiB"
+        + (
+            " | mode=parallel-targets (LPT; timings non-benchmark)"
+            if parallel_targets
+            else " | mode=sequential"
+        )
+    )
     print(
         f"  Compiler    : {compiler_version(tc.cxx, env)} | {args.build_type} | "
         f"jobs={jobs_desc} | ccache={not args.no_ccache}\n"
@@ -278,25 +357,34 @@ def cmd_ab(args: argparse.Namespace) -> int:
 
     results_a: dict[str, RunResult] = {}
     results_b: dict[str, RunResult] = {}
+    scheduler_meta: dict[str, object] | None = None
 
-    for t in targets:
-        eff_jobs = resolve_target_jobs(t, args.jobs, args.build_type)
-        base_checkout = ensure_target_checkout(t, ROOT, work_dir, env)
-        for var, bucket in ((var_a, results_a), (var_b, results_b)):
+    if parallel_targets and len(targets) > 1:
+        # Pre-sync all target checkouts sequentially so git mirrors never contend.
+        checkouts = {t.name: ensure_target_checkout(t, ROOT, work_dir, env) for t in targets}
+        target_by_name = {t.name: t for t in targets}
+        variant_by_label = {"A": var_a, "B": var_b}
+        plan_jobs = build_parallel_plan(
+            targets, ["A", "B"], host, args.build_type, requested_jobs=args.jobs
+        )
+
+        def _ab_worker(job: ScheduledJob) -> RunResult:
+            t = target_by_name[job.target_name]
+            var = variant_by_label[job.variant_label]
             plan = prepare_injection(
                 target=t,
-                base_checkout=base_checkout,
+                base_checkout=checkouts[t.name],
                 variant=var,
                 tc=tc,
                 work_dir=work_dir,
                 build_type=args.build_type,
-                jobs=eff_jobs,
+                jobs=job.cpu_slots,
                 env=env,
                 no_vcpkg=args.no_vcpkg,
                 corpus_root=ROOT,
                 clean=args.clean,
             )
-            bucket[t.name] = run_target_variant(
+            return run_target_variant(
                 target=t,
                 variant=var,
                 plan=plan,
@@ -305,7 +393,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 logs_root=logs_root,
                 env=env,
                 build_type=args.build_type,
-                jobs=eff_jobs,
+                jobs=job.cpu_slots,
                 clean=args.clean,
                 use_ccache=not args.no_ccache,
                 time_trace=args.time_trace,
@@ -313,7 +401,54 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 extra_cmake_args=args.cmake_arg,
             )
 
-    meta = {
+        raw_res, sched_stats = run_lpt_scheduler(plan_jobs, host, _ab_worker)
+        for t in targets:
+            results_a[t.name] = raw_res[f"{t.name}:A"]
+            results_b[t.name] = raw_res[f"{t.name}:B"]
+        scheduler_meta = {
+            "max_concurrent": sched_stats.max_concurrent,
+            "peak_scheduled_ram_gib": sched_stats.peak_scheduled_ram_gib,
+            "peak_scheduled_cpus": sched_stats.peak_scheduled_cpus,
+            "launch_order": sched_stats.launch_order,
+        }
+    else:
+        for t in targets:
+            eff_jobs = resolve_target_jobs(
+                t, args.jobs, args.build_type, cpus=host.cpu_count, mem_gib=host.available_ram_gib
+            )
+            base_checkout = ensure_target_checkout(t, ROOT, work_dir, env)
+            for var, bucket in ((var_a, results_a), (var_b, results_b)):
+                plan = prepare_injection(
+                    target=t,
+                    base_checkout=base_checkout,
+                    variant=var,
+                    tc=tc,
+                    work_dir=work_dir,
+                    build_type=args.build_type,
+                    jobs=eff_jobs,
+                    env=env,
+                    no_vcpkg=args.no_vcpkg,
+                    corpus_root=ROOT,
+                    clean=args.clean,
+                )
+                bucket[t.name] = run_target_variant(
+                    target=t,
+                    variant=var,
+                    plan=plan,
+                    tc=tc,
+                    work_dir=work_dir,
+                    logs_root=logs_root,
+                    env=env,
+                    build_type=args.build_type,
+                    jobs=eff_jobs,
+                    clean=args.clean,
+                    use_ccache=not args.no_ccache,
+                    time_trace=args.time_trace,
+                    skip_tests=args.skip_tests,
+                    extra_cmake_args=args.cmake_arg,
+                )
+
+    meta: dict[str, object] = {
         "timestamp": stamp,
         "platform": tc.platform,
         "compiler": compiler_version(tc.cxx, env),
@@ -328,6 +463,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         "candidate_rev": var_b.rev,
         "issue": args.issue,
         "preset": getattr(args, "preset_name", None),
+        "parallel_targets": parallel_targets,
+        "scheduler": scheduler_meta,
     }
     md_path, json_path, has_regression = write_ab_report(report_dir, meta, results_a, results_b)
     issue_md = report_dir / "issue-comment.md"
@@ -462,6 +599,9 @@ def cmd_preset(args: argparse.Namespace) -> int:
             raw_variant_specs = [f"A={baseline}", f"B={candidate}"]
 
     if args.dry_run:
+        work_dir = _work_dir(args)
+        host = detect_host_resources(work_dir)
+        parallel_targets = bool(getattr(args, "parallel_targets", False))
         results_root = _results_dir(args)
         out_hint = (
             Path(args.output_dir).resolve()
@@ -471,6 +611,11 @@ def cmd_preset(args: argparse.Namespace) -> int:
         print(f"=== Preset Plan: {preset.name} ({preset.engine}) ===")
         print(f"  Summary    : {preset.summary}")
         print(f"  Platform   : {tc.platform} | compiler={tc.compiler_slug} | build_type={build_type}")
+        print(
+            f"  Host       : {host.cpu_count} CPUs | RAM {host.available_ram_gib:.1f}/{host.total_ram_gib:.1f} GiB "
+            f"(usable {host.usable_ram_gib:.1f} GiB)"
+            + (f" | disk free {host.free_disk_gib:.1f} GiB" if host.free_disk_gib is not None else "")
+        )
         print(f"  Targets    : {', '.join(t.name for t in targets)}")
         if preset.engine == "interleaved":
             repeats = args.repeats if args.repeats is not None else preset.default_repeats
@@ -482,7 +627,18 @@ def cmd_preset(args: argparse.Namespace) -> int:
             print(f"  Baseline A : {baseline}")
             print(f"  Candidate B: {candidate}")
         print(f"  Cache/Clean: ccache={'off' if no_ccache else 'on'} | clean={clean}")
-        print(f"  Jobs       : {args.jobs if args.jobs is not None else 'adaptive'}")
+        print(f"  Jobs       : {args.jobs if args.jobs is not None else 'adaptive (RAM-aware)'}")
+        if preset.engine == "ab" and parallel_targets:
+            plan_jobs = build_parallel_plan(
+                targets, ["A", "B"], host, build_type, requested_jobs=args.jobs
+            )
+            print("  Scheduling : parallel-targets (LPT 2D RAM/CPU + locks; timings non-benchmark)")
+            for j in plan_jobs:
+                locks_s = ",".join(sorted(j.locks))
+                print(
+                    f"    - {j.job_id:<26} est={j.est_duration_sec:>4.0f}s  "
+                    f"jobs={j.cpu_slots:<2}  ram={j.ram_gib:>4.1f} GiB  locks=[{locks_s}]"
+                )
         print(f"  Output Dir : {out_hint}")
         if args.issue:
             print(f"  Issue      : #{args.issue.lstrip('#')}")
@@ -496,6 +652,7 @@ def cmd_preset(args: argparse.Namespace) -> int:
             issue=args.issue,
             preset_name=preset.name,
             run_prefix=preset.name,
+            parallel_targets=bool(getattr(args, "parallel_targets", False)),
             baseline=baseline,
             candidate=candidate,
             target=[t.name for t in targets],
@@ -597,6 +754,11 @@ def _add_common_build_flags(p: argparse.ArgumentParser) -> None:
         "--issue",
         help="Related GitHub issue number/ref (e.g. 14) for report metadata and gh comment hint",
     )
+    p.add_argument(
+        "--parallel-targets",
+        action="store_true",
+        help="Pack multiple targets concurrently via LPT RAM/CPU + lock scheduler (correctness/size sweeps; timings non-benchmark)",
+    )
 
 
 def _add_preset_subparser(
@@ -676,6 +838,11 @@ def _add_preset_subparser(
         help="Print resolved preset plan (targets, variants, flags, output dir) and exit",
     )
     if preset.engine == "ab":
+        p.add_argument(
+            "--parallel-targets",
+            action="store_true",
+            help="Pack multiple targets concurrently via LPT RAM/CPU + lock scheduler (correctness/size sweeps; timings non-benchmark)",
+        )
         p.add_argument(
             "--time-trace", action="store_true", help="Enable Clang -ftime-trace or MSVC /Bt+"
         )

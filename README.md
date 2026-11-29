@@ -48,8 +48,11 @@ python3 wb.py bench --variants A=main B=wave1 C=wave2 --repeats 5
 # 3. Full battle-test across the real-world OSS corpus before opening a PR
 python3 wb.py full my-branch --compiler clang++ --issue 14
 
-# Preview any preset's resolved targets, flags, and output path without building
-python3 wb.py full my-branch --dry-run
+#    ...or pack targets concurrently for a fast correctness/size-only sweep (timings flagged non-benchmark)
+python3 wb.py full my-branch --parallel-targets --issue 14
+
+# Preview any preset's resolved targets, host RAM/CPU plan, flags, and output path without building
+python3 wb.py full my-branch --parallel-targets --dry-run
 ```
 
 ## Quick Start (Low-Level Commands)
@@ -104,7 +107,8 @@ python3 wb.py interleaved \
 - `--no-ccache`: Disable `ccache`/`sccache` launcher for clean compile-time timing.
 - `--time-trace`: Pass `-ftime-trace` (Clang) or `/Bt+` (MSVC) to capture template instantiation timing traces.
 - `--no-vcpkg`: Skip vcpkg and resolve dependencies from the host environment + pre-installed `reflect-cpp`.
-- `--jobs N`: Override adaptive `recommended_jobs` from `corpus.toml`.
+- `--jobs N`: Override automatic dynamic RAM/CPU-aware per-target job sizing.
+- `--parallel-targets`: On `run`, `ab`, `quick`, and `full`, pack multiple targets concurrently using the Longest-Processing-Time-First (LPT) 2D `(ram_gib, cpu_slots)` + exclusive lock scheduler (`target:<name>` + `vcpkg`). Ideal for fast correctness/size sweeps; intentionally unavailable on `bench`/`interleaved` and clearly marks wall timings as non-benchmark in the report.
 
 ## Results Output & GitHub Issue Workflow
 

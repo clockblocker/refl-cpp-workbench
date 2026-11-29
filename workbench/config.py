@@ -155,6 +155,10 @@ class TargetConfig:
     ctest_jobs: int | None = None
     recommended_jobs: int | None = None
     recommended_jobs_by_build_type: dict[str, int] = field(default_factory=dict)
+    ram_per_job_gib: float | None = None
+    ram_per_job_gib_by_build_type: dict[str, float] = field(default_factory=dict)
+    est_duration_sec: float = 60.0
+    resource_locks: list[str] = field(default_factory=list)
     boost_root_cache: str | None = None
     bench_command: list[str] = field(default_factory=list)
     notes: str = ""
@@ -167,6 +171,12 @@ class TargetConfig:
         if eff in self.recommended_jobs_by_build_type:
             return self.recommended_jobs_by_build_type[eff]
         return self.recommended_jobs
+
+    def ram_per_job_for_build_type(self, requested_build_type: str) -> float | None:
+        eff = self.effective_build_type(requested_build_type)
+        if eff in self.ram_per_job_gib_by_build_type:
+            return self.ram_per_job_gib_by_build_type[eff]
+        return self.ram_per_job_gib
 
 
 @dataclass
@@ -227,6 +237,15 @@ def load_corpus(root: Path, manifest_name: str = "corpus.toml") -> CorpusConfig:
             recommended_jobs_by_build_type={
                 str(k): int(v) for k, v in cfg.get("recommended_jobs_by_build_type", {}).items()
             },
+            ram_per_job_gib=(
+                float(cfg["ram_per_job_gib"]) if "ram_per_job_gib" in cfg else None
+            ),
+            ram_per_job_gib_by_build_type={
+                str(k): float(v)
+                for k, v in cfg.get("ram_per_job_gib_by_build_type", {}).items()
+            },
+            est_duration_sec=float(cfg.get("est_duration_sec", 60.0)),
+            resource_locks=list(cfg.get("resource_locks", [])),
             boost_root_cache=cfg.get("boost_root_cache"),
             bench_command=list(cfg.get("bench_command", [])),
             notes=cfg.get("notes", ""),

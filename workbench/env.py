@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ctypes
+import math
 import os
 import platform
 import re
@@ -13,6 +15,17 @@ from typing import Any
 CITM_CATALOG_URL = (
     "https://raw.githubusercontent.com/miloyip/nativejson-benchmark/master/data/citm_catalog.json"
 )
+RAM_SAFETY_FACTOR = 0.80
+DEFAULT_RAM_PER_JOB_GIB = 3.0
+
+
+@dataclass(frozen=True)
+class HostResources:
+    cpu_count: int
+    total_ram_gib: float
+    available_ram_gib: float
+    usable_ram_gib: float
+    free_disk_gib: float | None = None
 
 
 def host_platform() -> str:
@@ -28,17 +41,140 @@ def exe_ext() -> str:
     return ".exe" if host_platform() == "windows" else ""
 
 
-def _detect_mem_gib() -> float | None:
-    if host_platform() != "linux":
-        return None
+def _read_linux_meminfo() -> tuple[float | None, float | None]:
+    total_gib: float | None = None
+    avail_gib: float | None = None
     try:
         for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
             if line.startswith("MemTotal:"):
-                kb = int(line.split()[1])
-                return kb / (1024.0 * 1024.0)
+                total_gib = int(line.split()[1]) / (1024.0 * 1024.0)
+            elif line.startswith("MemAvailable:"):
+                avail_gib = int(line.split()[1]) / (1024.0 * 1024.0)
     except Exception:
-        return None
-    return None
+        return None, None
+    # Respect Linux cgroup v2 memory limits inside containers if tighter than host RAM.
+    try:
+        max_raw = Path("/sys/fs/cgroup/memory.max").read_text(encoding="utf-8").strip()
+        if max_raw.isdigit():
+            cg_max_gib = int(max_raw) / (1024.0**3)
+            if total_gib is None or cg_max_gib < total_gib:
+                total_gib = cg_max_gib
+            cur_raw = Path("/sys/fs/cgroup/memory.current").read_text(encoding="utf-8").strip()
+            if cur_raw.isdigit():
+                cg_avail_gib = max(0.25, cg_max_gib - (int(cur_raw) / (1024.0**3)))
+                if avail_gib is None or cg_avail_gib < avail_gib:
+                    avail_gib = cg_avail_gib
+    except Exception:
+        pass
+    return total_gib, avail_gib
+
+
+def _read_macos_mem() -> tuple[float | None, float | None]:
+    total_gib: float | None = None
+    try:
+        out = subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True, timeout=5).strip()
+        total_gib = int(out) / (1024.0**3)
+    except Exception:
+        return None, None
+    # Best-effort available estimate via vm_stat (free + inactive + speculative pages).
+    try:
+        vm = subprocess.check_output(["vm_stat"], text=True, timeout=5)
+        page_m = re.search(r"page size of (\d+) bytes", vm)
+        page_size = int(page_m.group(1)) if page_m else 4096
+        avail_pages = 0
+        for key in ("Pages free", "Pages inactive", "Pages speculative"):
+            m = re.search(rf"{re.escape(key)}:\s+(\d+)\.", vm)
+            if m:
+                avail_pages += int(m.group(1))
+        if avail_pages > 0:
+            avail_gib = min(total_gib, (avail_pages * page_size) / (1024.0**3))
+            return total_gib, avail_gib
+    except Exception:
+        pass
+    return total_gib, total_gib * 0.75
+
+
+def _read_windows_mem() -> tuple[float | None, float | None]:
+    try:
+        class _MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        stat = _MEMORYSTATUSEX()
+        stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):  # type: ignore[attr-defined]
+            return (
+                stat.ullTotalPhys / (1024.0**3),
+                stat.ullAvailPhys / (1024.0**3),
+            )
+    except Exception:
+        pass
+    return None, None
+
+
+def _detect_mem_gib() -> float | None:
+    """Return detected host available RAM in GiB (falling back to total RAM)."""
+    plat = host_platform()
+    if plat == "linux":
+        total, avail = _read_linux_meminfo()
+    elif plat == "macos":
+        total, avail = _read_macos_mem()
+    elif plat == "windows":
+        total, avail = _read_windows_mem()
+    else:
+        total, avail = None, None
+    return avail if avail is not None else total
+
+
+def detect_host_resources(
+    disk_path: Path | None = None,
+    *,
+    cpus: int | None = None,
+    mem_gib: float | None = None,
+    ram_safety_factor: float = RAM_SAFETY_FACTOR,
+) -> HostResources:
+    """Detect host CPU slots, total/available RAM (GiB), usable RAM budget, and free disk."""
+    eff_cpus = max(1, cpus if cpus is not None else (os.cpu_count() or 2))
+    if mem_gib is not None:
+        total_gib = float(mem_gib)
+        avail_gib = float(mem_gib)
+    else:
+        plat = host_platform()
+        if plat == "linux":
+            total_opt, avail_opt = _read_linux_meminfo()
+        elif plat == "macos":
+            total_opt, avail_opt = _read_macos_mem()
+        elif plat == "windows":
+            total_opt, avail_opt = _read_windows_mem()
+        else:
+            total_opt, avail_opt = None, None
+        total_gib = total_opt if total_opt is not None else 16.0
+        avail_gib = avail_opt if avail_opt is not None else total_gib
+
+    usable_gib = max(1.0, avail_gib * ram_safety_factor)
+    free_disk: float | None = None
+    if disk_path is not None:
+        try:
+            probe = disk_path if disk_path.exists() else disk_path.parent
+            free_disk = shutil.disk_usage(probe).free / (1024.0**3)
+        except Exception:
+            free_disk = None
+    return HostResources(
+        cpu_count=eff_cpus,
+        total_ram_gib=total_gib,
+        available_ram_gib=avail_gib,
+        usable_ram_gib=usable_gib,
+        free_disk_gib=free_disk,
+    )
 
 
 def default_jobs(*, cpus: int | None = None, mem_gib: float | None = None) -> int:
@@ -46,8 +182,8 @@ def default_jobs(*, cpus: int | None = None, mem_gib: float | None = None) -> in
     eff_cpus = cpus if cpus is not None else (os.cpu_count() or 2)
     eff_mem = mem_gib if mem_gib is not None else _detect_mem_gib()
     if eff_mem is not None:
-        # Reserve ~8 GiB per concurrent heavy C++20 compiler job when no target hint is given.
-        ram_cap = max(1, int(eff_mem // 8))
+        usable = max(1.0, eff_mem * RAM_SAFETY_FACTOR)
+        ram_cap = max(1, int(math.floor(usable / DEFAULT_RAM_PER_JOB_GIB)))
         return max(1, min(eff_cpus, ram_cap))
     return max(1, min(eff_cpus, 4))
 
@@ -62,21 +198,36 @@ def resolve_target_jobs(
 ) -> int:
     """Resolve effective parallel jobs for a target.
 
-    Explicit `--jobs N` always overrides `recommended_jobs`. When omitted, uses the
-    target's `recommended_jobs` (or build-type-specific override) capped to host CPUs
-    and a low-RAM safety ceiling, falling back to `default_jobs()`.
+    Explicit `--jobs N` always overrides automatic sizing. When omitted:
+    1. If the target defines `ram_per_job_gib` (or a build-type override) and host RAM is
+       known, dynamically size to `clamp(min(cpus, floor(usable_ram / ram_per_job)), 1, cpus)`
+       so runs auto-scale from 16 GiB laptops up to 64–128 GiB workstations.
+    2. Otherwise fall back to static `recommended_jobs` (capped by host CPUs & low-RAM guard)
+       or `default_jobs()`.
     """
     if requested_jobs is not None:
         return max(1, int(requested_jobs))
+
+    eff_cpus = max(1, cpus if cpus is not None else (os.cpu_count() or 2))
+    eff_mem = mem_gib if mem_gib is not None else _detect_mem_gib()
+
+    ram_per_job = (
+        target.ram_per_job_for_build_type(build_type)
+        if hasattr(target, "ram_per_job_for_build_type")
+        else getattr(target, "ram_per_job_gib", None)
+    )
+    if ram_per_job is not None and ram_per_job > 0 and eff_mem is not None:
+        usable_mem = max(1.0, eff_mem * RAM_SAFETY_FACTOR)
+        ram_jobs = max(1, int(math.floor(usable_mem / float(ram_per_job))))
+        return max(1, min(eff_cpus, ram_jobs))
+
     rec = (
         target.recommended_jobs_for_build_type(build_type)
         if hasattr(target, "recommended_jobs_for_build_type")
         else getattr(target, "recommended_jobs", None)
     )
     if rec is None:
-        return default_jobs(cpus=cpus, mem_gib=mem_gib)
-    eff_cpus = cpus if cpus is not None else (os.cpu_count() or 2)
-    eff_mem = mem_gib if mem_gib is not None else _detect_mem_gib()
+        return default_jobs(cpus=eff_cpus, mem_gib=eff_mem)
     cap = eff_cpus
     if eff_mem is not None and eff_mem < 12.0:
         cap = min(cap, max(1, int(eff_mem // 2)))

@@ -321,9 +321,11 @@ class TestAdaptiveJobsAndWolfCorpus(unittest.TestCase):
         self.assertEqual(resolve_target_jobs(synthetic, None, "Release", cpus=16, mem_gib=16.0), 4)
         self.assertEqual(resolve_target_jobs(synthetic, None, "Debug", cpus=16, mem_gib=16.0), 3)
 
-        # Caps cleanly on smaller CPU or tiny-RAM VMs
+        # Caps cleanly on smaller CPU or tiny-RAM VMs, and scales up on large workstations
         self.assertEqual(resolve_target_jobs(wolf, None, "Release", cpus=4, mem_gib=16.0), 4)
-        self.assertEqual(resolve_target_jobs(wolf, None, "Release", cpus=16, mem_gib=6.0), 3)
+        self.assertEqual(resolve_target_jobs(wolf, None, "Release", cpus=16, mem_gib=6.0), 2)
+        self.assertEqual(resolve_target_jobs(wolf, None, "Release", cpus=16, mem_gib=64.0), 16)
+        self.assertEqual(resolve_target_jobs(synthetic, None, "Debug", cpus=16, mem_gib=64.0), 12)
 
     def test_fetchcontent_cache_args(self) -> None:
         target = TargetConfig(
