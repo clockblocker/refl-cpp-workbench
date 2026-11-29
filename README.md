@@ -1,8 +1,8 @@
 # refl-cpp-workbench
 
-Cross-platform (Windows, Linux/WSL2, macOS) A/B regression, compile-time, and benchmark harness for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp).
+Cross-platform (Windows, Linux/WSL2, macOS) A/B regression, compile-time, and benchmark harness for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp) — works seamlessly with upstream commits/branches/PRs, forks, and local checkouts.
 
-Instead of maintaining downstream forks, `refl-cpp-workbench` stays a thin orchestrator: **`corpus.toml`** pins upstream commits and resource profiles across 4 tiers, **`refl-wb`** injects `reflect-cpp` variants via standard CMake hooks (`FetchContent`, `CPM`, `vcpkg` overlay, `CMAKE_PREFIX_PATH`, `submodule_swap`), and per-run outputs land in the gitignored **`results/`** directory formatted for GitHub issues.
+Instead of maintaining downstream forks of consumer projects, `refl-cpp-workbench` stays a thin orchestrator: **`corpus.toml`** pins upstream commits and resource profiles across 4 tiers, **`refl-wb`** injects `reflect-cpp` variants via standard CMake hooks (`FetchContent`, `CPM`, `vcpkg` overlay, `CMAKE_PREFIX_PATH`, `submodule_swap`), and per-run outputs land in the gitignored **`results/`** directory formatted for GitHub issues.
 
 ## Install & Usage
 
@@ -27,16 +27,21 @@ refl-wb list
 | **`refl-wb full <candidate>`** *(alias `battle`)* | ~30–60 min | Cold clean A/B across all platform-supported Tier 0–2 OSS consumers (`synthetic`, `reflect-cpp-self`, `reflect-cpp-bench-json`, `sqlgen`, `slang-server`, `fanuc-libs`, `moqx`, `wolf`) | `Release`, `--no-ccache`, `--clean`, RAM-aware `-j` |
 
 ```bash
-# Fast sanity check between edits
+# Fast sanity check against a local checkout, upstream PR, or branch
 refl-wb quick /path/to/reflect-cpp
+refl-wb quick pr/789 --baseline upstream/main
+refl-wb quick https://github.com/munich-data-engineering/reflect-cpp/pull/789
 
-# Publishable interleaved compile + runtime numbers (ready for issue #14)
+# Publishable interleaved compile + runtime numbers
 refl-wb bench my-branch --compiler clang++ --issue 14
+refl-wb bench --variants A=upstream/main B=pr/789 --compiler clang++
 
 # Full battle-test across all Tier 0-2 OSS consumers (add --parallel-targets for faster correctness/size sweeps)
 refl-wb full my-branch --compiler clang++ --issue 14
 refl-wb full my-branch --parallel-targets --dry-run
 ```
+
+**Supported variant specs** (usable for `--baseline`, `--candidate`, `--variants`, or `--rev`): local directory path, branch/tag/SHA (resolved across both configured `origin` and `upstream` remotes), `upstream/<branch>`, `pr/<N>` / `#<N>` (upstream PR), `fork#<N>`, `owner/repo#<N>`, `owner/repo@<ref>`, or a full GitHub PR / `tree` / `commit` URL.
 
 Run `refl-wb <command> --help` for full flags and low-level commands (`fetch`, `run`, `ab`, `interleaved`).
 

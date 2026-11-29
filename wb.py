@@ -66,25 +66,34 @@ _MAIN_HELP_EPILOG = """\
 Examples:
   refl-wb doctor
   refl-wb quick /path/to/reflect-cpp
+  refl-wb quick pr/789 --baseline upstream/main
+  refl-wb quick https://github.com/munich-data-engineering/reflect-cpp/pull/789
   refl-wb bench my-branch --compiler clang++ --issue 14
   refl-wb full  my-branch --parallel-targets --dry-run
+
+Variant specs accepted anywhere a ref/path is expected:
+  local path | branch/tag/SHA | upstream/<branch> | pr/<N> | #<N> |
+  owner/repo#<N> | owner/repo@<ref> | GitHub PR/tree/commit URL
 
 Run `refl-wb <command> --help` for full options on any command."""
 
 _PRESET_EPILOGS: dict[str, str] = {
     "quick": """\
 Examples:
+  refl-wb quick pr/789
+  refl-wb quick https://github.com/munich-data-engineering/reflect-cpp/pull/789
   refl-wb quick my-branch
   refl-wb quick /path/to/reflect-cpp --compiler clang++ --issue 14
   refl-wb quick my-branch --extra-target fanuc-libs --dry-run""",
     "bench": """\
 Examples:
+  refl-wb bench pr/789 --baseline upstream/main --compiler clang++
   refl-wb bench my-branch --compiler clang++ --issue 14
-  refl-wb bench --variants A=main B=wave1 C=wave2 --repeats 5
+  refl-wb bench --variants A=upstream/main B=pr/789 C=my-branch --repeats 5
   refl-wb bench my-branch --dry-run""",
     "full": """\
 Examples:
-  refl-wb full my-branch --compiler clang++ --issue 14
+  refl-wb full pr/789 --baseline upstream/main --compiler clang++
   refl-wb full my-branch --parallel-targets --issue 14
   refl-wb battle my-branch --build-type Debug --dry-run""",
 }
@@ -143,7 +152,17 @@ def cmd_list(args: argparse.Namespace) -> int:
     corpus = load_corpus(ROOT)
     tc = detect_toolchain(use_msvc_env=False)
     print(f"Host platform: {tc.platform}")
-    print(f"reflect-cpp  : {corpus.reflect_cpp.repo} (default_rev={corpus.reflect_cpp.default_rev[:12]})\n")
+    if corpus.reflect_cpp.upstream and corpus.reflect_cpp.upstream != corpus.reflect_cpp.repo:
+        print(f"reflect-cpp  : upstream={corpus.reflect_cpp.upstream}")
+        print(
+            f"               origin  ={corpus.reflect_cpp.repo} "
+            f"(default_rev={corpus.reflect_cpp.default_rev[:12]})\n"
+        )
+    else:
+        print(
+            f"reflect-cpp  : {corpus.reflect_cpp.repo} "
+            f"(default_rev={corpus.reflect_cpp.default_rev[:12]})\n"
+        )
     print(f"{'TARGET':<24} {'TIER':<5} {'JOBS':<6} {'INJECTION':<15} {'PLATFORMS':<22} NOTES")
     print("-" * 109)
     for t in corpus.targets.values():

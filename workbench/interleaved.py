@@ -77,7 +77,7 @@ def parse_variant_specs(raw_specs: list[str]) -> list[VariantSpec]:
         token = item.strip()
         if not token:
             raise ValueError("Empty variant specification.")
-        if "=" in token:
+        if "=" in token and not token.startswith(("http://", "https://")):
             label, spec = token.split("=", 1)
             label = label.strip()
             spec = spec.strip()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -17,6 +18,116 @@ class ResolvedVariant:
     path: Path  # concrete reflect-cpp source directory
     rev: str    # resolved git SHA (or "local-dirty")
     is_local: bool
+
+
+@dataclass(frozen=True)
+class ParsedRemoteSpec:
+    remote_url: str
+    remote_ref: str
+    local_pin_ref: str | None = None
+
+
+_GITHUB_PR_URL_RE = re.compile(
+    r"^https?://github\.com/([^/\s]+)/([^/\s#?]+)/pull/(\d+)(?:[/?#].*)?$",
+    re.IGNORECASE,
+)
+_GITHUB_TREE_URL_RE = re.compile(
+    r"^https?://github\.com/([^/\s]+)/([^/\s#?]+)/tree/([^#?\s]+?)/?(?:[?#].*)?$",
+    re.IGNORECASE,
+)
+_GITHUB_COMMIT_URL_RE = re.compile(
+    r"^https?://github\.com/([^/\s]+)/([^/\s#?]+)/commit/([0-9a-fA-F]{7,40})(?:[/?#].*)?$",
+    re.IGNORECASE,
+)
+_UPSTREAM_PR_SHORTHAND_RE = re.compile(
+    r"^(?:pr[#/]|#|upstream(?:/pr/|#))(\d+)$",
+    re.IGNORECASE,
+)
+_ORIGIN_PR_SHORTHAND_RE = re.compile(
+    r"^(?:origin|fork)(?:/pr/|#)(\d+)$",
+    re.IGNORECASE,
+)
+_REPO_PR_SHORTHAND_RE = re.compile(
+    r"^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)#(\d+)$",
+)
+_REPO_REF_SHORTHAND_RE = re.compile(
+    r"^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)@([^\s]+)$",
+)
+_HEX_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+
+
+def parse_remote_spec(spec: str, rc: ReflectCppConfig) -> ParsedRemoteSpec | None:
+    """Parse GitHub PR/branch/commit URLs and PR/cross-repo shorthands into fetch specs."""
+    s = spec.strip()
+    if not s:
+        return None
+
+    m = _GITHUB_PR_URL_RE.match(s)
+    if m:
+        owner, repo, num = m.group(1), m.group(2), m.group(3)
+        repo_clean = repo[:-4] if repo.endswith(".git") else repo
+        return ParsedRemoteSpec(
+            remote_url=f"https://github.com/{owner}/{repo_clean}.git",
+            remote_ref=f"refs/pull/{num}/head",
+            local_pin_ref=f"refs/wb/pr/{owner}/{repo_clean}/{num}",
+        )
+
+    m = _GITHUB_TREE_URL_RE.match(s)
+    if m:
+        owner, repo, branch = m.group(1), m.group(2), m.group(3)
+        repo_clean = repo[:-4] if repo.endswith(".git") else repo
+        return ParsedRemoteSpec(
+            remote_url=f"https://github.com/{owner}/{repo_clean}.git",
+            remote_ref=branch,
+        )
+
+    m = _GITHUB_COMMIT_URL_RE.match(s)
+    if m:
+        owner, repo, sha = m.group(1), m.group(2), m.group(3)
+        repo_clean = repo[:-4] if repo.endswith(".git") else repo
+        return ParsedRemoteSpec(
+            remote_url=f"https://github.com/{owner}/{repo_clean}.git",
+            remote_ref=sha,
+        )
+
+    m = _UPSTREAM_PR_SHORTHAND_RE.match(s)
+    if m:
+        num = m.group(1)
+        return ParsedRemoteSpec(
+            remote_url=rc.upstream or rc.repo,
+            remote_ref=f"refs/pull/{num}/head",
+            local_pin_ref=f"refs/wb/pr/upstream/{num}",
+        )
+
+    m = _ORIGIN_PR_SHORTHAND_RE.match(s)
+    if m:
+        num = m.group(1)
+        return ParsedRemoteSpec(
+            remote_url=rc.repo,
+            remote_ref=f"refs/pull/{num}/head",
+            local_pin_ref=f"refs/wb/pr/origin/{num}",
+        )
+
+    m = _REPO_PR_SHORTHAND_RE.match(s)
+    if m:
+        owner, repo, num = m.group(1), m.group(2), m.group(3)
+        repo_clean = repo[:-4] if repo.endswith(".git") else repo
+        return ParsedRemoteSpec(
+            remote_url=f"https://github.com/{owner}/{repo_clean}.git",
+            remote_ref=f"refs/pull/{num}/head",
+            local_pin_ref=f"refs/wb/pr/{owner}/{repo_clean}/{num}",
+        )
+
+    m = _REPO_REF_SHORTHAND_RE.match(s)
+    if m:
+        owner, repo, ref = m.group(1), m.group(2), m.group(3)
+        repo_clean = repo[:-4] if repo.endswith(".git") else repo
+        return ParsedRemoteSpec(
+            remote_url=f"https://github.com/{owner}/{repo_clean}.git",
+            remote_ref=ref,
+        )
+
+    return None
 
 
 def _run_git(
@@ -37,20 +148,139 @@ def _run_git(
     )
 
 
+def _git_config_get(mirror: Path, key: str, env: dict[str, str]) -> str | None:
+    proc = subprocess.run(
+        ["git", "config", "--get", key],
+        cwd=str(mirror),
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def _git_config_get_all(mirror: Path, key: str, env: dict[str, str]) -> list[str]:
+    proc = subprocess.run(
+        ["git", "config", "--get-all", key],
+        cwd=str(mirror),
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    if proc.returncode != 0:
+        return []
+    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def _configure_named_remote(mirror: Path, name: str, url: str, env: dict[str, str]) -> None:
+    """Configure a bare-repo remote with namespaced branch refs (never mirror=true)."""
+    subprocess.run(
+        ["git", "config", "--unset-all", f"remote.{name}.mirror"],
+        cwd=str(mirror),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    _run_git(["config", f"remote.{name}.url", url], cwd=mirror, env=env)
+    _run_git(
+        ["config", "--replace-all", f"remote.{name}.fetch", f"+refs/heads/*:refs/remotes/{name}/*"],
+        cwd=mirror,
+        env=env,
+    )
+    _run_git(
+        ["config", "--add", f"remote.{name}.fetch", "+refs/tags/*:refs/tags/*"],
+        cwd=mirror,
+        env=env,
+    )
+
+
+def _migrate_legacy_mirror_if_needed(mirror: Path, rc: ReflectCppConfig, env: dict[str, str]) -> bool:
+    """Convert legacy `git clone --mirror` (`+refs/*:refs/*`) into a multi-remote bare cache."""
+    is_mirror = (_git_config_get(mirror, "remote.origin.mirror", env) or "").lower() == "true"
+    fetches = _git_config_get_all(mirror, "remote.origin.fetch", env)
+    has_wildcard = "+refs/*:refs/*" in fetches or "refs/*:refs/*" in fetches
+    if not (is_mirror or has_wildcard):
+        return False
+
+    # Preserve existing heads under refs/remotes/origin/* so offline resolution keeps working,
+    # then drop top-level refs/heads/* so stale heads never shadow updated remote refs.
+    heads_out = _run_git(
+        ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads"],
+        cwd=mirror,
+        env=env,
+        capture=True,
+    ).stdout
+    for line in heads_out.splitlines():
+        parts = line.strip().split()
+        if len(parts) != 2:
+            continue
+        refname, sha = parts
+        branch = refname[len("refs/heads/"):]
+        remote_ref = f"refs/remotes/origin/{branch}"
+        exists = subprocess.run(
+            ["git", "show-ref", "--verify", "--quiet", remote_ref],
+            cwd=str(mirror),
+            env=env,
+        )
+        if exists.returncode != 0:
+            _run_git(["update-ref", remote_ref, sha], cwd=mirror, env=env)
+        _run_git(["update-ref", "-d", refname], cwd=mirror, env=env)
+
+    _configure_named_remote(mirror, "origin", rc.repo, env)
+    return True
+
+
+def _configured_remotes(rc: ReflectCppConfig) -> list[tuple[str, str]]:
+    remotes: list[tuple[str, str]] = [("origin", rc.repo)]
+    if rc.upstream and rc.upstream != rc.repo:
+        remotes.append(("upstream", rc.upstream))
+    return remotes
+
+
+def _fetch_remotes(mirror: Path, remotes: list[str], env: dict[str, str]) -> None:
+    for name in remotes:
+        _run_git(["fetch", "--prune", name], cwd=mirror, env=env)
+
+
 def ensure_reflect_cpp_mirror(
     rc: ReflectCppConfig,
     work_dir: Path,
     env: dict[str, str],
     refresh: bool = False,
 ) -> Path:
+    """Ensure the bare multi-remote reflect-cpp cache (origin + upstream) exists."""
     mirror = work_dir / "reflect-cpp" / "mirror.git"
     mirror.parent.mkdir(parents=True, exist_ok=True)
+    remotes = _configured_remotes(rc)
+
     if not mirror.exists():
-        print(f"[git] cloning bare mirror of {rc.repo} -> {mirror}")
-        _run_git(["clone", "--mirror", rc.repo, str(mirror)], env=env)
-    elif refresh:
+        print(f"[git] initializing bare reflect-cpp cache -> {mirror}")
+        _run_git(["init", "--bare", str(mirror)], env=env)
+        for name, url in remotes:
+            print(f"[git] adding remote {name} -> {url}")
+            _configure_named_remote(mirror, name, url, env)
+        _fetch_remotes(mirror, [name for name, _ in remotes], env)
+        return mirror
+
+    _migrate_legacy_mirror_if_needed(mirror, rc, env)
+
+    newly_configured: list[str] = []
+    for name, url in remotes:
+        cur_url = _git_config_get(mirror, f"remote.{name}.url", env)
+        cur_fetches = _git_config_get_all(mirror, f"remote.{name}.fetch", env)
+        expected_head_fetch = f"+refs/heads/*:refs/remotes/{name}/*"
+        if cur_url != url or expected_head_fetch not in cur_fetches:
+            _configure_named_remote(mirror, name, url, env)
+            newly_configured.append(name)
+
+    if refresh:
         print(f"[git] fetching updates into {mirror}")
-        _run_git(["fetch", "--all", "--tags", "--prune"], cwd=mirror, env=env)
+        _fetch_remotes(mirror, [name for name, _ in remotes], env)
+    elif newly_configured:
+        print(f"[git] fetching new remote(s) {', '.join(newly_configured)} into {mirror}")
+        _fetch_remotes(mirror, newly_configured, env)
     return mirror
 
 
@@ -67,6 +297,49 @@ def _git_describe_path(path: Path, env: dict[str, str]) -> str:
         return "local"
 
 
+def _try_resolve_local_ref(
+    mirror: Path,
+    spec: str,
+    rc: ReflectCppConfig,
+    env: dict[str, str],
+) -> str | None:
+    """Resolve a git ref against cached origin/upstream branches, tags, or commits."""
+    candidates: list[str] = []
+    if spec.startswith("upstream/"):
+        branch = spec[len("upstream/"):]
+        if rc.upstream and rc.upstream != rc.repo:
+            candidates.append(f"refs/remotes/upstream/{branch}")
+        else:
+            candidates.append(f"refs/remotes/origin/{branch}")
+    elif spec.startswith("origin/"):
+        branch = spec[len("origin/"):]
+        candidates.append(f"refs/remotes/origin/{branch}")
+    elif spec.startswith("fork/"):
+        branch = spec[len("fork/"):]
+        candidates.append(f"refs/remotes/origin/{branch}")
+    else:
+        candidates.append(f"refs/remotes/origin/{spec}")
+        if rc.upstream and rc.upstream != rc.repo:
+            candidates.append(f"refs/remotes/upstream/{spec}")
+        candidates.append(f"refs/tags/{spec}")
+        candidates.append(spec)
+
+    for cand in candidates:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--verify", f"{cand}^{{commit}}"],
+            cwd=str(mirror),
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        if proc.returncode == 0:
+            sha = proc.stdout.strip()
+            if sha:
+                return sha
+    return None
+
+
 def resolve_reflect_cpp_variant(
     label: str,
     spec: str,
@@ -75,7 +348,7 @@ def resolve_reflect_cpp_variant(
     env: dict[str, str],
     refresh: bool = False,
 ) -> ResolvedVariant:
-    """Resolve a variant spec (either an existing local directory or a git ref)."""
+    """Resolve a variant spec (local dir, GitHub PR/branch/commit URL, PR shorthand, or git ref)."""
     cand = Path(spec).expanduser()
     if cand.exists() and cand.is_dir():
         resolved = cand.resolve()
@@ -88,16 +361,48 @@ def resolve_reflect_cpp_variant(
         )
 
     mirror = ensure_reflect_cpp_mirror(rc, work_dir, env, refresh=refresh)
-    # Try resolving the ref; if missing, fetch once and retry.
-    try:
+    remote_spec = parse_remote_spec(spec, rc)
+    if remote_spec is not None:
+        print(f"[git] fetching {remote_spec.remote_ref} from {remote_spec.remote_url}")
+        _run_git(
+            ["fetch", "--no-tags", remote_spec.remote_url, remote_spec.remote_ref],
+            cwd=mirror,
+            env=env,
+        )
         full_sha = _run_git(
-            ["rev-parse", "--verify", f"{spec}^{{commit}}"], cwd=mirror, env=env, capture=True
+            ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
+            cwd=mirror,
+            env=env,
+            capture=True,
         ).stdout.strip()
-    except subprocess.CalledProcessError:
-        _run_git(["fetch", "--all", "--tags", "--prune"], cwd=mirror, env=env)
-        full_sha = _run_git(
-            ["rev-parse", "--verify", f"{spec}^{{commit}}"], cwd=mirror, env=env, capture=True
-        ).stdout.strip()
+        if remote_spec.local_pin_ref:
+            _run_git(["update-ref", remote_spec.local_pin_ref, full_sha], cwd=mirror, env=env)
+    else:
+        full_sha = _try_resolve_local_ref(mirror, spec, rc, env)
+        if full_sha is None:
+            remotes = [name for name, _ in _configured_remotes(rc)]
+            _fetch_remotes(mirror, remotes, env)
+            full_sha = _try_resolve_local_ref(mirror, spec, rc, env)
+        if full_sha is None and _HEX_SHA_RE.match(spec.strip()):
+            for _name, url in _configured_remotes(rc):
+                proc = subprocess.run(
+                    ["git", "fetch", "--no-tags", url, spec.strip()],
+                    cwd=str(mirror),
+                    env=env,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                if proc.returncode == 0:
+                    full_sha = _try_resolve_local_ref(mirror, "FETCH_HEAD", rc, env)
+                    if full_sha:
+                        break
+        if full_sha is None:
+            raise RuntimeError(
+                f"Could not resolve reflect-cpp ref '{spec}' in {mirror} "
+                f"(checked origin={rc.repo}, upstream={rc.upstream}). "
+                "Supported specs: local path, branch/tag/SHA, upstream/<branch>, "
+                "pr/<N>, #<N>, owner/repo#<N>, owner/repo@<ref>, or GitHub PR/tree/commit URL."
+            )
 
     wt_dir = work_dir / "reflect-cpp" / f"wt-{label}"
     if wt_dir.exists():
