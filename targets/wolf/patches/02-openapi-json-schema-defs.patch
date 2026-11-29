@@ -1,0 +1,43 @@
+diff --git a/src/moonlight-server/api/openapi.cpp b/src/moonlight-server/api/openapi.cpp
+index 7a1d82c..d4c9101 100644
+--- a/src/moonlight-server/api/openapi.cpp
++++ b/src/moonlight-server/api/openapi.cpp
+@@ -16,7 +16,8 @@ struct OpenAPISchema {
+ struct JSONSchema {
+   std::string $schema;
+   std::string $ref;
+-  std::map<std::string, rfl::Object<rfl::Generic>> definitions;
++  rfl::Rename<"$defs", std::optional<std::map<std::string, rfl::Object<rfl::Generic>>>> defs;
++  std::optional<std::map<std::string, rfl::Object<rfl::Generic>>> definitions;
+ };
+ 
+ template <typename T> std::string HTTPServer<T>::openapi_schema() const {
+@@ -39,8 +40,15 @@ template <typename T> std::string HTTPServer<T>::openapi_schema() const {
+     JSONSchema request_schema = rfl::json::read<JSONSchema>(schema_str).value();
+ 
+     // add all definitions to components
+-    for (const auto &[name, cur_schema] : request_schema.definitions) {
+-      schema.components.schemas[name] = cur_schema;
++    if (request_schema.defs.value().has_value()) {
++      for (const auto &[name, cur_schema] : request_schema.defs.value().value()) {
++        schema.components.schemas[name] = cur_schema;
++      }
++    }
++    if (request_schema.definitions.has_value()) {
++      for (const auto &[name, cur_schema] : request_schema.definitions.value()) {
++        schema.components.schemas[name] = cur_schema;
++      }
+     }
+ 
+     auto reference = rfl::Generic::Object();
+@@ -94,8 +102,8 @@ template <typename T> std::string HTTPServer<T>::openapi_schema() const {
+ 
+   auto final_json = rfl::json::write(schema);
+ 
+-  // we have to replace all #/definitions/ with #/components/schemas/
+-  final_json = std::regex_replace(final_json, std::regex("#/definitions/"), "#/components/schemas/");
++  // we have to replace all #/definitions/ and #/$defs/ with #/components/schemas/
++  final_json = std::regex_replace(final_json, std::regex("#/(\\$defs|definitions)/"), "#/components/schemas/");
+   return final_json;
+ }
+ 

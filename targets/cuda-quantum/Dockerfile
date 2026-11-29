@@ -1,17 +1,18 @@
-# Tier 3: NVIDIA CUDA-Q targeted A/B container
+# Tier 3: NVIDIA CUDA-Q targeted A/B container (optional)
 #
-# Strategy: build LLVM/MLIR + CUDAQ once in the base layer so A/B runs only
-# recompile the CUDAQ target catalog (`cudaq/lib/Target`) against reflect-cpp A vs B.
+# Note: `cudaq/lib/Target` supports standalone builds directly on Linux/macOS
+# with only CMake >= 3.30, a C++20 compiler, `lit`, and `FileCheck` (no LLVM/MLIR/CUDA).
+# This Dockerfile is only needed if you want a self-contained container image.
 #
 # Usage:
 #   docker build -t refl-wb-cudaq targets/cuda-quantum
-#   docker run --rm -v "$PWD:/workspace" -w /workspace refl-wb-cudaq \
-#     python3 wb.py ab --target cuda-quantum --baseline main --candidate <rev-or-path>
+#   docker run --rm -v "$PWD:/workspace" -v "$HOME/.cache/refl-cpp-workbench:/work" -w /workspace refl-wb-cudaq \
+#     python3 wb.py --work-dir /work ab --target cuda-quantum --baseline main --candidate <rev-or-path>
 
-FROM ghcr.io/nvidia/cudaq-dev:latest
+FROM ghcr.io/nvidia/cuda-quantum-devcontainer:cu12.6-gcc12-main
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ccache ninja-build python3 \
     && rm -rf /var/lib/apt/lists/*
 
-ENV CCACHE_DIR=/workspace/.work/caches/ccache-cudaq
+ENV CCACHE_DIR=/work/caches/ccache-cudaq

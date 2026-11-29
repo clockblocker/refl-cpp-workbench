@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import ReflectCppConfig, TargetConfig
+from .env import find_vcpkg_toolchain
 
 
 @dataclass
@@ -55,8 +56,12 @@ def ensure_reflect_cpp_mirror(
 
 def _git_describe_path(path: Path, env: dict[str, str]) -> str:
     try:
-        sha = _run_git(["rev-parse", "--short=12", "HEAD"], cwd=path, env=env, capture=True).stdout.strip()
-        dirty = _run_git(["status", "--porcelain"], cwd=path, env=env, capture=True).stdout.strip()
+        sha = _run_git(
+            ["rev-parse", "--short=12", "HEAD"], cwd=path, env=env, capture=True
+        ).stdout.strip()
+        dirty = _run_git(
+            ["status", "--porcelain"], cwd=path, env=env, capture=True
+        ).stdout.strip()
         return f"{sha}-dirty" if dirty else sha
     except Exception:
         return "local"
@@ -85,24 +90,35 @@ def resolve_reflect_cpp_variant(
     mirror = ensure_reflect_cpp_mirror(rc, work_dir, env, refresh=refresh)
     # Try resolving the ref; if missing, fetch once and retry.
     try:
-        full_sha = _run_git(["rev-parse", "--verify", f"{spec}^{{commit}}"], cwd=mirror, env=env, capture=True).stdout.strip()
+        full_sha = _run_git(
+            ["rev-parse", "--verify", f"{spec}^{{commit}}"], cwd=mirror, env=env, capture=True
+        ).stdout.strip()
     except subprocess.CalledProcessError:
         _run_git(["fetch", "--all", "--tags", "--prune"], cwd=mirror, env=env)
-        full_sha = _run_git(["rev-parse", "--verify", f"{spec}^{{commit}}"], cwd=mirror, env=env, capture=True).stdout.strip()
+        full_sha = _run_git(
+            ["rev-parse", "--verify", f"{spec}^{{commit}}"], cwd=mirror, env=env, capture=True
+        ).stdout.strip()
 
     wt_dir = work_dir / "reflect-cpp" / f"wt-{label}"
     if wt_dir.exists():
-        # Reuse existing worktree if valid, else recreate cleanly.
         try:
             _run_git(["checkout", "--detach", "--force", full_sha], cwd=wt_dir, env=env)
             _run_git(["clean", "-fdx", "-e", ".work"], cwd=wt_dir, env=env)
         except subprocess.CalledProcessError:
             shutil.rmtree(wt_dir, ignore_errors=True)
             _run_git(["worktree", "prune"], cwd=mirror, env=env)
-            _run_git(["worktree", "add", "--detach", "--force", str(wt_dir), full_sha], cwd=mirror, env=env)
+            _run_git(
+                ["worktree", "add", "--detach", "--force", str(wt_dir), full_sha],
+                cwd=mirror,
+                env=env,
+            )
     else:
         _run_git(["worktree", "prune"], cwd=mirror, env=env)
-        _run_git(["worktree", "add", "--detach", "--force", str(wt_dir), full_sha], cwd=mirror, env=env)
+        _run_git(
+            ["worktree", "add", "--detach", "--force", str(wt_dir), full_sha],
+            cwd=mirror,
+            env=env,
+        )
 
     return ResolvedVariant(
         label=label,
@@ -111,6 +127,31 @@ def resolve_reflect_cpp_variant(
         rev=full_sha[:12],
         is_local=False,
     )
+
+
+def apply_target_patches(
+    target: TargetConfig,
+    corpus_root: Path | None,
+    repo_dir: Path,
+    env: dict[str, str],
+) -> None:
+    """Apply any workbench patches stored in targets/<name>/patches/*.patch."""
+    if corpus_root is None:
+        return
+    patches_dir = corpus_root / "targets" / target.name / "patches"
+    if not patches_dir.exists():
+        return
+    for patch in sorted(patches_dir.glob("*.patch")):
+        check = subprocess.run(
+            ["git", "apply", "--reverse", "--check", str(patch)],
+            cwd=str(repo_dir),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if check.returncode != 0:
+            print(f"[patch] applying {patch.name} to {target.name} ({repo_dir.name})")
+            _run_git(["apply", str(patch)], cwd=repo_dir, env=env)
 
 
 def ensure_target_checkout(
@@ -149,25 +190,20 @@ def ensure_target_checkout(
             _run_git(["fetch", "--all", "--tags"], cwd=repo_dir, env=env)
         _run_git(["checkout", "--detach", "--force", target.rev], cwd=repo_dir, env=env)
 
-    # Apply any workbench patches stored in targets/<name>/patches/*.patch
-    patches_dir = corpus_root / "targets" / target.name / "patches"
-    if patches_dir.exists():
-        for patch in sorted(patches_dir.glob("*.patch")):
-            # Apply only if not already applied (check with --reverse --check).
-            check = subprocess.run(
-                ["git", "apply", "--reverse", "--check", str(patch)],
-                cwd=str(repo_dir),
-                env=env,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            if check.returncode != 0:
-                print(f"[patch] applying {patch.name} to {target.name}")
-                _run_git(["apply", str(patch)], cwd=repo_dir, env=env)
+    apply_target_patches(target, corpus_root, repo_dir, env)
 
-    if target.submodules:
-        print(f"[git] updating submodules for {target.name}: {', '.join(target.submodules)}")
-        _run_git(["submodule", "update", "--init", "--recursive", *target.submodules], cwd=repo_dir, env=env)
+    submodules = list(target.submodules)
+    if "vcpkg" in submodules and find_vcpkg_toolchain(env) is not None:
+        print(f"[git] skipping vcpkg submodule for {target.name} (using system vcpkg)")
+        submodules = [s for s in submodules if s != "vcpkg"]
+
+    if submodules:
+        print(f"[git] updating submodules for {target.name}: {', '.join(submodules)}")
+        _run_git(
+            ["submodule", "update", "--init", "--recursive", *submodules],
+            cwd=repo_dir,
+            env=env,
+        )
 
     return repo_dir.resolve()
 
@@ -178,18 +214,24 @@ def prepare_submodule_swap_worktree(
     variant: ResolvedVariant,
     work_dir: Path,
     env: dict[str, str],
+    corpus_root: Path | None = None,
 ) -> Path:
     """Create a per-variant worktree of a submodule_swap target with reflect-cpp swapped in."""
     assert target.submodule_path and target.rev
     wt_dir = work_dir / "repos" / f"{target.name}-{variant.label}"
     if not wt_dir.exists():
         _run_git(["worktree", "prune"], cwd=base_repo, env=env)
-        _run_git(["worktree", "add", "--detach", "--force", str(wt_dir), target.rev], cwd=base_repo, env=env)
+        _run_git(
+            ["worktree", "add", "--detach", "--force", str(wt_dir), target.rev],
+            cwd=base_repo,
+            env=env,
+        )
     else:
         _run_git(["checkout", "--detach", "--force", target.rev], cwd=wt_dir, env=env)
 
-    # Reuse the non-reflect-cpp submodules (e.g. external/slang) via symlink/junction when possible,
-    # falling back to git submodule init if symlinking is unavailable.
+    apply_target_patches(target, corpus_root, wt_dir, env)
+
+    # Reuse the non-reflect-cpp submodules (e.g. external/slang) via symlink/junction when possible.
     for sub in target.submodules:
         src_sub = base_repo / sub
         dst_sub = wt_dir / sub

@@ -66,8 +66,19 @@ struct TelemetryEnvelope {
     rfl::ExtraFields<std::string> tags;
 };
 
-// Entry points implemented in separate compile-stress TUs
+struct CitmBenchResult {
+    bool ran = false;
+    double read_ms = 0.0;
+    double read_mb_s = 0.0;
+    double write_ms = 0.0;
+    double write_mb_s = 0.0;
+    std::string golden_fnv1a;
+};
+
+// Entry points implemented in separate compile-stress / benchmark TUs
 std::string roundtrip_small_suite();
 std::size_t roundtrip_large_suite();
+std::size_t roundtrip_wide_suite();
+CitmBenchResult run_citm_catalog_bench(const std::string& path, bool run_timing);
 
 }  // namespace wb

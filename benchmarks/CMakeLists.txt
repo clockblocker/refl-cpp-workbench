@@ -28,13 +28,35 @@ add_library(wb_compile_stress_large STATIC src/compile_stress_large.cpp)
 target_include_directories(wb_compile_stress_large PRIVATE src)
 target_link_libraries(wb_compile_stress_large PUBLIC reflectcpp)
 
-# 3. Runtime correctness, deterministic JSON golden check, and throughput microbenchmark
+# 3. Wide-struct compile-time scaling TU (32 / 64 / 128 fields; optional -DWB_ENABLE_WIDE_256=ON for 256)
+option(WB_ENABLE_WIDE_256 "Include 256-field struct in wb_compile_stress_wide (high baseline main RAM on g++)" OFF)
+add_library(wb_compile_stress_wide STATIC src/compile_stress_wide.cpp)
+target_include_directories(wb_compile_stress_wide PRIVATE src)
+target_link_libraries(wb_compile_stress_wide PUBLIC reflectcpp)
+if(WB_ENABLE_WIDE_256)
+    target_compile_definitions(wb_compile_stress_wide PRIVATE WB_ENABLE_WIDE_256=1)
+endif()
+
+# 4. Real-world citm_catalog.json runtime benchmark & roundtrip TU
+add_library(wb_citm_bench STATIC src/citm_bench.cpp)
+target_include_directories(wb_citm_bench PRIVATE src)
+target_link_libraries(wb_citm_bench PUBLIC reflectcpp)
+
+# 5. Runtime correctness, deterministic JSON golden check, and throughput runner
 add_executable(wb_runtime_golden src/runtime_and_golden.cpp)
 target_include_directories(wb_runtime_golden PRIVATE src)
-target_link_libraries(wb_runtime_golden PRIVATE reflectcpp wb_compile_stress_small wb_compile_stress_large)
+target_link_libraries(
+    wb_runtime_golden
+    PRIVATE
+    reflectcpp
+    wb_compile_stress_small
+    wb_compile_stress_large
+    wb_compile_stress_wide
+    wb_citm_bench
+)
 
 if(MSVC)
-    foreach(t IN ITEMS wb_compile_stress_small wb_compile_stress_large wb_runtime_golden)
+    foreach(t IN ITEMS wb_compile_stress_small wb_compile_stress_large wb_compile_stress_wide wb_citm_bench wb_runtime_golden)
         target_compile_options(${t} PRIVATE /utf-8 /bigobj)
     endforeach()
 endif()

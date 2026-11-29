@@ -2,23 +2,27 @@
 
 Cross-platform (Windows, Linux/WSL2, macOS) A/B regression, compile-time, and benchmark harness for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp).
 
-Instead of merging `reflect-cpp` and downstream OSS projects into one monorepo (or maintaining 6 downstream forks), this workbench stays a thin orchestrator:
+Instead of merging `reflect-cpp` and downstream OSS projects into one monorepo (or maintaining downstream forks), this workbench stays a thin orchestrator:
 
 - **`corpus.toml`** pins upstream commits and build recipes across 4 tiers.
-- **`wb.py`** creates isolated `git worktree` checkouts of `reflect-cpp` for **baseline (`A`)** and **candidate (`B`)**, injects each into every selected consumer via standard CMake hooks (`FetchContent`, `CPM`, `vcpkg` overlay port, `CMAKE_PREFIX_PATH`, or `submodule_swap`), runs builds + `ctest` + benchmarks, and writes an A/B diff report.
-- **`.work/`** (gitignored) holds mirrors, worktrees, shared caches (`CPM_SOURCE_CACHE`, `vcpkg` binary cache, `ccache`/`sccache`), isolated per-variant build trees, and JSON/Markdown reports.
+- **`wb.py`** creates isolated `git worktree` checkouts of `reflect-cpp` for each variant, injects each into selected consumers via standard CMake hooks (`FetchContent`, `CPM`, `vcpkg` overlay port, `CMAKE_PREFIX_PATH`, or `submodule_swap`), runs builds + `ctest` + benchmarks (including `N >= 3` strictly interleaved timing loops with control-TU noise floors), and emits issue-ready reports into the gitignored `results/` folder.
+- **`benchmarks/`** provides zero-dep compile/runtime stress harnesses (`benchmarks/src/`), a `TableStructParser` vs `NamedTupleParser` differential oracle + custom backend contract test (`benchmarks/oracle/`), and a standalone `cuda-quantum` hidden-visibility YAML-only canary (`benchmarks/canaries/cuda_quantum_canary/`).
+- **`.work/`** (gitignored) holds mirrors, worktrees, shared caches (`CPM_SOURCE_CACHE`, `vcpkg` binary cache, `ccache`/`sccache`), and isolated per-variant build trees.
+- **`results/`** (gitignored) holds structured per-run outputs meant to be attached to related GitHub issues — never committed to source control.
 
 ## Corpus Tiers
 
 | Tier | Target | Injection | Platforms | What it stresses |
 | :--- | :--- | :--- | :--- | :--- |
-| **0** | `synthetic` | `direct_subdir` | Win / Linux / macOS | Zero-dep compile-time scaling, JSON golden output diff, runtime throughput, binary size |
-| **0** | `reflect-cpp-self` | `self` | Win / Linux / macOS | Upstream `reflect-cpp` test suite |
-| **1** | `sqlgen` | `vcpkg_overlay` / `CMAKE_PREFIX_PATH` | Win / Linux / macOS | Heavy template metaprogramming & reflection internals (SQLite3 backend) |
+| **0** | `synthetic` | `direct_subdir` | Win / Linux / macOS | Compile-time scaling (incl. 32/64/128-field wide structs), `citm_catalog.json` throughput, FNV-1a golden hash diff, `.o` & binary size |
+| **0** | `reflect-cpp-self` | `self` | Win / Linux / macOS | Upstream `reflect-cpp` multi-format test suite + `REFLECTCPP_CHECK_HEADERS=ON` |
+| **0** | `reflect-cpp-bench-json` | `direct_subdir` | Win / Linux / macOS | Upstream Google Benchmark JSON suite (`BM_person_*`, `BM_licenses_*`, `Record2`/`Record16`) |
+| **1** | `sqlgen` | `vcpkg_overlay` / `CMAKE_PREFIX_PATH` | Win / Linux / macOS | Heavy template metaprogramming & reflection internals (SQLite3 backend, `ctest_jobs = 1`) |
 | **1** | `slang-server` | `submodule_swap` | Win / Linux / macOS | Huge LSP JSON-RPC schema surface, optionals, variants, Catch2 tests |
 | **1** | `fanuc-libs` | `fetchcontent` (`REFLECT-CPP`) | Linux / macOS | Standalone `fanuc_libs/` (no ROS 2), `REFLECTCPP_YAML=ON`, static PIC C++20 |
 | **2** | `moqx` | `cpm` (`reflectcpp`) | Linux / macOS | OpenMOQ relay, `REFLECTCPP_YAML=ON`, prebuilt `moxygen` |
-| **3** | `cuda-quantum` | `fetchcontent` (`REFLECTCPP`) | Linux (Docker) | `REFLECTCPP_YAML=ON`, `REFLECTCPP_JSON=OFF`, hidden symbol visibility |
+| **2** | `wolf` | `fetchcontent` (`reflectcpp`) | Linux | `games-on-whales/wolf` TOML + `to_schema` + custom `Reflector`s + Catch2 offline `ctest` |
+| **3** | `cuda-quantum` *(+ standalone canary)* | `fetchcontent` (`REFLECT-CPP`) | Linux | `REFLECTCPP_YAML=ON`, `REFLECTCPP_JSON=OFF`, hidden symbol visibility (`benchmarks/canaries/cuda_quantum_canary/`) |
 | **3** | `holoscan-sdk` | `cpm` (`reflectcpp`) | Linux (Docker) | `rapids_cpm_find`, JSON-only, bundled `yyjson`/`ctre`/`enchantum` |
 
 ## Quick Start
@@ -32,38 +36,84 @@ python3 wb.py list
 
 # Fetch/sync reflect-cpp mirror + selected targets (no builds yet)
 python3 wb.py fetch --tier 0
-python3 wb.py fetch --target slang-server --target fanuc-libs
+python3 wb.py fetch --target slang-server --target fanuc-libs --target wolf
+
+# Run single-variant build + test check
+python3 wb.py run \
+  --rev main \
+  --tier 0 \
+  --build-type Release \
+  --issue 14
 
 # Run A/B comparison between two git refs OR local paths of reflect-cpp
 python3 wb.py ab \
   --baseline main \
-  --candidate /path/to/your/reflect-cpp-rewrite \
-  --tier 0 \
-  --build-type Release
-
-# Run Tier 1 OSS regression suite (use --no-ccache for clean compile-time timing)
-python3 wb.py ab \
-  --baseline 290bdb24b7d6 \
-  --candidate my-rewrite-branch \
+  --candidate /path/to/your/reflect-cpp-branch \
   --target synthetic --target slang-server --target fanuc-libs \
   --compiler clang++ \
-  --no-ccache
+  --no-ccache \
+  --issue 14
+
+# Run N >= 3 strictly interleaved benchmark/TU timings with a control-TU noise floor
+python3 wb.py interleaved \
+  --variant A=main \
+  --variant B=my-branch \
+  --target synthetic \
+  --mode both \
+  --repeats 3 \
+  --compiler clang++ \
+  --no-ccache \
+  --issue 14
 ```
 
 ### Useful Flags
 
-- `--baseline <ref-or-path>` / `--candidate <ref-or-path>`: Accepts any git branch/tag/SHA in `clockblocker/reflect-cpp` **or** a local directory path (great for iterating on uncommitted edits!).
+- `--work-dir <path>`: Override `.work/` cache/build root.
+- `--results-dir <path>`: Override gitignored `results/` output root.
+- `--output-dir <path>`: Write a run directly into a specific directory.
+- `--issue <num>`: Record the related GitHub issue in `report.json` and print the ready-to-run `gh issue comment` command.
+- `--baseline <ref-or-path>` / `--candidate <ref-or-path>`: Accepts any git branch/tag/SHA in `clockblocker/reflect-cpp` **or** a local directory path.
 - `--compiler <name>`: e.g. `clang++`, `g++`, `cl`, or full path; paired automatically with matching C compiler.
 - `--build-type Release|RelWithDebInfo|Debug` (default: `Release`).
-- `--clean`: Wipe target build directories before configuring (recommended for clean compile-time A/B runs).
-- `--no-ccache`: Disable `ccache`/`sccache` launcher so compile-time numbers reflect real compiler work.
+- `--clean`: Wipe target build directories before configuring.
+- `--no-ccache`: Disable `ccache`/`sccache` launcher for clean compile-time timing.
 - `--time-trace`: Pass `-ftime-trace` (Clang) or `/Bt+` (MSVC) to capture template instantiation timing traces.
-- `--no-vcpkg`: For `sqlgen` / `reflect-cpp-self`, skip vcpkg and resolve dependencies from the host environment + pre-installed `reflect-cpp`.
-- `--jobs N`: Parallel build jobs (defaults to CPU count).
+- `--no-vcpkg`: Skip vcpkg and resolve dependencies from the host environment + pre-installed `reflect-cpp`.
+- `--jobs N`: Override adaptive `recommended_jobs` from `corpus.toml`.
 
-## Reports
+## Results Output & GitHub Issue Workflow
 
-Every `wb.py ab` run writes:
-- `.work/reports/<timestamp>/report.md` — human-readable Markdown A/B diff table
-- `.work/reports/<timestamp>/report.json` — machine-readable timings, test counts, binary sizes, and benchmark metrics
-- `.work/reports/<timestamp>/logs/` — full configure/build/test stdout+stderr logs for every `(target, variant)`
+Run results are written to the gitignored **`results/`** directory — they are **not** committed to source control; instead, they are formatted to attach directly to the related GitHub issue.
+
+Every `wb.py run`, `wb.py ab`, and `wb.py interleaved` invocation writes the same layout:
+
+```text
+results/
+  <kind>-<UTC-timestamp>-<compiler>-<build-type>/
+    issue-comment.md   # GitHub-issue-ready Markdown (guaranteed <= 65,536 chars)
+    report.md          # Full Markdown report
+    report.json        # Machine-readable JSON (schema_version: 1, kind, issue, meta, metrics)
+    logs/              # Full configure / build / ctest / benchmark stdout+stderr logs
+```
+
+Where `<kind>` is `run`, `ab`, or `interleaved`. Post a run directly to its GitHub issue with:
+
+```bash
+gh issue comment <ISSUE_NUMBER> --body-file results/<run-dir>/issue-comment.md
+```
+
+## Benchmark Methodology & Rigor
+
+For publishable compile-time and runtime numbers, `wb.py interleaved` enforces:
+
+1. **Strictly interleaved cycles (`A → B → C`, repeated `N >= 3`)** on a quiet, sequential host so thermal or background drift affects every variant equally.
+2. **Medians + min/max spread %** reported alongside a **no-op control TU** (`--control-tu`) so host noise floors are visible.
+3. **Cold builds (`--no-ccache`)** — surgical single-TU compiles always strip `ccache` automatically.
+4. **Full metric capture**: wall time, peak RSS (`/usr/bin/time -v`), total/max `.o` sizes, linked binary sizes, and FNV-1a golden output hash verification.
+5. **Adaptive per-target job caps** (`recommended_jobs` / `recommended_jobs_by_build_type` in `corpus.toml`) to stay safely within host RAM limits.
+
+## Standalone Verification Harnesses
+
+- **`benchmarks/oracle/`**: Differential oracle (`TableStructParser` vs `NamedTupleParser`) + custom `Reader`/`Writer` contract test + compile-fail probes.
+- **`benchmarks/canaries/cuda_quantum_canary/`**: Standalone YAML-only (`REFLECTCPP_JSON=OFF`), `-fvisibility=hidden` DSO boundary canary.
+- **`tests/`**: Harness unit tests (`python3 -m unittest discover -s tests -v`).

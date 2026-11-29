@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -19,6 +20,18 @@ std::string fnv1a_64_hex(const std::string& s) {
     std::ostringstream oss;
     oss << std::hex << std::setfill('0') << std::setw(16) << h;
     return oss.str();
+}
+
+std::string resolve_citm_path(int argc, char** argv) {
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::string(argv[i]) == "--citm") {
+            return std::string(argv[i + 1]);
+        }
+    }
+    if (const char* env_p = std::getenv("WB_CITM_CATALOG_PATH")) {
+        return std::string(env_p);
+    }
+    return {};
 }
 
 wb::TelemetryEnvelope make_fixture() {
@@ -44,7 +57,7 @@ wb::TelemetryEnvelope make_fixture() {
     return env;
 }
 
-void verify_all() {
+void verify_all(const std::string& citm_path) {
     const auto small_json = wb::roundtrip_small_suite();
     if (small_json.find("\"service_name\":\"ingestor\"") == std::string::npos) {
         throw std::runtime_error("missing flattened field in small_suite: " + small_json);
@@ -72,9 +85,21 @@ void verify_all() {
     if (large_sum == 0) {
         throw std::runtime_error("large_suite returned 0");
     }
+
+    const auto wide_sum = wb::roundtrip_wide_suite();
+    if (wide_sum == 0) {
+        throw std::runtime_error("wide_suite returned 0");
+    }
+
+    if (!citm_path.empty()) {
+        const auto citm_verify = wb::run_citm_catalog_bench(citm_path, false);
+        if (!citm_verify.ran || citm_verify.golden_fnv1a.empty()) {
+            throw std::runtime_error("citm_catalog verify failed");
+        }
+    }
 }
 
-void run_benchmarks() {
+void run_benchmarks(const std::string& citm_path) {
     const auto small_json = wb::roundtrip_small_suite();
     const auto fix = make_fixture();
     const auto encoded = rfl::json::write(fix);
@@ -104,14 +129,28 @@ void run_benchmarks() {
     // Prevent dead-code elimination
     if (sink == 0) std::cerr << "unreachable\n";
 
+    wb::CitmBenchResult citm{};
+    if (!citm_path.empty()) {
+        citm = wb::run_citm_catalog_bench(citm_path, true);
+    }
+
     std::cout << "WB_JSON:{\"metrics\":{"
               << "\"json_write_us\":" << std::fixed << std::setprecision(4) << write_us << ","
-              << "\"json_read_us\":" << read_us
-              << "},\"golden\":{"
+              << "\"json_read_us\":" << read_us;
+    if (citm.ran) {
+        std::cout << ",\"citm_read_ms\":" << citm.read_ms
+                  << ",\"citm_read_mb_s\":" << citm.read_mb_s
+                  << ",\"citm_write_ms\":" << citm.write_ms
+                  << ",\"citm_write_mb_s\":" << citm.write_mb_s;
+    }
+    std::cout << "},\"golden\":{"
               << "\"small_roundtrip_fnv1a\":\"" << fnv1a_64_hex(small_json) << "\","
               << "\"fixture_json_fnv1a\":\"" << fnv1a_64_hex(encoded) << "\","
-              << "\"schema_fnv1a\":\"" << fnv1a_64_hex(schema) << "\""
-              << "}}\n";
+              << "\"schema_fnv1a\":\"" << fnv1a_64_hex(schema) << "\"";
+    if (citm.ran) {
+        std::cout << ",\"citm_catalog_fnv1a\":\"" << citm.golden_fnv1a << "\"";
+    }
+    std::cout << "}}\n";
 }
 
 }  // namespace
@@ -122,9 +161,10 @@ int main(int argc, char** argv) {
         for (int i = 1; i < argc; ++i) {
             if (std::string(argv[i]) == "--bench") do_bench = true;
         }
-        verify_all();
+        const auto citm_path = resolve_citm_path(argc, argv);
+        verify_all(citm_path);
         if (do_bench) {
-            run_benchmarks();
+            run_benchmarks(citm_path);
         }
         return 0;
     } catch (const std::exception& ex) {

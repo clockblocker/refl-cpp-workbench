@@ -1,5 +1,6 @@
 # Local checkouts, builds, caches, and run artifacts
 .work/
+results/
 __pycache__/
 *.pyc
 .pytest_cache/

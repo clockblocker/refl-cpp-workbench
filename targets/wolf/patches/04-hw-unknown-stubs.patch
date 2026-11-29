@@ -1,0 +1,39 @@
+diff --git a/src/moonlight-server/platforms/hw_unknown.cpp b/src/moonlight-server/platforms/hw_unknown.cpp
+index dfabce1..dc1daaf 100644
+--- a/src/moonlight-server/platforms/hw_unknown.cpp
++++ b/src/moonlight-server/platforms/hw_unknown.cpp
+@@ -1,13 +1,31 @@
+ #include "hw.hpp"
++#include <filesystem>
+ 
+ std::vector<std::string> linked_devices(std::string_view gpu) {
+   return {};
+ }
+ 
++std::string get_render_node_name(std::string_view render_node) {
++  return std::filesystem::path(render_node).filename().string();
++}
++
+ GPU_VENDOR get_vendor(std::string_view gpu) {
+   return UNKNOWN;
+ }
+ 
++std::string get_vendor_name(GPU_VENDOR vendor) {
++  switch (vendor) {
++  case NVIDIA:
++    return "Nvidia";
++  case AMD:
++    return "AMD";
++  case INTEL:
++    return "Intel";
++  default:
++    return "Unknown";
++  }
++}
++
+ std::string get_mac_address(std::string_view local_ip) {
+-  return "00:00:00:00:00:00"
+-}
+\ No newline at end of file
++  return "00:00:00:00:00:00";
++}

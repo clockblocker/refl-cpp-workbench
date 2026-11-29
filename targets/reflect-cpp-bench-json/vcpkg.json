@@ -1,0 +1,10 @@
+{
+  "name": "reflect-cpp-bench-json",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "benchmark",
+    "simdjson",
+    "nlohmann-json",
+    "rapidjson"
+  ]
+}

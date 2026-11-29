@@ -27,10 +27,27 @@ cmake_source_var = "WORKBENCH_REFLECTCPP_DIR"
 cmake_args = [
   "-DCMAKE_CXX_STANDARD=20",
 ]
-build_targets = ["wb_compile_stress_small", "wb_compile_stress_large", "wb_runtime_golden"]
+build_targets = [
+  "wb_compile_stress_small",
+  "wb_compile_stress_large",
+  "wb_compile_stress_wide",
+  "wb_citm_bench",
+  "wb_runtime_golden",
+]
+size_artifacts = [
+  "wb_compile_stress_small",
+  "wb_compile_stress_large",
+  "wb_compile_stress_wide",
+  "wb_citm_bench",
+  "wb_runtime_golden",
+  "reflectcpp",
+]
+needs_citm_catalog = true
+recommended_jobs = 3
+recommended_jobs_by_build_type = { Release = 4 }
 ctest_enabled = true
 bench_command = ["{build_dir}/wb_runtime_golden{exe_ext}", "--bench"]
-notes = "Instant local A/B signal: compile-time scaling, JSON golden equivalence, runtime throughput, binary size."
+notes = "Instant local A/B signal: compile-time scaling (incl. 32/64/128-field wide structs; optional 256 via -DWB_ENABLE_WIDE_256=ON), citm_catalog.json throughput & golden equivalence, binary & .o size."
 
 # ---------------------------------------------------------------------------
 # Tier 0: reflect-cpp's own self-tests (JSON + bundled deps, fast subset)
@@ -46,8 +63,35 @@ cmake_args = [
   "-DREFLECTCPP_USE_VCPKG=OFF",
   "-DREFLECTCPP_JSON=ON",
 ]
+size_artifacts = ["reflectcpp", "reflect-cpp-json-tests", "reflect-cpp-generic-tests"]
+recommended_jobs = 6
 ctest_enabled = true
-notes = "Upstream reflect-cpp test suite (requires GTest installed on system when REFLECTCPP_USE_VCPKG=OFF, or pass --use-vcpkg)."
+notes = "Upstream reflect-cpp test suite (requires GTest installed on system when REFLECTCPP_USE_VCPKG=OFF)."
+
+# ---------------------------------------------------------------------------
+# Tier 0: Thin wrapper for upstream reflect-cpp JSON Google Benchmarks
+# ---------------------------------------------------------------------------
+[targets.reflect-cpp-bench-json]
+tier = 0
+kind = "local"
+source_dir = "targets/reflect-cpp-bench-json"
+platforms = ["windows", "linux", "macos"]
+injection = "direct_subdir"
+cmake_source_var = "WORKBENCH_REFLECTCPP_DIR"
+use_vcpkg = true
+cmake_args = [
+  "-DCMAKE_CXX_STANDARD=20",
+]
+build_targets = ["reflect_cpp_bench_json"]
+size_artifacts = ["reflect_cpp_bench_json", "reflectcpp"]
+recommended_jobs = 6
+ctest_enabled = true
+bench_command = [
+  "{build_dir}/reflect_cpp_bench_json{exe_ext}",
+  "--benchmark_filter=reflect_cpp|parser_inlining",
+  "--benchmark_format=json",
+]
+notes = "Upstream reflect-cpp/benchmarks/json (canada, licenses, person) + parser_inlining_json via /opt/vcpkg (4 JSON bench ports)."
 
 # ---------------------------------------------------------------------------
 # Tier 1: Fast cross-platform real OSS consumers
@@ -78,8 +122,11 @@ reflect_cpp_install_args = [
   "-DREFLECTCPP_USE_VCPKG=OFF",
   "-DREFLECTCPP_INSTALL=ON",
 ]
+size_artifacts = ["sqlgen", "sqlgen-sqlite-tests"]
+recommended_jobs = 6
 ctest_enabled = true
-notes = "Same org as reflect-cpp; heaviest compile-time reflection & metaprogramming consumer. SQLite3 tests run without external DB daemons."
+ctest_jobs = 1
+notes = "Same org as reflect-cpp; heaviest compile-time reflection & metaprogramming consumer. SQLite3 tests run serially (ctest_jobs = 1) to avoid lock contention on shared tests/sqlite/test.db."
 
 [targets.slang-server]
 tier = 1
@@ -96,6 +143,9 @@ cmake_args = [
   "-DREFLECTCPP_USE_VCPKG=OFF",
   "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
 ]
+size_artifacts = ["slang-server", "server_unittests", "reflectcpp"]
+recommended_jobs = 3
+recommended_jobs_by_build_type = { Release = 4 }
 ctest_enabled = true
 notes = "SystemVerilog LSP server; exercises huge nested JSON-RPC struct schemas, optionals, variants, and Catch2 tests."
 
@@ -121,6 +171,8 @@ cmake_args = [
   "-DREFLECTCPP_YAML=ON",
   "-DREFLECTCPP_JSON=ON",
 ]
+size_artifacts = ["reflectcpp", "rmi", "stream_motion", "fanuc_client", "gpio_config"]
+recommended_jobs = 6
 ctest_enabled = true
 ctest_jobs = 1
 notes = "Standalone fanuc_libs/ build (no ROS 2 needed; requires Eigen3). Exercises REFLECTCPP_YAML=ON + static PIC C++20 build + GTest suite (serial ctest due to fixed UDP port 60015)."
@@ -136,15 +188,55 @@ rev = "60bab7f13925acbaf578670223e660d71e891547"
 platforms = ["linux", "macos"]
 injection = "cpm"
 cpm_name = "reflectcpp"
+build_type_overrides = { Debug = "RelWithDebInfo" }
 cmake_args = [
   "-DMOQX_BUILD_TESTS=ON",
   "-DMOQX_MOXYGEN_PREBUILT=ON",
+  "-DMOXYGEN_RELEASE_TAG=snapshot-17abed4aa746",
   "-DREFLECTCPP_YAML=ON",
   "-DREFLECTCPP_USE_VCPKG=OFF",
   "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
 ]
+size_artifacts = ["moqx", "moqx_config_test", "reflectcpp"]
+recommended_jobs = 3
+recommended_jobs_by_build_type = { Release = 4 }
 ctest_enabled = true
-notes = "OpenMOQ relay on moxygen/Folly; uses prebuilt moxygen cache + CPM reflectcpp with YAML support."
+ctest_regex = "^(ResolveConfig|ConfigSerializerTest|ConfigLoader|ConfigSchema|Pkcs12)\\.|^validate_config$"
+notes = "OpenMOQ relay on moxygen/Folly; uses prebuilt moxygen cache + CPM reflectcpp with YAML support (Debug maps to RelWithDebInfo due to prebuilt Folly ABI; ctest scoped to 220 config/schema/serializer/validate_config tests to avoid WSL2 QUIC/UDP loopback hangs in UpstreamProviderTest)."
+
+[targets.wolf]
+tier = 2
+kind = "git"
+repo = "https://github.com/games-on-whales/wolf.git"
+rev = "ac2461f68feda41fdc7a7c8e812b9ab4b80520b7"
+platforms = ["linux"]
+injection = "fetchcontent"
+fetchcontent_name = "REFLECT-CPP"
+boost_root_cache = "boost-1.87"
+recommended_jobs = 6
+cmake_args = [
+  "-DCMAKE_CXX_STANDARD=20",
+  "-DCMAKE_CXX_EXTENSIONS=OFF",
+  "-DADD_STACKTRACE_INFO=OFF",
+  "-DBUILD_SHARED_LIBS=OFF",
+  "-DBUILD_FAKE_UDEV_CLI=OFF",
+  "-DBUILD_TESTING=ON",
+  "-DTEST_RUST_WAYLAND=OFF",
+  "-DTEST_VIRTUAL_INPUT=OFF",
+  "-DTEST_NVIDIA=OFF",
+  "-DTEST_EXCEPTIONS=OFF",
+  "-DTEST_DOCKER=ON",
+  "-DREFLECTCPP_USE_VCPKG=OFF",
+  "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
+  "-DREFLECTCPP_TOML=ON",
+  "-DREFLECTCPP_JSON=ON",
+]
+build_targets = ["wolftests"]
+size_artifacts = ["wolftests", "wolf_runner", "reflectcpp"]
+ctest_enabled = true
+ctest_jobs = 1
+ctest_regex = "^(Serialize to JSON|LocalState load TOML|LocalState pairing information|Docker TOML|Pair APIs|APPs APIs|Profile APIs|Sessions APIs|Session APIs without app_id or client_id|SSE APIs)$"
+notes = "Games-on-Whales Wolf streaming server; ONLY corpus target exercising REFLECTCPP_TOML=ON (rfl::toml::Reader + DefaultIfMissing + TaggedUnion) plus 64x rfl::json::to_schema, rfl::Description, rfl::Skip, 8 Reflectors, and custom Parser<size_t>. Requires 6 Ubuntu dev pkgs (gstreamer/pulse/evdev/udev/curl) + Boost 1.87 FetchContent (or .work/caches/boost-1.87); serial ctest due to shared /tmp/wolf.sock."
 
 # ---------------------------------------------------------------------------
 # Tier 3: Linux monoliths (recommended via pre-warmed Docker containers)

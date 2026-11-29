@@ -15,7 +15,7 @@ except ModuleNotFoundError:
 
 
 def _parse_toml_fallback(text: str) -> dict[str, Any]:
-    """Minimal TOML parser for Python 3.10 hosts without tomllib/tomli."""
+    """Minimal TOML parser for Python 3.9/3.10 hosts without tomllib/tomli."""
     root: dict[str, Any] = {}
     current: dict[str, Any] = root
     lines = text.splitlines()
@@ -37,12 +37,55 @@ def _parse_toml_fallback(text: str) -> dict[str, Any]:
                 return s[:idx]
         return s
 
+    def split_top_level(s: str, sep: str = ",") -> list[str]:
+        parts: list[str] = []
+        buf: list[str] = []
+        in_str = False
+        esc = False
+        depth = 0
+        for ch in s:
+            if esc:
+                buf.append(ch)
+                esc = False
+                continue
+            if ch == "\\" and in_str:
+                buf.append(ch)
+                esc = True
+                continue
+            if ch == '"':
+                in_str = not in_str
+                buf.append(ch)
+                continue
+            if not in_str:
+                if ch in "[{":
+                    depth += 1
+                elif ch in "]}":
+                    depth -= 1
+                elif ch == sep and depth == 0:
+                    parts.append("".join(buf).strip())
+                    buf = []
+                    continue
+            buf.append(ch)
+        tail = "".join(buf).strip()
+        if tail:
+            parts.append(tail)
+        return parts
+
     def parse_val(raw_val: str) -> Any:
         v = raw_val.strip()
         if v == "true":
             return True
         if v == "false":
             return False
+        if v.startswith("{") and v.endswith("}"):
+            inner = v[1:-1].strip()
+            out: dict[str, Any] = {}
+            if not inner:
+                return out
+            for item in split_top_level(inner, ","):
+                k, val_part = item.split("=", 1)
+                out[k.strip().strip('"')] = parse_val(val_part)
+            return out
         # Convert JSON/TOML booleans inside arrays before literal_eval
         v_py = v.replace("true", "True").replace("false", "False") if v.startswith("[") else v
         return ast.literal_eval(v_py)
@@ -63,8 +106,11 @@ def _parse_toml_fallback(text: str) -> dict[str, Any]:
             key, val = line.split("=", 1)
             key = key.strip()
             val = val.strip()
-            # Handle multiline arrays
-            while val.startswith("[") and val.count("[") > val.count("]") and i < len(lines):
+            # Handle multiline arrays or inline tables
+            while (
+                (val.startswith("[") and val.count("[") > val.count("]"))
+                or (val.startswith("{") and val.count("{") > val.count("}"))
+            ) and i < len(lines):
                 val += " " + strip_comment(lines[i]).strip()
                 i += 1
             current[key] = parse_val(val)
@@ -100,11 +146,27 @@ class TargetConfig:
     cmake_args_no_vcpkg: list[str] = field(default_factory=list)
     reflect_cpp_install_args: list[str] = field(default_factory=list)
     build_targets: list[str] = field(default_factory=list)
+    size_artifacts: list[str] = field(default_factory=list)
+    build_type_overrides: dict[str, str] = field(default_factory=dict)
+    use_vcpkg: bool = False
+    needs_citm_catalog: bool = False
     ctest_enabled: bool = True
     ctest_regex: str | None = None
     ctest_jobs: int | None = None
+    recommended_jobs: int | None = None
+    recommended_jobs_by_build_type: dict[str, int] = field(default_factory=dict)
+    boost_root_cache: str | None = None
     bench_command: list[str] = field(default_factory=list)
     notes: str = ""
+
+    def effective_build_type(self, requested: str) -> str:
+        return self.build_type_overrides.get(requested, requested)
+
+    def recommended_jobs_for_build_type(self, requested_build_type: str) -> int | None:
+        eff = self.effective_build_type(requested_build_type)
+        if eff in self.recommended_jobs_by_build_type:
+            return self.recommended_jobs_by_build_type[eff]
+        return self.recommended_jobs
 
 
 @dataclass
@@ -152,9 +214,20 @@ def load_corpus(root: Path, manifest_name: str = "corpus.toml") -> CorpusConfig:
             cmake_args_no_vcpkg=list(cfg.get("cmake_args_no_vcpkg", [])),
             reflect_cpp_install_args=list(cfg.get("reflect_cpp_install_args", [])),
             build_targets=list(cfg.get("build_targets", [])),
+            size_artifacts=list(cfg.get("size_artifacts", [])),
+            build_type_overrides=dict(cfg.get("build_type_overrides", {})),
+            use_vcpkg=bool(cfg.get("use_vcpkg", False)),
+            needs_citm_catalog=bool(cfg.get("needs_citm_catalog", False)),
             ctest_enabled=bool(cfg.get("ctest_enabled", True)),
             ctest_regex=cfg.get("ctest_regex"),
             ctest_jobs=int(cfg["ctest_jobs"]) if "ctest_jobs" in cfg else None,
+            recommended_jobs=(
+                int(cfg["recommended_jobs"]) if "recommended_jobs" in cfg else None
+            ),
+            recommended_jobs_by_build_type={
+                str(k): int(v) for k, v in cfg.get("recommended_jobs_by_build_type", {}).items()
+            },
+            boost_root_cache=cfg.get("boost_root_cache"),
             bench_command=list(cfg.get("bench_command", [])),
             notes=cfg.get("notes", ""),
         )
