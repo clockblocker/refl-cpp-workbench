@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "refl-cpp-workbench"
+version = "0.1.0"
+description = "Cross-platform A/B regression, compile-time, and benchmark harness for reflect-cpp"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+refl-wb = "wb:main"
+
+[tool.setuptools]
+py-modules = ["wb"]
+packages = ["workbench"]

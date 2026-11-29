@@ -29,7 +29,65 @@ from workbench.presets import PRESETS, RunPreset, resolve_preset_targets
 from workbench.report import format_issue_post_hint, write_ab_report, write_single_report
 from workbench.scheduler import ScheduledJob, build_parallel_plan, run_lpt_scheduler
 
-ROOT = Path(__file__).resolve().parent
+def _detect_root() -> Path:
+    """Resolve workbench repo root from CWD (if inside a checkout) or next to wb.py."""
+    here = Path(__file__).resolve().parent
+    if (here / "corpus.toml").is_file():
+        return here
+    cwd = Path.cwd().resolve()
+    for cand in (cwd, *cwd.parents):
+        if (cand / "corpus.toml").is_file():
+            return cand
+    return here
+
+
+ROOT = _detect_root()
+
+_MAIN_HELP_DESC = """\
+reflect-cpp A/B regression, compile-time, and benchmark workbench.
+
+Presets (start here):
+  quick <candidate>     Fast iteration check (~1-2 min): Tier 0 A/B with warm ccache
+  bench <candidate>     Publishable signal (~10-15 min): N=3 interleaved compile+runtime medians
+  full  <candidate>     Full battle-test (~30-60 min): cold clean A/B across Tier 0-2 OSS targets
+                        (alias: battle; add --parallel-targets for fast correctness sweeps)
+
+Setup & Discovery:
+  doctor                Check host CPUs, RAM, disk, compilers, and caches
+  list                  List configured corpus targets and presets
+  fetch                 Pre-clone reflect-cpp mirror and selected target repos
+
+Low-Level Commands:
+  run                   Single-variant build, test, and benchmark run
+  ab                    Custom A/B comparison on explicit targets/flags
+  interleaved           Custom N>=3 strictly interleaved runtime / surgical-TU sweep"""
+
+_MAIN_HELP_EPILOG = """\
+Examples:
+  refl-wb doctor
+  refl-wb quick /path/to/reflect-cpp
+  refl-wb bench my-branch --compiler clang++ --issue 14
+  refl-wb full  my-branch --parallel-targets --dry-run
+
+Run `refl-wb <command> --help` for full options on any command."""
+
+_PRESET_EPILOGS: dict[str, str] = {
+    "quick": """\
+Examples:
+  refl-wb quick my-branch
+  refl-wb quick /path/to/reflect-cpp --compiler clang++ --issue 14
+  refl-wb quick my-branch --extra-target fanuc-libs --dry-run""",
+    "bench": """\
+Examples:
+  refl-wb bench my-branch --compiler clang++ --issue 14
+  refl-wb bench --variants A=main B=wave1 C=wave2 --repeats 5
+  refl-wb bench my-branch --dry-run""",
+    "full": """\
+Examples:
+  refl-wb full my-branch --compiler clang++ --issue 14
+  refl-wb full my-branch --parallel-targets --issue 14
+  refl-wb battle my-branch --build-type Debug --dry-run""",
+}
 
 
 def _work_dir(args: argparse.Namespace) -> Path:
@@ -764,7 +822,13 @@ def _add_common_build_flags(p: argparse.ArgumentParser) -> None:
 def _add_preset_subparser(
     sub: argparse._SubParsersAction[argparse.ArgumentParser], preset: RunPreset
 ) -> None:
-    p = sub.add_parser(preset.name, aliases=list(preset.aliases), help=preset.summary)
+    p = sub.add_parser(
+        preset.name,
+        aliases=list(preset.aliases),
+        description=preset.summary,
+        epilog=_PRESET_EPILOGS.get(preset.name),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p.add_argument(
         "candidate_pos",
         nargs="?",
@@ -889,24 +953,29 @@ def _add_preset_subparser(
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="wb.py", description="reflect-cpp A/B regression & benchmark workbench"
+        prog="refl-wb",
+        description=_MAIN_HELP_DESC,
+        epilog=_MAIN_HELP_EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--work-dir", help="Override .work directory location")
     p.add_argument("--results-dir", help="Override gitignored results/ output root directory")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd", metavar="<command>")
 
     for preset in PRESETS.values():
         _add_preset_subparser(sub, preset)
 
-    p_doc = sub.add_parser("doctor", help="Check host toolchain and caches")
+    p_doc = sub.add_parser("doctor", description="Check host CPUs, RAM, disk, compilers, and caches")
     p_doc.add_argument("--compiler", help="Override C++ compiler (e.g. clang++, g++, cl)")
     p_doc.add_argument("--generator", help="Override CMake generator")
     p_doc.set_defaults(func=cmd_doctor)
 
-    p_list = sub.add_parser("list", help="List configured corpus targets")
+    p_list = sub.add_parser("list", description="List configured corpus targets and presets")
     p_list.set_defaults(func=cmd_list)
 
-    p_fetch = sub.add_parser("fetch", help="Clone/sync reflect-cpp mirror and selected target repos")
+    p_fetch = sub.add_parser(
+        "fetch", description="Clone/sync reflect-cpp mirror and selected target repos"
+    )
     p_fetch.add_argument("--target", action="append", default=[], help="Specific target name (repeatable)")
     p_fetch.add_argument("--tier", type=int, help="Exact tier to select")
     p_fetch.add_argument(
@@ -923,7 +992,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_fetch.set_defaults(func=cmd_fetch)
 
-    p_run = sub.add_parser("run", help="Run single-variant build, test, and benchmark bring-up")
+    p_run = sub.add_parser(
+        "run",
+        description="Run single-variant build, test, and benchmark bring-up",
+        epilog="Example:\n  refl-wb run --rev main --tier 0 --build-type Release --issue 14",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p_run.add_argument(
         "--rev",
         help="reflect-cpp git ref or local path (default: corpus.toml default_rev)",
@@ -931,7 +1005,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_build_flags(p_run)
     p_run.set_defaults(func=cmd_run)
 
-    p_ab = sub.add_parser("ab", help="Run A/B build, test, and benchmark comparison")
+    p_ab = sub.add_parser(
+        "ab",
+        description="Run A/B build, test, and benchmark comparison",
+        epilog=(
+            "Examples:\n"
+            "  refl-wb ab --baseline main --candidate my-branch --target synthetic --target slang-server --no-ccache\n"
+            "  refl-wb ab --baseline main --candidate my-branch --max-tier 2 --parallel-targets --issue 14"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p_ab.add_argument(
         "--baseline",
         help="Baseline reflect-cpp git ref or local path (default: corpus.toml default_rev)",
@@ -946,7 +1029,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_int = sub.add_parser(
         "interleaved",
         aliases=["bench-interleaved"],
-        help="Run strictly interleaved N>=3 runtime benchmarks and/or surgical single-TU compiles",
+        description="Run strictly interleaved N>=3 runtime benchmarks and/or surgical single-TU compiles",
+        epilog=(
+            "Examples:\n"
+            "  refl-wb interleaved --variants A=main B=my-branch --target synthetic --mode both \\\n"
+            "    --tu synthetic:compile_stress_large.cpp --control-tu synthetic:control_noop.cpp --repeats 3 --no-ccache"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_int.add_argument(
         "--variants",
@@ -1045,6 +1134,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if not getattr(args, "cmd", None):
+        parser.print_help()
+        return 0
     return int(args.func(args))
 
 

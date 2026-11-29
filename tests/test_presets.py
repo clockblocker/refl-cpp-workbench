@@ -133,6 +133,18 @@ class TestPresetsAndTargetScopedTUs(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("not both", err.getvalue())
 
+    def test_bare_invocation_prints_grouped_help_and_pyproject_entry_point(self) -> None:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = wb.main([])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("Presets (start here):", out)
+        self.assertIn("refl-wb bench", out)
+
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('refl-wb = "wb:main"', pyproject)
+
 
 if __name__ == "__main__":
     unittest.main()
