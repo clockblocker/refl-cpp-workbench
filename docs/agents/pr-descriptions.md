@@ -53,6 +53,7 @@ Keep high-signal agent reference context out of the human narrative—and includ
   python3 wb.py queue sync --target all --git-dir .work/reflect-cpp/mirror.git
   ```
   Ranks are computed programmatically from `score` and `parent` commit SHAs—just append new entries to `items` without hand-numbering. Keep only one canonical queue table (the code-generated one in the **For Agents** comment); write `queue/pr-header.md` like release notes (big-ticket measured gains with nested `li` bullets + measurement-issue links, user-facing features, no bugfix laundry lists). Track merged ex-queue PRs in a separate `<!-- merged-upstream -->` comment via `python3 wb.py queue mark-merged <commit-or-pr>` + `sync`.
+- **No noisy agent-comment banners:** Keep individual PR bodies free of `> *Agent provenance... live in the For Agents comment below.*` preambles—agents already read `<!-- for-agents -->` comments automatically. Only multi-PR overview PRs with long commit timelines should include a compact clickable `Jump to:` link bar.
 - **Alternative for single internal PRs:** place a clearly labeled `<details><summary><strong>For Agents</strong></summary>` block at the bottom of the description.
 - **External upstream PRs:** omit internal agent metadata, queue ranks, mergeability scores, and fork-internal issue references completely.
 
