@@ -1,19 +1,24 @@
-**Problem:** Building, checking `is_empty`, or serializing nested `rfl::Generic` trees triggered cascading deep copies of every child `Generic::Object` and `Generic::Array` at each nesting level ($O(N \cdot D)$ allocations and copies).
+**Problem:** Constructing, checking `is_empty`, or serializing nested `rfl::Generic` trees called `Generic::reflection()` by value at every level, triggering cascading deep copies ($O(N \cdot D)$ allocations and copies).
 
-```text
-Before: Generic::reflection() returned a deep copy on every write/is_empty step -> O(N*D)
-After:  out-of-line move ctors/assignment in Generic.cpp + direct zero-copy ParserGeneric::write
-        + O(1) Generic::is_null() in parsing::is_empty
-Measured (Clang 23 -O3): depth-32 rfl::to_generic write 28.75x faster (D=200: 156x, 20,303 -> 2 allocs)
+```cpp
+// Before: O(N*D) — deep-copies the full subtree at every nesting level
+Parser<R, W, Generic::ReflectionType, P>::write(w, node.reflection(), parent);
+
+// After: O(1) node.is_null() + zero-copy const-ref write + rvalue move ctors
+ParserGeneric<R, W, P>::write(w, node, parent); // visits node.variant() by const&
 ```
 
-- Keeps move constructors/assignments out-of-line in `src/rfl/Generic.cpp` and constrains `Generic::operator=(T&&)` cleanly to prevent overload ambiguity ([refl-cpp-workbench#33](https://github.com/clockblocker/refl-cpp-workbench/issues/33)).
-- Non-breaking (`rfl::generic::Reader::InputVarType` stays unchanged) and standalone against `origin/main`.
+- **Measured impact** (Clang 23; [refl-cpp-workbench#33](https://github.com/clockblocker/refl-cpp-workbench/issues/33)):
+  - Depth-32 `rfl::to_generic` write (`-O3`): **28.75x** faster.
+  - Depth-200 `json::write(Generic)` (`-O2`): **156x** faster (`20,303 -> 2` allocs).
+  - Depth-200 `json::read<Generic>` (`-O2`): **19x** faster (`22,306 -> 2,005` allocs).
+- Adds out-of-line move constructors/assignment in `src/rfl/Generic.cpp`, constrains `operator=(T&&)` cleanly, and moves `w.root()` in `rfl::generic::write`.
+- Non-breaking (`rfl::generic::Reader::InputVarType` and schema generation unchanged) and standalone against `origin/main`.
 
 **OSS consumers**
 
 | Consumer | Location | Pain point solved |
 | :--- | :--- | :--- |
-| `hudson-trading/slang-server` | [`include/lsp/JsonRpc.h#L23-L43`](https://github.com/hudson-trading/slang-server/blob/1b413a4655877a55b3f8a450c23e4ba6c2bf4267/include/lsp/JsonRpc.h#L23-L43) | Avoids recursive deep copies when routing nested JSON-RPC `rfl::Generic` payloads. |
-| `openmoq/moqx` | [`test/config/ConfigSerializerTest.cpp#L26-L128`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/test/config/ConfigSerializerTest.cpp#L26-L128) | Eliminates nested `Generic` tree copy amplification during config serialization. |
-| `games-on-whales/wolf` | [`src/moonlight-server/api/api.hpp#L55-L56`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/api.hpp#L55-L56) | Cuts deep-copy overhead on `rfl::Generic` HTTP API request/response payloads. |
+| `hudson-trading/slang-server` | [`JsonRpc.h#L23-L43`](https://github.com/hudson-trading/slang-server/blob/1b413a4655877a55b3f8a450c23e4ba6c2bf4267/include/lsp/JsonRpc.h#L23-L43) | Avoids recursive deep copies on JSON-RPC `Generic` payloads. |
+| `openmoq/moqx` | [`ConfigSerializerTest.cpp#L26-L128`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/test/config/ConfigSerializerTest.cpp#L26-L128) | Eliminates nested `Generic` copy amplification in config serialization. |
+| `games-on-whales/wolf` | [`api.hpp#L55-L56`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/api.hpp#L55-L56) | Cuts deep-copy overhead on `Generic` HTTP API payloads. |

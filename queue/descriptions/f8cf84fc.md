@@ -11,4 +11,6 @@ After (O(N) isolated helpers, shared across structs):
 ```
 
 - Lifts per-field write, schema, missing-field, and cleanup helpers into free templates keyed only on each field's type, skips trivial destructors, and drops the per-index flatten helper.
-- Zero API change; combined with `34759032` and `4f544fec` (3-run medians vs main), cuts Debug `.o` size 15.0% (slang-server), 17.5% (moqx), 27.1% (fanuc_driver), Release `.o` 19.4% (wolf), and wall time 4.4–9.9%.
+- Zero API change; combined with `34759032` and `4f544fec` (3-run medians vs `main`, [refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34)):
+  - Debug `.o` size **-15.0%** (`slang-server`), **-17.5%** (`moqx`), and **-27.1%** (`fanuc_driver`)
+  - Release `.o` size **-19.4%** (`wolf`) and compile wall time **-4.4% to -9.9%**
