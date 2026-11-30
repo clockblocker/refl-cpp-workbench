@@ -47,12 +47,12 @@ Keep high-signal agent reference context out of the human narrative—and includ
 
 - **Include:** mergeability rubrics, `S+M+D+R` scores, compact queue index (rank, clickable PR/commit links, prod LOC, parent, refs), parked-item scores, CI/benchmark verification receipts, and open follow-up nits.
 - **Skip:** per-item file/symbol inventories already visible in `git show` and historical "judge polish applied" diaries of already-committed edits.
-- **Codegen for living queue PRs (`upstream-queue`):** Never hand-edit the PR body or comments on GitHub. Edit local files under `queue/` (`queue/upstream-queue.json`, `queue/pr-header.md`, and `queue/descriptions/<commit>.md`, validated against `queue/upstream-queue.schema.json`), then run:
+- **Codegen for living queue PRs (`upstream-queue`):** Never hand-edit the PR body or comments on GitHub. Edit local files under `queue/` (`queue/upstream-queue.json`, `queue/pr-header.md`, and `queue/descriptions/<commit>.md`, validated against `queue/upstream-queue.schema.json`), then run (or `python3 wb.py queue ...`):
   ```bash
-  python3 wb.py queue validate --git-dir .work/reflect-cpp/mirror.git
-  python3 wb.py queue sync --target all --git-dir .work/reflect-cpp/mirror.git
+  refl-wb queue validate
+  refl-wb queue sync
   ```
-  Ranks are computed programmatically from `score` and `parent` commit SHAs—just append new entries to `items` without hand-numbering. Keep only one canonical queue table (the code-generated one in the **For Agents** comment); write `queue/pr-header.md` like release notes (big-ticket measured gains with nested `li` bullets + measurement-issue links, user-facing features, no bugfix laundry lists). Track merged ex-queue PRs in a separate `<!-- merged-upstream -->` comment via `python3 wb.py queue mark-merged <commit-or-pr>` + `sync`.
+  Ranks are computed programmatically from `score` and `parent` commit SHAs—just append new entries to `items` without hand-numbering. Keep only one canonical queue table (the code-generated one in the **For Agents** comment); write `queue/pr-header.md` like release notes (big-ticket measured gains with nested `li` bullets + measurement-issue links, user-facing features, no bugfix laundry lists). Track merged ex-queue PRs in a separate `<!-- merged-upstream -->` comment via `refl-wb queue mark-merged <commit-or-pr>` + `refl-wb queue sync`.
 - **No noisy agent-comment banners:** Keep individual PR bodies free of `> *Agent provenance... live in the For Agents comment below.*` preambles—agents already read `<!-- for-agents -->` comments automatically. Only multi-PR overview PRs with long commit timelines should include a compact clickable `Jump to:` link bar.
 - **Alternative for single internal PRs:** place a clearly labeled `<details><summary><strong>For Agents</strong></summary>` block at the bottom of the description.
 - **External upstream PRs:** omit internal agent metadata, queue ranks, mergeability scores, and fork-internal issue references completely.

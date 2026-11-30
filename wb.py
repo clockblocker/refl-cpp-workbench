@@ -28,6 +28,7 @@ from workbench.interleaved import parse_variant_specs, run_interleaved
 from workbench.presets import PRESETS, RunPreset, resolve_preset_targets
 from workbench.queue_manifest import (
     DEFAULT_MANIFEST_REL,
+    DEFAULT_MIRROR_REL,
     load_manifest,
     mark_merged,
     render_agent_comment,
@@ -112,6 +113,32 @@ Examples:
   refl-wb full my-branch --parallel-targets --issue 14
   refl-wb battle my-branch --build-type Debug --dry-run""",
 }
+
+_QUEUE_HELP_DESC = """\
+Manage the code-generated upstream PR queue manifest, PR body, and comments.
+
+Commands:
+  validate              Validate queue/upstream-queue.json, descriptions, and git mirror
+  render [target]       Render 'body', 'descriptions', 'agents' (default), or 'merged'
+  check                 Check live GitHub PR body & comments for drift (read-only)
+  sync                  Update (or create) PR body & comments on GitHub in place
+  mark-merged <id>      Move a merged commit/PR out of the queue & unblock children
+
+Defaults:
+  --manifest            queue/upstream-queue.json
+  --git-dir             Auto-detected from .work/reflect-cpp/mirror.git (skip: --no-git)
+  --target              all (for check/sync); agents (for render)"""
+
+_QUEUE_HELP_EPILOG = """\
+Examples:
+  refl-wb queue validate
+  refl-wb queue check
+  refl-wb queue sync
+  refl-wb queue sync --dry-run
+  refl-wb queue mark-merged 804
+  refl-wb queue render body
+
+Run `refl-wb queue <action> --help` for full options on any action."""
 
 
 def _work_dir(args: argparse.Namespace) -> Path:
@@ -810,11 +837,48 @@ def _resolve_manifest_path(raw: str | None) -> tuple[Path, str]:
     return path, source_label
 
 
+def _resolve_queue_render_target(args: argparse.Namespace) -> str:
+    pos = getattr(args, "target_pos", None)
+    flag = getattr(args, "target", None)
+    if pos and flag and pos != flag:
+        raise ValueError(
+            f"Specify render target either positionally ({pos!r}) or via --target ({flag!r}), not both."
+        )
+    return pos or flag or "agents"
+
+
+def _resolve_queue_git_dir(args: argparse.Namespace, *, action: str) -> Path | None:
+    if action not in ("validate", "check", "sync"):
+        return None
+    if getattr(args, "no_git", False):
+        return None
+    explicit = getattr(args, "git_dir", None)
+    if explicit:
+        return Path(explicit)
+    default_mirror = _work_dir(args) / "reflect-cpp" / "mirror.git"
+    if default_mirror.exists():
+        return default_mirror
+    print(
+        f"Note: git mirror not found at {default_mirror}; skipping git cross-check "
+        "(pass --git-dir PATH or --no-git).",
+        file=sys.stderr,
+    )
+    return None
+
+
 def cmd_queue(args: argparse.Namespace) -> int:
     action = getattr(args, "queue_action", None)
     if not action:
         args.queue_parser.print_help()
         return 0
+
+    render_target: str | None = None
+    if action == "render":
+        try:
+            render_target = _resolve_queue_render_target(args)
+        except ValueError as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 2
 
     manifest_path, source_label = _resolve_manifest_path(getattr(args, "manifest", None))
     try:
@@ -823,12 +887,13 @@ def cmd_queue(args: argparse.Namespace) -> int:
         print(f"ERROR: failed to load manifest {manifest_path}: {ex}", file=sys.stderr)
         return 1
 
-    git_dir = getattr(args, "git_dir", None)
+    git_dir = _resolve_queue_git_dir(args, action=action)
     queue_dir_candidate = manifest_path.parent
+    eff_target = render_target if action == "render" else getattr(args, "target", None)
     check_queue_dir = (
         queue_dir_candidate
         if (queue_dir_candidate / "pr-header.md").is_file()
-        or getattr(args, "target", None) in ("body", "descriptions")
+        or eff_target in ("body", "descriptions")
         else None
     )
     errors = validate_manifest(data, git_dir=git_dir, queue_dir=check_queue_dir)
@@ -885,17 +950,17 @@ def cmd_queue(args: argparse.Namespace) -> int:
         return 0
 
     if action == "render":
-        target = getattr(args, "target", "agents")
+        assert render_target is not None
         try:
-            if target == "body":
+            if render_target == "body":
                 rendered = render_pr_body(
                     data, manifest_path.parent, source_label=source_label
                 )
-            elif target == "descriptions":
+            elif render_target == "descriptions":
                 rendered = render_descriptions_comment(
                     data, manifest_path.parent, source_label=source_label
                 )
-            elif target == "merged":
+            elif render_target == "merged":
                 rendered = render_merged_comment(data, source_label=source_label)
             else:
                 rendered = render_agent_comment(data, source_label=source_label)
@@ -1301,16 +1366,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_queue = sub.add_parser(
         "queue",
-        description="Validate, render, check, sync, or mark-merged entries in the upstream PR queue manifest",
-        epilog=(
-            "Examples:\n"
-            "  refl-wb queue validate --git-dir .work/reflect-cpp/mirror.git\n"
-            "  refl-wb queue mark-merged d1f84224 --upstream-pr 804\n"
-            "  refl-wb queue render --target agents -o /tmp/for-agents.md\n"
-            "  refl-wb queue render --target merged\n"
-            "  refl-wb queue check --git-dir .work/reflect-cpp/mirror.git\n"
-            "  refl-wb queue sync --dry-run"
-        ),
+        description=_QUEUE_HELP_DESC,
+        epilog=_QUEUE_HELP_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_queue.set_defaults(func=cmd_queue, queue_parser=p_queue, queue_action=None)
@@ -1323,15 +1380,24 @@ def build_parser() -> argparse.ArgumentParser:
             help=f"Path to queue manifest JSON (default: {DEFAULT_MANIFEST_REL.as_posix()})",
         )
 
+    def _add_git_args(sp: argparse.ArgumentParser) -> None:
+        git_grp = sp.add_mutually_exclusive_group()
+        git_grp.add_argument(
+            "--git-dir",
+            help=f"Git repo path to verify commits & parent order (default: {DEFAULT_MIRROR_REL.as_posix()} if present)",
+        )
+        git_grp.add_argument(
+            "--no-git",
+            action="store_true",
+            help="Skip git branch cross-check even if the local mirror exists",
+        )
+
     pq_val = q_sub.add_parser(
         "validate",
-        description="Validate manifest schema invariants and optionally cross-check git commits",
+        description="Validate manifest schema invariants, local descriptions, and git mirror commits",
     )
     _add_manifest_arg(pq_val)
-    pq_val.add_argument(
-        "--git-dir",
-        help="Bare or .git repo path to verify manifest commits and parent order against base..branch",
-    )
+    _add_git_args(pq_val)
     pq_val.set_defaults(func=cmd_queue)
 
     pq_mm = q_sub.add_parser(
@@ -1364,13 +1430,23 @@ def build_parser() -> argparse.ArgumentParser:
     pq_render = q_sub.add_parser(
         "render",
         description="Deterministically render 'body', 'descriptions', 'agents', or 'merged' Markdown",
+        epilog="Examples:\n  refl-wb queue render body\n  refl-wb queue render descriptions -o /tmp/desc.md\n  refl-wb queue render",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    pq_render.add_argument(
+        "target_pos",
+        nargs="?",
+        choices=["body", "descriptions", "agents", "merged"],
+        default=None,
+        metavar="target",
+        help="Target to render: body | descriptions | agents | merged (default: agents)",
     )
     _add_manifest_arg(pq_render)
     pq_render.add_argument(
         "--target",
         choices=["body", "descriptions", "agents", "merged"],
-        default="agents",
-        help="Which artifact to render (default: agents)",
+        default=None,
+        help="Alias for positional target (default: agents)",
     )
     pq_render.add_argument(
         "-o",
@@ -1384,10 +1460,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Validate manifest and check parity with the live GitHub PR body & comment(s)",
     )
     _add_manifest_arg(pq_check)
-    pq_check.add_argument(
-        "--git-dir",
-        help="Bare or .git repo path to verify manifest commits and parent order against base..branch",
-    )
+    _add_git_args(pq_check)
     pq_check.add_argument(
         "--target",
         choices=["all", "body", "descriptions", "agents", "merged"],
@@ -1401,10 +1474,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Validate manifest and update (or create) the live GitHub PR body & comment(s) in place",
     )
     _add_manifest_arg(pq_sync)
-    pq_sync.add_argument(
-        "--git-dir",
-        help="Bare or .git repo path to verify manifest commits and parent order against base..branch",
-    )
+    _add_git_args(pq_sync)
     pq_sync.add_argument(
         "--target",
         choices=["all", "body", "descriptions", "agents", "merged"],

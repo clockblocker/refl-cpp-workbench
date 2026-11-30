@@ -883,14 +883,57 @@ class TestQueueManifest(unittest.TestCase):
             self.assertIn("updatePullRequest", m_gh.call_args_list[1].args[0])
 
     def test_cli_validate_and_render_smoke(self) -> None:
-        cmd_val = [sys.executable, str(ROOT / "wb.py"), "queue", "validate"]
-        if MIRROR_PATH.exists():
-            cmd_val.extend(["--git-dir", str(MIRROR_PATH)])
-        res_val = subprocess.run(cmd_val, capture_output=True, text=True, check=False)
+        # Bare `wb.py queue` prints pretty grouped help text (exit 0).
+        res_help = subprocess.run(
+            [sys.executable, str(ROOT / "wb.py"), "queue"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_help.returncode, 0, res_help.stderr)
+        for snippet in (
+            "Commands:",
+            "Defaults:",
+            "Examples:",
+            "refl-wb queue sync",
+            "refl-wb queue render body",
+        ):
+            self.assertIn(snippet, res_help.stdout)
+
+        # Zero-flag `wb.py queue validate` auto-detects `.work/reflect-cpp/mirror.git`.
+        res_val = subprocess.run(
+            [sys.executable, str(ROOT / "wb.py"), "queue", "validate"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
         self.assertEqual(res_val.returncode, 0, res_val.stderr)
         self.assertIn("OK:", res_val.stdout)
+        if MIRROR_PATH.exists():
+            self.assertIn("matches origin/main..origin/upstream-queue", res_val.stdout)
+
+        # `--no-git` explicitly skips the git cross-check.
+        res_nogit = subprocess.run(
+            [sys.executable, str(ROOT / "wb.py"), "queue", "validate", "--no-git"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_nogit.returncode, 0, res_nogit.stderr)
+        self.assertIn("OK:", res_nogit.stdout)
+        self.assertNotIn("matches origin/main..origin/upstream-queue", res_nogit.stdout)
 
         with tempfile.TemporaryDirectory() as tmp:
+            # Missing default mirror gracefully skips git check with a 1-line note on stderr.
+            res_missing_mirror = subprocess.run(
+                [sys.executable, str(ROOT / "wb.py"), "--work-dir", tmp, "queue", "validate"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_missing_mirror.returncode, 0, res_missing_mirror.stderr)
+            self.assertIn("skipping git cross-check", res_missing_mirror.stderr)
+
             out_file = Path(tmp) / "rendered.md"
             res_render = subprocess.run(
                 [sys.executable, str(ROOT / "wb.py"), "queue", "render", "-o", str(out_file)],
@@ -903,6 +946,26 @@ class TestQueueManifest(unittest.TestCase):
             self.assertTrue(text.startswith("> *AI-authored below this line.*"))
             self.assertIn("<!-- for-agents -->", text)
             self.assertLess(len(text), GITHUB_COMMENT_MAX_CHARS)
+
+            # Positional render target `wb.py queue render body` works cleanly (and conflicts fail with rc=2).
+            res_body_pos = subprocess.run(
+                [sys.executable, str(ROOT / "wb.py"), "queue", "render", "body"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_body_pos.returncode, 0, res_body_pos.stderr)
+            self.assertIn("## Highlights", res_body_pos.stdout)
+            self.assertNotIn("## PR Descriptions", res_body_pos.stdout)
+
+            res_conflict = subprocess.run(
+                [sys.executable, str(ROOT / "wb.py"), "queue", "render", "body", "--target", "agents"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_conflict.returncode, 2)
+            self.assertIn("not both", res_conflict.stderr)
 
             # CLI render --target body and --target descriptions work end-to-end.
             res_body = subprocess.run(
