@@ -16,23 +16,18 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ### Compile-time, binary size & runtime
 
-All measurements vs. `upstream/main` on Linux (Clang 23.1.6 & GCC 13.4.0, `ccache` off) — full methodology, commands, and raw tables in [refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34):
-
-- **Real OSS builds:**
-  - Full Release build time: `slang-server` **-8.8%** (`361 → 329 s`)
-  - Peak RSS: `fanuc-libs` **-8.0%**
-  - Reflection-heavy `.o` size: **-15% to -46%** across `slang-server`, `moqx`, `fanuc-libs`, and `wolf`
-- **Synthetic wide-struct stress** ([`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp), 32–128 fields):
-  - Object file size: **-75%** on Clang 23 Release (`4.44 → 1.11 MB`), **-31%** on GCC 13 Release
-  - Compile time: **-17%** wall time (Clang 23 Release)
-  - Peak RSS: **-12%** (Clang 23 Release)
-- **Thin headers:** ~40,000 fewer preprocessed lines per TU when no format parser is included.
-- **JSON read throughput:**
-  - Small structs (`Record2`): **+10% to +23%** MB/s (Clang 23 / GCC 13)
-  - Wide structs (`Record16`): **+14%** MB/s (GCC 13)
-  - Write and large-document benchmarks: at parity
-
-*Upcoming algorithmic-complexity optimizations ([refl-cpp-workbench#33](https://github.com/clockblocker/refl-cpp-workbench/issues/33)) will add their end-to-end numbers here once they join the queue.*
+- **Core queue vs. `upstream/main`** (Linux Clang 23.1.6 & GCC 13.4.0, `ccache` off — methodology & raw tables in [refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34)):
+  - **Real OSS builds:** `slang-server` full Release build **-8.8%** (`361 → 329 s`), `fanuc-libs` peak RSS **-8.0%**, reflection-heavy `.o` size **-15% to -46%** across `slang-server`, `moqx`, `fanuc-libs`, and `wolf`.
+  - **Synthetic wide-struct stress** ([`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp), 32–128 fields): **-75%** `.o` size (Clang 23 Release, `4.44 → 1.11 MB`) / **-31%** (GCC 13), **-17%** wall time, **-12%** peak RSS.
+  - **Thin headers:** ~40,000 fewer preprocessed lines per TU when no format parser is included.
+  - **JSON read throughput:** `Record2` **+10% to +23%** MB/s (Clang 23 / GCC 13), `Record16` **+14%** MB/s (GCC 13); write and large-document benchmarks at parity.
+- **16 algorithmic-complexity PRs stacked on top** (sequential quiet-host A/B on Linux Clang 23.1.6 Release, `ccache` off, **0** test regressions across all 6 real OSS consumers — full methodology, attribution, and 25-axis benchmarks in [refl-cpp-workbench#33](https://github.com/clockblocker/refl-cpp-workbench/issues/33)):
+  - **Real OSS builds (incremental over the core + CMake queue):**
+    - `sqlgen` (96/96 PASS): build **-22.1%** (`68.2 → 53.1 s`), `.o` **-20.4%** (`328.7 → 261.7 MiB`), RSS **-9.9%**, test binary **-14.2%** (`test_select_from_with_timestamps.cpp` **-27.1%** wall / **-17.0%** `.o`).
+    - `cuda-quantum` (`Target`, CTest PASS): build **-12.6%**, peak RSS **-18.5%**, YAML `.o` **-9.5%**, `TargetConfigSchema.cpp` **-21.8%** wall / **-18.6%** RSS / **-12.5%** symbols.
+    - `slang-server` (561/561 PASS): build **-3.1%**, peak RSS **-8.3%**, `.o` **-2.9%**, binary **-2.4%** (`SlangServer.cpp` **-6.3%** wall / **-8.3%** RSS).
+    - `wolf` (10/10 PASS), `fanuc-libs` (30/30 PASS), and `moqx` (parity): build **-1.1% to -2.0%**, `fanuc-libs` RSS **-10.5%** / `rmi` binary **-8.9%** (`serialization.cpp` **-17.8%** wall), `moqx` `Loader.cpp` **-7.0%** wall / **-5.0%** RSS, `libreflectcpp.a` **-19.6% to -20.6%** smaller (`1.63 → 1.29 MiB`) across every consumer.
+  - **Runtime & scale wins:** `rfl::to_generic` deep write **28.8x**, FlexBuffers/CBOR/UBJSON 256-key lookups **9.4x–21.8x**, BSON depth-24 write **15.8x**, `TupleReader` **8.2x**, `TaggedUnion::operator==` **7.3x**, `json::to_schema` (128f) **5.5x**, `TaggedUnion` read **3.3x**, `Literal::from_string` **2.4x**, `BM_canada_reflect_cpp` **-5.5%**.
 
 ### New features & ergonomics
 

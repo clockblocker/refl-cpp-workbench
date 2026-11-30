@@ -1515,8 +1515,8 @@ def render_merged_comment(
 
 _TIER_META: dict[int, str] = {
     1: "Bug Fixes, Warning Cleanups &amp; Thin-Header Wins",
-    2: "Correctness Fixes, Licensing Docs, CLI/JSON Helpers &amp; Compile-Time Wins",
-    3: "Reflection APIs, Schema Processors, Enum/JSON &amp; CMake Packaging",
+    2: "Correctness Fixes, Algorithmic Wins, Licensing Docs &amp; CLI/JSON Helpers",
+    3: "Algorithmic Optimizations, Reflection APIs, Schema Processors &amp; CMake Packaging",
 }
 
 
@@ -1681,47 +1681,33 @@ def render_pr_body(
     return rendered
 
 
-def render_descriptions_comment(
-    data: dict[str, Any],
-    queue_dir: Path | str,
+def _part_comment_marker(base_marker: str, part_index: int) -> str:
+    """Derive a deterministic HTML marker for part_index >= 2 from base_marker."""
+    if part_index <= 1:
+        return base_marker
+    m = re.fullmatch(r"<!--\s*(.*?)\s*-->", base_marker.strip())
+    if m:
+        return f"<!-- {m.group(1)}-part-{part_index} -->"
+    return f"{base_marker}-part-{part_index}"
+
+
+def _render_description_chunk(
+    tier_blocks: list[tuple[int, list[tuple[int, dict[str, Any]]]]],
     *,
-    source_label: str = "queue/upstream-queue.json",
+    marker: str,
+    heading: str,
+    upstream_repo: str,
+    desc_dir: Path,
+    source_label: str,
 ) -> str:
-    """Deterministically render the dedicated `<!-- pr-descriptions -->` comment with 3 collapsible tiers."""
-    qdir = Path(queue_dir)
-    errors = validate_manifest(data, queue_dir=qdir)
-    if errors:
-        joined = "\n  - ".join(errors)
-        raise ValueError(
-            f"Cannot render PR descriptions comment for invalid manifest/queue_dir:\n  - {joined}"
-        )
-
-    pr = data["pr"]
-    upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
-    marker = pr.get("descriptions_comment_marker") or DEFAULT_DESCRIPTIONS_COMMENT_MARKER
-    ranked_items = assign_ranks(data["items"])
-
-    # Partition ranked items monotonically into 3 score tiers so rank ranges are always contiguous.
-    tiers: dict[int, list[tuple[int, dict[str, Any]]]] = {1: [], 2: [], 3: []}
-    current_tier = 1
-    for rank, item in ranked_items:
-        sc = _numeric_score(item["score"])
-        base_tier = 1 if sc >= 89 else (2 if sc >= 83 else 3)
-        if base_tier > current_tier:
-            current_tier = base_tier
-        tiers[current_tier].append((rank, item))
-
     sections: list[str] = [
         "> *AI-authored below this line.*",
         "",
         marker,
         f"<!-- generated-from: {source_label} -->",
-        "## PR Descriptions",
+        heading,
     ]
-
-    desc_dir = qdir / "descriptions"
-    for tier_num in (1, 2, 3):
-        bucket = tiers[tier_num]
+    for tier_num, bucket in tier_blocks:
         if not bucket:
             continue
         start_rank = bucket[0][0]
@@ -1735,22 +1721,157 @@ def render_descriptions_comment(
         sections.append(f"<summary><strong>{summary}</strong></summary>")
         for rank, item in bucket:
             desc_body = (desc_dir / f"{item['commit']}.md").read_text(encoding="utf-8").strip()
-            heading = _format_pr_body_heading(rank, item, upstream_repo=upstream_repo)
+            item_heading = _format_pr_body_heading(rank, item, upstream_repo=upstream_repo)
             sections.append("")
-            sections.append(heading)
+            sections.append(item_heading)
             sections.append("")
             sections.append(desc_body)
         sections.append("")
         sections.append("</details>")
 
     raw_md = "\n".join(sections) + "\n"
-    rendered = _deduplicate_markdown_links(raw_md)
-    if len(rendered) >= GITHUB_COMMENT_MAX_CHARS:
+    return _deduplicate_markdown_links(raw_md)
+
+
+def render_descriptions_comments(
+    data: dict[str, Any],
+    queue_dir: Path | str,
+    *,
+    source_label: str = "queue/upstream-queue.json",
+    max_chars: int = GITHUB_COMMENT_MAX_CHARS,
+) -> list[tuple[str, str]]:
+    """Deterministically render `<!-- pr-descriptions -->` comment(s), auto-paginating only if >= max_chars.
+
+    Returns a list of `(marker, rendered_markdown)` tuples where every comment is strictly
+    shorter than `max_chars`. Small queues return a single `(base_marker, body)` entry.
+    """
+    qdir = Path(queue_dir)
+    errors = validate_manifest(data, queue_dir=qdir)
+    if errors:
+        joined = "\n  - ".join(errors)
         raise ValueError(
-            f"Rendered descriptions comment length ({len(rendered)} chars) meets or exceeds "
-            f"GitHub limit ({GITHUB_COMMENT_MAX_CHARS} chars)."
+            f"Cannot render PR descriptions comment for invalid manifest/queue_dir:\n  - {joined}"
         )
-    return rendered
+
+    pr = data["pr"]
+    upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
+    base_marker = pr.get("descriptions_comment_marker") or DEFAULT_DESCRIPTIONS_COMMENT_MARKER
+    ranked_items = assign_ranks(data["items"])
+
+    # Partition ranked items monotonically into 3 score tiers so rank ranges are always contiguous.
+    tiers: dict[int, list[tuple[int, dict[str, Any]]]] = {1: [], 2: [], 3: []}
+    current_tier = 1
+    for rank, item in ranked_items:
+        sc = _numeric_score(item["score"])
+        base_tier = 1 if sc >= 89 else (2 if sc >= 83 else 3)
+        if base_tier > current_tier:
+            current_tier = base_tier
+        tiers[current_tier].append((rank, item))
+
+    nonempty_tiers: list[tuple[int, list[tuple[int, dict[str, Any]]]]] = [
+        (t, tiers[t]) for t in (1, 2, 3) if tiers[t]
+    ]
+    desc_dir = qdir / "descriptions"
+
+    single = _render_description_chunk(
+        nonempty_tiers,
+        marker=base_marker,
+        heading="## PR Descriptions",
+        upstream_repo=upstream_repo,
+        desc_dir=desc_dir,
+        source_label=source_label,
+    )
+    if len(single) < max_chars:
+        return [(base_marker, single)]
+
+    # Split oversized tiers first so every individual block fits comfortably in one comment.
+    def _split_block(
+        tier_num: int, bucket: list[tuple[int, dict[str, Any]]]
+    ) -> list[tuple[int, list[tuple[int, dict[str, Any]]]]]:
+        probe_marker = _part_comment_marker(base_marker, 99)
+        probe = _render_description_chunk(
+            [(tier_num, bucket)],
+            marker=probe_marker,
+            heading="## PR Descriptions (Part 99/99)",
+            upstream_repo=upstream_repo,
+            desc_dir=desc_dir,
+            source_label=source_label,
+        )
+        if len(probe) < max_chars:
+            return [(tier_num, bucket)]
+        if len(bucket) == 1:
+            raise ValueError(
+                f"Single PR description for {bucket[0][1]['commit']} ({len(probe)} chars) "
+                f"meets or exceeds limit ({max_chars} chars)."
+            )
+        mid = len(bucket) // 2
+        return _split_block(tier_num, bucket[:mid]) + _split_block(tier_num, bucket[mid:])
+
+    atomic_blocks: list[tuple[int, list[tuple[int, dict[str, Any]]]]] = []
+    for tier_num, bucket in nonempty_tiers:
+        atomic_blocks.extend(_split_block(tier_num, bucket))
+
+    # Greedily pack atomic tier blocks into consecutive comment parts under max_chars.
+    grouped: list[list[tuple[int, list[tuple[int, dict[str, Any]]]]]] = []
+    probe_marker = _part_comment_marker(base_marker, 99)
+    for block in atomic_blocks:
+        if grouped:
+            candidate = grouped[-1] + [block]
+            probe = _render_description_chunk(
+                candidate,
+                marker=probe_marker,
+                heading="## PR Descriptions (Part 99/99)",
+                upstream_repo=upstream_repo,
+                desc_dir=desc_dir,
+                source_label=source_label,
+            )
+            if len(probe) < max_chars:
+                grouped[-1] = candidate
+                continue
+        grouped.append([block])
+
+    total_parts = len(grouped)
+    parts: list[tuple[str, str]] = []
+    for part_idx, blocks in enumerate(grouped, start=1):
+        marker = _part_comment_marker(base_marker, part_idx)
+        heading = (
+            "## PR Descriptions"
+            if total_parts == 1
+            else f"## PR Descriptions (Part {part_idx}/{total_parts})"
+        )
+        rendered = _render_description_chunk(
+            blocks,
+            marker=marker,
+            heading=heading,
+            upstream_repo=upstream_repo,
+            desc_dir=desc_dir,
+            source_label=source_label,
+        )
+        if len(rendered) >= max_chars:
+            raise ValueError(
+                f"Rendered descriptions part {part_idx}/{total_parts} ({len(rendered)} chars) "
+                f"meets or exceeds GitHub limit ({max_chars} chars)."
+            )
+        parts.append((marker, rendered))
+    return parts
+
+
+def render_descriptions_comment(
+    data: dict[str, Any],
+    queue_dir: Path | str,
+    *,
+    source_label: str = "queue/upstream-queue.json",
+) -> str:
+    """Render the single `<!-- pr-descriptions -->` comment (raises if queue requires multiple parts)."""
+    parts = render_descriptions_comments(data, queue_dir, source_label=source_label)
+    if len(parts) > 1:
+        total_len = sum(len(body) for _, body in parts)
+        raise ValueError(
+            f"Rendered descriptions require {len(parts)} comments ({total_len} chars total, "
+            f"exceeding GitHub limit {GITHUB_COMMENT_MAX_CHARS} chars); "
+            "use render_descriptions_comments() instead."
+        )
+    return parts[0][1]
 
 
 _FETCH_COMMENTS_QUERY = """
@@ -2064,14 +2185,18 @@ def sync_comment(
 
     plan: list[tuple[str, str, str | None, str]] = []
     if target == "descriptions" or (target == "all" and has_queue_files):
-        plan.append(
-            (
-                "descriptions",
-                desc_marker,
-                pr.get("descriptions_comment_id"),
-                render_descriptions_comment(data, resolved_qdir, source_label=source_label),
-            )
+        desc_parts = render_descriptions_comments(
+            data, resolved_qdir, source_label=source_label
         )
+        for part_idx, (part_marker, part_body) in enumerate(desc_parts, start=1):
+            plan.append(
+                (
+                    "descriptions" if part_idx == 1 else f"descriptions-part-{part_idx}",
+                    part_marker,
+                    pr.get("descriptions_comment_id") if part_idx == 1 else None,
+                    part_body,
+                )
+            )
     if target in ("agents", "all"):
         plan.append(
             (

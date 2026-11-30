@@ -32,7 +32,7 @@ from workbench.queue_manifest import (
     load_manifest,
     mark_merged,
     render_agent_comment,
-    render_descriptions_comment,
+    render_descriptions_comments,
     render_merged_comment,
     render_pr_body,
     save_manifest,
@@ -957,9 +957,10 @@ def cmd_queue(args: argparse.Namespace) -> int:
                     data, manifest_path.parent, source_label=source_label
                 )
             elif render_target == "descriptions":
-                rendered = render_descriptions_comment(
+                desc_parts = render_descriptions_comments(
                     data, manifest_path.parent, source_label=source_label
                 )
+                rendered = "\n\n---\n\n".join(body.rstrip("\n") for _, body in desc_parts) + "\n"
             elif render_target == "merged":
                 rendered = render_merged_comment(data, source_label=source_label)
             else:

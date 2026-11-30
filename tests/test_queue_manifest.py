@@ -26,6 +26,7 @@ from workbench.queue_manifest import (
     mark_merged,
     render_agent_comment,
     render_descriptions_comment,
+    render_descriptions_comments,
     render_merged_comment,
     render_pr_body,
     sync_comment,
@@ -111,11 +112,11 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("rank", fu_schema["properties"])
 
     def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
-        self.assertEqual(len(self.manifest["items"]), 37)
+        self.assertEqual(len(self.manifest["items"]), 53)
         self.assertEqual(len(self.manifest["merged"]), 1)
         self.assertEqual(self.manifest["merged"][0]["commit"], "d1f84224")
         self.assertEqual(len(self.manifest["parked"]), 14)
-        self.assertEqual(len(self.manifest["follow_ups"]), 1)
+        self.assertEqual(len(self.manifest["follow_ups"]), 2)
         self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
         self.assertEqual(validate_manifest(self.manifest, queue_dir=QUEUE_DIR), [])
         if MIRROR_PATH.exists():
@@ -369,8 +370,9 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("parent", child)
         self.assertIn("#801", child["parent_note"])
 
-        # Follow-up for 6b4a388a dropped.
-        self.assertEqual(updated["follow_ups"], [])
+        # Follow-up for 6b4a388a dropped; unrelated follow-ups remain intact.
+        self.assertEqual(len(updated["follow_ups"]), len(self.manifest["follow_ups"]) - 1)
+        self.assertNotIn("6b4a388a", [fu["commit"] for fu in updated["follow_ups"]])
 
         # Valid against real mirror.git even though 6b4a388a hasn't been dropped by rebase yet!
         self.assertEqual(validate_manifest(updated), [])
@@ -453,7 +455,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("<details>", body)
         self.assertNotIn("<!-- jump-links -->", body)
         self.assertNotIn(TRUNCATED_WOLF_SHA, body)
-        self.assertLess(len(body), 5000)
+        self.assertLess(len(body), 8000)
 
         # Removing pr.comment_urls.descriptions falls back gracefully to plain 'PR Descriptions'.
         no_desc_url = copy.deepcopy(self.manifest)
@@ -480,42 +482,62 @@ class TestQueueManifest(unittest.TestCase):
         self.assertEqual(len(set(defs.values())), len(defs))
 
     def test_render_descriptions_comment_structure_tiers_links_and_validation(self) -> None:
-        desc_md = render_descriptions_comment(self.manifest, QUEUE_DIR)
-        self.assertEqual(desc_md, render_descriptions_comment(self.manifest, QUEUE_DIR))
+        parts = render_descriptions_comments(self.manifest, QUEUE_DIR)
+        self.assertEqual(parts, render_descriptions_comments(self.manifest, QUEUE_DIR))
+        self.assertEqual(len(parts), 2)
+        self.assertEqual(parts[0][0], "<!-- pr-descriptions -->")
+        self.assertEqual(parts[1][0], "<!-- pr-descriptions-part-2 -->")
 
-        lines = desc_md.splitlines()
-        self.assertEqual(lines[0], "> *AI-authored below this line.*")
-        self.assertIn("<!-- pr-descriptions -->", desc_md)
-        self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", desc_md)
-        self.assertIn("## PR Descriptions", desc_md)
-        self.assertNotIn(TRUNCATED_WOLF_SHA, desc_md)
-        self.assertLess(len(desc_md), GITHUB_COMMENT_MAX_CHARS)
+        # Single-comment wrapper raises cleanly when multi-part pagination is needed.
+        with self.assertRaises(ValueError):
+            render_descriptions_comment(self.manifest, QUEUE_DIR)
+
+        # Small subset still renders as a single backwards-compatible comment.
+        mini = copy.deepcopy(self.manifest)
+        mini["items"] = [it for it in self.manifest["items"] if not it.get("parent")][:3]
+        mini["follow_ups"] = []
+        single_md = render_descriptions_comment(mini, QUEUE_DIR)
+        self.assertIn("<!-- pr-descriptions -->", single_md)
+        self.assertIn("## PR Descriptions\n", single_md)
+        self.assertLess(len(single_md), GITHUB_COMMENT_MAX_CHARS)
+
+        all_headings: list[str] = []
+        all_summaries: list[str] = []
+        for idx, (marker, part_md) in enumerate(parts, start=1):
+            lines = part_md.splitlines()
+            self.assertEqual(lines[0], "> *AI-authored below this line.*")
+            self.assertIn(marker, part_md)
+            self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", part_md)
+            self.assertIn(f"## PR Descriptions (Part {idx}/{len(parts)})", part_md)
+            self.assertNotIn(TRUNCATED_WOLF_SHA, part_md)
+            self.assertLess(len(part_md), GITHUB_COMMENT_MAX_CHARS)
+            self.assertNotIn("fix dangling string_view in rfl::internal::get_type_name_str_view", part_md)
+
+            all_headings.extend(ln for ln in lines if re.match(r"^### \d+\.\s+", ln))
+            all_summaries.extend(ln for ln in lines if ln.startswith("<summary>"))
+
+            # Reference link hygiene per comment part (0 undefined, 0 unused, 0 duplicate URLs).
+            defs, used = _extract_ref_links(part_md)
+            self.assertEqual(used - set(defs.keys()), set())
+            self.assertEqual(set(defs.keys()) - used, set())
+            self.assertEqual(len(set(defs.values())), len(defs))
 
         # Merged item d1f84224 stays archived on disk, NOT rendered in active PR descriptions!
         self.assertTrue((QUEUE_DIR / "descriptions" / "d1f84224.md").is_file())
-        self.assertNotIn("fix dangling string_view in rfl::internal::get_type_name_str_view", desc_md)
 
-        # All 37 active items rendered with contiguous headings ### 1. .. ### 37.
-        headings = [ln for ln in lines if re.match(r"^### \d+\.\s+", ln)]
-        self.assertEqual(len(headings), 37)
-        for idx, h in enumerate(headings, start=1):
+        # All 53 active items rendered with contiguous headings ### 1. .. ### 53.
+        self.assertEqual(len(all_headings), 53)
+        for idx, h in enumerate(all_headings, start=1):
             self.assertTrue(h.startswith(f"### {idx}. "), f"Expected ### {idx}., got {h}")
 
-        # Dynamic tier summaries cover Ranks 1–37 across 3 tiers with clean human labels (no score text, no #N).
-        summaries = [ln for ln in lines if ln.startswith("<summary>")]
-        self.assertEqual(len(summaries), 3)
-        self.assertIn("Tier 1 (Ranks 1–11)", summaries[0])
-        self.assertIn("Tier 2 (Ranks 12–25)", summaries[1])
-        self.assertIn("Tier 3 (Ranks 26–37)", summaries[2])
-        for s in summaries:
+        # Dynamic tier summaries cover Ranks 1–53 across 3 tiers with clean human labels (no score text, no #N).
+        self.assertEqual(len(all_summaries), 3)
+        self.assertIn("Tier 1 (Ranks 1–11)", all_summaries[0])
+        self.assertIn("Tier 2 (Ranks 12–28)", all_summaries[1])
+        self.assertIn("Tier 3 (Ranks 29–53)", all_summaries[2])
+        for s in all_summaries:
             self.assertNotIn("score", s.lower())
             self.assertNotRegex(s, r"#\d+")
-
-        # Reference link hygiene (0 undefined, 0 unused, 0 duplicate URLs).
-        defs, used = _extract_ref_links(desc_md)
-        self.assertEqual(used - set(defs.keys()), set())
-        self.assertEqual(set(defs.keys()) - used, set())
-        self.assertEqual(len(set(defs.values())), len(defs))
 
         # Validation catches missing pr-header.md, missing description file, and truncated wolf SHA.
         with tempfile.TemporaryDirectory() as tmp:
@@ -563,7 +585,7 @@ class TestQueueManifest(unittest.TestCase):
         by_commit = {it["commit"]: it for _, it in ranked}
 
         rows = _extract_queue_table_rows(rendered)
-        self.assertEqual(len(rows), 37)
+        self.assertEqual(len(rows), 53)
         self.assertIn("| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |", rendered)
         self.assertNotIn("Score (`S+M+D+R`)", rendered)
         pr = self.manifest["pr"]
@@ -639,10 +661,11 @@ class TestQueueManifest(unittest.TestCase):
         """Prevent GitHub from auto-linking bare `#N` queue ranks or upstream refs to random fork PRs."""
         outputs = {
             "body": render_pr_body(self.manifest, QUEUE_DIR),
-            "descriptions": render_descriptions_comment(self.manifest, QUEUE_DIR),
             "agents": render_agent_comment(self.manifest),
             "merged": render_merged_comment(self.manifest),
         }
+        for idx, (_, part_md) in enumerate(render_descriptions_comments(self.manifest, QUEUE_DIR), start=1):
+            outputs[f"descriptions-part-{idx}"] = part_md
         link_re = re.compile(r"\[(?:`[^`]*`|[^\[\]\\]|\\.)+\](?:\([^)]*\)|\[[^\]]*\])")
         inline_code_re = re.compile(r"`[^`]*`")
         bare_hash_re = re.compile(r"(?<![A-Za-z0-9_/#])#(\d+)\b")
@@ -736,10 +759,12 @@ class TestQueueManifest(unittest.TestCase):
             self.assertEqual(m_gh.call_count, 2)
             self.assertIn("addComment", m_gh.call_args_list[1].args[0])
 
-        # 4-target ("all" with queue_dir) checks body (with live jump URLs), descriptions, agents, and merged in 1 GraphQL fetch.
+        # Multi-target ("all" with queue_dir) checks body (with live jump URLs), paginated descriptions, agents, and merged in 1 GraphQL fetch.
         live_desc_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-41"
+        live_desc2_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-412"
         live_agents_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42"
         live_merged_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-43"
+        desc_parts = render_descriptions_comments(self.manifest, QUEUE_DIR)
         all_payload = {
             "repository": {
                 "pullRequest": {
@@ -759,7 +784,12 @@ class TestQueueManifest(unittest.TestCase):
                             {
                                 "id": "IC_41",
                                 "url": live_desc_url,
-                                "body": render_descriptions_comment(self.manifest, QUEUE_DIR),
+                                "body": desc_parts[0][1],
+                            },
+                            {
+                                "id": "IC_412",
+                                "url": live_desc2_url,
+                                "body": desc_parts[1][1],
                             },
                             {
                                 "id": "IC_42",
@@ -785,16 +815,20 @@ class TestQueueManifest(unittest.TestCase):
                 )
             self.assertEqual(m_gh.call_count, 1)
 
-        # Creating a missing descriptions comment runs BEFORE body update so body gets the new URL
+        # Creating missing descriptions comments runs BEFORE body update so body gets Part 1's URL
         # and manifest_path caches pr.comment_urls.descriptions!
         missing_desc_payload = copy.deepcopy(all_payload)
         missing_desc_payload["repository"]["pullRequest"]["body"] = "old body\n"
         missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"] = (
-            missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"][1:]
+            missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"][2:]
         )
         new_desc_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-5555"
+        new_desc2_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-5556"
         add_desc_reply = {
             "addComment": {"commentEdge": {"node": {"id": "IC_5555", "url": new_desc_url}}}
+        }
+        add_desc2_reply = {
+            "addComment": {"commentEdge": {"node": {"id": "IC_5556", "url": new_desc2_url}}}
         }
         update_pr_ok = {
             "updatePullRequest": {
@@ -809,7 +843,7 @@ class TestQueueManifest(unittest.TestCase):
             tmp_manifest.write_text(MANIFEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
             with mock.patch(
                 "workbench.queue_manifest._run_gh_graphql",
-                side_effect=[missing_desc_payload, add_desc_reply, update_pr_ok],
+                side_effect=[missing_desc_payload, add_desc_reply, add_desc2_reply, update_pr_ok],
             ) as m_gh:
                 with contextlib.redirect_stdout(io.StringIO()):
                     rc = sync_comment(
@@ -820,11 +854,12 @@ class TestQueueManifest(unittest.TestCase):
                         manifest_path=tmp_manifest,
                     )
                 self.assertEqual(rc, 0)
-                self.assertEqual(m_gh.call_count, 3)
-                # 1st mutation: addComment (descriptions); 2nd mutation: updatePullRequest (body with new_desc_url).
+                self.assertEqual(m_gh.call_count, 4)
+                # 1st/2nd mutations: addComment (descriptions part 1 & 2); 3rd mutation: updatePullRequest (body with new_desc_url).
                 self.assertIn("addComment", m_gh.call_args_list[1].args[0])
-                self.assertIn("updatePullRequest", m_gh.call_args_list[2].args[0])
-                self.assertIn(new_desc_url, m_gh.call_args_list[2].args[1]["body"])
+                self.assertIn("addComment", m_gh.call_args_list[2].args[0])
+                self.assertIn("updatePullRequest", m_gh.call_args_list[3].args[0])
+                self.assertIn(new_desc_url, m_gh.call_args_list[3].args[1]["body"])
             persisted = load_manifest(tmp_manifest)
             self.assertEqual(persisted["pr"]["comment_urls"]["descriptions"], new_desc_url)
 
@@ -979,7 +1014,7 @@ class TestQueueManifest(unittest.TestCase):
             self.assertIn("## Highlights", res_body.stdout)
             self.assertIn("## Parked Work", res_body.stdout)
             self.assertNotIn("## PR Descriptions", res_body.stdout)
-            self.assertLess(len(res_body.stdout), 5000)
+            self.assertLess(len(res_body.stdout), 8000)
 
             res_desc = subprocess.run(
                 [sys.executable, str(ROOT / "wb.py"), "queue", "render", "--target", "descriptions"],
@@ -990,8 +1025,9 @@ class TestQueueManifest(unittest.TestCase):
             self.assertEqual(res_desc.returncode, 0, res_desc.stderr)
             self.assertTrue(res_desc.stdout.startswith("> *AI-authored below this line.*"))
             self.assertIn("<!-- pr-descriptions -->", res_desc.stdout)
-            self.assertIn("## PR Descriptions", res_desc.stdout)
-            self.assertLess(len(res_desc.stdout), GITHUB_COMMENT_MAX_CHARS)
+            self.assertIn("<!-- pr-descriptions-part-2 -->", res_desc.stdout)
+            self.assertIn("## PR Descriptions (Part 1/2)", res_desc.stdout)
+            self.assertIn("## PR Descriptions (Part 2/2)", res_desc.stdout)
 
             # CLI mark-merged + render --target merged on a temp manifest copy.
             tmp_manifest = Path(tmp) / "queue.json"

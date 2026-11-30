@@ -464,8 +464,32 @@
       ]
     },
     {
-      "commit": "d8892d9c",
-      "full_sha": "d8892d9c9aed80912d045e93c2b9446fd9c3e993",
+      "commit": "0bf53f1c",
+      "full_sha": "0bf53f1ce563c7a7c547aa2184ee3eb7b9341e05",
+      "title": "perf(strings): fix O(N^2) replace_all and split and empty-needle infinite loops",
+      "status": "Ready",
+      "prod_loc": "+41/-17",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 30,
+        "M": 27,
+        "D": 16,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c4`"
+        }
+      ]
+    },
+    {
+      "commit": "937915d5",
+      "full_sha": "937915d5944dfb453792e7576c8e434a5b5eef0f",
       "title": "docs(licensing): add THIRD_PARTY_NOTICES for vendored dependencies",
       "status": "Ready",
       "status_note": "polished",
@@ -488,8 +512,8 @@
       ]
     },
     {
-      "commit": "ff639f32",
-      "full_sha": "ff639f32660c3e9b5728b29f52b80310a29a38a4",
+      "commit": "134b3c35",
+      "full_sha": "134b3c35f5e2fa01dce9e9871d135e9fd914329a",
       "title": "fix(enums): backport enchantum MSVC 64-bit enum cast suffix fix",
       "status": "Ready",
       "status_note": "polished",
@@ -502,7 +526,7 @@
         "D": 22,
         "R": 12
       },
-      "parent_note": "before `9a5ee9b4`, `d7c8d1c8`",
+      "parent_note": "before `600a6343`, `87be9965`",
       "refs": [
         {
           "label": "`ZXShady/enchantum@66acc35f`",
@@ -531,8 +555,8 @@
       ]
     },
     {
-      "commit": "04495b88",
-      "full_sha": "04495b88e741b39ab693871dd6512c10574729b7",
+      "commit": "707f5343",
+      "full_sha": "707f5343efc2ed41de80f8e2127dad96651f2528",
       "title": "fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic",
       "status": "Ready",
       "status_note": "polished",
@@ -555,8 +579,8 @@
       ]
     },
     {
-      "commit": "b9081d02",
-      "full_sha": "b9081d02bf7334c427142abb9266152960566e9e",
+      "commit": "6afa64e9",
+      "full_sha": "6afa64e95b1b700c3802e2c70c3ac91ea04ab9da",
       "title": "feat(cli): add rfl::cli::usage to generate usage and help text (#692)",
       "status": "Ready",
       "status_note": "polished",
@@ -585,8 +609,8 @@
       ]
     },
     {
-      "commit": "fc9f041d",
-      "full_sha": "fc9f041d66d07fbdbeb070c053b3ff34d9d3456e",
+      "commit": "d10d6fde",
+      "full_sha": "d10d6fdee3f21e21fbbbb5a90ff5489ca42806b5",
       "title": "feat(json): add first-class rfl::json read and write flag constants",
       "status": "Ready",
       "prod_loc": "+88/-2",
@@ -624,8 +648,8 @@
       ]
     },
     {
-      "commit": "54c89d2d",
-      "full_sha": "54c89d2d3c3dac7c15111422da25ccdf65484e37",
+      "commit": "f8cf84fc",
+      "full_sha": "f8cf84fc8dc80a32d52d9e422987563f52d07349",
       "title": "perf(parsing): isolate per-field helpers in NamedTupleParser, destructors, and flatten",
       "status": "Ready",
       "status_note": "split 2/5 of #118",
@@ -658,8 +682,36 @@
       ]
     },
     {
-      "commit": "a2d46af1",
-      "full_sha": "a2d46af1665b3d17ca1d82b9ac21f0e29d4648cc",
+      "commit": "7ab7ffa4",
+      "full_sha": "7ab7ffa4dd41b1e0f1603a045c8d1ce65d786049",
+      "title": "perf(tuple): replace O(N^2) calculate_positions fold and per-index Tuple lambdas",
+      "status": "Ready",
+      "prod_loc": "+167/-111",
+      "files": 2,
+      "score": {
+        "total": 85,
+        "S": 26,
+        "M": 26,
+        "D": 21,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "#795",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
+        },
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a2a`"
+        }
+      ]
+    },
+    {
+      "commit": "87e4e7b2",
+      "full_sha": "87e4e7b23566aecfd6f5f36c59a9d1f658be0b5b",
       "title": "perf(internal): add apply_to_fields and avoid NamedTuple in HasDefaultVal",
       "status": "Ready",
       "status_note": "polished",
@@ -690,8 +742,8 @@
       ]
     },
     {
-      "commit": "dc6fcc62",
-      "full_sha": "dc6fcc62fd19296a96ea0d72d35d105dcb3b3628",
+      "commit": "a437e427",
+      "full_sha": "a437e4275f2b5e08f32830a704eb27d80f41edd5",
       "title": "fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion",
       "status": "Ready",
       "status_note": "extracted",
@@ -714,8 +766,32 @@
       ]
     },
     {
-      "commit": "76da80df",
-      "full_sha": "76da80df3c729fd1ba6feb6dacb8127198680400",
+      "commit": "f29db7ef",
+      "full_sha": "f29db7eff2998c0c1cf61eee9ca074290659dcaf",
+      "title": "perf(generic): eliminate O(N*D) subtree deep copies in Generic construction, write, and is_empty",
+      "status": "Ready",
+      "prod_loc": "+202/-6",
+      "files": 7,
+      "score": {
+        "total": 84,
+        "S": 24,
+        "M": 27,
+        "D": 21,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c2a`"
+        }
+      ]
+    },
+    {
+      "commit": "86b42c21",
+      "full_sha": "86b42c2159b38a18e0ab96f904a9b1b7a237afc0",
       "title": "perf(internal): use O(log N) exponential + binary search in cpp20::num_fields",
       "status": "Ready",
       "prod_loc": "+49/-4",
@@ -741,8 +817,8 @@
       ]
     },
     {
-      "commit": "0ac0ee21",
-      "full_sha": "0ac0ee2162e17b0318d9eba1c573b777b0f25421",
+      "commit": "34759032",
+      "full_sha": "347590322759aa9e15575ea6412dbd097b230e37",
       "title": "perf(parsing): isolate per-field helpers in ViewReader and ViewReaderWithDefault",
       "status": "Ready",
       "status_note": "split 3/5 of #118",
@@ -777,8 +853,8 @@
       ]
     },
     {
-      "commit": "9a5ee9b4",
-      "full_sha": "9a5ee9b4410aad04e807ad26aee334035673a339",
+      "commit": "600a6343",
+      "full_sha": "600a634358ce1c4d717f2c8f950c029fa707e9e9",
       "title": "feat(enums): add rfl::TransformEnumNames processors (#731)",
       "status": "Ready",
       "status_note": "split 1/2 of #123",
@@ -807,8 +883,8 @@
       ]
     },
     {
-      "commit": "950382b1",
-      "full_sha": "950382b1b8b7ce125338936d374449ba403488d7",
+      "commit": "820713b8",
+      "full_sha": "820713b85a0f700d0b462ddf322dc33cf980028b",
       "title": "feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T>",
       "status": "Ready",
       "status_note": "polished",
@@ -839,8 +915,8 @@
       "parent_note": "parent merged upstream (`#804`)"
     },
     {
-      "commit": "8bc0da9a",
-      "full_sha": "8bc0da9ab5e5b0ecd2a717782bf340fdabc1f22a",
+      "commit": "7fd6f2a7",
+      "full_sha": "7fd6f2a7c33fb0fd07619091baac805078dbc087",
       "title": "perf(schema): fast-path scalar defaults in NamedTupleParser::to_schema",
       "status": "Ready",
       "status_note": "split 4/5 of #118",
@@ -850,7 +926,7 @@
         "total": 82,
         "note": "split"
       },
-      "parent": "54c89d2d",
+      "parent": "f8cf84fc",
       "refs": [
         {
           "label": "#641",
@@ -867,8 +943,88 @@
       ]
     },
     {
-      "commit": "8bb958f2",
-      "full_sha": "8bb958f21d00239cdc88af8ee7b33676eae0ff1b",
+      "commit": "c786a1ad",
+      "full_sha": "c786a1add7ad6f54cd351dbcfb1509893fe990b1",
+      "title": "perf(cli): lower_bound prefix skipping in cli::Reader, O(F) usage positionals, and O(F) option/usage symbols",
+      "status": "Ready",
+      "prod_loc": "+197/-121",
+      "files": 3,
+      "score": {
+        "total": 82,
+        "S": 25,
+        "M": 26,
+        "D": 18,
+        "R": 13
+      },
+      "parent": "6afa64e9",
+      "refs": [
+        {
+          "label": "#692",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/692"
+        },
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c5d`"
+        }
+      ]
+    },
+    {
+      "commit": "87d01650",
+      "full_sha": "87d01650c065a40cbf764ebd18640b1a1e1dffb7",
+      "title": "perf(named-tuple): O(1)-instantiation find_index, non-recursive find_extra_fields, and fold-based struct traits",
+      "status": "Ready",
+      "prod_loc": "+218/-141",
+      "files": 6,
+      "score": {
+        "total": 82,
+        "S": 26,
+        "M": 25,
+        "D": 21,
+        "R": 10
+      },
+      "parent": "87e4e7b2",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a3a`"
+        }
+      ]
+    },
+    {
+      "commit": "e1a82311",
+      "full_sha": "e1a823118fdf47fc60c7590f3f5b2bb9e389c66e",
+      "title": "perf(processors): eliminate redundant Tuple round-trip copies in case-transform processors",
+      "status": "Ready",
+      "prod_loc": "+137/-124",
+      "files": 7,
+      "score": {
+        "total": 85,
+        "S": 24,
+        "M": 26,
+        "D": 22,
+        "R": 13
+      },
+      "parent": "87d01650",
+      "parent_note": "textual hunk",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a3b-case`"
+        }
+      ]
+    },
+    {
+      "commit": "40917c6d",
+      "full_sha": "40917c6d8c9554ded066a073ec78a8059b0c1fde",
       "title": "feat(json-schema): add rfl::IntegerBounds opt-in processor (#683)",
       "status": "Ready",
       "status_note": "polished",
@@ -896,8 +1052,8 @@
       ]
     },
     {
-      "commit": "5d8a8355",
-      "full_sha": "5d8a835516211e612b4039926675cf9d64c5f6df",
+      "commit": "189f943d",
+      "full_sha": "189f943d0c26b9e9b567fb7f9857e60d91e51ea8",
       "title": "fix(schema): cast char to unsigned char for std::isalnum and add missing includes in make_type_name.hpp",
       "status": "Ready",
       "status_note": "extracted",
@@ -914,8 +1070,8 @@
       ]
     },
     {
-      "commit": "68161ed0",
-      "full_sha": "68161ed055b7477218c8f0be2c488639114c7d78",
+      "commit": "a83e7f44",
+      "full_sha": "a83e7f4415724355a1f176097cc24a74b99e8284",
       "title": "feat(reflection): expose public rfl::StringLiteral header and constexpr helpers",
       "status": "Ready",
       "status_note": "polished",
@@ -950,8 +1106,85 @@
       ]
     },
     {
-      "commit": "698a6226",
-      "full_sha": "698a6226ddf1541d54f88126c609ce344118d407",
+      "commit": "319dcfb5",
+      "full_sha": "319dcfb5dc734d4cd433b2556f4b78c354e321d3",
+      "title": "perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal",
+      "status": "Ready",
+      "prod_loc": "+444/-159",
+      "files": 3,
+      "score": {
+        "total": 82,
+        "S": 26,
+        "M": 24,
+        "D": 21,
+        "R": 11
+      },
+      "parent": "a83e7f44",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-b2`"
+        }
+      ]
+    },
+    {
+      "commit": "c8240cef",
+      "full_sha": "c8240cef233fe52811103ba3d3866ec17aa6e65d",
+      "title": "perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack",
+      "status": "Ready",
+      "prod_loc": "+47/-29",
+      "files": 6,
+      "score": {
+        "total": 79,
+        "S": 24,
+        "M": 23,
+        "D": 19,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c5e`"
+        }
+      ]
+    },
+    {
+      "commit": "4d388d1e",
+      "full_sha": "4d388d1e7381bb15b538a507c1ff0b4f110ccf55",
+      "title": "perf(internal): O(1) nth_element/nth_element_t, single-bind C++20 get_field_names, and guaranteed O(N log N) no_duplicate_field_names",
+      "status": "Ready",
+      "prod_loc": "+250/-91",
+      "files": 5,
+      "score": {
+        "total": 79,
+        "S": 25,
+        "M": 23,
+        "D": 21,
+        "R": 10
+      },
+      "refs": [
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a1`"
+        }
+      ]
+    },
+    {
+      "commit": "1cfd1b00",
+      "full_sha": "1cfd1b0009329ca5f6e235dd86f43ce0857fd016",
       "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
       "status": "Ready",
       "status_note": "polished",
@@ -973,8 +1206,33 @@
       ]
     },
     {
-      "commit": "c8405697",
-      "full_sha": "c8405697ac70cbc077c4b126c9446d6ae2da962e",
+      "commit": "3e674849",
+      "full_sha": "3e674849c8b1b1d6fe70f68417af0e51517e10af",
+      "title": "perf(parsing): short-circuit dispatch and symbol isolation for ParserVariant, ParserRflVariant, and schemaful::VariantReader",
+      "status": "Ready",
+      "prod_loc": "+293/-196",
+      "files": 4,
+      "score": {
+        "total": 78,
+        "S": 23,
+        "M": 24,
+        "D": 20,
+        "R": 11
+      },
+      "parent": "1cfd1b00",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-b3b-variant`"
+        }
+      ]
+    },
+    {
+      "commit": "4f544fec",
+      "full_sha": "4f544fec8a7d10bb1f2a35cb72e738b9d174e263",
       "title": "perf(parsing): add FieldNameLookup cursor-hint and binary-search field dispatch",
       "status": "Ready",
       "status_note": "split 5/5 of #118",
@@ -984,7 +1242,7 @@
         "total": 72,
         "note": "split"
       },
-      "parent": "0ac0ee21",
+      "parent": "34759032",
       "refs": [
         {
           "label": "#537",
@@ -1008,8 +1266,60 @@
       ]
     },
     {
-      "commit": "66486788",
-      "full_sha": "6648678883c56e92b0c5e34fe49ec40af817a0e0",
+      "commit": "b061f6b9",
+      "full_sha": "b061f6b904598eb5bc9a4553a88014dcafdc2726",
+      "title": "perf(parsing): O(log K) lookup and symbol isolation for FieldVariantReader, FieldVariantParser, and ParserTaggedUnion",
+      "status": "Ready",
+      "prod_loc": "+537/-265",
+      "files": 4,
+      "score": {
+        "total": 76,
+        "S": 19,
+        "M": 25,
+        "D": 21,
+        "R": 11
+      },
+      "parent": "4f544fec",
+      "parent_note": "+ `a437e427`, `1cfd1b00`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-b3b-tagged`"
+        }
+      ]
+    },
+    {
+      "commit": "633c473f",
+      "full_sha": "633c473fb3e6ce397b7c7529d82565a90ca4a7fd",
+      "title": "perf(parsing): O(1) TupleReader dispatch, strip-name/destructor symbol isolation, stack found_ in ViewReaderWithDefault, and O(1) VectorParser::write size",
+      "status": "Ready",
+      "prod_loc": "+398/-327",
+      "files": 8,
+      "score": {
+        "total": 74,
+        "S": 20,
+        "M": 23,
+        "D": 20,
+        "R": 11
+      },
+      "parent": "4f544fec",
+      "parent_note": "+ `f8cf84fc`, `34759032`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-b3a`"
+        }
+      ]
+    },
+    {
+      "commit": "aced7b57",
+      "full_sha": "aced7b57a1fe7553ab75418bbf9a56cd368bd486",
       "title": "fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers",
       "status": "Ready",
       "status_note": "extracted",
@@ -1026,8 +1336,8 @@
       ]
     },
     {
-      "commit": "d7c8d1c8",
-      "full_sha": "d7c8d1c80087d47b636d7888bfad25e0bfede684",
+      "commit": "87be9965",
+      "full_sha": "87be99658190c881afe9911c84c2a3299c45c965",
       "title": "feat(enums): add rfl::EnumNames<E> per-enum wire-name trait (#106)",
       "status": "Ready",
       "status_note": "split 2/2 of #123",
@@ -1037,8 +1347,8 @@
         "total": 71,
         "note": "split"
       },
-      "parent": "9a5ee9b4",
-      "parent_note": "+ `ff639f32` MSVC",
+      "parent": "600a6343",
+      "parent_note": "+ `134b3c35` MSVC",
       "refs": [
         {
           "label": "#106",
@@ -1054,8 +1364,8 @@
       ]
     },
     {
-      "commit": "abc8516e",
-      "full_sha": "abc8516ef938e91ede103457bb2213d731fa738b",
+      "commit": "537d0611",
+      "full_sha": "537d0611e8d509ae178f1db7f0370244647f03bd",
       "title": "feat(json): add rfl::json::Raw for passthrough raw JSON values (#368)",
       "status": "Ready",
       "status_note": "polished",
@@ -1073,8 +1383,60 @@
       ]
     },
     {
-      "commit": "b6407224",
-      "full_sha": "b640722477feb8c93d154a8b19fc8fbde38a07d9",
+      "commit": "da02ec6d",
+      "full_sha": "da02ec6def5ed6040d380447a47008f58b3ebe1d",
+      "title": "perf(variant): inline switch-based Variant::visit, O(1) get_if/element_index, and O(K) TaggedUnion::operator==",
+      "status": "Ready",
+      "prod_loc": "+468/-395",
+      "files": 6,
+      "score": {
+        "total": 69,
+        "S": 18,
+        "M": 21,
+        "D": 20,
+        "R": 10
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-b1`"
+        }
+      ]
+    },
+    {
+      "commit": "7ad325d5",
+      "full_sha": "7ad325d5eea86dc16a8da3583bd83c0b027aa868",
+      "title": "perf(tuple): single-pass O(N) tuple_cat, move_from_tuple fast path, wrap_in_fields, and concat_literals",
+      "status": "Ready",
+      "prod_loc": "+388/-160",
+      "files": 5,
+      "score": {
+        "total": 68,
+        "S": 17,
+        "M": 21,
+        "D": 20,
+        "R": 10
+      },
+      "refs": [
+        {
+          "label": "#795",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
+        },
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a2b`"
+        }
+      ]
+    },
+    {
+      "commit": "b2409b10",
+      "full_sha": "b2409b107a6944c1f063bcf46bafff6dcef5d950",
       "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
       "status": "Ready",
       "status_note": "polished",
@@ -1109,8 +1471,34 @@
       ]
     },
     {
-      "commit": "9b382c62",
-      "full_sha": "9b382c62a5c32c70023400914786bcd0634b9c9f",
+      "commit": "214bd6a0",
+      "full_sha": "214bd6a0cd2824234c5a7bcd85b499db019b0da8",
+      "title": "perf(schema): eliminate O(N^2) Object::operator[] schema insertions and unnecessary schema AST copies",
+      "status": "Ready",
+      "prod_loc": "+97/-44",
+      "files": 7,
+      "score": {
+        "total": 88,
+        "S": 26,
+        "M": 27,
+        "D": 22,
+        "R": 13
+      },
+      "parent": "b2409b10",
+      "parent_note": "+ `b9dc1e93`, `707f5343`, `f8cf84fc`, `40917c6d`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c1`"
+        }
+      ]
+    },
+    {
+      "commit": "84fab79e",
+      "full_sha": "84fab79e341bae2db3cc7700fb3b5e8fffeabbe7",
       "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
       "status": "Ready",
       "status_note": "polished",
@@ -1120,7 +1508,7 @@
         "total": "69+",
         "note": "post-polish"
       },
-      "parent": "b6407224",
+      "parent": "b2409b10",
       "refs": [
         {
           "prefix": "fork ",
@@ -1130,6 +1518,30 @@
         {
           "label": "`#141`",
           "url": "https://github.com/clockblocker/reflect-cpp/issues/141"
+        }
+      ]
+    },
+    {
+      "commit": "35ab9cfb",
+      "full_sha": "35ab9cfb1effff9465b1b58e39e75ee22be139d7",
+      "title": "perf(internal): O(N) remove_fields and balanced define_* type builders",
+      "status": "Ready",
+      "prod_loc": "+511/-149",
+      "files": 6,
+      "score": {
+        "total": 66,
+        "S": 17,
+        "M": 22,
+        "D": 15,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a3b-builders`"
         }
       ]
     }
@@ -1174,6 +1586,11 @@
         "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/801"
       },
       "note": "2 optional polish nits — move `class RFL_API ActiveNodeGuard` from `public:` to `private:` on `rfl::yaml::Reader`, and add a unit test covering the `YAML::Mark::pos` bounds check on a programmatic `SetTag(\"!\")` node."
+    },
+    {
+      "commit": "da02ec6d",
+      "pr_ref": "`perf/algo-b1`",
+      "note": "3 optional pre-upstream polish nits from Judge 7 — (1) restore SFINAE return types on `Variant::visit`/`TaggedUnion::visit` without breaking mutating generic lambdas, (2) cv-exact matching in non-const `get_if<T>` for `Variant<int, const int>`, (3) monitor MSVC `/W4 /WX` `C4714` on `RFL_ALWAYS_INLINE` in `dispatch.hpp` during Windows CI."
     }
   ],
   "parked": [
@@ -1190,7 +1607,7 @@
     {
       "item": "`rfl::NoDuplicateKeys`",
       "score": 55,
-      "why": "No upstream issue; 77-line hand-rolled FNV-1a table in `json/Reader.hpp`, unapproved `Reader`-vs-`ObjectReader` contract, `toml++` mismatch. *(Standalone YAML non-scalar key bugfix from `#160` extracted into `#13`.)*"
+      "why": "No upstream issue; 77-line hand-rolled FNV-1a table in `json/Reader.hpp`, unapproved `Reader`-vs-`ObjectReader` contract, `toml++` mismatch. *(Standalone YAML non-scalar key bugfix from `#160` extracted into `c7aa574c`.)*"
     },
     {
       "item": "`rfl::AddNullFields`",
@@ -1200,7 +1617,7 @@
     {
       "item": "`rfl::ErrorKind` + `Error::code()`",
       "score": "50 / 45",
-      "why": "41 + 18 files, enum taxonomy & 28 hardcoded wire codes, implicit static `V::code` opt-in, changes `ErrorDetail::operator==`. *(Standalone `OneOf`, `noexcept`, and `Error::details()` bugfixes extracted into `#2`, `#14`, `#23`.)*"
+      "why": "41 + 18 files, enum taxonomy & 28 hardcoded wire codes, implicit static `V::code` opt-in, changes `ErrorDetail::operator==`. *(Standalone `OneOf`, `noexcept`, and `Error::details()` bugfixes extracted into `e5c60531`, `970f78f0`, `a437e427`.)*"
     },
     {
       "item": "`<rfl/nlohmann.hpp>`",
@@ -1219,12 +1636,12 @@
         "url": "https://github.com/clockblocker/reflect-cpp/issues/139"
       },
       "score": 49,
-      "why": "Repo/CI workflow policy change (deletes `.gitmodules` + `vcpkg` gitlink, modifies `.github/workflows/*` & `setup-vcpkg`, introduces `vcpkg-configuration.json`) requiring upstream maintainer sign-off; FetchContent consumers already have `GIT_SUBMODULES \"\"` documented in `#37`."
+      "why": "Repo/CI workflow policy change (deletes `.gitmodules` + `vcpkg` gitlink, modifies `.github/workflows/*` & `setup-vcpkg`, introduces `vcpkg-configuration.json`) requiring upstream maintainer sign-off; FetchContent consumers already have `GIT_SUBMODULES \"\"` documented in `b2409b10`."
     },
     {
       "item": "`rfl::Metadata<T>` + `SchemaName<T>` / `SchemaExtension<T>`",
       "score": "45 / 40",
-      "why": "Three out-of-band specialization traits, silent typo misses, new shared schema IR node (`Annotated`), `ExtraFields` on every JSON schema subtype. *(Standalone `isalnum` UB & Avro/Cap'n Proto unwrap bugfixes extracted into `#30`, `#34`.)*"
+      "why": "Three out-of-band specialization traits, silent typo misses, new shared schema IR node (`Annotated`), `ExtraFields` on every JSON schema subtype. *(Standalone `isalnum` UB & Avro/Cap'n Proto unwrap bugfixes extracted into `189f943d`, `aced7b57`.)*"
     },
     {
       "item": "`rfl::Alias`",
@@ -1255,17 +1672,27 @@
   "verification": [
     {
       "target": "upstream-queue",
-      "sha": "9b382c62",
+      "sha": "35ab9cfb",
+      "note": "53 active + 1 merged (`d1f84224`) = 54 commits on branch; 16 verified zero-regression algo PRs folded in, 10 `< 65` candidates deferred to `refl-cpp-workbench#36`",
       "checks": [
         {
-          "label": "Clang 23.1.6",
-          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`, `-DREFLECTCPP_XML=ON`, `-DREFLECTCPP_BUILD_TESTS=ON`",
-          "details": "**0 warnings, 825/825 passed** (1 locale test skipped; includes `generic.test_enum_64bit_nonzero` and XML suite)."
+          "label": "Standalone `CHECK_HEADERS`",
+          "details": "**463/463** non-Arrow headers PASS on Clang 23.1.6; **288/288** modified-header strict checks (`-Wall -Wextra -Wextra-semi -Werror`, default & `-DREFLECTCPP_C_ARRAYS_OR_INHERITANCE`) PASS on both Clang 23.1.6 and GCC 13.4.0."
         },
         {
-          "label": "GCC 13.4.0",
-          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`, `-DREFLECTCPP_XML=ON`, `-DREFLECTCPP_BUILD_TESTS=ON`",
-          "details": "**0 warnings, 825/825 passed** (1 locale test skipped)."
+          "label": "Clang 23.1.6 Release",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, JSON+YAML+XML",
+          "details": "**0 warnings, 894/894 executed passed** (895 total, 1 expected locale skip `cli.cli_float_parsing_ignores_locale`)."
+        },
+        {
+          "label": "GCC 13.4.0 Release",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, JSON+YAML+XML",
+          "details": "**0 warnings, 894/894 executed passed** (895 total, 1 expected locale skip)."
+        },
+        {
+          "label": "Clang 23.1.6 & GCC 13.4.0 ASan + UBSan",
+          "context": "`RelWithDebInfo`, `-DREFLECTCPP_STRICT_WARNINGS=ON`, 10 formats: JSON, YAML, XML, AVRO, CAPNPROTO, FLEXBUFFERS, CBOR, UBJSON, BSON + CLI/ENV/GENERIC",
+          "details": "**0 `rfl` warnings, 1,217/1,217 valid tests passed, 0 unexpected failures** on both compilers (exact 8 pre-existing upstream baseline ASan/UBSan items + 1 locale skip)."
         },
         {
           "label": "`cuda_quantum_canary`",
@@ -1273,42 +1700,33 @@
           "details": "**PASS** on both Clang 23.1.6 and GCC 13.4.0 with **0** leaked `yyjson_*` C symbols in `libcudaq_canary_plugin.so` (`nm -D`)."
         },
         {
-          "label": "CMake subproject & packaging smoke matrix (5/5 passed)",
-          "details": "(1) CMP0126 OLD normal `set(REFLECTCPP_YYJSON_TARGET my::yyjson)` alias target + `REFLECTCPP_USE_BUNDLED_YYJSON=OFF` + `reflectcpp::headers` OBJECT library + zero `CPackConfig.cmake` leak; (2) fail-fast on bundled+custom target, missing target, and unexported `REFLECTCPP_INSTALL=ON` target; (3) static subproject bundled `yyjson` in consumer shared DSO exports **0** `yyjson_*` C symbols under both `REFLECTCPP_HIDDEN_VISIBILITY=OFF` and `ON` (`GLOBAL HIDDEN` in `libreflectcpp.a`) and **0** `rfl::` symbols under `ON`; (4) `REFLECTCPP_JSON=OFF` excludes `include/rfl/thirdparty` from both `reflectcpp` and `reflectcpp::headers`; (5) top-level `cmake --install` + downstream `find_package(reflectcpp CONFIG REQUIRED)` linking both `reflectcpp::headers` and `reflectcpp::reflectcpp`."
+          "label": "Real-OSS 6-repo A/B suite (`9b382c62` vs `22722551`, Clang 23.1.6 Release, `--no-ccache --clean`, quiet host)",
+          "details": "**0 regressions** across all 6 consumers (`sqlgen` 96/96 PASS: `-22.1%` build / `-20.4%` `.o` / `-9.9%` RSS; `cuda-quantum` PASS: `-12.6%` build / `-18.5%` RSS / `-9.5%` YAML `.o`; `slang-server` 561/561 PASS: `-3.1%` build / `-8.3%` RSS / `-2.9%` `.o`; `wolf` 10/10 PASS: `-2.0%` build / `-2.3%` RSS; `fanuc-libs` 30/30 PASS: `-1.7%` build / `-10.5%` RSS / `-8.9%` `rmi` bin; `moqx` parity: `-1.1%` build / `-7.0%` `Loader.cpp` wall; `libreflectcpp.a` **`-19.6%` to `-20.6%`** smaller across every consumer). Full tables in [`refl-cpp-workbench#33`](https://github.com/clockblocker/refl-cpp-workbench/issues/33)."
         },
         {
-          "label": "Windows battle-testing (VS 2022 MSBuild, Ninja MSVC, Ninja `clang-cl`)",
-          "details": "CMake subproject onboarding, warning/linter isolation, and Windows C++ fixes validated GREEN prior to consolidation (`#37`/`#38` additionally preserve default library naming for `conanfile.py` Windows Debug builds)."
+          "label": "CMake subproject & Windows battle-testing",
+          "details": "5/5 Linux CMake subproject/packaging smoke tests passed (`CMP0126`, external `yyjson`, hidden static symbols, `REFLECTCPP_JSON=OFF`, `find_package`); Windows VS 2022 / Ninja MSVC / `clang-cl` verification queued on updated PR head `35ab9cfb`."
         },
         {
-          "label": "Standalone header self-containment & C++20/C++23 macro gating",
-          "details": "`ParserExpected.hpp`, `env/Reader.hpp`, `enchantum.hpp`, and `parsing/schema/Type.hpp` verified on both Clang 23 and GCC 13 (`-Wall -Wextra -Wextra-semi -Werror`; `EXPECTED_INACTIVE` in C++20 / `EXPECTED_ACTIVE` in C++23; GCC 13 `-std=c++23` `tests/{generic,json}/test_expected.cpp` passed **7/7, 0 warnings**)."
-        },
-        {
-          "label": "Standalone Rank `#15` (`f49d6c8d`)",
-          "details": "`test_extra_fields_key_collision` passes on Clang 23 & GCC 13 (`-Wall -Wextra -Wextra-semi -Werror`); **0-byte** `compile_stress_wide.cpp.o` delta vs `#14` (`4,419,640 B == 4,419,640 B`) and **0** `assign_to_matching` lambdas."
-        },
-        {
-          "label": "Downstream `sqlgen` compatibility",
-          "context": "`rfl::internal::StringLiteral` forwarding across 41 headers",
-          "details": "**96/96 passed** on both Clang 23.1.6 and GCC 13.4.0."
+          "label": "Deferred algorithmic backlog (`refl-cpp-workbench#36`)",
+          "details": "10 candidates below the `< 65` Judge / zero-regression cutline excluded from both `upstream-queue` and `discuss/ssot`: `C2b` (58), `A3b-ops` (57), `C5c` (57), `C3a` (56), `C3b` (56), `A4` (53), `C5f` (53), `C5a` (52), `C5b` (51), `C5e-avro` (42)."
         }
       ]
     },
     {
       "target": "discuss/ssot",
-      "sha": "4d1285a7",
-      "note": "restacked cleanly on top of `upstream-queue` with `#139` vcpkg submodule removal",
+      "sha": "7e2fbf2b",
+      "note": "16 commits cleanly restacked on `35ab9cfb`",
       "checks": [
         {
-          "label": "Clang 23.1.6",
-          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`",
-          "details": "**0 warnings, 877/877 passed** (1 locale test skipped) + `REFLECTCPP_USE_VCPKG=ON` missing-vcpkg fail-fast verified."
+          "label": "Clang 23.1.6 Release",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, JSON+YAML",
+          "details": "**0 warnings, 946/946 executed passed** (947 total, 1 expected locale skip)."
         },
         {
-          "label": "GCC 13.4.0",
-          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`",
-          "details": "**0 warnings, 877/877 passed** (1 locale test skipped)."
+          "label": "GCC 13.4.0 Release",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, JSON+YAML",
+          "details": "**0 warnings, 946/946 executed passed** (947 total, 1 expected locale skip)."
         }
       ]
     }
