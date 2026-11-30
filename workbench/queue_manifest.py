@@ -1,0 +1,2159 @@
+"""Structured upstream PR queue manifest validation, Markdown rendering, and GitHub sync."""
+from __future__ import annotations
+
+import copy
+import difflib
+import heapq
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+DEFAULT_MANIFEST_REL = Path("queue/upstream-queue.json")
+DEFAULT_MIRROR_REL = Path(".work/reflect-cpp/mirror.git")
+DEFAULT_UPSTREAM_REPO = "munich-data-engineering/reflect-cpp"
+DEFAULT_MERGED_COMMENT_MARKER = "<!-- merged-upstream -->"
+DEFAULT_DESCRIPTIONS_COMMENT_MARKER = "<!-- pr-descriptions -->"
+DEFAULT_PARKED_PR_URL = "https://github.com/clockblocker/reflect-cpp/pull/208"
+DEFAULT_PARKED_PR_LABEL = "#208"
+DEFAULT_SSOT_BRANCH_URL = "https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot"
+GITHUB_COMMENT_MAX_CHARS = 65_536
+
+_TRUNCATED_WOLF_SHA = "ac2461f68feda1fdc7a7c8e812b9ab4b80520b7"
+_INLINE_LINK_RE = re.compile(r"(\[(?:`[^`]*`|[^\[\]\\]|\\.)+\])\((https://[^\s)]+)\)")
+_FENCE_RE = re.compile(r"^\s*```")
+
+_HEX8_RE = re.compile(r"^[0-9a-f]{8}$")
+_HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+_HEX_SHORT_OR_FULL_RE = re.compile(r"^[0-9a-f]{7,40}$")
+_REPO_RE = re.compile(r"^[^/\s]+/[^/\s]+$")
+_PROD_LOC_RE = re.compile(r"^\+\d+/-\d+$")
+_PLUS_SCORE_RE = re.compile(r"^(\d+)\+$")
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+_AXIS_LIMITS: dict[str, int] = {"S": 30, "M": 30, "D": 25, "R": 15}
+_REQUIRED_TOP_LEVEL_KEYS = (
+    "pr",
+    "rubric",
+    "items",
+    "merged",
+    "follow_ups",
+    "parked",
+    "verification",
+)
+_ALLOWED_TOP_LEVEL_KEYS = set(_REQUIRED_TOP_LEVEL_KEYS) | {"$schema"}
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_nonempty_str(value: Any) -> bool:
+    return isinstance(value, str) and len(value.strip()) > 0
+
+
+def _is_valid_https_url(value: Any) -> bool:
+    if not isinstance(value, str) or not value or any(ch.isspace() for ch in value):
+        return False
+    parsed = urlparse(value)
+    return parsed.scheme == "https" and bool(parsed.netloc) and "." in parsed.netloc
+
+
+def _is_valid_iso_date(value: Any) -> bool:
+    if not isinstance(value, str) or not _ISO_DATE_RE.match(value):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        return False
+    return True
+
+
+def load_manifest(path: Path | str) -> dict[str, Any]:
+    """Load and parse a queue manifest JSON file."""
+    manifest_path = Path(path)
+    raw = manifest_path.read_text(encoding="utf-8")
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError(f"Manifest root must be a JSON object, got {type(data).__name__}")
+    return data
+
+
+def save_manifest(path: Path | str, data: dict[str, Any]) -> None:
+    """Write a queue manifest dict deterministically to JSON."""
+    manifest_path = Path(path)
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def _validate_pr(pr: Any, errors: list[str]) -> None:
+    if not isinstance(pr, dict):
+        errors.append("pr: must be an object")
+        return
+    for key in ("repo", "comment_marker", "branch", "base"):
+        if not _is_nonempty_str(pr.get(key)):
+            errors.append(f"pr.{key}: must be a non-empty string")
+    if _is_nonempty_str(pr.get("repo")) and not _REPO_RE.match(pr["repo"]):
+        errors.append(f"pr.repo: expected 'owner/name', got {pr['repo']!r}")
+    if "upstream_repo" in pr and pr["upstream_repo"] is not None:
+        if not _is_nonempty_str(pr["upstream_repo"]) or not _REPO_RE.match(pr["upstream_repo"]):
+            errors.append(
+                f"pr.upstream_repo: expected 'owner/name', got {pr['upstream_repo']!r}"
+            )
+    if not _is_int(pr.get("number")) or pr["number"] < 1:
+        errors.append(f"pr.number: must be a positive integer, got {pr.get('number')!r}")
+    if "comment_id" in pr and pr["comment_id"] is not None:
+        if not _is_nonempty_str(pr["comment_id"]):
+            errors.append("pr.comment_id: must be a non-empty string or null")
+    if "merged_comment_marker" in pr and pr["merged_comment_marker"] is not None:
+        if not _is_nonempty_str(pr["merged_comment_marker"]):
+            errors.append("pr.merged_comment_marker: must be a non-empty string")
+    if "merged_comment_id" in pr and pr["merged_comment_id"] is not None:
+        if not _is_nonempty_str(pr["merged_comment_id"]):
+            errors.append("pr.merged_comment_id: must be a non-empty string or null")
+    if "descriptions_comment_marker" in pr and pr["descriptions_comment_marker"] is not None:
+        if not _is_nonempty_str(pr["descriptions_comment_marker"]):
+            errors.append("pr.descriptions_comment_marker: must be a non-empty string")
+    if "descriptions_comment_id" in pr and pr["descriptions_comment_id"] is not None:
+        if not _is_nonempty_str(pr["descriptions_comment_id"]):
+            errors.append("pr.descriptions_comment_id: must be a non-empty string or null")
+    if "comment_urls" in pr and pr["comment_urls"] is not None:
+        curls = pr["comment_urls"]
+        if not isinstance(curls, dict):
+            errors.append("pr.comment_urls: must be an object")
+        else:
+            allowed_keys = {"agents", "descriptions", "merged"}
+            unknown_keys = sorted(set(curls.keys()) - allowed_keys)
+            if unknown_keys:
+                errors.append(
+                    f"pr.comment_urls: unexpected key(s): {', '.join(unknown_keys)}"
+                )
+            for k in sorted(set(curls.keys()) & allowed_keys):
+                v = curls[k]
+                if v is not None and not _is_valid_https_url(v):
+                    errors.append(
+                        f"pr.comment_urls.{k}: must be a valid https:// URL or null, got {v!r}"
+                    )
+
+
+def _validate_rubric(rubric: Any, errors: list[str]) -> None:
+    if not isinstance(rubric, dict):
+        errors.append("rubric: must be an object")
+        return
+    cutline = rubric.get("cutline")
+    if not _is_int(cutline) or not (0 <= cutline <= 100):
+        errors.append(f"rubric.cutline: must be an integer in 0..100, got {cutline!r}")
+    if not _is_valid_https_url(rubric.get("corpus_issue_url")):
+        errors.append(
+            f"rubric.corpus_issue_url: must be a valid https:// URL, got {rubric.get('corpus_issue_url')!r}"
+        )
+    if "corpus_issue_label" in rubric and rubric["corpus_issue_label"] is not None:
+        if not _is_nonempty_str(rubric["corpus_issue_label"]):
+            errors.append("rubric.corpus_issue_label: must be a non-empty string")
+
+    corpus = rubric.get("corpus")
+    if not isinstance(corpus, list) or not corpus:
+        errors.append("rubric.corpus: must be a non-empty list")
+    else:
+        for idx, entry in enumerate(corpus):
+            if not isinstance(entry, dict):
+                errors.append(f"rubric.corpus[{idx}]: must be an object")
+                continue
+            if not _is_nonempty_str(entry.get("name")):
+                errors.append(f"rubric.corpus[{idx}].name: must be a non-empty string")
+            if not _is_valid_https_url(entry.get("url")):
+                errors.append(
+                    f"rubric.corpus[{idx}].url: must be a valid https:// URL, got {entry.get('url')!r}"
+                )
+
+    axes = rubric.get("axes")
+    if not isinstance(axes, list) or not axes:
+        errors.append("rubric.axes: must be a non-empty list")
+    else:
+        seen_codes: set[str] = set()
+        total_max = 0
+        for idx, axis in enumerate(axes):
+            if not isinstance(axis, dict):
+                errors.append(f"rubric.axes[{idx}]: must be an object")
+                continue
+            code = axis.get("code")
+            if code not in _AXIS_LIMITS:
+                errors.append(f"rubric.axes[{idx}].code: expected one of S/M/D/R, got {code!r}")
+            elif code in seen_codes:
+                errors.append(f"rubric.axes[{idx}].code: duplicate axis code {code!r}")
+            else:
+                seen_codes.add(code)
+            if not _is_nonempty_str(axis.get("label")):
+                errors.append(f"rubric.axes[{idx}].label: must be a non-empty string")
+            max_pts = axis.get("max_points")
+            if not _is_int(max_pts) or max_pts < 1:
+                errors.append(
+                    f"rubric.axes[{idx}].max_points: must be a positive integer, got {max_pts!r}"
+                )
+            else:
+                total_max += max_pts
+                if code in _AXIS_LIMITS and max_pts != _AXIS_LIMITS[code]:
+                    errors.append(
+                        f"rubric.axes[{idx}].max_points: expected {_AXIS_LIMITS[code]} for {code}, got {max_pts}"
+                    )
+            if not _is_nonempty_str(axis.get("criteria")):
+                errors.append(f"rubric.axes[{idx}].criteria: must be a non-empty string")
+        if len(seen_codes) == 4 and total_max != 100:
+            errors.append(f"rubric.axes: max_points sum to {total_max}, expected 100")
+
+
+def _validate_score(score: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(score, dict):
+        errors.append(f"{prefix}: must be an object")
+        return
+
+    total = score.get("total")
+    numeric_total: int | None = None
+    if _is_int(total):
+        if not (0 <= total <= 100):
+            errors.append(f"{prefix}.total: integer score must be in 0..100, got {total}")
+        else:
+            numeric_total = total
+    elif isinstance(total, str):
+        m = _PLUS_SCORE_RE.match(total)
+        if not m:
+            errors.append(
+                f"{prefix}.total: string score must match '<int>+' (e.g. '67+'), got {total!r}"
+            )
+        else:
+            val = int(m.group(1))
+            if not (0 <= val <= 100):
+                errors.append(f"{prefix}.total: numeric score out of 0..100 range: {total!r}")
+            else:
+                numeric_total = val
+    else:
+        errors.append(f"{prefix}.total: must be an integer or '<int>+' string, got {total!r}")
+
+    if "note" in score and score["note"] is not None and not _is_nonempty_str(score["note"]):
+        errors.append(f"{prefix}.note: must be a non-empty string or null")
+
+    present_axes = [ax for ax in ("S", "M", "D", "R") if ax in score and score[ax] is not None]
+    if not present_axes:
+        return
+
+    if len(present_axes) != 4:
+        missing = [ax for ax in ("S", "M", "D", "R") if ax not in present_axes]
+        errors.append(f"{prefix}: partial axis breakdown; missing {', '.join(missing)}")
+
+    axis_sum = 0
+    all_axes_valid = True
+    for ax in present_axes:
+        val = score[ax]
+        limit = _AXIS_LIMITS[ax]
+        if not _is_int(val):
+            errors.append(f"{prefix}.{ax}: must be an integer, got {val!r}")
+            all_axes_valid = False
+        elif not (0 <= val <= limit):
+            errors.append(f"{prefix}.{ax}: must be in 0..{limit}, got {val}")
+            all_axes_valid = False
+        else:
+            axis_sum += val
+
+    if len(present_axes) == 4 and all_axes_valid and numeric_total is not None:
+        if axis_sum != numeric_total:
+            errors.append(
+                f"{prefix}: S+M+D+R = {axis_sum} does not equal total {total!r}"
+            )
+
+
+def _numeric_score(score: dict[str, Any]) -> int:
+    total = score["total"]
+    if _is_int(total):
+        return total
+    m = _PLUS_SCORE_RE.match(str(total))
+    if m:
+        return int(m.group(1))
+    raise ValueError(f"Invalid score.total: {total!r}")
+
+
+def assign_ranks(items: list[dict[str, Any]]) -> list[tuple[int, dict[str, Any]]]:
+    """Compute 1..N ranks via score-prioritized topological sort (max-heap Kahn's algorithm).
+
+    Ready items (in-degree 0) are popped in order of (-numeric_score, manifest_index),
+    placing higher-score items first while strictly respecting every parent -> child
+    dependency and breaking equal-score ties deterministically by manifest order.
+    """
+    by_commit: dict[str, int] = {}
+    for idx, item in enumerate(items):
+        commit = item["commit"]
+        if commit in by_commit:
+            raise ValueError(f"Duplicate commit SHA {commit!r}")
+        by_commit[commit] = idx
+
+    children: dict[int, list[int]] = {idx: [] for idx in range(len(items))}
+    in_degree: list[int] = [0] * len(items)
+
+    for idx, item in enumerate(items):
+        parent_sha = item.get("parent")
+        if parent_sha is None:
+            continue
+        if parent_sha not in by_commit:
+            raise ValueError(
+                f"Item {item['commit']!r} references missing parent commit {parent_sha!r}"
+            )
+        parent_idx = by_commit[parent_sha]
+        children[parent_idx].append(idx)
+        in_degree[idx] += 1
+
+    heap: list[tuple[int, int]] = []
+    for idx, deg in enumerate(in_degree):
+        if deg == 0:
+            heapq.heappush(heap, (-_numeric_score(items[idx]["score"]), idx))
+
+    ranked: list[tuple[int, dict[str, Any]]] = []
+    while heap:
+        _, idx = heapq.heappop(heap)
+        ranked.append((len(ranked) + 1, items[idx]))
+        for child_idx in children[idx]:
+            in_degree[child_idx] -= 1
+            if in_degree[child_idx] == 0:
+                heapq.heappush(heap, (-_numeric_score(items[child_idx]["score"]), child_idx))
+
+    if len(ranked) != len(items):
+        stuck = [items[i]["commit"] for i, deg in enumerate(in_degree) if deg > 0]
+        raise ValueError(
+            f"Parent dependency cycle detected involving commit(s): {', '.join(stuck)}"
+        )
+
+    return ranked
+
+
+def _validate_items(items: Any, errors: list[str]) -> dict[str, dict[str, Any]]:
+    by_commit: dict[str, dict[str, Any]] = {}
+    if not isinstance(items, list) or not items:
+        errors.append("items: must be a non-empty list")
+        return by_commit
+
+    seen_commits: dict[str, int] = {}
+    seen_full_shas: dict[str, int] = {}
+
+    for idx, item in enumerate(items):
+        prefix = f"items[{idx}]"
+        if not isinstance(item, dict):
+            errors.append(f"{prefix}: must be an object")
+            continue
+
+        if "rank" in item:
+            errors.append(
+                f"{prefix}.rank: hand-written 'rank' is forbidden (ranks are computed from score + parent DAG)"
+            )
+
+        commit = item.get("commit")
+        full_sha = item.get("full_sha")
+        commit_ok = isinstance(commit, str) and bool(_HEX8_RE.match(commit))
+        full_ok = isinstance(full_sha, str) and bool(_HEX40_RE.match(full_sha))
+        if not commit_ok:
+            errors.append(
+                f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}"
+            )
+        else:
+            if commit in seen_commits:
+                errors.append(
+                    f"{prefix}.commit: duplicate short SHA {commit!r} (first seen at index {seen_commits[commit]})"
+                )
+            else:
+                seen_commits[commit] = idx
+                by_commit[commit] = item
+
+        if not full_ok:
+            errors.append(
+                f"{prefix}.full_sha: must be a 40-char lowercase hex SHA, got {full_sha!r}"
+            )
+        else:
+            if full_sha in seen_full_shas:
+                errors.append(
+                    f"{prefix}.full_sha: duplicate full SHA {full_sha!r} (first seen at index {seen_full_shas[full_sha]})"
+                )
+            else:
+                seen_full_shas[full_sha] = idx
+
+        if commit_ok and full_ok and not full_sha.startswith(commit):
+            errors.append(
+                f"{prefix}: full_sha {full_sha!r} does not start with commit {commit!r}"
+            )
+
+        if not _is_nonempty_str(item.get("title")):
+            errors.append(f"{prefix}.title: must be a non-empty string")
+        if not _is_nonempty_str(item.get("status")):
+            errors.append(f"{prefix}.status: must be a non-empty string")
+
+        if "upstream_pr" in item and item["upstream_pr"] is not None:
+            if not _is_int(item["upstream_pr"]) or item["upstream_pr"] < 1:
+                errors.append(
+                    f"{prefix}.upstream_pr: must be a positive integer or null, got {item['upstream_pr']!r}"
+                )
+
+        if "status_note" in item and item["status_note"] is not None:
+            if not _is_nonempty_str(item["status_note"]):
+                errors.append(f"{prefix}.status_note: must be a non-empty string or null")
+
+        prod_loc = item.get("prod_loc")
+        if not isinstance(prod_loc, str) or not _PROD_LOC_RE.match(prod_loc):
+            errors.append(
+                f"{prefix}.prod_loc: must match '+<add>/-<del>', got {prod_loc!r}"
+            )
+
+        files = item.get("files")
+        if not _is_int(files) or files < 1:
+            errors.append(f"{prefix}.files: must be a positive integer, got {files!r}")
+
+        if "files_note" in item and item["files_note"] is not None:
+            if not _is_nonempty_str(item["files_note"]):
+                errors.append(f"{prefix}.files_note: must be a non-empty string or null")
+
+        _validate_score(item.get("score"), f"{prefix}.score", errors)
+
+        if "parent_note" in item and item["parent_note"] is not None:
+            if not _is_nonempty_str(item["parent_note"]):
+                errors.append(f"{prefix}.parent_note: must be a non-empty string or null")
+
+        _validate_refs(item.get("refs"), f"{prefix}.refs", errors)
+
+    # Second pass: validate parent commit references and check for DAG cycles.
+    parent_edges: dict[str, str] = {}
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        parent = item.get("parent")
+        if parent is None:
+            continue
+        prefix = f"items[{idx}]"
+        if not isinstance(parent, str) or not _HEX8_RE.match(parent):
+            errors.append(
+                f"{prefix}.parent: must be an 8-char lowercase hex commit SHA or null, got {parent!r}"
+            )
+            continue
+        if parent not in by_commit:
+            errors.append(
+                f"{prefix}.parent: referenced parent commit {parent!r} does not exist in items"
+            )
+            continue
+        commit = item.get("commit")
+        if isinstance(commit, str) and commit in by_commit:
+            if parent == commit:
+                errors.append(
+                    f"{prefix}.parent: commit {commit!r} cannot be its own parent (dependency cycle)"
+                )
+            else:
+                parent_edges[commit] = parent
+
+    # Cycle detection across all valid parent -> child edges via Kahn's algorithm.
+    if parent_edges:
+        nodes = list(by_commit.keys())
+        children_map: dict[str, list[str]] = {c: [] for c in nodes}
+        indeg: dict[str, int] = {c: 0 for c in nodes}
+        for child, par in parent_edges.items():
+            children_map[par].append(child)
+            indeg[child] += 1
+        ready = [c for c, d in indeg.items() if d == 0]
+        visited = 0
+        while ready:
+            cur = ready.pop()
+            visited += 1
+            for nxt in children_map[cur]:
+                indeg[nxt] -= 1
+                if indeg[nxt] == 0:
+                    ready.append(nxt)
+        if visited != len(nodes):
+            cycle_nodes = sorted(c for c, d in indeg.items() if d > 0)
+            errors.append(
+                f"items: parent dependency cycle detected involving commit(s): {', '.join(cycle_nodes)}"
+            )
+
+    return by_commit
+
+
+def _validate_refs(refs: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(refs, list):
+        errors.append(f"{prefix}: must be a list")
+        return
+    for r_idx, ref in enumerate(refs):
+        r_prefix = f"{prefix}[{r_idx}]"
+        if not isinstance(ref, dict):
+            errors.append(f"{r_prefix}: must be an object")
+            continue
+        has_label = _is_nonempty_str(ref.get("label"))
+        has_raw = _is_nonempty_str(ref.get("raw"))
+        if not has_label and not has_raw:
+            errors.append(f"{r_prefix}: must specify non-empty 'label' or 'raw'")
+        if "url" in ref and ref["url"] is not None:
+            if not _is_valid_https_url(ref["url"]):
+                errors.append(
+                    f"{r_prefix}.url: must be a valid https:// URL, got {ref['url']!r}"
+                )
+            if not has_label:
+                errors.append(f"{r_prefix}: 'label' is required when 'url' is set")
+        for opt_str in ("prefix", "suffix", "sep"):
+            if opt_str in ref and ref[opt_str] is not None:
+                if not isinstance(ref[opt_str], str):
+                    errors.append(f"{r_prefix}.{opt_str}: must be a string")
+
+
+def _validate_merged(
+    merged: Any, active_by_commit: dict[str, dict[str, Any]], errors: list[str]
+) -> dict[str, dict[str, Any]]:
+    by_commit: dict[str, dict[str, Any]] = {}
+    if not isinstance(merged, list):
+        errors.append("merged: must be a list")
+        return by_commit
+
+    active_full_shas = {
+        it.get("full_sha", "") for it in active_by_commit.values() if isinstance(it, dict)
+    }
+    seen_commits: dict[str, int] = {}
+    seen_full_shas: dict[str, int] = {}
+
+    for idx, entry in enumerate(merged):
+        prefix = f"merged[{idx}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{prefix}: must be an object")
+            continue
+
+        commit = entry.get("commit")
+        full_sha = entry.get("full_sha")
+        commit_ok = isinstance(commit, str) and bool(_HEX8_RE.match(commit))
+        full_ok = isinstance(full_sha, str) and bool(_HEX40_RE.match(full_sha))
+        if not commit_ok:
+            errors.append(
+                f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}"
+            )
+        else:
+            if commit in seen_commits:
+                errors.append(
+                    f"{prefix}.commit: duplicate short SHA {commit!r} (first seen at index {seen_commits[commit]})"
+                )
+            elif commit in active_by_commit:
+                errors.append(
+                    f"{prefix}.commit: {commit!r} appears in both 'items' and 'merged'"
+                )
+            else:
+                seen_commits[commit] = idx
+                by_commit[commit] = entry
+
+        if not full_ok:
+            errors.append(
+                f"{prefix}.full_sha: must be a 40-char lowercase hex SHA, got {full_sha!r}"
+            )
+        else:
+            if full_sha in seen_full_shas:
+                errors.append(
+                    f"{prefix}.full_sha: duplicate full SHA {full_sha!r} (first seen at index {seen_full_shas[full_sha]})"
+                )
+            elif full_sha in active_full_shas:
+                errors.append(
+                    f"{prefix}.full_sha: {full_sha!r} appears in both 'items' and 'merged'"
+                )
+            else:
+                seen_full_shas[full_sha] = idx
+
+        if commit_ok and full_ok and not full_sha.startswith(commit):
+            errors.append(
+                f"{prefix}: full_sha {full_sha!r} does not start with commit {commit!r}"
+            )
+
+        if not _is_nonempty_str(entry.get("title")):
+            errors.append(f"{prefix}.title: must be a non-empty string")
+        if not _is_int(entry.get("upstream_pr")) or entry["upstream_pr"] < 1:
+            errors.append(
+                f"{prefix}.upstream_pr: must be a positive integer, got {entry.get('upstream_pr')!r}"
+            )
+        if "merged_at" in entry and entry["merged_at"] is not None:
+            if not _is_valid_iso_date(entry["merged_at"]):
+                errors.append(
+                    f"{prefix}.merged_at: must be a valid YYYY-MM-DD date or null, got {entry['merged_at']!r}"
+                )
+
+        prod_loc = entry.get("prod_loc")
+        if not isinstance(prod_loc, str) or not _PROD_LOC_RE.match(prod_loc):
+            errors.append(f"{prefix}.prod_loc: must match '+<add>/-<del>', got {prod_loc!r}")
+
+        files = entry.get("files")
+        if not _is_int(files) or files < 1:
+            errors.append(f"{prefix}.files: must be a positive integer, got {files!r}")
+
+        if "files_note" in entry and entry["files_note"] is not None:
+            if not _is_nonempty_str(entry["files_note"]):
+                errors.append(f"{prefix}.files_note: must be a non-empty string or null")
+
+        if "note" in entry and entry["note"] is not None:
+            if not _is_nonempty_str(entry["note"]):
+                errors.append(f"{prefix}.note: must be a non-empty string or null")
+
+        _validate_score(entry.get("score"), f"{prefix}.score", errors)
+        _validate_refs(entry.get("refs"), f"{prefix}.refs", errors)
+
+    return by_commit
+
+
+def _validate_follow_ups(
+    follow_ups: Any, by_commit: dict[str, dict[str, Any]], errors: list[str]
+) -> None:
+    if not isinstance(follow_ups, list):
+        errors.append("follow_ups: must be a list")
+        return
+    for idx, fu in enumerate(follow_ups):
+        prefix = f"follow_ups[{idx}]"
+        if not isinstance(fu, dict):
+            errors.append(f"{prefix}: must be an object")
+            continue
+        if "rank" in fu:
+            errors.append(
+                f"{prefix}.rank: hand-written 'rank' is forbidden (key follow-ups by 'commit' SHA)"
+            )
+        commit = fu.get("commit")
+        if not isinstance(commit, str) or not _HEX8_RE.match(commit):
+            errors.append(
+                f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}"
+            )
+        elif by_commit and commit not in by_commit:
+            errors.append(
+                f"{prefix}.commit: referenced commit {commit!r} does not exist in items"
+            )
+        if not _is_nonempty_str(fu.get("note")):
+            errors.append(f"{prefix}.note: must be a non-empty string")
+        pr_ref = fu.get("pr_ref")
+        if pr_ref is not None:
+            if isinstance(pr_ref, str):
+                if not pr_ref.strip():
+                    errors.append(f"{prefix}.pr_ref: must be a non-empty string")
+            elif isinstance(pr_ref, dict):
+                if not _is_nonempty_str(pr_ref.get("label")):
+                    errors.append(f"{prefix}.pr_ref.label: must be a non-empty string")
+                if not _is_valid_https_url(pr_ref.get("url")):
+                    errors.append(
+                        f"{prefix}.pr_ref.url: must be a valid https:// URL, got {pr_ref.get('url')!r}"
+                    )
+                if "prefix" in pr_ref and pr_ref["prefix"] is not None:
+                    if not isinstance(pr_ref["prefix"], str):
+                        errors.append(f"{prefix}.pr_ref.prefix: must be a string")
+            else:
+                errors.append(f"{prefix}.pr_ref: must be a string, object, or null")
+
+
+def _validate_parked(parked: Any, errors: list[str]) -> None:
+    if not isinstance(parked, list):
+        errors.append("parked: must be a list")
+        return
+    for idx, entry in enumerate(parked):
+        prefix = f"parked[{idx}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{prefix}: must be an object")
+            continue
+        if not _is_nonempty_str(entry.get("item")):
+            errors.append(f"{prefix}.item: must be a non-empty string")
+        score = entry.get("score")
+        if _is_int(score):
+            if not (0 <= score <= 100):
+                errors.append(f"{prefix}.score: integer must be in 0..100, got {score}")
+        elif not _is_nonempty_str(score):
+            errors.append(f"{prefix}.score: must be an integer or non-empty string, got {score!r}")
+        if not _is_nonempty_str(entry.get("why")):
+            errors.append(f"{prefix}.why: must be a non-empty string")
+        issue = entry.get("issue")
+        if issue is not None:
+            if not isinstance(issue, dict):
+                errors.append(f"{prefix}.issue: must be an object or null")
+            else:
+                if not _is_nonempty_str(issue.get("label")):
+                    errors.append(f"{prefix}.issue.label: must be a non-empty string")
+                if not _is_valid_https_url(issue.get("url")):
+                    errors.append(
+                        f"{prefix}.issue.url: must be a valid https:// URL, got {issue.get('url')!r}"
+                    )
+
+
+def _validate_verification(verification: Any, errors: list[str]) -> None:
+    if not isinstance(verification, list):
+        errors.append("verification: must be a list")
+        return
+    for idx, entry in enumerate(verification):
+        prefix = f"verification[{idx}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{prefix}: must be an object")
+            continue
+        if not _is_nonempty_str(entry.get("target")):
+            errors.append(f"{prefix}.target: must be a non-empty string")
+        sha = entry.get("sha")
+        if not isinstance(sha, str) or not _HEX_SHORT_OR_FULL_RE.match(sha):
+            errors.append(f"{prefix}.sha: must be a 7..40-char lowercase hex SHA, got {sha!r}")
+        if "note" in entry and entry["note"] is not None and not _is_nonempty_str(entry["note"]):
+            errors.append(f"{prefix}.note: must be a non-empty string or null")
+        checks = entry.get("checks")
+        if not isinstance(checks, list) or not checks:
+            errors.append(f"{prefix}.checks: must be a non-empty list")
+        else:
+            for c_idx, chk in enumerate(checks):
+                c_prefix = f"{prefix}.checks[{c_idx}]"
+                if not isinstance(chk, dict):
+                    errors.append(f"{c_prefix}: must be an object")
+                    continue
+                if not _is_nonempty_str(chk.get("label")):
+                    errors.append(f"{c_prefix}.label: must be a non-empty string")
+                if "context" in chk and chk["context"] is not None:
+                    if not _is_nonempty_str(chk["context"]):
+                        errors.append(f"{c_prefix}.context: must be a non-empty string or null")
+                if not _is_nonempty_str(chk.get("details")):
+                    errors.append(f"{c_prefix}.details: must be a non-empty string")
+
+
+def _validate_against_git(
+    data: dict[str, Any],
+    git_dir: Path | str,
+    by_commit: dict[str, dict[str, Any]],
+    merged_by_commit: dict[str, dict[str, Any]],
+    errors: list[str],
+) -> None:
+    git_path = Path(git_dir)
+    if not git_path.exists():
+        errors.append(f"git cross-check: git_dir does not exist: {git_path}")
+        return
+
+    pr = data.get("pr")
+    items = data.get("items")
+    if not isinstance(pr, dict) or not isinstance(items, list):
+        return
+    base = pr.get("base")
+    branch = pr.get("branch")
+    if not _is_nonempty_str(base) or not _is_nonempty_str(branch):
+        return
+
+    rev_range = f"{base}..{branch}"
+    cmd = ["git", f"--git-dir={git_path}", "rev-list", "--reverse", rev_range]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        errors.append(f"git cross-check: `git rev-list --reverse {rev_range}` failed: {detail}")
+        return
+
+    git_shas = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    git_pos = {sha: i for i, sha in enumerate(git_shas)}
+    active_shas = [item.get("full_sha", "") for item in items if isinstance(item, dict)]
+    active_set = set(active_shas)
+    merged_set = {
+        entry.get("full_sha", "")
+        for entry in merged_by_commit.values()
+        if isinstance(entry, dict) and entry.get("full_sha")
+    }
+    git_set = set(git_shas)
+
+    # Commits already moved to `merged` may still sit on the branch prior to the next rebase.
+    known_shas = active_set | merged_set
+    missing_in_manifest = [sha[:8] for sha in git_shas if sha not in known_shas]
+    extra_in_manifest = [sha[:8] for sha in active_shas if sha and sha not in git_set]
+
+    if missing_in_manifest:
+        errors.append(
+            f"git cross-check: manifest is missing commit(s) from {rev_range}: "
+            f"{', '.join(missing_in_manifest)}"
+        )
+    if extra_in_manifest:
+        errors.append(
+            f"git cross-check: manifest has extra commit(s) not in {rev_range}: "
+            f"{', '.join(extra_in_manifest)}"
+        )
+
+    # Verify git branch bottom-to-top order respects every declared parent -> child edge.
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        parent_sha = item.get("parent")
+        if not isinstance(parent_sha, str) or parent_sha not in by_commit:
+            continue
+        child_full = item.get("full_sha", "")
+        parent_full = by_commit[parent_sha].get("full_sha", "")
+        if child_full in git_pos and parent_full in git_pos:
+            if git_pos[parent_full] >= git_pos[child_full]:
+                errors.append(
+                    f"git cross-check: parent commit {parent_sha!r} (git pos {git_pos[parent_full] + 1}) "
+                    f"must precede child {item.get('commit')!r} (git pos {git_pos[child_full] + 1}) in {rev_range}"
+                )
+
+
+def _validate_queue_dir(
+    data: dict[str, Any], queue_dir: Path | str, errors: list[str]
+) -> None:
+    qdir = Path(queue_dir)
+    header_path = qdir / "pr-header.md"
+    if not header_path.is_file():
+        errors.append(f"queue_dir: missing required PR header file {header_path}")
+    else:
+        header_txt = header_path.read_text(encoding="utf-8")
+        if not header_txt.strip():
+            errors.append(f"queue_dir: PR header file is empty: {header_path}")
+        if _TRUNCATED_WOLF_SHA in header_txt:
+            errors.append(
+                f"queue_dir: {header_path} contains truncated 39-char wolf SHA {_TRUNCATED_WOLF_SHA!r}"
+            )
+
+    items = data.get("items")
+    if not isinstance(items, list):
+        return
+    desc_dir = qdir / "descriptions"
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        commit = item.get("commit")
+        if not isinstance(commit, str) or not _HEX8_RE.match(commit):
+            continue
+        desc_path = desc_dir / f"{commit}.md"
+        if not desc_path.is_file():
+            errors.append(f"queue_dir: missing PR description file {desc_path}")
+            continue
+        desc_txt = desc_path.read_text(encoding="utf-8")
+        if not desc_txt.strip():
+            errors.append(f"queue_dir: PR description file is empty: {desc_path}")
+        if _TRUNCATED_WOLF_SHA in desc_txt:
+            errors.append(
+                f"queue_dir: {desc_path} contains truncated 39-char wolf SHA {_TRUNCATED_WOLF_SHA!r}"
+            )
+
+
+def validate_manifest(
+    data: Any,
+    git_dir: Path | str | None = None,
+    queue_dir: Path | str | None = None,
+) -> list[str]:
+    """Validate a queue manifest dict, and optionally cross-check git commits and local description files.
+
+    Returns a list of human-readable error strings (empty list means valid).
+    """
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return [f"manifest root: expected object, got {type(data).__name__}"]
+
+    if _TRUNCATED_WOLF_SHA in json.dumps(data):
+        errors.append(
+            f"manifest: contains truncated 39-char wolf SHA {_TRUNCATED_WOLF_SHA!r} "
+            "(expected 40-char ac2461f68feda41fdc7a7c8e812b9ab4b80520b7)"
+        )
+
+    for key in _REQUIRED_TOP_LEVEL_KEYS:
+        if key not in data:
+            errors.append(f"manifest root: missing required top-level key {key!r}")
+
+    unknown = sorted(set(data.keys()) - _ALLOWED_TOP_LEVEL_KEYS)
+    if unknown:
+        errors.append(f"manifest root: unexpected top-level key(s): {', '.join(unknown)}")
+
+    if "pr" in data:
+        _validate_pr(data["pr"], errors)
+    if "rubric" in data:
+        _validate_rubric(data["rubric"], errors)
+    by_commit: dict[str, dict[str, Any]] = {}
+    if "items" in data:
+        by_commit = _validate_items(data["items"], errors)
+    merged_by_commit: dict[str, dict[str, Any]] = {}
+    if "merged" in data:
+        merged_by_commit = _validate_merged(data["merged"], by_commit, errors)
+    if "follow_ups" in data:
+        _validate_follow_ups(data["follow_ups"], by_commit, errors)
+    if "parked" in data:
+        _validate_parked(data["parked"], errors)
+    if "verification" in data:
+        _validate_verification(data["verification"], errors)
+
+    if git_dir is not None:
+        _validate_against_git(data, git_dir, by_commit, merged_by_commit, errors)
+    if queue_dir is not None:
+        _validate_queue_dir(data, queue_dir, errors)
+
+    return errors
+
+
+def _match_item_selector(items: list[dict[str, Any]], selector: str) -> int:
+    sel = selector.strip()
+    if not sel:
+        raise ValueError("Selector must be a non-empty commit SHA prefix or upstream PR number.")
+
+    pr_num: int | None = None
+    if sel.startswith("#") and sel[1:].isdigit():
+        pr_num = int(sel[1:])
+    elif sel.isdigit() and len(sel) <= 6:
+        pr_num = int(sel)
+
+    if pr_num is not None:
+        pr_matches = [
+            idx for idx, it in enumerate(items) if it.get("upstream_pr") == pr_num
+        ]
+        if len(pr_matches) == 1:
+            return pr_matches[0]
+        if len(pr_matches) > 1:
+            commits = ", ".join(items[i]["commit"] for i in pr_matches)
+            raise ValueError(
+                f"Ambiguous PR selector {selector!r} matches multiple items: {commits}"
+            )
+        if sel.startswith("#"):
+            raise ValueError(f"No queued item matches upstream PR #{pr_num}.")
+
+    sel_lower = sel.lower()
+    sha_matches = [
+        idx
+        for idx, it in enumerate(items)
+        if it["commit"].startswith(sel_lower) or it["full_sha"].startswith(sel_lower)
+    ]
+    if len(sha_matches) == 1:
+        return sha_matches[0]
+    if len(sha_matches) > 1:
+        commits = ", ".join(items[i]["commit"] for i in sha_matches)
+        raise ValueError(
+            f"Ambiguous commit selector {selector!r} matches multiple items: {commits}"
+        )
+    raise ValueError(f"No queued item matches selector {selector!r}.")
+
+
+def mark_merged(
+    data: dict[str, Any],
+    selector: str,
+    *,
+    upstream_pr: int | None = None,
+    merged_at: str | None = None,
+    note: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Move a queued item matching `selector` into `merged`, unblocking children and follow-ups.
+
+    Returns `(updated_manifest, summary_dict)`. Does not mutate `data` in place.
+    """
+    pre_errors = validate_manifest(data)
+    if pre_errors:
+        joined = "\n  - ".join(pre_errors)
+        raise ValueError(f"Cannot mark-merged on invalid manifest:\n  - {joined}")
+
+    updated = copy.deepcopy(data)
+    items: list[dict[str, Any]] = updated["items"]
+    match_idx = _match_item_selector(items, selector)
+    item = items[match_idx]
+
+    resolved_pr = upstream_pr if upstream_pr is not None else item.get("upstream_pr")
+    if not _is_int(resolved_pr) or resolved_pr < 1:
+        raise ValueError(
+            f"Item {item['commit']!r} has no upstream_pr set; pass --upstream-pr <N>."
+        )
+
+    resolved_merged_at = (
+        merged_at
+        if merged_at is not None
+        else datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    )
+    if not _is_valid_iso_date(resolved_merged_at):
+        raise ValueError(
+            f"--merged-at must be a valid YYYY-MM-DD date, got {resolved_merged_at!r}."
+        )
+
+    merged_entry: dict[str, Any] = {
+        "commit": item["commit"],
+        "full_sha": item["full_sha"],
+        "title": item["title"],
+        "upstream_pr": resolved_pr,
+        "merged_at": resolved_merged_at,
+        "prod_loc": item["prod_loc"],
+        "files": item["files"],
+    }
+    if item.get("files_note"):
+        merged_entry["files_note"] = item["files_note"]
+    merged_entry["score"] = item["score"]
+    merged_entry["refs"] = item["refs"]
+    if note:
+        merged_entry["note"] = note
+
+    del items[match_idx]
+    updated["merged"].append(merged_entry)
+
+    # Unblock children whose parent pointed to this merged commit.
+    commit_sha = item["commit"]
+    unblocked: list[str] = []
+    unlock_note = f"parent merged upstream (`#{resolved_pr}`)"
+    for child in items:
+        if child.get("parent") == commit_sha:
+            child.pop("parent", None)
+            existing_note = child.get("parent_note")
+            if existing_note:
+                child["parent_note"] = f"{existing_note}; {unlock_note}"
+            else:
+                child["parent_note"] = unlock_note
+            unblocked.append(child["commit"])
+
+    # Drop any follow-ups targeting the merged commit.
+    orig_follow_ups = updated["follow_ups"]
+    kept_follow_ups = [fu for fu in orig_follow_ups if fu["commit"] != commit_sha]
+    dropped_follow_ups = len(orig_follow_ups) - len(kept_follow_ups)
+    updated["follow_ups"] = kept_follow_ups
+
+    post_errors = validate_manifest(updated)
+    if post_errors:
+        joined = "\n  - ".join(post_errors)
+        raise ValueError(f"Post-merge manifest validation failed:\n  - {joined}")
+
+    summary = {
+        "commit": commit_sha,
+        "title": item["title"],
+        "upstream_pr": resolved_pr,
+        "merged_at": resolved_merged_at,
+        "unblocked_children": unblocked,
+        "dropped_follow_ups": dropped_follow_ups,
+    }
+    return updated, summary
+
+
+class _LinkRegistry:
+    """Deterministic URL deduplicator emitting sorted GFM reference-style link definitions."""
+
+    _GH_PATTERNS: tuple[tuple[re.Pattern[str], Any], ...] = (
+        (
+            re.compile(r"^https://github\.com/munich-data-engineering/reflect-cpp/pull/(\d+)$"),
+            lambda m: f"pr{m.group(1)}",
+        ),
+        (
+            re.compile(r"^https://github\.com/munich-data-engineering/reflect-cpp/issues/(\d+)$"),
+            lambda m: f"i{m.group(1)}",
+        ),
+        (
+            re.compile(r"^https://github\.com/clockblocker/reflect-cpp/issues/(\d+)$"),
+            lambda m: f"f{m.group(1)}",
+        ),
+        (
+            re.compile(r"^https://github\.com/clockblocker/reflect-cpp/pull/(\d+)$"),
+            lambda m: f"fpr{m.group(1)}",
+        ),
+        (
+            re.compile(r"^https://github\.com/clockblocker/refl-cpp-workbench/issues/(\d+)$"),
+            lambda m: f"wb{m.group(1)}",
+        ),
+        (
+            re.compile(r"^https://github\.com/clockblocker/refl-cpp-workbench/pull/(\d+)$"),
+            lambda m: f"wbpr{m.group(1)}",
+        ),
+        (
+            re.compile(r"^https://github\.com/ZXShady/enchantum/commit/([0-9a-fA-F]+)$"),
+            lambda m: "ench",
+        ),
+        (
+            re.compile(r"^https://github\.com/[^/]+/[^/]+/pull/\d+/commits/([0-9a-fA-F]+)$"),
+            lambda m: f"c-{m.group(1)[:8].lower()}",
+        ),
+        (
+            re.compile(r"^https://github\.com/clockblocker/reflect-cpp/tree/discuss/ssot$"),
+            lambda m: "ssot",
+        ),
+        (
+            re.compile(r"^https://github\.com/[^/]+/([^/]+)/tree/([0-9a-fA-F]{8,40})$"),
+            lambda m: f"{_slugify(m.group(1))}-repo",
+        ),
+        (
+            re.compile(r"^https://github\.com/[^/]+/([^/]+)/commit/([0-9a-fA-F]+)$"),
+            lambda m: f"{_slugify(m.group(1))}-{m.group(2)[:8].lower()}",
+        ),
+        (
+            re.compile(r"^https://github\.com/[^/]+/([^/]+)/(pull|issues)/(\d+)$"),
+            lambda m: f"{_slugify(m.group(1))}-{'pr' if m.group(2) == 'pull' else 'i'}{m.group(3)}",
+        ),
+    )
+
+    def __init__(self) -> None:
+        self._url_to_id: dict[str, str] = {}
+        self._id_to_url: dict[str, str] = {}
+
+    def register(self, url: str) -> str:
+        existing = self._url_to_id.get(url)
+        if existing is not None:
+            return existing
+
+        base_id = self._suggest_id(url)
+        candidate = base_id
+        suffix = 2
+        while candidate in self._id_to_url:
+            candidate = f"{base_id}-{suffix}"
+            suffix += 1
+        self._url_to_id[url] = candidate
+        self._id_to_url[candidate] = url
+        return candidate
+
+    def link(self, label: str, url: str) -> str:
+        ref_id = self.register(url)
+        return f"[{label}][{ref_id}]"
+
+    def _suggest_id(self, url: str) -> str:
+        for pattern, builder in self._GH_PATTERNS:
+            m = pattern.match(url)
+            if m:
+                return str(builder(m))
+        parsed = urlparse(url)
+        slug = _slugify(f"{parsed.netloc}-{parsed.path}")[:28].strip("-") or "link"
+        return f"ref-{slug}"
+
+    def render_definitions(self) -> list[str]:
+        def _sort_key(item: tuple[str, str]) -> tuple[int, list[tuple[int, Any]]]:
+            ref_id = item[0]
+            group = _ref_group(ref_id)
+            if ref_id.startswith("c-"):
+                return (group, [(1, ref_id)])
+            parts: list[tuple[int, Any]] = []
+            for token in re.split(r"(\d+)", ref_id):
+                if not token:
+                    continue
+                if token.isdigit():
+                    parts.append((0, int(token)))
+                else:
+                    parts.append((1, token))
+            return (group, parts)
+
+        ordered = sorted(self._id_to_url.items(), key=_sort_key)
+        return [f"[{ref_id}]: {url}" for ref_id, url in ordered]
+
+
+def _slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def _ref_group(ref_id: str) -> int:
+    if re.match(r"^pr\d+", ref_id):
+        return 0
+    if re.match(r"^i\d+", ref_id):
+        return 1
+    if re.match(r"^f\d+", ref_id):
+        return 2
+    if re.match(r"^fpr\d+", ref_id):
+        return 3
+    if re.match(r"^wb\d+", ref_id):
+        return 4
+    if re.match(r"^wbpr\d+", ref_id):
+        return 5
+    if ref_id.startswith("c-"):
+        return 6
+    return 7
+
+
+def _escape_md_link_label(text: str) -> str:
+    """Escape characters that could break GFM table cells, link labels, or raw HTML parsing."""
+    return (
+        text.replace("\\", "\\\\")
+        .replace("|", "\\|")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
+
+def _pr_commit_url(pr: dict[str, Any], full_sha: str) -> str:
+    return f"https://github.com/{pr['repo']}/pull/{pr['number']}/commits/{full_sha}"
+
+
+def _collect_url_counts(data: dict[str, Any]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+
+    def _bump(url: Any) -> None:
+        if isinstance(url, str) and url:
+            counts[url] = counts.get(url, 0) + 1
+
+    pr = data["pr"]
+    upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
+    rubric = data["rubric"]
+    _bump(rubric["corpus_issue_url"])
+    for c in rubric["corpus"]:
+        _bump(c["url"])
+    for item in data["items"]:
+        commit_url = _pr_commit_url(pr, item["full_sha"])
+        _bump(commit_url)
+        if item.get("upstream_pr") is not None:
+            # Used in both PR title link and Status column link.
+            pr_url = f"https://github.com/{upstream_repo}/pull/{item['upstream_pr']}"
+            _bump(pr_url)
+            _bump(pr_url)
+        else:
+            # PR title link reuses the PR commit URL.
+            _bump(commit_url)
+        for ref in item.get("refs", []):
+            _bump(ref.get("url"))
+    for fu in data.get("follow_ups", []):
+        pr_ref = fu.get("pr_ref")
+        if isinstance(pr_ref, dict):
+            _bump(pr_ref.get("url"))
+    for p in data.get("parked", []):
+        issue = p.get("issue")
+        if isinstance(issue, dict):
+            _bump(issue.get("url"))
+    return counts
+
+
+def _format_status(item: dict[str, Any], upstream_repo: str, registry: _LinkRegistry) -> str:
+    parts = [item["status"]]
+    upstream_pr = item.get("upstream_pr")
+    if upstream_pr is not None:
+        pr_url = f"https://github.com/{upstream_repo}/pull/{upstream_pr}"
+        parts.append(registry.link(f"#{upstream_pr}", pr_url))
+    return " ".join(parts)
+
+
+def _format_prod_loc(item: dict[str, Any]) -> str:
+    files = item["files"]
+    files_note = item.get("files_note")
+    if files_note:
+        if files_note.startswith((",", ";")):
+            file_part = f"({files}f{files_note})"
+        else:
+            file_part = f"({files}f {files_note})"
+    else:
+        file_part = f"({files}f)"
+    return f"`{item['prod_loc']}` {file_part}"
+
+
+def _format_score(score: dict[str, Any]) -> str:
+    return f"**{_numeric_score(score)}**"
+
+
+def _format_parked_score(raw_score: int | str) -> str:
+    if _is_int(raw_score):
+        return f"**{raw_score}**"
+    m = re.match(r"^\s*(\d+)", str(raw_score))
+    if m:
+        return f"**{int(m.group(1))}**"
+    return f"**{raw_score}**"
+
+
+def _format_parent(
+    item: dict[str, Any],
+    *,
+    rank_by_commit: dict[str, int],
+    by_commit: dict[str, dict[str, Any]],
+    pr: dict[str, Any],
+    upstream_repo: str,
+    registry: _LinkRegistry,
+) -> str:
+    parent_sha = item.get("parent")
+    parent_note = item.get("parent_note")
+    if parent_sha is None:
+        base = "—"
+    else:
+        parent_rank = rank_by_commit[parent_sha]
+        parent_item = by_commit[parent_sha]
+        if parent_item.get("upstream_pr") is not None:
+            pr_num = parent_item["upstream_pr"]
+            target_url = f"https://github.com/{upstream_repo}/pull/{pr_num}"
+            base = registry.link(f"#{pr_num}", target_url)
+        else:
+            target_url = _pr_commit_url(pr, parent_item["full_sha"])
+            base = registry.link(f"Rank {parent_rank}", target_url)
+    if parent_note:
+        return f"{base} *({parent_note})*"
+    return base
+
+
+def _format_refs(refs: list[dict[str, Any]], registry: _LinkRegistry) -> str:
+    if not refs:
+        return "—"
+    pieces: list[str] = []
+    for idx, ref in enumerate(refs):
+        prefix = ref.get("prefix", "")
+        suffix = ref.get("suffix", "")
+        if ref.get("url"):
+            body = registry.link(ref["label"], ref["url"])
+        elif ref.get("raw") is not None:
+            body = ref["raw"]
+        else:
+            body = ref["label"]
+        pieces.append(f"{prefix}{body}{suffix}")
+        if idx < len(refs) - 1:
+            pieces.append(ref.get("sep", ", "))
+    return "".join(pieces)
+
+
+def render_agent_comment(
+    data: dict[str, Any], *, source_label: str = "queue/upstream-queue.json"
+) -> str:
+    """Deterministically render the 'For Agents' GitHub PR comment from a manifest dict."""
+    errors = validate_manifest(data)
+    if errors:
+        joined = "\n  - ".join(errors)
+        raise ValueError(f"Cannot render invalid queue manifest:\n  - {joined}")
+
+    pr = data["pr"]
+    upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
+    rubric = data["rubric"]
+    items = data["items"]
+    follow_ups = data["follow_ups"]
+    parked = data["parked"]
+    verification = data["verification"]
+
+    ranked_items = assign_ranks(items)
+    rank_by_commit = {item["commit"]: rank for rank, item in ranked_items}
+    by_commit = {item["commit"]: item for _, item in ranked_items}
+    url_counts = _collect_url_counts(data)
+    registry = _LinkRegistry()
+
+    def _rubric_link(label: str, url: str) -> str:
+        if url_counts.get(url, 0) > 1:
+            return registry.link(label, url)
+        return f"[{label}]({url})"
+
+    corpus_issue_url = rubric["corpus_issue_url"]
+    corpus_issue_label = rubric.get("corpus_issue_label")
+    if not corpus_issue_label:
+        tail = corpus_issue_url.rstrip("/").rsplit("/", 1)[-1]
+        corpus_issue_label = f"#{tail}" if tail.isdigit() else tail
+    corpus_issue_md = _rubric_link(f"`{corpus_issue_label}`", corpus_issue_url)
+    corpus_links = ", ".join(
+        _rubric_link(f"`{entry['name']}`", entry["url"]) for entry in rubric["corpus"]
+    )
+
+    lines: list[str] = [
+        "> *AI-authored below this line.*",
+        "",
+        pr["comment_marker"],
+        f"<!-- generated-from: {source_label} -->",
+        "## For Agents — Queue Scoring, Commit Metadata & Verification",
+        "",
+        (
+            "> Machine/agent reference context separated from the human-facing PR description above. "
+            "Contains only non-derivable context not already in `git show <sha>`: mergeability rubric, "
+            "full queue index, open follow-ups, parked scores, and CI/benchmark verification receipts."
+        ),
+        "",
+        "---",
+        "",
+        f"### 1. Mergeability Scoring Rubric (0–100, Cutline `>= {rubric['cutline']}`)",
+        "",
+        (
+            "Every candidate (and every commit in `discuss/ssot`) was evaluated by an "
+            "**isolated fresh Maintainer-Judge** calibrated against upstream review history "
+            "(`docs/maintainer-review-guide.md`) and verified against pinned real-world OSS "
+            f"consumers from the {corpus_issue_md} corpus ({corpus_links}):"
+        ),
+        "",
+        "| Axis | Points | Criteria |",
+        "| :--- | :---: | :--- |",
+    ]
+
+    for axis in rubric["axes"]:
+        lines.append(
+            f"| **{axis['code']} — {axis['label']}** | 0–{axis['max_points']} | {axis['criteria']} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "### 2. Full Queue Index (Bottom → Top)",
+            "",
+            "| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |",
+            "| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+        ]
+    )
+
+    for rank, item in ranked_items:
+        commit_url = _pr_commit_url(pr, item["full_sha"])
+        commit_cell = registry.link(f"`{item['commit']}`", commit_url)
+        title_label = _escape_md_link_label(item["title"])
+        if item.get("upstream_pr") is not None:
+            pr_url = f"https://github.com/{upstream_repo}/pull/{item['upstream_pr']}"
+            pr_cell = registry.link(title_label, pr_url)
+        else:
+            pr_cell = registry.link(title_label, commit_url)
+        row = [
+            f"**{rank}**",
+            commit_cell,
+            pr_cell,
+            _format_status(item, upstream_repo, registry),
+            _format_prod_loc(item),
+            _format_score(item["score"]),
+            _format_parent(
+                item,
+                rank_by_commit=rank_by_commit,
+                by_commit=by_commit,
+                pr=pr,
+                upstream_repo=upstream_repo,
+                registry=registry,
+            ),
+            _format_refs(item["refs"], registry),
+        ]
+        lines.append("| " + " | ".join(row) + " |")
+
+    lines.extend(["", "---", "", "### 3. Open Follow-Ups", ""])
+    if follow_ups:
+        ordered_follow_ups = sorted(follow_ups, key=lambda fu: rank_by_commit[fu["commit"]])
+        for fu in ordered_follow_ups:
+            fu_rank = rank_by_commit[fu["commit"]]
+            detail = f"`{fu['commit']}`"
+            pr_ref = fu.get("pr_ref")
+            if isinstance(pr_ref, dict):
+                prefix = pr_ref.get("prefix", "")
+                detail += f" — {prefix}{registry.link(pr_ref['label'], pr_ref['url'])}"
+            elif isinstance(pr_ref, str) and pr_ref:
+                detail += f" — {pr_ref}"
+            lines.append(f"- **Rank {fu_rank}** ({detail}): {fu['note']}")
+    else:
+        lines.append("- None.")
+
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            f"### 4. Parked `discuss/ssot` Scores (Below `< {rubric['cutline']}` Cutline)",
+            "",
+            "| Item | Score | Why Parked on `discuss/ssot` |",
+            "| :--- | :---: | :--- |",
+        ]
+    )
+
+    for entry in parked:
+        item_cell = entry["item"]
+        issue = entry.get("issue")
+        if isinstance(issue, dict):
+            item_cell = f"{item_cell} ({registry.link(issue['label'], issue['url'])})"
+        lines.append(f"| {item_cell} | {_format_parked_score(entry['score'])} | {entry['why']} |")
+
+    lines.extend(["", "---", "", "### 5. Verification Receipts", ""])
+    for receipt in verification:
+        if receipt.get("note"):
+            header = f"- **`{receipt['target']}` (`{receipt['sha']}`, {receipt['note']}):**"
+        else:
+            header = f"- **`{receipt['target']}` (`{receipt['sha']}`):**"
+        lines.append(header)
+        for chk in receipt["checks"]:
+            if chk.get("context"):
+                lines.append(f"  - **{chk['label']}** ({chk['context']}): {chk['details']}")
+            else:
+                lines.append(f"  - **{chk['label']}:** {chk['details']}")
+
+    defs = registry.render_definitions()
+    if defs:
+        lines.append("")
+        lines.extend(defs)
+
+    rendered = "\n".join(lines) + "\n"
+    if len(rendered) >= GITHUB_COMMENT_MAX_CHARS:
+        raise ValueError(
+            f"Rendered comment length ({len(rendered)} chars) meets or exceeds "
+            f"GitHub limit ({GITHUB_COMMENT_MAX_CHARS} chars)."
+        )
+    return rendered
+
+
+def render_merged_comment(
+    data: dict[str, Any], *, source_label: str = "queue/upstream-queue.json"
+) -> str:
+    """Deterministically render the 'Merged Upstream (Ex-Queue PRs)' GitHub PR comment."""
+    errors = validate_manifest(data)
+    if errors:
+        joined = "\n  - ".join(errors)
+        raise ValueError(f"Cannot render invalid queue manifest:\n  - {joined}")
+
+    pr = data["pr"]
+    upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
+    marker = pr.get("merged_comment_marker") or DEFAULT_MERGED_COMMENT_MARKER
+    merged: list[dict[str, Any]] = data.get("merged", [])
+    registry = _LinkRegistry()
+
+    count = len(merged)
+    noun = "PR" if count == 1 else "PRs"
+    lines: list[str] = [
+        "> *AI-authored below this line.*",
+        "",
+        marker,
+        f"<!-- generated-from: {source_label} -->",
+        "## Merged Upstream (Ex-Queue PRs)",
+        "",
+        f"> **{count}** ex-queue {noun} merged upstream into `{upstream_repo}`.",
+    ]
+
+    if merged:
+        lines.extend(
+            [
+                "",
+                "| PR | Upstream PR | Merged | Commit | Prod LOC | Score | Refs |",
+                "| :--- | :---: | :---: | :--- | :---: | :---: | :--- |",
+            ]
+        )
+        for entry in merged:
+            pr_num = entry["upstream_pr"]
+            pr_url = f"https://github.com/{upstream_repo}/pull/{pr_num}"
+            title_label = _escape_md_link_label(entry["title"])
+            pr_title_cell = registry.link(title_label, pr_url)
+            upstream_pr_cell = registry.link(f"#{pr_num}", pr_url)
+            merged_at_cell = entry.get("merged_at") or "—"
+            commit_cell = f"`{entry['commit']}`"
+            refs_cell = _format_refs(entry.get("refs", []), registry)
+            note = entry.get("note")
+            if note:
+                refs_cell = note if refs_cell == "—" else f"{refs_cell}; {note}"
+            row = [
+                pr_title_cell,
+                upstream_pr_cell,
+                merged_at_cell,
+                commit_cell,
+                _format_prod_loc(entry),
+                _format_score(entry["score"]),
+                refs_cell,
+            ]
+            lines.append("| " + " | ".join(row) + " |")
+
+    defs = registry.render_definitions()
+    if defs:
+        lines.append("")
+        lines.extend(defs)
+
+    rendered = "\n".join(lines) + "\n"
+    if len(rendered) >= GITHUB_COMMENT_MAX_CHARS:
+        raise ValueError(
+            f"Rendered merged comment length ({len(rendered)} chars) meets or exceeds "
+            f"GitHub limit ({GITHUB_COMMENT_MAX_CHARS} chars)."
+        )
+    return rendered
+
+
+_TIER_META: dict[int, str] = {
+    1: "Bug Fixes, Warning Cleanups &amp; Thin-Header Wins",
+    2: "Correctness Fixes, Licensing Docs, CLI/JSON Helpers &amp; Compile-Time Wins",
+    3: "Reflection APIs, Schema Processors, Enum/JSON &amp; CMake Packaging",
+}
+
+
+def _escape_heading_html(text: str) -> str:
+    """Escape raw `<` / `>` outside backticks so GFM headings don't strip C++ template/header names."""
+    parts = re.split(r"(`[^`]*`)", text)
+    for i in range(0, len(parts), 2):
+        parts[i] = parts[i].replace("<", "&lt;").replace(">", "&gt;")
+    return "".join(parts)
+
+
+def _format_pr_body_heading(
+    rank: int, item: dict[str, Any], *, upstream_repo: str
+) -> str:
+    title = _escape_heading_html(item["title"])
+
+    # Link any inline `(#NNN)` in title to the matching upstream issue URL from `refs`.
+    issue_prefix = f"https://github.com/{upstream_repo}/issues/"
+    for ref in item.get("refs", []):
+        url = ref.get("url")
+        if isinstance(url, str) and url.startswith(issue_prefix):
+            tail = url[len(issue_prefix) :]
+            if tail.isdigit():
+                token = f"(#{tail})"
+                if token in title:
+                    title = title.replace(token, f"([#{tail}]({url}))", 1)
+
+    suffix_parts: list[str] = []
+    upstream_pr = item.get("upstream_pr")
+    if upstream_pr is not None:
+        pr_url = f"https://github.com/{upstream_repo}/pull/{upstream_pr}"
+        suffix_parts.append(f"([#{upstream_pr}]({pr_url}))")
+
+    if suffix_parts:
+        return f"### {rank}. {title} {' '.join(suffix_parts)}"
+    return f"### {rank}. {title}"
+
+
+def _deduplicate_markdown_links(markdown: str) -> str:
+    """Factor repeated inline `[label](https://...)` URLs outside code fences into sorted GFM ref defs."""
+    lines = markdown.splitlines()
+    url_counts: dict[str, int] = {}
+    in_fence = False
+    for line in lines:
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        for match in _INLINE_LINK_RE.finditer(line):
+            url = match.group(2)
+            url_counts[url] = url_counts.get(url, 0) + 1
+
+    repeated_urls = {url for url, cnt in url_counts.items() if cnt >= 2}
+    if not repeated_urls:
+        return markdown
+
+    registry = _LinkRegistry()
+    out_lines: list[str] = []
+    in_fence = False
+    for line in lines:
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            out_lines.append(line)
+            continue
+        if in_fence:
+            out_lines.append(line)
+            continue
+
+        def _repl(match: re.Match[str]) -> str:
+            label_bracketed, url = match.group(1), match.group(2)
+            if url in repeated_urls:
+                ref_id = registry.register(url)
+                return f"{label_bracketed}[{ref_id}]"
+            return match.group(0)
+
+        out_lines.append(_INLINE_LINK_RE.sub(_repl, line))
+
+    defs = registry.render_definitions()
+    if defs:
+        out_lines.append("")
+        out_lines.extend(defs)
+    return "\n".join(out_lines) + "\n"
+
+
+def _format_jump_links(urls: dict[str, str]) -> str:
+    def _item(label: str, key: str) -> str:
+        url = urls.get(key)
+        if url:
+            return f"[{label}]({url})"
+        return label
+
+    parts = [
+        _item("Full Queue Index", "agents"),
+        _item("PR Descriptions", "descriptions"),
+        _item("Merged Upstream", "merged"),
+        f"[Parked Work ({DEFAULT_PARKED_PR_LABEL})]({DEFAULT_PARKED_PR_URL})",
+    ]
+    return "> **Jump to:** " + " · ".join(parts)
+
+
+def render_pr_body(
+    data: dict[str, Any],
+    queue_dir: Path | str,
+    *,
+    source_label: str = "queue/upstream-queue.json",
+    comment_urls: dict[str, str] | None = None,
+) -> str:
+    """Deterministically render the lean human-facing PR body (`pr-header.md` + `## Parked Work`)."""
+    qdir = Path(queue_dir)
+    errors = validate_manifest(data, queue_dir=qdir)
+    if errors:
+        joined = "\n  - ".join(errors)
+        raise ValueError(f"Cannot render PR body for invalid manifest/queue_dir:\n  - {joined}")
+
+    merged_urls: dict[str, str] = {}
+    for k, v in (data["pr"].get("comment_urls") or {}).items():
+        if isinstance(v, str) and v:
+            merged_urls[k] = v
+    if comment_urls:
+        for k, v in comment_urls.items():
+            if isinstance(v, str) and v:
+                merged_urls[k] = v
+
+    jump_line = _format_jump_links(merged_urls)
+    header_text = (qdir / "pr-header.md").read_text(encoding="utf-8").strip()
+    if "> <!-- jump-links -->" in header_text:
+        header_text = header_text.replace("> <!-- jump-links -->", jump_line, 1)
+    elif "<!-- jump-links -->" in header_text:
+        header_text = header_text.replace("<!-- jump-links -->", jump_line, 1)
+    else:
+        header_text = f"{header_text}\n\n{jump_line}"
+
+    parked_count = len(data["parked"])
+    parked_noun = "proposal" if parked_count == 1 else "proposals"
+
+    sections: list[str] = [
+        "> *AI-authored below this line.*",
+        "",
+        f"<!-- generated-from: {source_label} -->",
+        header_text,
+        "",
+        "---",
+        "",
+        "## Parked Work",
+        "",
+        (
+            f"{parked_count} design-heavy {parked_noun} needing upstream maintainer sign-off "
+            f"remain restacked on [`discuss/ssot`]({DEFAULT_SSOT_BRANCH_URL}) — see "
+            f"[`{DEFAULT_PARKED_PR_LABEL}`]({DEFAULT_PARKED_PR_URL}) "
+            "(*Discussion Queue Overview (`discuss/ssot`)*) and the **For Agents** comment below."
+        ),
+    ]
+
+    raw_body = "\n".join(sections) + "\n"
+    rendered = _deduplicate_markdown_links(raw_body)
+    if len(rendered) >= GITHUB_COMMENT_MAX_CHARS:
+        raise ValueError(
+            f"Rendered PR body length ({len(rendered)} chars) meets or exceeds "
+            f"GitHub limit ({GITHUB_COMMENT_MAX_CHARS} chars)."
+        )
+    return rendered
+
+
+def render_descriptions_comment(
+    data: dict[str, Any],
+    queue_dir: Path | str,
+    *,
+    source_label: str = "queue/upstream-queue.json",
+) -> str:
+    """Deterministically render the dedicated `<!-- pr-descriptions -->` comment with 3 collapsible tiers."""
+    qdir = Path(queue_dir)
+    errors = validate_manifest(data, queue_dir=qdir)
+    if errors:
+        joined = "\n  - ".join(errors)
+        raise ValueError(
+            f"Cannot render PR descriptions comment for invalid manifest/queue_dir:\n  - {joined}"
+        )
+
+    pr = data["pr"]
+    upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
+    marker = pr.get("descriptions_comment_marker") or DEFAULT_DESCRIPTIONS_COMMENT_MARKER
+    ranked_items = assign_ranks(data["items"])
+
+    # Partition ranked items monotonically into 3 score tiers so rank ranges are always contiguous.
+    tiers: dict[int, list[tuple[int, dict[str, Any]]]] = {1: [], 2: [], 3: []}
+    current_tier = 1
+    for rank, item in ranked_items:
+        sc = _numeric_score(item["score"])
+        base_tier = 1 if sc >= 89 else (2 if sc >= 83 else 3)
+        if base_tier > current_tier:
+            current_tier = base_tier
+        tiers[current_tier].append((rank, item))
+
+    sections: list[str] = [
+        "> *AI-authored below this line.*",
+        "",
+        marker,
+        f"<!-- generated-from: {source_label} -->",
+        "## PR Descriptions",
+    ]
+
+    desc_dir = qdir / "descriptions"
+    for tier_num in (1, 2, 3):
+        bucket = tiers[tier_num]
+        if not bucket:
+            continue
+        start_rank = bucket[0][0]
+        end_rank = bucket[-1][0]
+        rank_span = (
+            f"Rank {start_rank}" if start_rank == end_rank else f"Ranks {start_rank}–{end_rank}"
+        )
+        summary = f"Tier {tier_num} ({rank_span}) — {_TIER_META[tier_num]}"
+        sections.append("")
+        sections.append("<details>")
+        sections.append(f"<summary><strong>{summary}</strong></summary>")
+        for rank, item in bucket:
+            desc_body = (desc_dir / f"{item['commit']}.md").read_text(encoding="utf-8").strip()
+            heading = _format_pr_body_heading(rank, item, upstream_repo=upstream_repo)
+            sections.append("")
+            sections.append(heading)
+            sections.append("")
+            sections.append(desc_body)
+        sections.append("")
+        sections.append("</details>")
+
+    raw_md = "\n".join(sections) + "\n"
+    rendered = _deduplicate_markdown_links(raw_md)
+    if len(rendered) >= GITHUB_COMMENT_MAX_CHARS:
+        raise ValueError(
+            f"Rendered descriptions comment length ({len(rendered)} chars) meets or exceeds "
+            f"GitHub limit ({GITHUB_COMMENT_MAX_CHARS} chars)."
+        )
+    return rendered
+
+
+_FETCH_COMMENTS_QUERY = """
+query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      id
+      url
+      body
+      comments(first: 100, after: $cursor) {
+        nodes {
+          id
+          url
+          body
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+}
+"""
+
+_UPDATE_PR_BODY_MUTATION = """
+mutation($pullRequestId: ID!, $body: String!) {
+  updatePullRequest(input: {pullRequestId: $pullRequestId, body: $body}) {
+    pullRequest {
+      id
+      url
+    }
+  }
+}
+"""
+
+_UPDATE_COMMENT_MUTATION = """
+mutation($id: ID!, $body: String!) {
+  updateIssueComment(input: {id: $id, body: $body}) {
+    issueComment {
+      id
+      url
+    }
+  }
+}
+"""
+
+_ADD_COMMENT_MUTATION = """
+mutation($subjectId: ID!, $body: String!) {
+  addComment(input: {subjectId: $subjectId, body: $body}) {
+    commentEdge {
+      node {
+        id
+        url
+      }
+    }
+  }
+}
+"""
+
+
+def _run_gh_graphql(query: str, variables: dict[str, Any]) -> dict[str, Any]:
+    cmd = ["gh", "api", "graphql", "-f", f"query={query}"]
+    for key, val in variables.items():
+        if val is None:
+            continue
+        if isinstance(val, int) and not isinstance(val, bool):
+            cmd.extend(["-F", f"{key}={val}"])
+        else:
+            cmd.extend(["-f", f"{key}={val}"])
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise RuntimeError(f"gh api graphql failed (rc={proc.returncode}): {detail}")
+    payload = json.loads(proc.stdout)
+    if payload.get("errors"):
+        raise RuntimeError(f"GitHub GraphQL errors: {payload['errors']}")
+    return payload["data"]
+
+
+def _normalize_md(text: str) -> str:
+    return text.replace("\r\n", "\n").rstrip("\n") + "\n"
+
+
+def _fetch_pr_state(repo: str, number: int) -> tuple[str, str, str, list[dict[str, str]]]:
+    owner, name = repo.split("/", 1)
+    cursor: str | None = None
+    pr_id: str | None = None
+    pr_url = ""
+    pr_body = ""
+    comments: list[dict[str, str]] = []
+
+    while True:
+        data = _run_gh_graphql(
+            _FETCH_COMMENTS_QUERY,
+            {"owner": owner, "name": name, "number": number, "cursor": cursor},
+        )
+        pr_node = (data.get("repository") or {}).get("pullRequest")
+        if not pr_node:
+            raise RuntimeError(f"Pull request {repo}#{number} not found via GraphQL")
+        pr_id = pr_node["id"]
+        pr_url = pr_node.get("url") or ""
+        pr_body = pr_node.get("body") or ""
+        conn = pr_node["comments"]
+        for node in conn.get("nodes") or []:
+            if node:
+                comments.append(
+                    {
+                        "id": node["id"],
+                        "url": node.get("url") or "",
+                        "body": node.get("body") or "",
+                    }
+                )
+        page = conn.get("pageInfo") or {}
+        if not page.get("hasNextPage"):
+            break
+        cursor = page.get("endCursor")
+        if not cursor:
+            break
+
+    assert pr_id is not None
+    return pr_id, pr_url, pr_body, comments
+
+
+def _find_target_comment(
+    comments: list[dict[str, str]], *, comment_marker: str, comment_id: str | None
+) -> dict[str, str] | None:
+    if comment_id:
+        for c in comments:
+            if c["id"] == comment_id:
+                return c
+    matches = [c for c in comments if comment_marker in c["body"]]
+    if len(matches) > 1:
+        ids = ", ".join(c["id"] for c in matches)
+        raise RuntimeError(
+            f"Multiple comments contain marker {comment_marker!r} ({ids}); "
+            "set pr.comment_id explicitly to disambiguate."
+        )
+    return matches[0] if matches else None
+
+
+def _format_diff_summary(live: str, expected: str, *, max_lines: int = 60) -> str:
+    diff_lines = list(
+        difflib.unified_diff(
+            live.splitlines(),
+            expected.splitlines(),
+            fromfile="github-live",
+            tofile="manifest-rendered",
+            lineterm="",
+            n=2,
+        )
+    )
+    added = sum(1 for ln in diff_lines if ln.startswith("+") and not ln.startswith("+++"))
+    removed = sum(1 for ln in diff_lines if ln.startswith("-") and not ln.startswith("---"))
+    header = f"Diff summary: +{added} / -{removed} line(s) ({len(live)} -> {len(expected)} chars)"
+    if len(diff_lines) > max_lines:
+        snippet = "\n".join(diff_lines[:max_lines]) + f"\n... ({len(diff_lines) - max_lines} more diff line(s))"
+    else:
+        snippet = "\n".join(diff_lines)
+    return f"{header}\n{snippet}"
+
+
+def _sync_single_comment(
+    *,
+    label: str,
+    repo: str,
+    number: int,
+    pr_id: str,
+    comments: list[dict[str, str]],
+    marker: str,
+    comment_id: str | None,
+    rendered: str,
+    check_only: bool,
+    dry_run: bool,
+) -> tuple[int, str | None]:
+    target = _find_target_comment(comments, comment_marker=marker, comment_id=comment_id)
+    expected_norm = _normalize_md(rendered)
+
+    if target is not None:
+        live_url = target["url"] or None
+        live_norm = _normalize_md(target["body"])
+        if live_norm == expected_norm:
+            print(
+                f"OK [{label}]: {repo}#{number} comment {target['id']} is up to date "
+                f"({len(rendered)} chars) {target['url']}".rstrip()
+            )
+            return 0, live_url
+        summary = _format_diff_summary(live_norm, expected_norm)
+        if check_only:
+            print(f"DRIFT [{label}]: {repo}#{number} comment {target['id']} differs from manifest.")
+            print(summary)
+            return 1, live_url
+        if dry_run:
+            print(
+                f"[dry-run] [{label}] Would update comment {target['id']} on {repo}#{number} "
+                f"({len(rendered)} chars) {target['url']}".rstrip()
+            )
+            print(summary)
+            return 0, live_url
+        res = _run_gh_graphql(
+            _UPDATE_COMMENT_MUTATION,
+            {"id": target["id"], "body": rendered},
+        )
+        updated = res["updateIssueComment"]["issueComment"]
+        print(
+            f"Updated [{label}] {repo}#{number} comment {updated['id']} "
+            f"({len(rendered)} chars): {updated['url']}"
+        )
+        return 0, (updated.get("url") or live_url)
+
+    if check_only:
+        print(
+            f"DRIFT [{label}]: No comment containing {marker!r} found on {repo}#{number}.",
+            file=sys.stderr,
+        )
+        return 1, None
+    if dry_run:
+        print(
+            f"[dry-run] [{label}] Would create new comment on {repo}#{number} "
+            f"(subjectId={pr_id}, {len(rendered)} chars)."
+        )
+        return 0, None
+    res = _run_gh_graphql(
+        _ADD_COMMENT_MUTATION,
+        {"subjectId": pr_id, "body": rendered},
+    )
+    created = res["addComment"]["commentEdge"]["node"]
+    print(
+        f"Created [{label}] {repo}#{number} comment {created['id']} "
+        f"({len(rendered)} chars): {created['url']}"
+    )
+    return 0, (created.get("url") or None)
+
+
+def _sync_pr_body(
+    *,
+    repo: str,
+    number: int,
+    pr_id: str,
+    pr_url: str,
+    live_body: str,
+    rendered: str,
+    check_only: bool,
+    dry_run: bool,
+) -> int:
+    live_norm = _normalize_md(live_body)
+    expected_norm = _normalize_md(rendered)
+    if live_norm == expected_norm:
+        print(
+            f"OK [body]: {repo}#{number} PR description is up to date "
+            f"({len(rendered)} chars) {pr_url}".rstrip()
+        )
+        return 0
+    summary = _format_diff_summary(live_norm, expected_norm)
+    if check_only:
+        print(f"DRIFT [body]: {repo}#{number} PR description differs from local queue files.")
+        print(summary)
+        return 1
+    if dry_run:
+        print(
+            f"[dry-run] [body] Would update PR description on {repo}#{number} "
+            f"({len(rendered)} chars) {pr_url}".rstrip()
+        )
+        print(summary)
+        return 0
+    res = _run_gh_graphql(
+        _UPDATE_PR_BODY_MUTATION,
+        {"pullRequestId": pr_id, "body": rendered},
+    )
+    updated = res["updatePullRequest"]["pullRequest"]
+    print(
+        f"Updated [body] {repo}#{number} PR description ({len(rendered)} chars): {updated['url']}"
+    )
+    return 0
+
+
+def sync_comment(
+    data: dict[str, Any],
+    *,
+    check_only: bool = False,
+    dry_run: bool = False,
+    source_label: str = "queue/upstream-queue.json",
+    target: str = "agents",
+    queue_dir: Path | str | None = None,
+    manifest_path: Path | str | None = None,
+) -> int:
+    """Check or sync managed GitHub PR comments & body ('all', 'body', 'descriptions', 'agents', or 'merged').
+
+    Comments (`descriptions`, `agents`, `merged`) are synced BEFORE `body` so newly created
+    comment URLs are immediately wired into the PR body's jump-links bar and cached back into
+    `pr.comment_urls` when `manifest_path` is provided on a live sync.
+    """
+    if target not in ("all", "body", "descriptions", "agents", "merged"):
+        raise ValueError(
+            f"Unsupported sync target {target!r}; "
+            "expected 'all', 'body', 'descriptions', 'agents', or 'merged'"
+        )
+
+    pr = data["pr"]
+    repo = pr["repo"]
+    number = pr["number"]
+
+    default_qdir = Path(__file__).resolve().parent.parent / "queue"
+    resolved_qdir = Path(queue_dir) if queue_dir is not None else default_qdir
+    has_queue_files = queue_dir is not None and (Path(queue_dir) / "pr-header.md").is_file()
+    include_body = target == "body" or (target == "all" and has_queue_files)
+
+    desc_marker = pr.get("descriptions_comment_marker") or DEFAULT_DESCRIPTIONS_COMMENT_MARKER
+    agents_marker = pr["comment_marker"]
+    merged_marker = pr.get("merged_comment_marker") or DEFAULT_MERGED_COMMENT_MARKER
+
+    plan: list[tuple[str, str, str | None, str]] = []
+    if target == "descriptions" or (target == "all" and has_queue_files):
+        plan.append(
+            (
+                "descriptions",
+                desc_marker,
+                pr.get("descriptions_comment_id"),
+                render_descriptions_comment(data, resolved_qdir, source_label=source_label),
+            )
+        )
+    if target in ("agents", "all"):
+        plan.append(
+            (
+                "agents",
+                agents_marker,
+                pr.get("comment_id"),
+                render_agent_comment(data, source_label=source_label),
+            )
+        )
+    if target == "merged" or (target == "all" and data.get("merged")):
+        plan.append(
+            (
+                "merged",
+                merged_marker,
+                pr.get("merged_comment_id"),
+                render_merged_comment(data, source_label=source_label),
+            )
+        )
+
+    pr_id, pr_url, pr_body, comments = _fetch_pr_state(repo, number)
+
+    # Discover live URLs for any already-existing managed comments so jump links stay in sync.
+    live_urls: dict[str, str] = {}
+    for key, marker, cid in (
+        ("agents", agents_marker, pr.get("comment_id")),
+        ("descriptions", desc_marker, pr.get("descriptions_comment_id")),
+        ("merged", merged_marker, pr.get("merged_comment_id")),
+    ):
+        found = _find_target_comment(comments, comment_marker=marker, comment_id=cid)
+        if found and found.get("url"):
+            live_urls[key] = found["url"]
+
+    rc = 0
+    for label, marker, cid, rendered in plan:
+        step_rc, resolved_url = _sync_single_comment(
+            label=label,
+            repo=repo,
+            number=number,
+            pr_id=pr_id,
+            comments=comments,
+            marker=marker,
+            comment_id=cid,
+            rendered=rendered,
+            check_only=check_only,
+            dry_run=dry_run,
+        )
+        if resolved_url:
+            live_urls[label] = resolved_url
+        if step_rc != 0:
+            rc = step_rc
+
+    if include_body:
+        rendered_body = render_pr_body(
+            data,
+            resolved_qdir,
+            source_label=source_label,
+            comment_urls=live_urls,
+        )
+        body_rc = _sync_pr_body(
+            repo=repo,
+            number=number,
+            pr_id=pr_id,
+            pr_url=pr_url,
+            live_body=pr_body,
+            rendered=rendered_body,
+            check_only=check_only,
+            dry_run=dry_run,
+        )
+        if body_rc != 0:
+            rc = body_rc
+
+    # Persist newly discovered/updated comment URLs back to manifest on live sync.
+    if manifest_path is not None and not check_only and not dry_run and live_urls:
+        existing_urls = dict(pr.get("comment_urls") or {})
+        merged_urls = {**existing_urls, **live_urls}
+        ordered_urls = {
+            k: merged_urls[k] for k in ("agents", "descriptions", "merged") if merged_urls.get(k)
+        }
+        if ordered_urls != existing_urls:
+            updated_data = copy.deepcopy(data)
+            updated_data["pr"]["comment_urls"] = ordered_urls
+            save_manifest(manifest_path, updated_data)
+            print(f"Updated pr.comment_urls in {source_label}")
+
+    return rc

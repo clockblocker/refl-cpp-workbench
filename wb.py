@@ -26,6 +26,18 @@ from workbench.git_ops import (
 from workbench.inject import prepare_injection
 from workbench.interleaved import parse_variant_specs, run_interleaved
 from workbench.presets import PRESETS, RunPreset, resolve_preset_targets
+from workbench.queue_manifest import (
+    DEFAULT_MANIFEST_REL,
+    load_manifest,
+    mark_merged,
+    render_agent_comment,
+    render_descriptions_comment,
+    render_merged_comment,
+    render_pr_body,
+    save_manifest,
+    sync_comment,
+    validate_manifest,
+)
 from workbench.report import format_issue_post_hint, write_ab_report, write_single_report
 from workbench.scheduler import ScheduledJob, build_parallel_plan, run_lpt_scheduler
 
@@ -60,7 +72,10 @@ Setup & Discovery:
 Low-Level Commands:
   run                   Single-variant build, test, and benchmark run
   ab                    Custom A/B comparison on explicit targets/flags
-  interleaved           Custom N>=3 strictly interleaved runtime / surgical-TU sweep"""
+  interleaved           Custom N>=3 strictly interleaved runtime / surgical-TU sweep
+
+Queue Manifest:
+  queue                 Validate, render, check, or sync the upstream PR queue comment"""
 
 _MAIN_HELP_EPILOG = """\
 Examples:
@@ -780,6 +795,143 @@ def cmd_preset(args: argparse.Namespace) -> int:
     return cmd_interleaved(forwarded_int)
 
 
+def _resolve_manifest_path(raw: str | None) -> tuple[Path, str]:
+    if raw:
+        path = Path(raw)
+        if not path.is_absolute() and not path.exists() and (ROOT / path).exists():
+            path = ROOT / path
+    else:
+        path = ROOT / DEFAULT_MANIFEST_REL
+    resolved = path.resolve()
+    try:
+        source_label = resolved.relative_to(ROOT).as_posix()
+    except ValueError:
+        source_label = path.as_posix()
+    return path, source_label
+
+
+def cmd_queue(args: argparse.Namespace) -> int:
+    action = getattr(args, "queue_action", None)
+    if not action:
+        args.queue_parser.print_help()
+        return 0
+
+    manifest_path, source_label = _resolve_manifest_path(getattr(args, "manifest", None))
+    try:
+        data = load_manifest(manifest_path)
+    except (OSError, ValueError) as ex:
+        print(f"ERROR: failed to load manifest {manifest_path}: {ex}", file=sys.stderr)
+        return 1
+
+    git_dir = getattr(args, "git_dir", None)
+    queue_dir_candidate = manifest_path.parent
+    check_queue_dir = (
+        queue_dir_candidate
+        if (queue_dir_candidate / "pr-header.md").is_file()
+        or getattr(args, "target", None) in ("body", "descriptions")
+        else None
+    )
+    errors = validate_manifest(data, git_dir=git_dir, queue_dir=check_queue_dir)
+    if errors:
+        print(
+            f"ERROR: manifest validation failed ({len(errors)} error(s)) for {manifest_path}:",
+            file=sys.stderr,
+        )
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+
+    if action == "validate":
+        n_items = len(data["items"])
+        n_merged = len(data["merged"])
+        if git_dir:
+            pr = data["pr"]
+            print(
+                f"OK: {source_label} is valid and matches "
+                f"{pr['base']}..{pr['branch']} ({n_items} queued, {n_merged} merged)."
+            )
+        else:
+            print(
+                f"OK: {source_label} is valid "
+                f"({n_items} queued, {n_merged} merged, {len(data['follow_ups'])} follow-ups, "
+                f"{len(data['parked'])} parked, {len(data['verification'])} verification targets)."
+            )
+        return 0
+
+    if action == "mark-merged":
+        try:
+            updated, summary = mark_merged(
+                data,
+                args.selector,
+                upstream_pr=args.upstream_pr,
+                merged_at=args.merged_at,
+                note=args.note,
+            )
+            save_manifest(manifest_path, updated)
+        except (OSError, ValueError) as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 1
+        unblocked = summary["unblocked_children"]
+        unblocked_txt = f"; unblocked children: {', '.join(unblocked)}" if unblocked else ""
+        fu_txt = (
+            f"; dropped {summary['dropped_follow_ups']} follow-up(s)"
+            if summary["dropped_follow_ups"]
+            else ""
+        )
+        print(
+            f"Marked {summary['commit']} (#{summary['upstream_pr']}, {summary['merged_at']}) "
+            f"as merged in {source_label}{unblocked_txt}{fu_txt}."
+        )
+        return 0
+
+    if action == "render":
+        target = getattr(args, "target", "agents")
+        try:
+            if target == "body":
+                rendered = render_pr_body(
+                    data, manifest_path.parent, source_label=source_label
+                )
+            elif target == "descriptions":
+                rendered = render_descriptions_comment(
+                    data, manifest_path.parent, source_label=source_label
+                )
+            elif target == "merged":
+                rendered = render_merged_comment(data, source_label=source_label)
+            else:
+                rendered = render_agent_comment(data, source_label=source_label)
+        except ValueError as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 1
+        out_path = getattr(args, "output", None)
+        if out_path:
+            dest = Path(out_path)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(rendered, encoding="utf-8")
+            print(f"Wrote {dest} ({len(rendered)} chars)")
+        else:
+            sys.stdout.write(rendered)
+        return 0
+
+    if action in ("check", "sync"):
+        target = getattr(args, "target", "all")
+        try:
+            return sync_comment(
+                data,
+                check_only=(action == "check"),
+                dry_run=bool(getattr(args, "dry_run", False)),
+                source_label=source_label,
+                target=target,
+                queue_dir=manifest_path.parent,
+                manifest_path=manifest_path,
+            )
+        except (RuntimeError, ValueError) as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 1
+
+    print(f"ERROR: unknown queue action {action!r}", file=sys.stderr)
+    return 2
+
+
 def _add_common_build_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--target", action="append", default=[], help="Specific target name (repeatable)")
     p.add_argument("--tier", type=int, help="Exact tier to select")
@@ -1146,6 +1298,125 @@ def build_parser() -> argparse.ArgumentParser:
         help="Related GitHub issue number/ref (e.g. 14) for report metadata and gh comment hint",
     )
     p_int.set_defaults(func=cmd_interleaved)
+
+    p_queue = sub.add_parser(
+        "queue",
+        description="Validate, render, check, sync, or mark-merged entries in the upstream PR queue manifest",
+        epilog=(
+            "Examples:\n"
+            "  refl-wb queue validate --git-dir .work/reflect-cpp/mirror.git\n"
+            "  refl-wb queue mark-merged d1f84224 --upstream-pr 804\n"
+            "  refl-wb queue render --target agents -o /tmp/for-agents.md\n"
+            "  refl-wb queue render --target merged\n"
+            "  refl-wb queue check --git-dir .work/reflect-cpp/mirror.git\n"
+            "  refl-wb queue sync --dry-run"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_queue.set_defaults(func=cmd_queue, queue_parser=p_queue, queue_action=None)
+    q_sub = p_queue.add_subparsers(dest="queue_action", metavar="<action>")
+
+    def _add_manifest_arg(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument(
+            "--manifest",
+            default=None,
+            help=f"Path to queue manifest JSON (default: {DEFAULT_MANIFEST_REL.as_posix()})",
+        )
+
+    pq_val = q_sub.add_parser(
+        "validate",
+        description="Validate manifest schema invariants and optionally cross-check git commits",
+    )
+    _add_manifest_arg(pq_val)
+    pq_val.add_argument(
+        "--git-dir",
+        help="Bare or .git repo path to verify manifest commits and parent order against base..branch",
+    )
+    pq_val.set_defaults(func=cmd_queue)
+
+    pq_mm = q_sub.add_parser(
+        "mark-merged",
+        description="Move a queued item to 'merged', unblock dependent children, and drop its follow-ups",
+    )
+    pq_mm.add_argument(
+        "selector",
+        help="Commit SHA prefix (e.g. d1f84224) or upstream PR number (e.g. 804 or #804)",
+    )
+    pq_mm.add_argument(
+        "--upstream-pr",
+        type=int,
+        default=None,
+        help="Upstream PR number (required if not already set on the item)",
+    )
+    pq_mm.add_argument(
+        "--merged-at",
+        default=None,
+        help="Merge date in YYYY-MM-DD format (default: today UTC)",
+    )
+    pq_mm.add_argument(
+        "--note",
+        default=None,
+        help="Optional note to attach to the merged entry",
+    )
+    _add_manifest_arg(pq_mm)
+    pq_mm.set_defaults(func=cmd_queue)
+
+    pq_render = q_sub.add_parser(
+        "render",
+        description="Deterministically render 'body', 'descriptions', 'agents', or 'merged' Markdown",
+    )
+    _add_manifest_arg(pq_render)
+    pq_render.add_argument(
+        "--target",
+        choices=["body", "descriptions", "agents", "merged"],
+        default="agents",
+        help="Which artifact to render (default: agents)",
+    )
+    pq_render.add_argument(
+        "-o",
+        "--output",
+        help="Write rendered Markdown to PATH instead of stdout",
+    )
+    pq_render.set_defaults(func=cmd_queue)
+
+    pq_check = q_sub.add_parser(
+        "check",
+        description="Validate manifest and check parity with the live GitHub PR body & comment(s)",
+    )
+    _add_manifest_arg(pq_check)
+    pq_check.add_argument(
+        "--git-dir",
+        help="Bare or .git repo path to verify manifest commits and parent order against base..branch",
+    )
+    pq_check.add_argument(
+        "--target",
+        choices=["all", "body", "descriptions", "agents", "merged"],
+        default="all",
+        help="Which PR target(s) to check (default: all)",
+    )
+    pq_check.set_defaults(func=cmd_queue)
+
+    pq_sync = q_sub.add_parser(
+        "sync",
+        description="Validate manifest and update (or create) the live GitHub PR body & comment(s) in place",
+    )
+    _add_manifest_arg(pq_sync)
+    pq_sync.add_argument(
+        "--git-dir",
+        help="Bare or .git repo path to verify manifest commits and parent order against base..branch",
+    )
+    pq_sync.add_argument(
+        "--target",
+        choices=["all", "body", "descriptions", "agents", "merged"],
+        default="all",
+        help="Which PR target(s) to sync (default: all)",
+    )
+    pq_sync.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show planned GitHub update/diff without mutating GitHub",
+    )
+    pq_sync.set_defaults(func=cmd_queue)
 
     return p
 

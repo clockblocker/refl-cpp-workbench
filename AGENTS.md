@@ -18,3 +18,7 @@ Default five canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, 
 ### Domain docs
 
 Single-context (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+
+### PR descriptions
+
+Human-first PR descriptions (line-1 AI-authored boundary, problem + concrete example first, clean OSS consumer tables, separated agent metadata). See `docs/agents/pr-descriptions.md`.

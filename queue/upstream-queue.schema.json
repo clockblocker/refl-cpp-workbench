@@ -1,0 +1,564 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/clockblocker/refl-cpp-workbench/blob/main/queue/upstream-queue.schema.json",
+  "title": "Upstream PR Queue Manifest",
+  "description": "Structured source of truth for the upstream PR queue on reflect-cpp, used to validate commits and deterministically render/sync the 'For Agents' GitHub PR comment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pr",
+    "rubric",
+    "items",
+    "merged",
+    "follow_ups",
+    "parked",
+    "verification"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference path or URI."
+    },
+    "pr": {
+      "type": "object",
+      "description": "Target GitHub pull request and git branch metadata.",
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "number",
+        "comment_marker",
+        "branch",
+        "base"
+      ],
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[^/\\s]+/[^/\\s]+$",
+          "description": "Target repository in 'owner/name' form (e.g. 'clockblocker/reflect-cpp')."
+        },
+        "upstream_repo": {
+          "type": "string",
+          "pattern": "^[^/\\s]+/[^/\\s]+$",
+          "description": "Optional upstream repository in 'owner/name' form for upstream_pr links (default: 'munich-data-engineering/reflect-cpp')."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Pull request number on pr.repo."
+        },
+        "comment_marker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "HTML marker identifying the managed 'For Agents' comment (e.g. '<!-- for-agents -->')."
+        },
+        "comment_id": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "Optional GitHub GraphQL node ID of the managed comment (auto-discovered by comment_marker if omitted)."
+        },
+        "merged_comment_marker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional HTML marker identifying the managed 'Merged Upstream' comment (default: '<!-- merged-upstream -->')."
+        },
+        "merged_comment_id": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "Optional GitHub GraphQL node ID of the managed 'Merged Upstream' comment."
+        },
+        "descriptions_comment_marker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional HTML marker identifying the managed 'PR Descriptions' comment (default: '<!-- pr-descriptions -->')."
+        },
+        "descriptions_comment_id": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "Optional GitHub GraphQL node ID of the managed 'PR Descriptions' comment."
+        },
+        "comment_urls": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Optional cached GitHub comment URLs used for direct jump links in the PR body.",
+          "properties": {
+            "agents": {
+              "oneOf": [{"$ref": "#/$defs/httpsUrl"}, {"type": "null"}]
+            },
+            "descriptions": {
+              "oneOf": [{"$ref": "#/$defs/httpsUrl"}, {"type": "null"}]
+            },
+            "merged": {
+              "oneOf": [{"$ref": "#/$defs/httpsUrl"}, {"type": "null"}]
+            }
+          }
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Git branch/ref containing the queued commits (e.g. 'origin/upstream-queue')."
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Git base ref the queue branches from (e.g. 'origin/main')."
+        }
+      }
+    },
+    "rubric": {
+      "type": "object",
+      "description": "Mergeability scoring rubric and pinned OSS consumer corpus.",
+      "additionalProperties": false,
+      "required": [
+        "cutline",
+        "corpus_issue_url",
+        "corpus",
+        "axes"
+      ],
+      "properties": {
+        "cutline": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Minimum mergeability score required to enter the upstream queue."
+        },
+        "corpus_issue_url": {
+          "$ref": "#/$defs/httpsUrl",
+          "description": "URL of the issue documenting the pinned OSS consumer corpus."
+        },
+        "corpus_issue_label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional display label for corpus_issue_url (e.g. '#138')."
+        },
+        "corpus": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "url"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "$ref": "#/$defs/httpsUrl"
+              }
+            }
+          }
+        },
+        "axes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "label", "max_points", "criteria"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["S", "M", "D", "R"]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "max_points": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "criteria": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Queue entries in bottom-to-top git order (used as tie-breaker for equal scores; ranks 1..N are computed dynamically via score-prioritized topological sort).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commit",
+          "full_sha",
+          "title",
+          "status",
+          "prod_loc",
+          "files",
+          "score",
+          "refs"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$",
+            "description": "8-character lowercase hex short SHA."
+          },
+          "full_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "40-character lowercase hex full commit SHA matching commit prefix."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Commit subject line."
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Queue status (e.g. 'Ready', 'Open upstream', 'Merged upstream')."
+          },
+          "upstream_pr": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "description": "Optional upstream PR number on pr.upstream_repo."
+          },
+          "status_note": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "Optional italic parenthetical note appended to status."
+          },
+          "prod_loc": {
+            "type": "string",
+            "pattern": "^\\+\\d+/-\\d+$",
+            "description": "Production LOC diff summary in '+A/-D' format."
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of production files touched."
+          },
+          "files_note": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "Optional qualifier inside file-count parentheses (e.g. 'docs' or ', net `+41`')."
+          },
+          "score": {
+            "$ref": "#/$defs/score"
+          },
+          "parent": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{8}$",
+            "description": "Optional 8-char short commit SHA of the parent item this commit depends on."
+          },
+          "parent_note": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "description": "Optional italic parenthetical ordering note in the Parent column."
+          },
+          "refs": {
+            "$ref": "#/$defs/refs"
+          }
+        }
+      }
+    },
+    "merged": {
+      "type": "array",
+      "description": "Ex-queue PRs that have been merged upstream, rendered into a separate comment.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commit",
+          "full_sha",
+          "title",
+          "upstream_pr",
+          "prod_loc",
+          "files",
+          "score",
+          "refs"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$"
+          },
+          "full_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "upstream_pr": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "merged_at": {
+            "type": ["string", "null"],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Optional UTC merge date in YYYY-MM-DD format."
+          },
+          "prod_loc": {
+            "type": "string",
+            "pattern": "^\\+\\d+/-\\d+$"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "files_note": {
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "score": {
+            "$ref": "#/$defs/score"
+          },
+          "refs": {
+            "$ref": "#/$defs/refs"
+          },
+          "note": {
+            "type": ["string", "null"],
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "follow_ups": {
+      "type": "array",
+      "description": "Open follow-up items keyed by short commit SHA.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["commit", "note"],
+        "properties": {
+          "commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$"
+          },
+          "pr_ref": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label", "url"],
+                "properties": {
+                  "prefix": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "$ref": "#/$defs/httpsUrl"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "parked": {
+      "type": "array",
+      "description": "Items parked on discuss/ssot below the mergeability cutline.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item", "score", "why"],
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label", "url"],
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "$ref": "#/$defs/httpsUrl"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "array",
+      "description": "CI, canary, and downstream verification receipts grouped by target branch/SHA.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["target", "sha", "checks"],
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,40}$"
+          },
+          "note": {
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "details"],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "type": ["string", "null"],
+                  "minLength": 1,
+                  "description": "Optional parenthetical qualifier shown after bold label, before colon."
+                },
+                "details": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "httpsUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^\\s]+$"
+    },
+    "score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total"],
+      "properties": {
+        "total": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d+\\+$"
+            }
+          ]
+        },
+        "S": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "M": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "D": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 25
+        },
+        "R": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "note": {
+          "type": ["string", "null"],
+          "minLength": 1
+        }
+      }
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "anyOf": [
+          {"required": ["label"]},
+          {"required": ["raw"]}
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Link text (or plain text if url is omitted)."
+          },
+          "url": {
+            "$ref": "#/$defs/httpsUrl",
+            "description": "Optional HTTPS URL; automatically deduplicated into GFM reference links."
+          },
+          "raw": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Raw Markdown fragment rendered verbatim when no URL is needed."
+          },
+          "prefix": {
+            "type": "string",
+            "description": "Optional text prepended before the rendered link/label (e.g. 'fork ')."
+          },
+          "suffix": {
+            "type": "string",
+            "description": "Optional text appended after the rendered link/label (e.g. ' *(partial)*')."
+          },
+          "sep": {
+            "type": "string",
+            "description": "Optional separator after this ref before the next ref (default: ', ')."
+          }
+        }
+      }
+    }
+  }
+}

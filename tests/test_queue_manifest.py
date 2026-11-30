@@ -1,0 +1,999 @@
+from __future__ import annotations
+
+import contextlib
+import copy
+import io
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from workbench.queue_manifest import (
+    DEFAULT_MANIFEST_REL,
+    DEFAULT_MIRROR_REL,
+    DEFAULT_UPSTREAM_REPO,
+    GITHUB_COMMENT_MAX_CHARS,
+    assign_ranks,
+    load_manifest,
+    mark_merged,
+    render_agent_comment,
+    render_descriptions_comment,
+    render_merged_comment,
+    render_pr_body,
+    sync_comment,
+    validate_manifest,
+)
+
+MANIFEST_PATH = ROOT / DEFAULT_MANIFEST_REL
+QUEUE_DIR = MANIFEST_PATH.parent
+SCHEMA_PATH = ROOT / "queue" / "upstream-queue.schema.json"
+MIRROR_PATH = ROOT / DEFAULT_MIRROR_REL
+TRUNCATED_WOLF_SHA = "ac2461f68feda1fdc7a7c8e812b9ab4b80520b7"
+
+_REF_DEF_RE = re.compile(r"^\[([^\]]+)\]:\s+(\S+)\s*$")
+_REF_USE_RE = re.compile(r"\[(?:[^\[\]\\]|\\.)+\]\[([^\]]+)\]")
+
+
+def _extract_ref_links(md: str) -> tuple[dict[str, str], set[str]]:
+    defs: dict[str, str] = {}
+    body_lines: list[str] = []
+    for line in md.splitlines():
+        m = _REF_DEF_RE.match(line)
+        if m:
+            ref_id, url = m.group(1), m.group(2)
+            assert ref_id not in defs, f"duplicate ref def [{ref_id}]"
+            defs[ref_id] = url
+        else:
+            body_lines.append(line)
+    body = "\n".join(body_lines)
+    used = set(_REF_USE_RE.findall(body))
+    return defs, used
+
+
+def _extract_queue_table_rows(md: str) -> list[list[str]]:
+    lines = md.splitlines()
+    in_section = False
+    rows: list[list[str]] = []
+    for line in lines:
+        if line.startswith("### 2. Full Queue Index"):
+            in_section = True
+            continue
+        if in_section and line.startswith("---"):
+            break
+        if in_section and line.startswith("| **"):
+            cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
+            rows.append(cells)
+    return rows
+
+
+def _make_item(commit: str, total: int | str, *, parent: str | None = None) -> dict[str, object]:
+    item: dict[str, object] = {
+        "commit": commit,
+        "full_sha": commit + "0" * (40 - len(commit)),
+        "title": f"commit {commit}",
+        "status": "Ready",
+        "prod_loc": "+1/-0",
+        "files": 1,
+        "score": {"total": total},
+        "refs": [],
+    }
+    if parent is not None:
+        item["parent"] = parent
+    return item
+
+
+class TestQueueManifest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.manifest = load_manifest(MANIFEST_PATH)
+
+    def test_schema_is_valid_draft_2020_12_json(self) -> None:
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(schema.get("$schema"), "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema.get("type"), "object")
+        for key in ("pr", "rubric", "items", "merged", "follow_ups", "parked", "verification"):
+            self.assertIn(key, schema["required"])
+            self.assertIn(key, schema["properties"])
+        item_schema = schema["properties"]["items"]["items"]
+        self.assertNotIn("rank", item_schema["required"])
+        self.assertNotIn("rank", item_schema["properties"])
+        self.assertEqual(item_schema["properties"]["parent"]["type"], ["string", "null"])
+        fu_schema = schema["properties"]["follow_ups"]["items"]
+        self.assertNotIn("rank", fu_schema["required"])
+        self.assertNotIn("rank", fu_schema["properties"])
+
+    def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
+        self.assertEqual(len(self.manifest["items"]), 37)
+        self.assertEqual(len(self.manifest["merged"]), 1)
+        self.assertEqual(self.manifest["merged"][0]["commit"], "d1f84224")
+        self.assertEqual(len(self.manifest["parked"]), 14)
+        self.assertEqual(len(self.manifest["follow_ups"]), 1)
+        self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
+        self.assertEqual(validate_manifest(self.manifest, queue_dir=QUEUE_DIR), [])
+        if MIRROR_PATH.exists():
+            self.assertEqual(
+                validate_manifest(self.manifest, git_dir=MIRROR_PATH, queue_dir=QUEUE_DIR),
+                [],
+            )
+
+    def test_assign_ranks_orders_by_score_descending_with_manifest_tiebreak(self) -> None:
+        items = [
+            _make_item("aaaa1111", 75),
+            _make_item("bbbb2222", 90),
+            _make_item("cccc3333", "85+"),
+            _make_item("dddd4444", 90),
+            _make_item("eeee5555", 85),
+        ]
+        ranked = assign_ranks(items)
+        self.assertEqual(
+            [(r, it["commit"]) for r, it in ranked],
+            [
+                (1, "bbbb2222"),  # 90 (earlier in manifest)
+                (2, "dddd4444"),  # 90 (later in manifest)
+                (3, "cccc3333"),  # 85+ (earlier in manifest)
+                (4, "eeee5555"),  # 85 (later in manifest)
+                (5, "aaaa1111"),  # 75
+            ],
+        )
+
+    def test_assign_ranks_blocks_high_score_child_until_lower_score_parent_emitted(self) -> None:
+        # Child (95) depends on parent (70). Unrelated items (80) and (60) exist.
+        # Expected order: 80 -> parent(70) -> child(95) unlocked immediately -> 60.
+        items = [
+            _make_item("c0000001", 95, parent="a0000001"),
+            _make_item("d0000001", 60),
+            _make_item("b0000001", 80),
+            _make_item("a0000001", 70),
+        ]
+        ranked = assign_ranks(items)
+        self.assertEqual(
+            [(r, it["commit"]) for r, it in ranked],
+            [
+                (1, "b0000001"),
+                (2, "a0000001"),
+                (3, "c0000001"),
+                (4, "d0000001"),
+            ],
+        )
+
+    def test_negative_hand_written_rank_rejected(self) -> None:
+        bad = copy.deepcopy(self.manifest)
+        bad["items"][0]["rank"] = 1
+        bad["follow_ups"][0]["rank"] = 1
+        errs = validate_manifest(bad)
+        self.assertTrue(any("items[0].rank" in e for e in errs), errs)
+        self.assertTrue(any("follow_ups[0].rank" in e for e in errs), errs)
+
+    def test_negative_duplicate_short_and_full_sha(self) -> None:
+        bad = copy.deepcopy(self.manifest)
+        bad["items"][1]["commit"] = bad["items"][0]["commit"]
+        bad["items"][1]["full_sha"] = bad["items"][0]["full_sha"]
+        errs = validate_manifest(bad)
+        self.assertTrue(any("duplicate short SHA" in e for e in errs), errs)
+        self.assertTrue(any("duplicate full SHA" in e for e in errs), errs)
+
+    def test_negative_score_sum_mismatch(self) -> None:
+        bad = copy.deepcopy(self.manifest)
+        scored = next(it for it in bad["items"] if "S" in it["score"])
+        scored["score"]["total"] = scored["score"]["total"] - 1
+        errs = validate_manifest(bad)
+        self.assertTrue(any("does not equal total" in e for e in errs), errs)
+
+    def test_negative_axis_overflow_and_partial_breakdown(self) -> None:
+        bad = copy.deepcopy(self.manifest)
+        scored = next(it for it in bad["items"] if "S" in it["score"])
+        scored["score"]["S"] = 31
+        errs = validate_manifest(bad)
+        self.assertTrue(any("score.S: must be in 0..30" in e for e in errs), errs)
+
+        partial = copy.deepcopy(self.manifest)
+        scored2 = next(it for it in partial["items"] if "S" in it["score"])
+        del scored2["score"]["R"]
+        errs2 = validate_manifest(partial)
+        self.assertTrue(any("partial axis breakdown" in e for e in errs2), errs2)
+
+    def test_negative_parent_cycle_and_missing_parent(self) -> None:
+        # 2-node cycle A -> B -> A
+        cyclic = copy.deepcopy(self.manifest)
+        a_sha = cyclic["items"][1]["commit"]
+        b_sha = cyclic["items"][2]["commit"]
+        cyclic["items"][1]["parent"] = b_sha
+        cyclic["items"][2]["parent"] = a_sha
+        errs = validate_manifest(cyclic)
+        self.assertTrue(any("cycle" in e for e in errs), errs)
+        with self.assertRaises(ValueError):
+            assign_ranks(cyclic["items"])
+
+        # Self-cycle A -> A
+        self_cyc = copy.deepcopy(self.manifest)
+        self_cyc["items"][1]["parent"] = self_cyc["items"][1]["commit"]
+        errs_self = validate_manifest(self_cyc)
+        self.assertTrue(any("cannot be its own parent" in e for e in errs_self), errs_self)
+
+        # Missing parent SHA
+        missing = copy.deepcopy(self.manifest)
+        missing["items"][1]["parent"] = "deadbeef"
+        errs_missing = validate_manifest(missing)
+        self.assertTrue(any("does not exist in items" in e for e in errs_missing), errs_missing)
+        with self.assertRaises(ValueError):
+            assign_ranks(missing["items"])
+
+    def test_negative_bad_urls(self) -> None:
+        bad = copy.deepcopy(self.manifest)
+        bad["rubric"]["corpus_issue_url"] = "http://github.com/clockblocker/reflect-cpp/issues/138"
+        ref_idx, ref_item = next(
+            (idx, it)
+            for idx, it in enumerate(bad["items"])
+            if any("url" in r for r in it["refs"])
+        )
+        r_idx = next(i for i, r in enumerate(ref_item["refs"]) if "url" in r)
+        ref_item["refs"][r_idx]["url"] = "not-a-url"
+        bad["parked"][7]["issue"]["url"] = "https://github.com/has space"
+        errs = validate_manifest(bad)
+        self.assertTrue(any("corpus_issue_url" in e for e in errs), errs)
+        self.assertTrue(any(f"items[{ref_idx}].refs[{r_idx}].url" in e for e in errs), errs)
+        self.assertTrue(any("parked[7].issue.url" in e for e in errs), errs)
+
+    def test_negative_short_and_full_sha_mismatch(self) -> None:
+        bad = copy.deepcopy(self.manifest)
+        bad["items"][1]["commit"] = "deadbeef"
+        errs = validate_manifest(bad)
+        self.assertTrue(any("does not start with commit" in e for e in errs), errs)
+
+        bad_len = copy.deepcopy(self.manifest)
+        bad_len["items"][1]["commit"] = "e5c6053"  # 7 chars instead of 8
+        bad_len["items"][1]["full_sha"] = "e5c60531"  # 8 chars instead of 40
+        errs2 = validate_manifest(bad_len)
+        self.assertTrue(any("8-char lowercase hex" in e for e in errs2), errs2)
+        self.assertTrue(any("40-char lowercase hex" in e for e in errs2), errs2)
+
+    def test_git_crosscheck_validates_commit_set_and_parent_order(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            env = {
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.com",
+            }
+            subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, capture_output=True)
+            (repo / "f.txt").write_text("base\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, capture_output=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-m", "base"],
+                check=True,
+                capture_output=True,
+                env=env,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "checkout", "-b", "queue"],
+                check=True,
+                capture_output=True,
+            )
+            shas: list[str] = []
+            for idx in (1, 2):
+                (repo / "f.txt").write_text(f"c{idx}\n", encoding="utf-8")
+                subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, capture_output=True)
+                subprocess.run(
+                    ["git", "-C", str(repo), "commit", "-m", f"commit {idx}"],
+                    check=True,
+                    capture_output=True,
+                    env=env,
+                )
+                sha = subprocess.check_output(
+                    ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True
+                ).strip()
+                shas.append(sha)
+
+            mini = copy.deepcopy(self.manifest)
+            mini["pr"]["base"] = "main"
+            mini["pr"]["branch"] = "queue"
+            mini["follow_ups"] = []
+            mini["items"] = [
+                {
+                    "commit": shas[0][:8],
+                    "full_sha": shas[0],
+                    "title": "commit 1",
+                    "status": "Ready",
+                    "prod_loc": "+1/-0",
+                    "files": 1,
+                    "score": {"total": 90, "S": 30, "M": 25, "D": 20, "R": 15},
+                    "refs": [],
+                },
+                {
+                    "commit": shas[1][:8],
+                    "full_sha": shas[1],
+                    "title": "commit 2",
+                    "status": "Ready",
+                    "prod_loc": "+1/-0",
+                    "files": 1,
+                    "score": {"total": 85, "S": 28, "M": 25, "D": 18, "R": 14},
+                    "parent": shas[0][:8],
+                    "refs": [],
+                },
+            ]
+            git_dir = repo / ".git"
+            self.assertEqual(validate_manifest(mini, git_dir=git_dir), [])
+
+            # Reordering two items in JSON still passes when git branch order respects parent -> child.
+            reordered = copy.deepcopy(mini)
+            reordered["items"] = [reordered["items"][1], reordered["items"][0]]
+            self.assertEqual(validate_manifest(reordered, git_dir=git_dir), [])
+
+            # Declaring commit 2 (later on git branch) as parent of commit 1 (earlier) must fail!
+            inverted = copy.deepcopy(mini)
+            del inverted["items"][1]["parent"]
+            inverted["items"][0]["parent"] = shas[1][:8]
+            errs_inv = validate_manifest(inverted, git_dir=git_dir)
+            self.assertTrue(any("must precede child" in e for e in errs_inv), errs_inv)
+
+            # Missing commit from git branch must fail!
+            missing_git = copy.deepcopy(mini)
+            missing_git["items"] = [missing_git["items"][0]]
+            errs_miss = validate_manifest(missing_git, git_dir=git_dir)
+            self.assertTrue(any("missing commit(s)" in e for e in errs_miss), errs_miss)
+
+            # Moving commit 1 into `merged` while it is still on the branch prior to rebase must PASS!
+            merged_manifest, _ = mark_merged(
+                mini, shas[0][:8], upstream_pr=999, merged_at="2026-11-30"
+            )
+            self.assertEqual(validate_manifest(merged_manifest, git_dir=git_dir), [])
+
+    def test_mark_merged_by_sha_and_pr_unblocks_children_and_drops_followups(self) -> None:
+        # Match by short commit SHA prefix (6b4a388a -> #801, which is parent of c7aa574c and has a follow-up).
+        updated, summary = mark_merged(
+            self.manifest, "6b4a388a", merged_at="2026-11-30", note="merged cleanly"
+        )
+        self.assertEqual(summary["commit"], "6b4a388a")
+        self.assertEqual(summary["upstream_pr"], 801)
+        self.assertEqual(summary["merged_at"], "2026-11-30")
+        self.assertEqual(summary["unblocked_children"], ["c7aa574c"])
+        self.assertEqual(summary["dropped_follow_ups"], 1)
+
+        self.assertEqual(len(updated["items"]), len(self.manifest["items"]) - 1)
+        self.assertEqual(len(updated["merged"]), len(self.manifest["merged"]) + 1)
+        self.assertEqual(updated["merged"][-1]["commit"], "6b4a388a")
+        self.assertEqual(updated["merged"][-1]["note"], "merged cleanly")
+
+        # Child c7aa574c is unblocked (parent removed, parent_note populated).
+        child = next(it for it in updated["items"] if it["commit"] == "c7aa574c")
+        self.assertNotIn("parent", child)
+        self.assertIn("#801", child["parent_note"])
+
+        # Follow-up for 6b4a388a dropped.
+        self.assertEqual(updated["follow_ups"], [])
+
+        # Valid against real mirror.git even though 6b4a388a hasn't been dropped by rebase yet!
+        self.assertEqual(validate_manifest(updated), [])
+        if MIRROR_PATH.exists():
+            self.assertEqual(validate_manifest(updated, git_dir=MIRROR_PATH), [])
+
+        # Match by PR number ("801" and "#801") produces the same move.
+        for sel in ("801", "#801"):
+            upd_pr, sum_pr = mark_merged(self.manifest, sel, merged_at="2026-11-30")
+            self.assertEqual(sum_pr["commit"], "6b4a388a")
+            self.assertEqual(len(upd_pr["merged"]), len(self.manifest["merged"]) + 1)
+
+        # Unknown selector fails cleanly.
+        with self.assertRaises(ValueError):
+            mark_merged(self.manifest, "deadbeef")
+
+        # Item without upstream_pr requires --upstream-pr.
+        with self.assertRaises(ValueError):
+            mark_merged(self.manifest, "e5c60531")
+        upd_explicit, sum_explicit = mark_merged(
+            self.manifest, "e5c60531", upstream_pr=810, merged_at="2026-11-30"
+        )
+        self.assertEqual(sum_explicit["upstream_pr"], 810)
+        self.assertEqual(upd_explicit["merged"][-1]["upstream_pr"], 810)
+
+    def test_render_merged_comment_empty_and_populated(self) -> None:
+        empty_manifest = copy.deepcopy(self.manifest)
+        empty_manifest["merged"] = []
+        empty_md = render_merged_comment(empty_manifest)
+        self.assertEqual(empty_md.splitlines()[0], "> *AI-authored below this line.*")
+        self.assertIn("<!-- merged-upstream -->", empty_md)
+        self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", empty_md)
+        self.assertIn("## Merged Upstream (Ex-Queue PRs)", empty_md)
+        self.assertIn("**0** ex-queue PRs", empty_md)
+        self.assertLess(len(empty_md), GITHUB_COMMENT_MAX_CHARS)
+
+        # Real manifest already has d1f84224 (#804) in merged!
+        merged_md = render_merged_comment(self.manifest)
+        self.assertEqual(merged_md, render_merged_comment(self.manifest))
+        self.assertEqual(merged_md.splitlines()[0], "> *AI-authored below this line.*")
+        self.assertIn("<!-- merged-upstream -->", merged_md)
+        self.assertIn("**1** ex-queue PR merged upstream", merged_md)
+        self.assertIn("`d1f84224`", merged_md)
+        self.assertLess(len(merged_md), GITHUB_COMMENT_MAX_CHARS)
+
+        defs, used = _extract_ref_links(merged_md)
+        self.assertEqual(used - set(defs.keys()), set())
+        self.assertEqual(set(defs.keys()) - used, set())
+        self.assertEqual(len(set(defs.values())), len(defs))
+        self.assertIn(
+            defs["pr804"],
+            "https://github.com/munich-data-engineering/reflect-cpp/pull/804",
+        )
+        self.assertIn("[#804][pr804]", merged_md)
+        self.assertIn("| **98** |", merged_md)
+        self.assertNotIn("30+30+24+14", merged_md)
+
+    def test_render_pr_body_is_lean_overview_without_pr_descriptions(self) -> None:
+        body = render_pr_body(self.manifest, QUEUE_DIR)
+        self.assertEqual(body, render_pr_body(self.manifest, QUEUE_DIR))
+
+        lines = body.splitlines()
+        self.assertEqual(lines[0], "> *AI-authored below this line.*")
+        self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", body)
+        self.assertIn("## Highlights", body)
+        self.assertIn(
+            "https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp",
+            body,
+        )
+        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34", body)
+        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/33", body)
+        self.assertIn("## Parked Work", body)
+        self.assertIn("https://github.com/clockblocker/reflect-cpp/pull/208", body)
+        curls = self.manifest["pr"].get("comment_urls") or {}
+        self.assertIn(f"[Full Queue Index]({curls['agents']})", body)
+        self.assertIn(f"[PR Descriptions]({curls['descriptions']})", body)
+        self.assertIn(f"[Merged Upstream]({curls['merged']})", body)
+        self.assertIn("[Parked Work (#208)][", body)
+        self.assertNotIn("## PR Descriptions", body)
+        self.assertNotIn("<details>", body)
+        self.assertNotIn("<!-- jump-links -->", body)
+        self.assertNotIn(TRUNCATED_WOLF_SHA, body)
+        self.assertLess(len(body), 5000)
+
+        # Removing pr.comment_urls.descriptions falls back gracefully to plain 'PR Descriptions'.
+        no_desc_url = copy.deepcopy(self.manifest)
+        no_desc_url["pr"]["comment_urls"].pop("descriptions", None)
+        body_fallback = render_pr_body(no_desc_url, QUEUE_DIR)
+        self.assertIn(" · PR Descriptions · ", body_fallback)
+
+        # Passing live descriptions URL overrides fallback into a clickable jump link.
+        body_all_linked = render_pr_body(
+            no_desc_url,
+            QUEUE_DIR,
+            comment_urls={
+                "descriptions": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-9999"
+            },
+        )
+        self.assertIn(
+            "[PR Descriptions](https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-9999)",
+            body_all_linked,
+        )
+
+        defs, used = _extract_ref_links(body)
+        self.assertEqual(used - set(defs.keys()), set())
+        self.assertEqual(set(defs.keys()) - used, set())
+        self.assertEqual(len(set(defs.values())), len(defs))
+
+    def test_render_descriptions_comment_structure_tiers_links_and_validation(self) -> None:
+        desc_md = render_descriptions_comment(self.manifest, QUEUE_DIR)
+        self.assertEqual(desc_md, render_descriptions_comment(self.manifest, QUEUE_DIR))
+
+        lines = desc_md.splitlines()
+        self.assertEqual(lines[0], "> *AI-authored below this line.*")
+        self.assertIn("<!-- pr-descriptions -->", desc_md)
+        self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", desc_md)
+        self.assertIn("## PR Descriptions", desc_md)
+        self.assertNotIn(TRUNCATED_WOLF_SHA, desc_md)
+        self.assertLess(len(desc_md), GITHUB_COMMENT_MAX_CHARS)
+
+        # Merged item d1f84224 stays archived on disk, NOT rendered in active PR descriptions!
+        self.assertTrue((QUEUE_DIR / "descriptions" / "d1f84224.md").is_file())
+        self.assertNotIn("fix dangling string_view in rfl::internal::get_type_name_str_view", desc_md)
+
+        # All 37 active items rendered with contiguous headings ### 1. .. ### 37.
+        headings = [ln for ln in lines if re.match(r"^### \d+\.\s+", ln)]
+        self.assertEqual(len(headings), 37)
+        for idx, h in enumerate(headings, start=1):
+            self.assertTrue(h.startswith(f"### {idx}. "), f"Expected ### {idx}., got {h}")
+
+        # Dynamic tier summaries cover Ranks 1–37 across 3 tiers with clean human labels (no score text, no #N).
+        summaries = [ln for ln in lines if ln.startswith("<summary>")]
+        self.assertEqual(len(summaries), 3)
+        self.assertIn("Tier 1 (Ranks 1–11)", summaries[0])
+        self.assertIn("Tier 2 (Ranks 12–25)", summaries[1])
+        self.assertIn("Tier 3 (Ranks 26–37)", summaries[2])
+        for s in summaries:
+            self.assertNotIn("score", s.lower())
+            self.assertNotRegex(s, r"#\d+")
+
+        # Reference link hygiene (0 undefined, 0 unused, 0 duplicate URLs).
+        defs, used = _extract_ref_links(desc_md)
+        self.assertEqual(used - set(defs.keys()), set())
+        self.assertEqual(set(defs.keys()) - used, set())
+        self.assertEqual(len(set(defs.values())), len(defs))
+
+        # Validation catches missing pr-header.md, missing description file, and truncated wolf SHA.
+        with tempfile.TemporaryDirectory() as tmp:
+            qdir = Path(tmp) / "queue"
+            (qdir / "descriptions").mkdir(parents=True)
+            errs_missing = validate_manifest(self.manifest, queue_dir=qdir)
+            self.assertTrue(any("missing required PR header" in e for e in errs_missing), errs_missing)
+            self.assertTrue(any("missing PR description file" in e for e in errs_missing), errs_missing)
+
+            (qdir / "pr-header.md").write_text("# Header\n", encoding="utf-8")
+            for item in self.manifest["items"]:
+                (qdir / "descriptions" / f"{item['commit']}.md").write_text(
+                    "**Problem:** ok\n", encoding="utf-8"
+                )
+            self.assertEqual(validate_manifest(self.manifest, queue_dir=qdir), [])
+
+            first_sha = self.manifest["items"][0]["commit"]
+            (qdir / "descriptions" / f"{first_sha}.md").write_text(
+                f"bad link {TRUNCATED_WOLF_SHA}\n", encoding="utf-8"
+            )
+            errs_wolf = validate_manifest(self.manifest, queue_dir=qdir)
+            self.assertTrue(any("truncated 39-char wolf SHA" in e for e in errs_wolf), errs_wolf)
+
+    def test_render_comment_structure_links_and_determinism(self) -> None:
+        rendered = render_agent_comment(self.manifest)
+        rendered_again = render_agent_comment(self.manifest)
+        self.assertEqual(rendered, rendered_again)
+
+        lines = rendered.splitlines()
+        self.assertEqual(lines[0], "> *AI-authored below this line.*")
+        self.assertIn("<!-- for-agents -->", rendered)
+        self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", rendered)
+        self.assertIn("## For Agents — Queue Scoring, Commit Metadata & Verification", rendered)
+        self.assertLess(len(rendered), GITHUB_COMMENT_MAX_CHARS)
+
+        defs, used = _extract_ref_links(rendered)
+        undefined = used - set(defs.keys())
+        unused = set(defs.keys()) - used
+        self.assertEqual(undefined, set(), f"Undefined ref links: {undefined}")
+        self.assertEqual(unused, set(), f"Unused ref links: {unused}")
+        self.assertEqual(len(set(defs.values())), len(defs))
+
+        ranked = assign_ranks(self.manifest["items"])
+        rank_by_commit = {it["commit"]: r for r, it in ranked}
+        by_commit = {it["commit"]: it for _, it in ranked}
+
+        rows = _extract_queue_table_rows(rendered)
+        self.assertEqual(len(rows), 37)
+        self.assertIn("| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |", rendered)
+        self.assertNotIn("Score (`S+M+D+R`)", rendered)
+        pr = self.manifest["pr"]
+        upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
+        for (rank, item), cells in zip(ranked, rows):
+            self.assertEqual(len(cells), 8, f"Rank #{rank} expected 8 columns, got {cells}")
+            self.assertEqual(cells[0], f"**{rank}**")
+            # Clean canonical status (no parenthetical status_note clutter).
+            self.assertNotIn("*(", cells[3], f"Rank #{rank} status_note leaked: {cells[3]}")
+            # Clean single-integer score (no est./split/breakdown/+ clutter).
+            self.assertRegex(cells[5], r"^\*\*\d+\*\*$", f"Rank #{rank} score not clean int: {cells[5]}")
+
+            expected_commit_url = (
+                f"https://github.com/{pr['repo']}/pull/{pr['number']}/commits/{item['full_sha']}"
+            )
+            commit_match = re.fullmatch(r"\[`([0-9a-f]{8})`\]\[([^\]]+)\]", cells[1])
+            self.assertIsNotNone(commit_match, f"Rank #{rank} Commit cell not linked: {cells[1]}")
+            assert commit_match is not None
+            self.assertEqual(commit_match.group(1), item["commit"])
+            self.assertEqual(defs[commit_match.group(2)], expected_commit_url)
+
+            pr_match = re.fullmatch(r"\[(.+)\]\[([^\]]+)\]", cells[2])
+            self.assertIsNotNone(pr_match, f"Rank #{rank} PR title cell not linked: {cells[2]}")
+            assert pr_match is not None
+            pr_link_url = defs[pr_match.group(2)]
+            if item.get("upstream_pr") is not None:
+                expected_pr_url = (
+                    f"https://github.com/{upstream_repo}/pull/{item['upstream_pr']}"
+                )
+                self.assertEqual(pr_link_url, expected_pr_url)
+            else:
+                self.assertEqual(pr_link_url, expected_commit_url)
+
+            parent_sha = item.get("parent")
+            if parent_sha is not None:
+                p_rank = rank_by_commit[parent_sha]
+                p_item = by_commit[parent_sha]
+                if p_item.get("upstream_pr") is not None:
+                    p_match = re.match(r"\[#(\d+)\]\[([^\]]+)\]", cells[6])
+                    self.assertIsNotNone(p_match, f"Rank {rank} Parent cell not linked: {cells[6]}")
+                    assert p_match is not None
+                    self.assertEqual(int(p_match.group(1)), p_item["upstream_pr"])
+                    expected_p_url = (
+                        f"https://github.com/{upstream_repo}/pull/{p_item['upstream_pr']}"
+                    )
+                else:
+                    p_match = re.match(r"\[Rank (\d+)\]\[([^\]]+)\]", cells[6])
+                    self.assertIsNotNone(p_match, f"Rank {rank} Parent cell not linked: {cells[6]}")
+                    assert p_match is not None
+                    self.assertEqual(int(p_match.group(1)), p_rank)
+                    expected_p_url = (
+                        f"https://github.com/{pr['repo']}/pull/{pr['number']}/commits/{p_item['full_sha']}"
+                    )
+                self.assertEqual(defs[p_match.group(2)], expected_p_url)
+
+        # Follow-ups resolve their computed rank dynamically without bare #N auto-linking.
+        self.assertIn("- **Rank 8** (`6b4a388a`", rendered)
+        self.assertNotIn("- **#8**", rendered)
+
+        # All 14 parked rows appear under section 4 with clean single-integer scores.
+        parked_section = rendered.split("### 4. Parked")[1].split("### 5. Verification")[0]
+        parked_rows = [
+            ln
+            for ln in parked_section.splitlines()
+            if ln.startswith("| ") and not ln.startswith("| Item |") and not ln.startswith("| :---")
+        ]
+        self.assertEqual(len(parked_rows), 14)
+        for p_ln in parked_rows:
+            p_cells = [c.strip() for c in re.split(r"(?<!\\)\|", p_ln)[1:-1]]
+            self.assertRegex(p_cells[1], r"^\*\*\d+\*\*$", f"Parked score not clean int: {p_cells[1]}")
+
+    def test_no_bare_hash_numbers_in_any_rendered_markdown(self) -> None:
+        """Prevent GitHub from auto-linking bare `#N` queue ranks or upstream refs to random fork PRs."""
+        outputs = {
+            "body": render_pr_body(self.manifest, QUEUE_DIR),
+            "descriptions": render_descriptions_comment(self.manifest, QUEUE_DIR),
+            "agents": render_agent_comment(self.manifest),
+            "merged": render_merged_comment(self.manifest),
+        }
+        link_re = re.compile(r"\[(?:`[^`]*`|[^\[\]\\]|\\.)+\](?:\([^)]*\)|\[[^\]]*\])")
+        inline_code_re = re.compile(r"`[^`]*`")
+        bare_hash_re = re.compile(r"(?<![A-Za-z0-9_/#])#(\d+)\b")
+
+        for name, text in outputs.items():
+            hits: list[str] = []
+            in_fence = False
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                if re.match(r"^\s*```", line):
+                    in_fence = not in_fence
+                    continue
+                if in_fence or _REF_DEF_RE.match(line):
+                    continue
+                cleaned = link_re.sub(" ", line)
+                cleaned = inline_code_re.sub(" ", cleaned)
+                for m in bare_hash_re.finditer(cleaned):
+                    hits.append(f"{name}:L{lineno}: {m.group(0)} in {line.strip()[:120]}")
+            self.assertEqual(hits, [], f"Bare #N auto-link hazard(s) in {name}:\n" + "\n".join(hits))
+
+    def test_sync_comment_mocked_check_dry_run_and_mutations(self) -> None:
+        rendered = render_agent_comment(self.manifest)
+        pr_payload = {
+            "repository": {
+                "pullRequest": {
+                    "id": "PR_191",
+                    "comments": {
+                        "nodes": [
+                            {
+                                "id": "IC_42",
+                                "url": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42",
+                                "body": rendered,
+                            }
+                        ],
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                    },
+                }
+            }
+        }
+
+        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=pr_payload) as m_gh:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sync_comment(self.manifest, check_only=True), 0)
+            self.assertEqual(m_gh.call_count, 1)
+
+        drifted = copy.deepcopy(pr_payload)
+        drifted["repository"]["pullRequest"]["comments"]["nodes"][0]["body"] = (
+            "<!-- for-agents -->\nold body\n"
+        )
+        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=drifted) as m_gh:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(sync_comment(self.manifest, check_only=True), 1)
+                self.assertEqual(sync_comment(self.manifest, dry_run=True), 0)
+            self.assertIn("DRIFT [agents]:", buf.getvalue())
+            self.assertIn("[dry-run] [agents] Would update", buf.getvalue())
+            self.assertEqual(m_gh.call_count, 2)
+
+        update_reply = {
+            "updateIssueComment": {
+                "issueComment": {
+                    "id": "IC_42",
+                    "url": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42",
+                }
+            }
+        }
+        with mock.patch(
+            "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted, update_reply]
+        ) as m_gh:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sync_comment(self.manifest, check_only=False, dry_run=False), 0)
+            self.assertEqual(m_gh.call_count, 2)
+            self.assertIn("updateIssueComment", m_gh.call_args_list[1].args[0])
+
+        empty_pr = copy.deepcopy(pr_payload)
+        empty_pr["repository"]["pullRequest"]["comments"]["nodes"] = []
+        add_reply = {
+            "addComment": {
+                "commentEdge": {
+                    "node": {
+                        "id": "IC_99",
+                        "url": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-99",
+                    }
+                }
+            }
+        }
+        with mock.patch(
+            "workbench.queue_manifest._run_gh_graphql", side_effect=[empty_pr, add_reply]
+        ) as m_gh:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(sync_comment(self.manifest, check_only=False, dry_run=False), 0)
+            self.assertEqual(m_gh.call_count, 2)
+            self.assertIn("addComment", m_gh.call_args_list[1].args[0])
+
+        # 4-target ("all" with queue_dir) checks body (with live jump URLs), descriptions, agents, and merged in 1 GraphQL fetch.
+        live_desc_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-41"
+        live_agents_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42"
+        live_merged_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-43"
+        all_payload = {
+            "repository": {
+                "pullRequest": {
+                    "id": "PR_191",
+                    "url": "https://github.com/clockblocker/reflect-cpp/pull/191",
+                    "body": render_pr_body(
+                        self.manifest,
+                        QUEUE_DIR,
+                        comment_urls={
+                            "descriptions": live_desc_url,
+                            "agents": live_agents_url,
+                            "merged": live_merged_url,
+                        },
+                    ),
+                    "comments": {
+                        "nodes": [
+                            {
+                                "id": "IC_41",
+                                "url": live_desc_url,
+                                "body": render_descriptions_comment(self.manifest, QUEUE_DIR),
+                            },
+                            {
+                                "id": "IC_42",
+                                "url": live_agents_url,
+                                "body": render_agent_comment(self.manifest),
+                            },
+                            {
+                                "id": "IC_43",
+                                "url": live_merged_url,
+                                "body": render_merged_comment(self.manifest),
+                            },
+                        ],
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                    },
+                }
+            }
+        }
+        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=all_payload) as m_gh:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    sync_comment(self.manifest, check_only=True, target="all", queue_dir=QUEUE_DIR),
+                    0,
+                )
+            self.assertEqual(m_gh.call_count, 1)
+
+        # Creating a missing descriptions comment runs BEFORE body update so body gets the new URL
+        # and manifest_path caches pr.comment_urls.descriptions!
+        missing_desc_payload = copy.deepcopy(all_payload)
+        missing_desc_payload["repository"]["pullRequest"]["body"] = "old body\n"
+        missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"] = (
+            missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"][1:]
+        )
+        new_desc_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-5555"
+        add_desc_reply = {
+            "addComment": {"commentEdge": {"node": {"id": "IC_5555", "url": new_desc_url}}}
+        }
+        update_pr_ok = {
+            "updatePullRequest": {
+                "pullRequest": {
+                    "id": "PR_191",
+                    "url": "https://github.com/clockblocker/reflect-cpp/pull/191",
+                }
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_manifest = Path(tmp) / "upstream-queue.json"
+            tmp_manifest.write_text(MANIFEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+            with mock.patch(
+                "workbench.queue_manifest._run_gh_graphql",
+                side_effect=[missing_desc_payload, add_desc_reply, update_pr_ok],
+            ) as m_gh:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc = sync_comment(
+                        self.manifest,
+                        check_only=False,
+                        target="all",
+                        queue_dir=QUEUE_DIR,
+                        manifest_path=tmp_manifest,
+                    )
+                self.assertEqual(rc, 0)
+                self.assertEqual(m_gh.call_count, 3)
+                # 1st mutation: addComment (descriptions); 2nd mutation: updatePullRequest (body with new_desc_url).
+                self.assertIn("addComment", m_gh.call_args_list[1].args[0])
+                self.assertIn("updatePullRequest", m_gh.call_args_list[2].args[0])
+                self.assertIn(new_desc_url, m_gh.call_args_list[2].args[1]["body"])
+            persisted = load_manifest(tmp_manifest)
+            self.assertEqual(persisted["pr"]["comment_urls"]["descriptions"], new_desc_url)
+
+        # Mocked descriptions drift -> check_only=1, sync calls updateIssueComment on IC_41.
+        drifted_desc = copy.deepcopy(all_payload)
+        drifted_desc["repository"]["pullRequest"]["comments"]["nodes"][0]["body"] = (
+            "<!-- pr-descriptions -->\nold descriptions\n"
+        )
+        with mock.patch(
+            "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted_desc, update_reply]
+        ) as m_gh:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    sync_comment(
+                        self.manifest, check_only=False, target="descriptions", queue_dir=QUEUE_DIR
+                    ),
+                    0,
+                )
+            self.assertEqual(m_gh.call_count, 2)
+            self.assertIn("updateIssueComment", m_gh.call_args_list[1].args[0])
+
+        # Mocked body drift -> check_only returns 1, dry_run returns 0, sync calls updatePullRequest.
+        drifted_body = copy.deepcopy(all_payload)
+        drifted_body["repository"]["pullRequest"]["body"] = "stale pr body\n"
+        update_pr_reply = {
+            "updatePullRequest": {
+                "pullRequest": {
+                    "id": "PR_191",
+                    "url": "https://github.com/clockblocker/reflect-cpp/pull/191",
+                }
+            }
+        }
+        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=drifted_body):
+            buf_body = io.StringIO()
+            with contextlib.redirect_stdout(buf_body):
+                self.assertEqual(
+                    sync_comment(self.manifest, check_only=True, target="body", queue_dir=QUEUE_DIR),
+                    1,
+                )
+                self.assertEqual(
+                    sync_comment(self.manifest, dry_run=True, target="body", queue_dir=QUEUE_DIR),
+                    0,
+                )
+            self.assertIn("DRIFT [body]:", buf_body.getvalue())
+            self.assertIn("[dry-run] [body] Would update PR description", buf_body.getvalue())
+
+        with mock.patch(
+            "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted_body, update_pr_reply]
+        ) as m_gh:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    sync_comment(self.manifest, check_only=False, target="body", queue_dir=QUEUE_DIR),
+                    0,
+                )
+            self.assertEqual(m_gh.call_count, 2)
+            self.assertIn("updatePullRequest", m_gh.call_args_list[1].args[0])
+
+    def test_cli_validate_and_render_smoke(self) -> None:
+        cmd_val = [sys.executable, str(ROOT / "wb.py"), "queue", "validate"]
+        if MIRROR_PATH.exists():
+            cmd_val.extend(["--git-dir", str(MIRROR_PATH)])
+        res_val = subprocess.run(cmd_val, capture_output=True, text=True, check=False)
+        self.assertEqual(res_val.returncode, 0, res_val.stderr)
+        self.assertIn("OK:", res_val.stdout)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_file = Path(tmp) / "rendered.md"
+            res_render = subprocess.run(
+                [sys.executable, str(ROOT / "wb.py"), "queue", "render", "-o", str(out_file)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_render.returncode, 0, res_render.stderr)
+            text = out_file.read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("> *AI-authored below this line.*"))
+            self.assertIn("<!-- for-agents -->", text)
+            self.assertLess(len(text), GITHUB_COMMENT_MAX_CHARS)
+
+            # CLI render --target body and --target descriptions work end-to-end.
+            res_body = subprocess.run(
+                [sys.executable, str(ROOT / "wb.py"), "queue", "render", "--target", "body"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_body.returncode, 0, res_body.stderr)
+            self.assertTrue(res_body.stdout.startswith("> *AI-authored below this line.*"))
+            self.assertIn("## Highlights", res_body.stdout)
+            self.assertIn("## Parked Work", res_body.stdout)
+            self.assertNotIn("## PR Descriptions", res_body.stdout)
+            self.assertLess(len(res_body.stdout), 5000)
+
+            res_desc = subprocess.run(
+                [sys.executable, str(ROOT / "wb.py"), "queue", "render", "--target", "descriptions"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_desc.returncode, 0, res_desc.stderr)
+            self.assertTrue(res_desc.stdout.startswith("> *AI-authored below this line.*"))
+            self.assertIn("<!-- pr-descriptions -->", res_desc.stdout)
+            self.assertIn("## PR Descriptions", res_desc.stdout)
+            self.assertLess(len(res_desc.stdout), GITHUB_COMMENT_MAX_CHARS)
+
+            # CLI mark-merged + render --target merged on a temp manifest copy.
+            tmp_manifest = Path(tmp) / "queue.json"
+            tmp_manifest.write_text(MANIFEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+            res_mm = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "wb.py"),
+                    "queue",
+                    "mark-merged",
+                    "6b4a388a",
+                    "--merged-at",
+                    "2026-11-30",
+                    "--manifest",
+                    str(tmp_manifest),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_mm.returncode, 0, res_mm.stderr)
+            self.assertIn("Marked 6b4a388a (#801", res_mm.stdout)
+            self.assertIn("unblocked children: c7aa574c", res_mm.stdout)
+
+            res_merged_render = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "wb.py"),
+                    "queue",
+                    "render",
+                    "--target",
+                    "merged",
+                    "--manifest",
+                    str(tmp_manifest),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_merged_render.returncode, 0, res_merged_render.stderr)
+            self.assertIn("<!-- merged-upstream -->", res_merged_render.stdout)
+            self.assertIn("[#804][pr804]", res_merged_render.stdout)
+            self.assertIn("[#801][pr801]", res_merged_render.stdout)
+
+            bad_file = Path(tmp) / "bad.json"
+            bad = copy.deepcopy(self.manifest)
+            scored = next(it for it in bad["items"] if "S" in it["score"])
+            scored["score"]["S"] = 99
+            bad_file.write_text(json.dumps(bad), encoding="utf-8")
+            res_bad = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "wb.py"),
+                    "queue",
+                    "validate",
+                    "--manifest",
+                    str(bad_file),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_bad.returncode, 1)
+            self.assertIn("score.S", res_bad.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

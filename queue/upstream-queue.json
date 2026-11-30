@@ -1,0 +1,1316 @@
+{
+  "$schema": "./upstream-queue.schema.json",
+  "pr": {
+    "repo": "clockblocker/reflect-cpp",
+    "upstream_repo": "munich-data-engineering/reflect-cpp",
+    "number": 191,
+    "comment_marker": "<!-- for-agents -->",
+    "merged_comment_marker": "<!-- merged-upstream -->",
+    "descriptions_comment_marker": "<!-- pr-descriptions -->",
+    "comment_urls": {
+      "agents": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-7270722517",
+      "descriptions": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-7271675783",
+      "merged": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-7271385781"
+    },
+    "branch": "origin/upstream-queue",
+    "base": "origin/main"
+  },
+  "rubric": {
+    "cutline": 65,
+    "corpus_issue_url": "https://github.com/clockblocker/reflect-cpp/issues/138",
+    "corpus_issue_label": "#138",
+    "corpus": [
+      {
+        "name": "NVIDIA/cuda-quantum",
+        "url": "https://github.com/NVIDIA/cuda-quantum/tree/90e4aa08bc016395e03f45ca1e22a437bc8bcadc"
+      },
+      {
+        "name": "nvidia-holoscan/holoscan-sdk",
+        "url": "https://github.com/nvidia-holoscan/holoscan-sdk/tree/358c772f2d2e88d117651a961d6f6bf9b650cf8d"
+      },
+      {
+        "name": "openmoq/moqx",
+        "url": "https://github.com/openmoq/moqx/tree/60bab7f13925acbaf578670223e660d71e891547"
+      },
+      {
+        "name": "hudson-trading/slang-server",
+        "url": "https://github.com/hudson-trading/slang-server/tree/1b413a4655877a55b3f8a450c23e4ba6c2bf4267"
+      },
+      {
+        "name": "games-on-whales/wolf",
+        "url": "https://github.com/games-on-whales/wolf/tree/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7"
+      },
+      {
+        "name": "munich-data-engineering/sqlgen",
+        "url": "https://github.com/munich-data-engineering/sqlgen/tree/265b0a174b661c5905b874f97b064aecb4cded70"
+      },
+      {
+        "name": "FANUC-CORPORATION/fanuc_driver",
+        "url": "https://github.com/FANUC-CORPORATION/fanuc_driver/tree/da5db3f611cdc9dffe687e056c4e79bea584bf5c"
+      }
+    ],
+    "axes": [
+      {
+        "code": "S",
+        "label": "Size & Blast Radius",
+        "max_points": 30,
+        "criteria": "Prod LOC, file count, header/core coupling, isolation from unrelated subsystems."
+      },
+      {
+        "code": "M",
+        "label": "Maintainer Buy-In",
+        "max_points": 30,
+        "criteria": "Open upstream issue/endorsement, direct precedent PRs, alignment with maintainer priorities (compile time, zero-throw `Result`, backwards compat, one problem per PR)."
+      },
+      {
+        "code": "D",
+        "label": "Downstream Pain / Evidence",
+        "max_points": 25,
+        "criteria": "Verified real-world consumer workarounds, live bugs, or measured `N=3` interleaved A/B compile-time / runtime wins."
+      },
+      {
+        "code": "R",
+        "label": "API & Maintenance Risk",
+        "max_points": 15,
+        "criteria": "Backwards compatibility, header hygiene (`CHECK_HEADERS`), strict-warning cleanliness, future maintenance footprint."
+      }
+    ]
+  },
+  "items": [
+    {
+      "commit": "e5c60531",
+      "full_sha": "e5c60531045bfa7b5fb02e0e4f40be5a7cf41b57",
+      "title": "fix(validation): fix rfl::OneOf broken .and_then().or_else() composition",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+12/-21",
+      "files": 1,
+      "score": {
+        "total": 95,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`"
+        }
+      ]
+    },
+    {
+      "commit": "89c36611",
+      "full_sha": "89c36611fc27b635c0694dd95f6e4d767591db6a",
+      "title": "fix(json): reject uint64 > INT64_MAX instead of silently wrapping into signed integers",
+      "status": "Ready",
+      "prod_loc": "+12/-4",
+      "files": 1,
+      "score": {
+        "total": 93,
+        "S": 29,
+        "M": 29,
+        "D": 20,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "#746",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/746"
+        },
+        {
+          "label": "#617",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/617"
+        }
+      ]
+    },
+    {
+      "commit": "b9dc1e93",
+      "full_sha": "b9dc1e939319837845004947e0a5696c532f0f05",
+      "title": "feat(json-schema): emit oneOf for rfl::TaggedUnion in JSON Schema (#375)",
+      "status": "Ready",
+      "prod_loc": "+19/-5",
+      "files": 3,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 29,
+        "D": 22,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "#375",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/375"
+        }
+      ]
+    },
+    {
+      "commit": "07ef2b6e",
+      "full_sha": "07ef2b6eb54c322d824aa53786ac015bf20563a2",
+      "title": "fix(headers): eliminate -Wextra, -Wextra-semi, -Wsign-conversion, and -Wunused-parameter warnings",
+      "status": "Open upstream",
+      "upstream_pr": 803,
+      "prod_loc": "+22/-18",
+      "files": 14,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 25,
+        "D": 23,
+        "R": 15
+      },
+      "refs": [
+        {
+          "raw": "PR `#803`"
+        },
+        {
+          "label": "#582",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/582"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "4879f7e2",
+      "full_sha": "4879f7e2e39ed62df835a0b1fe6930f7c68552e9",
+      "title": "fix(parsing): gate <expected> include behind <version> feature test to avoid MSVC STL4038",
+      "status": "Ready",
+      "prod_loc": "+3/-1",
+      "files": 1,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 28,
+        "D": 21,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "#716",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/716"
+        },
+        {
+          "label": "#570",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/570"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
+          "suffix": " *(partial)*"
+        },
+        {
+          "raw": "MSVC 19.44 `/std:c++20`"
+        }
+      ]
+    },
+    {
+      "commit": "d9ae7120",
+      "full_sha": "d9ae7120e5d27c3f31758ad34f1809e3508400ea",
+      "title": "feat(enums): accept std::string_view in rfl::string_to_enum (#565)",
+      "status": "Open upstream",
+      "upstream_pr": 802,
+      "prod_loc": "+49/-20",
+      "files": 4,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 28,
+        "D": 23,
+        "R": 12
+      },
+      "refs": [
+        {
+          "raw": "PR `#802`"
+        },
+        {
+          "prefix": "closes ",
+          "label": "#565",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/565"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#150`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/150"
+        }
+      ]
+    },
+    {
+      "commit": "b14e27d8",
+      "full_sha": "b14e27d80896b9efedcf0a86c22f4a9fe3af3472",
+      "title": "perf(headers): trim <functional>, <sstream>, and unused <map> from thin headers",
+      "status": "Ready",
+      "prod_loc": "+79/-49",
+      "files": 6,
+      "score": {
+        "total": 92,
+        "S": 28,
+        "M": 29,
+        "D": 22,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "#641",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
+        },
+        {
+          "label": "#519",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/519"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "6b4a388a",
+      "full_sha": "6b4a388a815c52ea75ef4c2cf57b526023301524",
+      "title": "fix(yaml): guard rfl::yaml::Reader against recursive aliases and out-of-bounds literal marks",
+      "status": "Open upstream",
+      "upstream_pr": 801,
+      "status_note": "2 nits",
+      "prod_loc": "+79/-2",
+      "files": 3,
+      "score": {
+        "total": 91,
+        "S": 29,
+        "M": 28,
+        "D": 22,
+        "R": 12
+      },
+      "refs": [
+        {
+          "raw": "PR `#801`"
+        }
+      ]
+    },
+    {
+      "commit": "489eba42",
+      "full_sha": "489eba429a2653c353c77f37c99d3e88eb1bc3d4",
+      "title": "fix(yaml): reject negative-to-unsigned wraparound, narrow integer overflow, and uint64_t write wraparound",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+64/-18",
+      "files": 2,
+      "score": {
+        "total": 91,
+        "S": 29,
+        "M": 28,
+        "D": 23,
+        "R": 11,
+        "note": "~93 post"
+      },
+      "parent_note": "after `6b4a388a`",
+      "refs": [
+        {
+          "label": "#682",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/682",
+          "sep": "/"
+        },
+        {
+          "label": "#746",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/746"
+        },
+        {
+          "label": "#615",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/615",
+          "sep": "/"
+        },
+        {
+          "label": "#617",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/617"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#161`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/161"
+        }
+      ]
+    },
+    {
+      "commit": "79b12685",
+      "full_sha": "79b1268555f0c212b055f77515898d99eb32d58c",
+      "title": "fix(xml): fix get_field_from_array index increment and write() indent forwarding",
+      "status": "Open upstream",
+      "upstream_pr": 800,
+      "prod_loc": "+3/-3",
+      "files": 2,
+      "score": {
+        "total": 89,
+        "S": 30,
+        "M": 29,
+        "D": 15,
+        "R": 15
+      },
+      "refs": [
+        {
+          "raw": "PR `#800`"
+        }
+      ]
+    },
+    {
+      "commit": "4e258590",
+      "full_sha": "4e258590ab2a4abdac4fdb48ee008658f7f2cf55",
+      "title": "fix(env): use getenv_s and _dupenv_s under _MSC_VER in rfl::env::Reader",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+32/-5",
+      "files": 1,
+      "score": {
+        "total": 89,
+        "S": 29,
+        "M": 28,
+        "D": 18,
+        "R": 14
+      },
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
+          "suffix": " *(partial)*"
+        },
+        {
+          "label": "#694",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/694"
+        },
+        {
+          "raw": "`clang-cl 19.1.5` & MSVC 19.44"
+        }
+      ]
+    },
+    {
+      "commit": "c7aa574c",
+      "full_sha": "c7aa574cd684c60cefdfca6b759d635576eece5e",
+      "title": "fix(yaml): return error on non-scalar mapping keys instead of silently skipping",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+11/-4",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 29,
+        "M": 24,
+        "D": 22,
+        "R": 13
+      },
+      "parent": "6b4a388a",
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#160`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/160",
+          "suffix": " *(non-scalar fix)*"
+        }
+      ]
+    },
+    {
+      "commit": "970f78f0",
+      "full_sha": "970f78f0f3198702e023451267ef3dd1f989ad74",
+      "title": "fix(parsing): prevent std::terminate() at noexcept validation, map-key, and default boundaries",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+70/-21",
+      "files": 7,
+      "score": {
+        "total": 88,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`",
+          "sep": "; "
+        },
+        {
+          "label": "#674",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/674"
+        },
+        {
+          "raw": "`#776`"
+        },
+        {
+          "raw": "`#778`"
+        },
+        {
+          "raw": "`#779`"
+        },
+        {
+          "raw": "`#782`"
+        }
+      ]
+    },
+    {
+      "commit": "f49d6c8d",
+      "full_sha": "f49d6c8d67be990d86c6431415172ed492c1bb23",
+      "title": "fix(parsing): capture input keys matching ExtraFields member name",
+      "status": "Ready",
+      "status_note": "split 1/5 of #118",
+      "prod_loc": "+13/-0",
+      "files": 2,
+      "score": {
+        "total": 88,
+        "note": "split"
+      },
+      "refs": [
+        {
+          "raw": "Split 1/5 of `#118` parser-symbol-isolation"
+        }
+      ]
+    },
+    {
+      "commit": "d8892d9c",
+      "full_sha": "d8892d9c9aed80912d045e93c2b9446fd9c3e993",
+      "title": "docs(licensing): add THIRD_PARTY_NOTICES for vendored dependencies",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+324/-0",
+      "files": 2,
+      "files_note": "docs",
+      "score": {
+        "total": 87,
+        "S": 28,
+        "M": 25,
+        "D": 22,
+        "R": 12
+      },
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#144`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/144"
+        }
+      ]
+    },
+    {
+      "commit": "ff639f32",
+      "full_sha": "ff639f32660c3e9b5728b29f52b80310a29a38a4",
+      "title": "fix(enums): backport enchantum MSVC 64-bit enum cast suffix fix",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+3/-2",
+      "files": 1,
+      "score": {
+        "total": 86,
+        "S": 30,
+        "M": 22,
+        "D": 22,
+        "R": 12
+      },
+      "parent_note": "before `9a5ee9b4`, `d7c8d1c8`",
+      "refs": [
+        {
+          "label": "`ZXShady/enchantum@66acc35f`",
+          "url": "https://github.com/ZXShady/enchantum/commit/66acc35f"
+        },
+        {
+          "label": "#441",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/441"
+        },
+        {
+          "label": "#519",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/519"
+        },
+        {
+          "label": "#669",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/669"
+        },
+        {
+          "label": "#762",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/762"
+        },
+        {
+          "label": "#463",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/463"
+        }
+      ]
+    },
+    {
+      "commit": "04495b88",
+      "full_sha": "04495b88e741b39ab693871dd6512c10574729b7",
+      "title": "fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+23/-2",
+      "files": 1,
+      "score": {
+        "total": 86,
+        "S": 29,
+        "M": 24,
+        "D": 21,
+        "R": 12
+      },
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#180`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/180",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "b9081d02",
+      "full_sha": "b9081d02bf7334c427142abb9266152960566e9e",
+      "title": "feat(cli): add rfl::cli::usage to generate usage and help text (#692)",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+452/-0",
+      "files": 2,
+      "score": {
+        "total": 86,
+        "S": 28,
+        "M": 28,
+        "D": 19,
+        "R": 11
+      },
+      "refs": [
+        {
+          "prefix": "Closes ",
+          "label": "#692",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/692"
+        },
+        {
+          "raw": "Refs `#347`",
+          "sep": "; "
+        },
+        {
+          "raw": "builds on `#790`/`#798`"
+        }
+      ]
+    },
+    {
+      "commit": "fc9f041d",
+      "full_sha": "fc9f041d66d07fbdbeb070c053b3ff34d9d3456e",
+      "title": "feat(json): add first-class rfl::json read and write flag constants",
+      "status": "Ready",
+      "prod_loc": "+88/-2",
+      "files": 2,
+      "score": {
+        "total": 85,
+        "S": 29,
+        "M": 23,
+        "D": 22,
+        "R": 11
+      },
+      "refs": [
+        {
+          "label": "#63",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/63"
+        },
+        {
+          "label": "#404",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/404",
+          "sep": "/"
+        },
+        {
+          "label": "#425",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/425"
+        },
+        {
+          "label": "#651",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/651"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#169`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/169"
+        }
+      ]
+    },
+    {
+      "commit": "54c89d2d",
+      "full_sha": "54c89d2d3c3dac7c15111422da25ccdf65484e37",
+      "title": "perf(parsing): isolate per-field helpers in NamedTupleParser, destructors, and flatten",
+      "status": "Ready",
+      "status_note": "split 2/5 of #118",
+      "prod_loc": "+298/-227",
+      "files": 3,
+      "score": {
+        "total": 85,
+        "note": "split"
+      },
+      "refs": [
+        {
+          "label": "#795",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
+        },
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "raw": "fork `#118`"
+        },
+        {
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        },
+        {
+          "raw": "Wave 1 A/B"
+        }
+      ]
+    },
+    {
+      "commit": "a2d46af1",
+      "full_sha": "a2d46af1665b3d17ca1d82b9ac21f0e29d4648cc",
+      "title": "perf(internal): add apply_to_fields and avoid NamedTuple in HasDefaultVal",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+89/-21",
+      "files": 4,
+      "score": {
+        "total": 84,
+        "S": 28,
+        "M": 28,
+        "D": 15,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "label": "#641",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "dc6fcc62",
+      "full_sha": "dc6fcc62fd19296a96ea0d72d35d105dcb3b3628",
+      "title": "fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+13/-5",
+      "files": 2,
+      "score": {
+        "total": 84,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "prefix": "Follow-up to ",
+          "label": "#766",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/766",
+          "sep": "; "
+        },
+        {
+          "raw": "extracted from `discuss/ssot`"
+        }
+      ]
+    },
+    {
+      "commit": "76da80df",
+      "full_sha": "76da80df3c729fd1ba6feb6dacb8127198680400",
+      "title": "perf(internal): use O(log N) exponential + binary search in cpp20::num_fields",
+      "status": "Ready",
+      "prod_loc": "+49/-4",
+      "files": 1,
+      "score": {
+        "total": 83,
+        "S": 28,
+        "M": 26,
+        "D": 16,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "0ac0ee21",
+      "full_sha": "0ac0ee2162e17b0318d9eba1c573b777b0f25421",
+      "title": "perf(parsing): isolate per-field helpers in ViewReader and ViewReaderWithDefault",
+      "status": "Ready",
+      "status_note": "split 3/5 of #118",
+      "prod_loc": "+468/-209",
+      "files": 2,
+      "score": {
+        "total": 83,
+        "note": "split"
+      },
+      "parent": "f49d6c8d",
+      "refs": [
+        {
+          "label": "#795",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
+        },
+        {
+          "label": "#582",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/582"
+        },
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "raw": "fork `#118`"
+        },
+        {
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "9a5ee9b4",
+      "full_sha": "9a5ee9b4410aad04e807ad26aee334035673a339",
+      "title": "feat(enums): add rfl::TransformEnumNames processors (#731)",
+      "status": "Ready",
+      "status_note": "split 1/2 of #123",
+      "prod_loc": "+427/-42",
+      "files": 7,
+      "score": {
+        "total": 83,
+        "note": "split"
+      },
+      "parent": "d9ae7120",
+      "refs": [
+        {
+          "label": "#731",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/731"
+        },
+        {
+          "raw": "`#588`"
+        },
+        {
+          "raw": "fork `#123`"
+        },
+        {
+          "label": "`#148`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/148"
+        }
+      ]
+    },
+    {
+      "commit": "950382b1",
+      "full_sha": "950382b1b8b7ce125338936d374449ba403488d7",
+      "title": "feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T>",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+28/-0",
+      "files": 2,
+      "score": {
+        "total": 82,
+        "S": 28,
+        "M": 21,
+        "D": 23,
+        "R": 10
+      },
+      "refs": [
+        {
+          "label": "#451",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/451"
+        },
+        {
+          "label": "#465",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/465"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#145`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/145"
+        }
+      ],
+      "parent_note": "parent merged upstream (`#804`)"
+    },
+    {
+      "commit": "8bc0da9a",
+      "full_sha": "8bc0da9ab5e5b0ecd2a717782bf340fdabc1f22a",
+      "title": "perf(schema): fast-path scalar defaults in NamedTupleParser::to_schema",
+      "status": "Ready",
+      "status_note": "split 4/5 of #118",
+      "prod_loc": "+39/-1",
+      "files": 1,
+      "score": {
+        "total": 82,
+        "note": "split"
+      },
+      "parent": "54c89d2d",
+      "refs": [
+        {
+          "label": "#641",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
+        },
+        {
+          "raw": "fork `#118`"
+        },
+        {
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "8bb958f2",
+      "full_sha": "8bb958f21d00239cdc88af8ee7b33676eae0ff1b",
+      "title": "feat(json-schema): add rfl::IntegerBounds opt-in processor (#683)",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+127/-4",
+      "files": 9,
+      "score": {
+        "total": 80,
+        "S": 23,
+        "M": 24,
+        "D": 22,
+        "R": 11
+      },
+      "refs": [
+        {
+          "prefix": "Closes ",
+          "label": "#683",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/683"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#180`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/180",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "commit": "5d8a8355",
+      "full_sha": "5d8a835516211e612b4039926675cf9d64c5f6df",
+      "title": "fix(schema): cast char to unsigned char for std::isalnum and add missing includes in make_type_name.hpp",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+4/-1",
+      "files": 1,
+      "score": {
+        "total": 80,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`"
+        }
+      ]
+    },
+    {
+      "commit": "68161ed0",
+      "full_sha": "68161ed055b7477218c8f0be2c488639114c7d78",
+      "title": "feat(reflection): expose public rfl::StringLiteral header and constexpr helpers",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+100/-59",
+      "files": 4,
+      "files_note": ", net `+41`",
+      "score": {
+        "total": 80,
+        "S": 26,
+        "M": 23,
+        "D": 23,
+        "R": 8
+      },
+      "refs": [
+        {
+          "label": "#451",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/451"
+        },
+        {
+          "label": "#465",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/465"
+        },
+        {
+          "label": "#688",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/688"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#174`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/174"
+        }
+      ]
+    },
+    {
+      "commit": "698a6226",
+      "full_sha": "698a6226ddf1541d54f88126c609ce344118d407",
+      "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+121/-6",
+      "files": 8,
+      "score": {
+        "total": 74,
+        "S": 28,
+        "M": 14,
+        "D": 22,
+        "R": 10
+      },
+      "parent": "b9dc1e93",
+      "refs": [
+        {
+          "label": "#375",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/375"
+        }
+      ]
+    },
+    {
+      "commit": "c8405697",
+      "full_sha": "c8405697ac70cbc077c4b126c9446d6ae2da962e",
+      "title": "perf(parsing): add FieldNameLookup cursor-hint and binary-search field dispatch",
+      "status": "Ready",
+      "status_note": "split 5/5 of #118",
+      "prod_loc": "+229/-32",
+      "files": 3,
+      "score": {
+        "total": 72,
+        "note": "split"
+      },
+      "parent": "0ac0ee21",
+      "refs": [
+        {
+          "label": "#537",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/537"
+        },
+        {
+          "label": "#675",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/675"
+        },
+        {
+          "raw": "fork `#118`"
+        },
+        {
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        },
+        {
+          "raw": "Wave 1 A/B"
+        }
+      ]
+    },
+    {
+      "commit": "66486788",
+      "full_sha": "6648678883c56e92b0c5e34fe49ec40af817a0e0",
+      "title": "fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+31/-12",
+      "files": 3,
+      "score": {
+        "total": 72,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`"
+        }
+      ]
+    },
+    {
+      "commit": "d7c8d1c8",
+      "full_sha": "d7c8d1c80087d47b636d7888bfad25e0bfede684",
+      "title": "feat(enums): add rfl::EnumNames<E> per-enum wire-name trait (#106)",
+      "status": "Ready",
+      "status_note": "split 2/2 of #123",
+      "prod_loc": "+183/-12",
+      "files": 3,
+      "score": {
+        "total": 71,
+        "note": "split"
+      },
+      "parent": "9a5ee9b4",
+      "parent_note": "+ `ff639f32` MSVC",
+      "refs": [
+        {
+          "label": "#106",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/106"
+        },
+        {
+          "raw": "fork `#123`"
+        },
+        {
+          "label": "`#148`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/148"
+        }
+      ]
+    },
+    {
+      "commit": "abc8516e",
+      "full_sha": "abc8516ef938e91ede103457bb2213d731fa738b",
+      "title": "feat(json): add rfl::json::Raw for passthrough raw JSON values (#368)",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+328/-0",
+      "files": 6,
+      "score": {
+        "total": 71,
+        "note": "post-polish"
+      },
+      "refs": [
+        {
+          "label": "#368",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/368"
+        }
+      ]
+    },
+    {
+      "commit": "b6407224",
+      "full_sha": "b640722477feb8c93d154a8b19fc8fbde38a07d9",
+      "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+461/-154",
+      "files": 7,
+      "score": {
+        "total": "67+",
+        "note": "post-polish"
+      },
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140"
+        },
+        {
+          "label": "`#142`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/142"
+        },
+        {
+          "label": "`#156`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/156"
+        },
+        {
+          "label": "`#157`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/157"
+        },
+        {
+          "label": "`refl-cpp-workbench#23`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/23"
+        }
+      ]
+    },
+    {
+      "commit": "9b382c62",
+      "full_sha": "9b382c62a5c32c70023400914786bcd0634b9c9f",
+      "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+135/-19",
+      "files": 2,
+      "score": {
+        "total": "69+",
+        "note": "post-polish"
+      },
+      "parent": "b6407224",
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140"
+        },
+        {
+          "label": "`#141`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/141"
+        }
+      ]
+    }
+  ],
+  "merged": [
+    {
+      "commit": "d1f84224",
+      "full_sha": "d1f8422484c0be5947e73f7f9a3443384d75cd16",
+      "title": "fix(reflection): fix dangling string_view in rfl::internal::get_type_name_str_view",
+      "upstream_pr": 804,
+      "merged_at": "2026-11-30",
+      "prod_loc": "+14/-6",
+      "files": 2,
+      "score": {
+        "total": 98,
+        "S": 30,
+        "M": 30,
+        "D": 24,
+        "R": 14
+      },
+      "refs": [
+        {
+          "raw": "PR `#804` (merged, 176/176 CI)"
+        },
+        {
+          "raw": "`433795b4`"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#145`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/145"
+        }
+      ]
+    }
+  ],
+  "follow_ups": [
+    {
+      "commit": "6b4a388a",
+      "pr_ref": {
+        "prefix": "open upstream ",
+        "label": "#801",
+        "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/801"
+      },
+      "note": "2 optional polish nits — move `class RFL_API ActiveNodeGuard` from `public:` to `private:` on `rfl::yaml::Reader`, and add a unit test covering the `YAML::Mark::pos` bounds check on a programmatic `SetTag(\"!\")` node."
+    }
+  ],
+  "parked": [
+    {
+      "item": "`rfl::DefaultTag<Discriminator, Tag>`",
+      "score": 60,
+      "why": "No upstream issue; `#455` precedent preferred `std::variant<TaggedUnion<...>, Fallback>`; global discriminator collision & `cli`/`env`/`msgpack` contract gaps."
+    },
+    {
+      "item": "`rfl::Int64AsString`",
+      "score": 58,
+      "why": "Design questions: processor-wide vs per-field wrapper, strict bare-number rejection, LP64 vs LLP64 `sizeof(long) >= 8` portability trap, validator schema interaction."
+    },
+    {
+      "item": "`rfl::NoDuplicateKeys`",
+      "score": 55,
+      "why": "No upstream issue; 77-line hand-rolled FNV-1a table in `json/Reader.hpp`, unapproved `Reader`-vs-`ObjectReader` contract, `toml++` mismatch. *(Standalone YAML non-scalar key bugfix from `#160` extracted into `#13`.)*"
+    },
+    {
+      "item": "`rfl::AddNullFields`",
+      "score": 52,
+      "why": "Overlaps existing `rfl::NoOptionals` (write-side explicit nulls) and `rfl::Nullable<T>`; undocumented in `processors.md`."
+    },
+    {
+      "item": "`rfl::ErrorKind` + `Error::code()`",
+      "score": "50 / 45",
+      "why": "41 + 18 files, enum taxonomy & 28 hardcoded wire codes, implicit static `V::code` opt-in, changes `ErrorDetail::operator==`. *(Standalone `OneOf`, `noexcept`, and `Error::details()` bugfixes extracted into `#2`, `#14`, `#23`.)*"
+    },
+    {
+      "item": "`<rfl/nlohmann.hpp>`",
+      "score": 50,
+      "why": "Second JSON backend adding third-party dependency across CMake/vcpkg/Conan/CI matrices."
+    },
+    {
+      "item": "`rfl::MaxDepth<N>`",
+      "score": 50,
+      "why": "`thread_local` global counter (DLL/coroutine/nested-read hazards), NTTP template bloat, silent non-enforcement on recursive 3P parsers (`yaml-cpp`, `pugixml`, `toml++`)."
+    },
+    {
+      "item": "Remove dev-only `vcpkg` git submodule",
+      "issue": {
+        "label": "`#139`",
+        "url": "https://github.com/clockblocker/reflect-cpp/issues/139"
+      },
+      "score": 49,
+      "why": "Repo/CI workflow policy change (deletes `.gitmodules` + `vcpkg` gitlink, modifies `.github/workflows/*` & `setup-vcpkg`, introduces `vcpkg-configuration.json`) requiring upstream maintainer sign-off; FetchContent consumers already have `GIT_SUBMODULES \"\"` documented in `#37`."
+    },
+    {
+      "item": "`rfl::Metadata<T>` + `SchemaName<T>` / `SchemaExtension<T>`",
+      "score": "45 / 40",
+      "why": "Three out-of-band specialization traits, silent typo misses, new shared schema IR node (`Annotated`), `ExtraFields` on every JSON schema subtype. *(Standalone `isalnum` UB & Avro/Cap'n Proto unwrap bugfixes extracted into `#30`, `#34`.)*"
+    },
+    {
+      "item": "`rfl::Alias`",
+      "score": 45,
+      "why": "31 files across case-transform processors & C++20/C++26 reflection; wrapper vs trait/processor design needs sign-off."
+    },
+    {
+      "item": "`DefaultIfMissing` schema defaults (`#396`)",
+      "score": 41,
+      "why": "Maintainer flagged `#396` as *\"tricky\"* and suggested `rfl::Generic` on `#680`; 971-LOC dual wrapper-walking traits + breaking output change on `DefaultIfMissing`."
+    },
+    {
+      "item": "`rfl::Nullable<T>` / `rfl::TriState<T>`",
+      "score": 40,
+      "why": "435-LOC new vocabulary wrappers overlapping `std::optional` / `NoOptionals` / `AddNullFields`."
+    },
+    {
+      "item": "`rfl::DefaultIfNull` (`#796`)",
+      "score": 33,
+      "why": "Zero maintainer comments on `#796`, 19 prod files, 3rd wrapper-walking trait (`is_nullable.hpp`), `#786`-class sibling-field behavior cliff."
+    },
+    {
+      "item": "`is_safe_default_constructible`",
+      "score": 32,
+      "why": "481-line zero-caller wrapper walker + 10 public wrapper default-ctor template rewrites."
+    }
+  ],
+  "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "9b382c62",
+      "checks": [
+        {
+          "label": "Clang 23.1.6",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`, `-DREFLECTCPP_XML=ON`, `-DREFLECTCPP_BUILD_TESTS=ON`",
+          "details": "**0 warnings, 825/825 passed** (1 locale test skipped; includes `generic.test_enum_64bit_nonzero` and XML suite)."
+        },
+        {
+          "label": "GCC 13.4.0",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`, `-DREFLECTCPP_XML=ON`, `-DREFLECTCPP_BUILD_TESTS=ON`",
+          "details": "**0 warnings, 825/825 passed** (1 locale test skipped)."
+        },
+        {
+          "label": "`cuda_quantum_canary`",
+          "context": "`cudaq_canary_main` + `cudaq_canary_probe_type_name_str_view` + `ctest`",
+          "details": "**PASS** on both Clang 23.1.6 and GCC 13.4.0 with **0** leaked `yyjson_*` C symbols in `libcudaq_canary_plugin.so` (`nm -D`)."
+        },
+        {
+          "label": "CMake subproject & packaging smoke matrix (5/5 passed)",
+          "details": "(1) CMP0126 OLD normal `set(REFLECTCPP_YYJSON_TARGET my::yyjson)` alias target + `REFLECTCPP_USE_BUNDLED_YYJSON=OFF` + `reflectcpp::headers` OBJECT library + zero `CPackConfig.cmake` leak; (2) fail-fast on bundled+custom target, missing target, and unexported `REFLECTCPP_INSTALL=ON` target; (3) static subproject bundled `yyjson` in consumer shared DSO exports **0** `yyjson_*` C symbols under both `REFLECTCPP_HIDDEN_VISIBILITY=OFF` and `ON` (`GLOBAL HIDDEN` in `libreflectcpp.a`) and **0** `rfl::` symbols under `ON`; (4) `REFLECTCPP_JSON=OFF` excludes `include/rfl/thirdparty` from both `reflectcpp` and `reflectcpp::headers`; (5) top-level `cmake --install` + downstream `find_package(reflectcpp CONFIG REQUIRED)` linking both `reflectcpp::headers` and `reflectcpp::reflectcpp`."
+        },
+        {
+          "label": "Windows battle-testing (VS 2022 MSBuild, Ninja MSVC, Ninja `clang-cl`)",
+          "details": "CMake subproject onboarding, warning/linter isolation, and Windows C++ fixes validated GREEN prior to consolidation (`#37`/`#38` additionally preserve default library naming for `conanfile.py` Windows Debug builds)."
+        },
+        {
+          "label": "Standalone header self-containment & C++20/C++23 macro gating",
+          "details": "`ParserExpected.hpp`, `env/Reader.hpp`, `enchantum.hpp`, and `parsing/schema/Type.hpp` verified on both Clang 23 and GCC 13 (`-Wall -Wextra -Wextra-semi -Werror`; `EXPECTED_INACTIVE` in C++20 / `EXPECTED_ACTIVE` in C++23; GCC 13 `-std=c++23` `tests/{generic,json}/test_expected.cpp` passed **7/7, 0 warnings**)."
+        },
+        {
+          "label": "Standalone Rank `#15` (`f49d6c8d`)",
+          "details": "`test_extra_fields_key_collision` passes on Clang 23 & GCC 13 (`-Wall -Wextra -Wextra-semi -Werror`); **0-byte** `compile_stress_wide.cpp.o` delta vs `#14` (`4,419,640 B == 4,419,640 B`) and **0** `assign_to_matching` lambdas."
+        },
+        {
+          "label": "Downstream `sqlgen` compatibility",
+          "context": "`rfl::internal::StringLiteral` forwarding across 41 headers",
+          "details": "**96/96 passed** on both Clang 23.1.6 and GCC 13.4.0."
+        }
+      ]
+    },
+    {
+      "target": "discuss/ssot",
+      "sha": "4d1285a7",
+      "note": "restacked cleanly on top of `upstream-queue` with `#139` vcpkg submodule removal",
+      "checks": [
+        {
+          "label": "Clang 23.1.6",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`",
+          "details": "**0 warnings, 877/877 passed** (1 locale test skipped) + `REFLECTCPP_USE_VCPKG=ON` missing-vcpkg fail-fast verified."
+        },
+        {
+          "label": "GCC 13.4.0",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, `-DREFLECTCPP_JSON=ON`, `-DREFLECTCPP_YAML=ON`",
+          "details": "**0 warnings, 877/877 passed** (1 locale test skipped)."
+        }
+      ]
+    }
+  ]
+}
