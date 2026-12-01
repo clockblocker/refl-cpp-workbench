@@ -407,10 +407,11 @@ class TestQueueManifest(unittest.TestCase):
             mark_merged(self.manifest, "deadbeef")
 
         # Item without upstream_pr requires --upstream-pr.
+        no_pr_sha = next(it["commit"] for it in self.manifest["items"] if it.get("upstream_pr") is None)
         with self.assertRaises(ValueError):
-            mark_merged(self.manifest, "e5c60531")
+            mark_merged(self.manifest, no_pr_sha)
         upd_explicit, sum_explicit = mark_merged(
-            self.manifest, "e5c60531", upstream_pr=810, merged_at="2026-11-30"
+            self.manifest, no_pr_sha, upstream_pr=810, merged_at="2026-11-30"
         )
         self.assertEqual(sum_explicit["upstream_pr"], 810)
         self.assertEqual(upd_explicit["merged"][-1]["upstream_pr"], 810)

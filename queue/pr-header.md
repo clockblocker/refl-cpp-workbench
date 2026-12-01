@@ -6,6 +6,8 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
+> **Production-focused diff:** The 53 standalone queue test files (~10.1k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
+>
 > **Code-generated — do not edit this PR description or its generated comments via GitHub UI or `gh`.** Edit [`queue/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue) in [`refl-cpp-workbench`](https://github.com/clockblocker/refl-cpp-workbench) and run `refl-wb queue sync` (or `python3 wb.py queue sync`).
 >
 > <!-- jump-links -->
@@ -16,7 +18,7 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ### Compile-time, binary size & runtime
 
-**Full 54-commit queue (`290bdb24b7d6` → `35ab9cfb1eff`, polished to `f0bcacaf` with identical `libreflectcpp.a` codegen) vs. `main`** (single sequential end-to-end run, Linux Clang 23.1.6 & GCC 13.4.0 Release, `ccache` off — [captured run results in refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218)):
+**Full 54-commit queue (`290bdb24b7d6` → `35ab9cfb1eff`, polished & test-extracted to `7bfe63c5` with identical `libreflectcpp.a` codegen) vs. `main`** (single sequential end-to-end run, Linux Clang 23.1.6 & GCC 13.4.0 Release, `ccache` off — [captured run results in refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218)):
 
 - **Real OSS builds** *(Clang 23.1.6 Release, clean cold builds & `N=3` interleaved surgical TUs; 0 regressions across all 6 consumers)*:
   - **`sqlgen`** (96/96 PASS):
