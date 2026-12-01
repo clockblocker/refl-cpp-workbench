@@ -16,41 +16,33 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ### Compile-time, binary size & runtime
 
-**Core queue vs. `upstream/main`** (Linux Clang 23.1.6 & GCC 13.4.0, `ccache` off — [refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34)):
+**Full 54-commit queue (`290bdb24b7d6` → `35ab9cfb1eff`) vs. `main`** (single sequential end-to-end run, Linux Clang 23.1.6 & GCC 13.4.0 Release, `ccache` off — [captured run results in refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218)):
 
-- **Real OSS builds:**
-  - `slang-server` full Release build **-8.8%** (`361 → 329 s`)
-  - `fanuc-libs` peak RSS **-8.0%**
-  - Reflection-heavy `.o` size **-15% to -46%** across `slang-server`, `moqx`, `fanuc-libs`, and `wolf`
-- **Synthetic wide-struct stress** ([`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp), 32–128 fields):
-  - `.o` size **-75%** (Clang 23 Release, `4.44 → 1.11 MB`), **-31%** (GCC 13)
-  - Wall time **-17%**, peak RSS **-12%**
-- **Thin headers:** ~40,000 fewer preprocessed lines/TU without a format parser
-- **JSON read throughput:**
-  - `Record2` **+10% to +23%** MB/s (Clang 23 / GCC 13), `Record16` **+14%** (GCC 13)
-  - Write and large-document benchmarks at parity
-
-**16 algorithmic-complexity PRs stacked on top** (Clang 23.1.6 Release, `ccache` off, **0** regressions across all 6 OSS consumers — [refl-cpp-workbench#33](https://github.com/clockblocker/refl-cpp-workbench/issues/33)):
-
-- **Real OSS builds** *(incremental over the core + CMake queue)*:
+- **Real OSS builds** *(Clang 23.1.6 Release, clean cold builds & `N=3` interleaved surgical TUs; 0 regressions across all 6 consumers)*:
   - **`sqlgen`** (96/96 PASS):
-    - Build **-22.1%** (`68.2 → 53.1 s`), peak RSS **-9.9%**
-    - `.o` **-20.4%** (`328.7 → 261.7 MiB`), test binary **-14.2%**
-  - **`cuda-quantum`** (`Target`, CTest PASS):
-    - Build **-12.6%**, peak RSS **-18.5%**
-    - YAML `.o` **-9.5%**
+    - Full build **-24.9%** (`63.2 → 47.5 s`), peak RSS **-9.1%**
+    - Total `.o` **-20.7%** (`330.1 → 261.8 MiB`), `sqlgen-sqlite-tests` binary **-14.5%**
+  - **`cuda-quantum`** (`Target` @ `90e4aa08b`, CTest PASS):
+    - Full build **-12.3%** (`12.4 → 10.8 s`), peak RSS **-20.6%**
+    - YAML `.o` **-23.3%** (`TargetConfigSchema.cpp` **-23.6%** wall / **-28.5%** `.o`), `libCUDAQTargetCatalog.a` **-16.5%**
   - **`slang-server`** (561/561 PASS):
-    - Build **-3.1%**, peak RSS **-8.3%**
-    - `.o` **-2.9%**, binary **-2.4%**
-  - **`wolf`** (10/10), **`fanuc-libs`** (30/30), **`moqx`**:
-    - Build **-1.1% to -2.0%** across all three
-    - `fanuc-libs` peak RSS **-10.5%**, `rmi` binary **-8.9%**
-  - **`libreflectcpp.a`:** **-19.6% to -20.6%** (`1.63 → 1.29 MiB`) across all 6 consumers
-- **Runtime & scale wins:**
-  - Deep writes: `rfl::to_generic` **28.8x**, BSON depth-24 **15.8x**
-  - Lookups: FlexBuffers/CBOR/UBJSON 256-key **9.4x–21.8x**, `Literal::from_string` **2.4x**
-  - Tuples & variants: `TupleReader` **8.2x**, `TaggedUnion::operator==` **7.3x**, `TaggedUnion` read **3.3x**
-  - Schema & JSON: `json::to_schema` (128f) **5.5x**, `BM_canada_reflect_cpp` **-5.5%**
+    - Full build **-4.5%** (`306.8 → 292.9 s`), peak RSS **-12.6%** (`2262 → 1978 MiB`)
+    - Total `.o` **-2.5%**, `slang-server` binary **-4.2%** (`Config.cpp` `.o` **-47.1%**, `SlangServer.cpp` **-8.8%** wall)
+  - **`wolf`** (10/10 PASS), **`fanuc-libs`** (30/30 PASS), **`moqx`** (`218/220`\*):
+    - `wolf`: full build **-1.5%**, peak RSS **-3.5%**, `wolftests` **-4.9%** (`unix_socket_server.cpp` `.o` **-22.8%**)
+    - `fanuc-libs`: full build at parity (`+0.7%`), peak RSS **-17.5%**, `rmi` binary **-5.1%** (`serialization.cpp` **-25.9%** wall / **-24.9%** RSS)
+    - `moqx`: full build & RSS at parity (`+0.1%` / `0.0%`), `Loader.cpp` **-6.0%** wall / **-7.6%** RSS
+  - **`libreflectcpp.a`:** **-14.0% to -17.6%** (`1.57 → 1.30 MB` JSON builds) across all JSON/YAML/TOML consumers
+- **Synthetic wide-struct compile stress** ([`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp), 32–128 fields, `N=3` interleaved):
+  - **Clang 23.1.6 Release** (`±3.3%` noise floor): wall **-43.9%** (`11.86 → 6.66 s`), peak RSS **-46.4%**, `.o` **-74.9%** (`4.44 → 1.12 MB`), linked binary **-77.6%**
+  - **GCC 13.4.0 Release** (`±1.8%` noise floor): wall **-74.5%** (`40.92 → 10.43 s`), peak RSS **-79.8%** (`3,353 → 678 MiB`), `.o` **-33.8%**
+- **Thin headers (`clang++ -E`):** **-13.8k to -19.0k** fewer preprocessed lines (**-18.6% to -23.2%**) on `Result.hpp`, `comparisons.hpp`, `AnyOf.hpp`, `OneOf.hpp`, and `Size.hpp`
+- **JSON & scale runtime** *(`N=3` interleaved medians)*:
+  - **GCC 13.4.0 JSON:** `Record2` **+23.8%** MB/s (`Record2<true>` **+18.7%**), `Record16` **+14.9%**, `citm_read` **+9.7%**, `BM_licenses` **-7.7%** latency
+  - **Clang 23.1.6 JSON:** `BM_canada_reflect_cpp` **-4.5%** latency; `Record2`/`Record16`/write benchmarks at parity (within `±3.3%` noise floor)
+  - **Algorithmic scale (Clang 23 `-O3`):** `json::write(rfl::Generic)` depth-100 **66.9x** (`read` **6.0x**), FlexBuffers/CBOR/UBJSON 256-key lookup **10.4x–22.5x**, `strings::replace_all`/`split` **21.7x–22.5x**, `TaggedUnion::operator==` (64 alts) **16.9x** (`read` **2.5x**), `TupleReader` (64f) **8.0x**, `json::to_schema` (128f) **6.3x**, `bson::write` (10k nested) **1.6x**
+
+*\*`moqx` has 2 intentional test diffs from upstream bugfixes: negative-to-unsigned YAML rejection and `TaggedUnion` `oneOf` / flattened `anyOf` JSON Schema.*
 
 ### New features & ergonomics
 
