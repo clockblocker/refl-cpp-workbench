@@ -112,11 +112,12 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("rank", fu_schema["properties"])
 
     def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
+        self.assertEqual(self.manifest["pr"]["number"], 209)
         self.assertEqual(len(self.manifest["items"]), 53)
         self.assertEqual(len(self.manifest["merged"]), 1)
         self.assertEqual(self.manifest["merged"][0]["commit"], "d1f84224")
         self.assertEqual(len(self.manifest["parked"]), 14)
-        self.assertEqual(len(self.manifest["follow_ups"]), 2)
+        self.assertEqual(len(self.manifest["follow_ups"]), 0)
         self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
         self.assertEqual(validate_manifest(self.manifest, queue_dir=QUEUE_DIR), [])
         if MIRROR_PATH.exists():
@@ -168,7 +169,13 @@ class TestQueueManifest(unittest.TestCase):
     def test_negative_hand_written_rank_rejected(self) -> None:
         bad = copy.deepcopy(self.manifest)
         bad["items"][0]["rank"] = 1
-        bad["follow_ups"][0]["rank"] = 1
+        bad["follow_ups"] = [
+            {
+                "commit": bad["items"][0]["commit"],
+                "note": "synthetic follow-up",
+                "rank": 1,
+            }
+        ]
         errs = validate_manifest(bad)
         self.assertTrue(any("items[0].rank" in e for e in errs), errs)
         self.assertTrue(any("follow_ups[0].rank" in e for e in errs), errs)
@@ -350,31 +357,41 @@ class TestQueueManifest(unittest.TestCase):
             self.assertEqual(validate_manifest(merged_manifest, git_dir=git_dir), [])
 
     def test_mark_merged_by_sha_and_pr_unblocks_children_and_drops_followups(self) -> None:
-        # Match by short commit SHA prefix (6b4a388a -> #801, which is parent of c7aa574c and has a follow-up).
+        # Match by short commit SHA prefix (#801, which has a dependent child item; attach a synthetic follow-up to test dropping).
+        pr801_item = next(it for it in self.manifest["items"] if it.get("upstream_pr") == 801)
+        pr801_sha = pr801_item["commit"]
+        child_sha = next(it["commit"] for it in self.manifest["items"] if it.get("parent") == pr801_sha)
+        other_sha = next(it["commit"] for it in self.manifest["items"] if it["commit"] not in (pr801_sha, child_sha))
+
+        manifest_with_fu = copy.deepcopy(self.manifest)
+        manifest_with_fu["follow_ups"] = [
+            {"commit": pr801_sha, "note": "synthetic nit for #801"},
+            {"commit": other_sha, "note": "unrelated synthetic nit"},
+        ]
         updated, summary = mark_merged(
-            self.manifest, "6b4a388a", merged_at="2026-11-30", note="merged cleanly"
+            manifest_with_fu, pr801_sha, merged_at="2026-11-30", note="merged cleanly"
         )
-        self.assertEqual(summary["commit"], "6b4a388a")
+        self.assertEqual(summary["commit"], pr801_sha)
         self.assertEqual(summary["upstream_pr"], 801)
         self.assertEqual(summary["merged_at"], "2026-11-30")
-        self.assertEqual(summary["unblocked_children"], ["c7aa574c"])
+        self.assertEqual(summary["unblocked_children"], [child_sha])
         self.assertEqual(summary["dropped_follow_ups"], 1)
 
-        self.assertEqual(len(updated["items"]), len(self.manifest["items"]) - 1)
-        self.assertEqual(len(updated["merged"]), len(self.manifest["merged"]) + 1)
-        self.assertEqual(updated["merged"][-1]["commit"], "6b4a388a")
+        self.assertEqual(len(updated["items"]), len(manifest_with_fu["items"]) - 1)
+        self.assertEqual(len(updated["merged"]), len(manifest_with_fu["merged"]) + 1)
+        self.assertEqual(updated["merged"][-1]["commit"], pr801_sha)
         self.assertEqual(updated["merged"][-1]["note"], "merged cleanly")
 
-        # Child c7aa574c is unblocked (parent removed, parent_note populated).
-        child = next(it for it in updated["items"] if it["commit"] == "c7aa574c")
+        # Child is unblocked (parent removed, parent_note populated).
+        child = next(it for it in updated["items"] if it["commit"] == child_sha)
         self.assertNotIn("parent", child)
         self.assertIn("#801", child["parent_note"])
 
-        # Follow-up for 6b4a388a dropped; unrelated follow-ups remain intact.
-        self.assertEqual(len(updated["follow_ups"]), len(self.manifest["follow_ups"]) - 1)
-        self.assertNotIn("6b4a388a", [fu["commit"] for fu in updated["follow_ups"]])
+        # Follow-up for #801 dropped; unrelated follow-up remains intact.
+        self.assertEqual(len(updated["follow_ups"]), len(manifest_with_fu["follow_ups"]) - 1)
+        self.assertNotIn(pr801_sha, [fu["commit"] for fu in updated["follow_ups"]])
 
-        # Valid against real mirror.git even though 6b4a388a hasn't been dropped by rebase yet!
+        # Valid against real mirror.git even though #801 hasn't been dropped by rebase yet!
         self.assertEqual(validate_manifest(updated), [])
         if MIRROR_PATH.exists():
             self.assertEqual(validate_manifest(updated, git_dir=MIRROR_PATH), [])
@@ -382,7 +399,7 @@ class TestQueueManifest(unittest.TestCase):
         # Match by PR number ("801" and "#801") produces the same move.
         for sel in ("801", "#801"):
             upd_pr, sum_pr = mark_merged(self.manifest, sel, merged_at="2026-11-30")
-            self.assertEqual(sum_pr["commit"], "6b4a388a")
+            self.assertEqual(sum_pr["commit"], pr801_sha)
             self.assertEqual(len(upd_pr["merged"]), len(self.manifest["merged"]) + 1)
 
         # Unknown selector fails cleanly.
@@ -442,8 +459,7 @@ class TestQueueManifest(unittest.TestCase):
             "https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp",
             body,
         )
-        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34", body)
-        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/33", body)
+        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218", body)
         self.assertIn("## Parked Work", body)
         self.assertIn("https://github.com/clockblocker/reflect-cpp/pull/208", body)
         curls = self.manifest["pr"].get("comment_urls") or {}
@@ -642,8 +658,12 @@ class TestQueueManifest(unittest.TestCase):
                 self.assertEqual(defs[p_match.group(2)], expected_p_url)
 
         # Follow-ups resolve their computed rank dynamically without bare #N auto-linking.
-        self.assertIn("- **Rank 8** (`6b4a388a`", rendered)
-        self.assertNotIn("- **#8**", rendered)
+        rank8_sha = ranked[7][1]["commit"]
+        with_fu = copy.deepcopy(self.manifest)
+        with_fu["follow_ups"] = [{"commit": rank8_sha, "note": "synthetic nit"}]
+        rendered_fu = render_agent_comment(with_fu)
+        self.assertIn(f"- **Rank 8** (`{rank8_sha}`", rendered_fu)
+        self.assertNotIn("- **#8**", rendered_fu)
 
         # All 14 parked rows appear under section 4 with clean single-integer scores.
         parked_section = rendered.split("### 4. Parked")[1].split("### 5. Verification")[0]
@@ -1030,6 +1050,8 @@ class TestQueueManifest(unittest.TestCase):
             self.assertIn("## PR Descriptions (Part 2/2)", res_desc.stdout)
 
             # CLI mark-merged + render --target merged on a temp manifest copy.
+            pr801_sha = next(it["commit"] for it in self.manifest["items"] if it.get("upstream_pr") == 801)
+            pr801_child = next(it["commit"] for it in self.manifest["items"] if it.get("parent") == pr801_sha)
             tmp_manifest = Path(tmp) / "queue.json"
             tmp_manifest.write_text(MANIFEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
             res_mm = subprocess.run(
@@ -1038,7 +1060,7 @@ class TestQueueManifest(unittest.TestCase):
                     str(ROOT / "wb.py"),
                     "queue",
                     "mark-merged",
-                    "6b4a388a",
+                    pr801_sha,
                     "--merged-at",
                     "2026-11-30",
                     "--manifest",
@@ -1049,8 +1071,8 @@ class TestQueueManifest(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(res_mm.returncode, 0, res_mm.stderr)
-            self.assertIn("Marked 6b4a388a (#801", res_mm.stdout)
-            self.assertIn("unblocked children: c7aa574c", res_mm.stdout)
+            self.assertIn(f"Marked {pr801_sha} (#801", res_mm.stdout)
+            self.assertIn(f"unblocked children: {pr801_child}", res_mm.stdout)
 
             res_merged_render = subprocess.run(
                 [

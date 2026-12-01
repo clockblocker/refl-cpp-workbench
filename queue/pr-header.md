@@ -16,7 +16,7 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ### Compile-time, binary size & runtime
 
-**Full 54-commit queue (`290bdb24b7d6` → `35ab9cfb1eff`) vs. `main`** (single sequential end-to-end run, Linux Clang 23.1.6 & GCC 13.4.0 Release, `ccache` off — [captured run results in refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218)):
+**Full 54-commit queue (`290bdb24b7d6` → `35ab9cfb1eff`, polished to `f0bcacaf` with identical `libreflectcpp.a` codegen) vs. `main`** (single sequential end-to-end run, Linux Clang 23.1.6 & GCC 13.4.0 Release, `ccache` off — [captured run results in refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218)):
 
 - **Real OSS builds** *(Clang 23.1.6 Release, clean cold builds & `N=3` interleaved surgical TUs; 0 regressions across all 6 consumers)*:
   - **`sqlgen`** (96/96 PASS):

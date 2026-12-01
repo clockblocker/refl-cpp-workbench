@@ -1,4 +1,4 @@
-**Problem:** Whole-enum casing processors (`600a6343`) cannot express non-identifier wire strings (`"c++20"`, `"nvq++"`, `"*"`), C++ keyword clashes, or out-of-range enumerators, forcing manual `rfl::Reflector` switch tables.
+**Problem:** Whole-enum casing processors (`4df5fa4a`) cannot express non-identifier wire strings (`"c++20"`, `"nvq++"`, `"*"`), C++ keyword clashes, or out-of-range enumerators, forcing manual `rfl::Reflector` switch tables.
 
 ```cpp
 enum class OptLevel { no_opt, cxx_standard };
@@ -14,7 +14,7 @@ struct rfl::EnumNames<OptLevel> {
 auto names = rfl::get_enum_wire_names<OptLevel>();
 ```
 
-- Supports static `overrides` (array or span) and per-enum transforms (built-in or callable), with overrides winning over call-site processors (`600a6343`); zero overhead when unused, and throwing transforms return `rfl::Error`.
+- Supports static `overrides` (array or span) and per-enum transforms (built-in or callable), with overrides winning over call-site processors (`4df5fa4a`); zero overhead when unused, and throwing transforms return `rfl::Error`.
 - **Open design question:** Should the trait live at `rfl::EnumNames<E>` (like `rfl::Reflector<T>`) or `rfl::config::enum_names<E>` (like `rfl::config::enum_range<E>`)?
 
 **OSS consumers**
