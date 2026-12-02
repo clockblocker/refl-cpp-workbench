@@ -10,7 +10,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Union
 from urllib.parse import urlparse
 
 DEFAULT_MANIFEST_REL = Path("queue/upstream-queue.json")
@@ -18,10 +18,70 @@ DEFAULT_MIRROR_REL = Path(".work/reflect-cpp/mirror.git")
 DEFAULT_UPSTREAM_REPO = "munich-data-engineering/reflect-cpp"
 DEFAULT_MERGED_COMMENT_MARKER = "<!-- merged-upstream -->"
 DEFAULT_DESCRIPTIONS_COMMENT_MARKER = "<!-- pr-descriptions -->"
+DEFAULT_WORKBENCH_REPO = "clockblocker/refl-cpp-workbench"
 DEFAULT_PARKED_PR_URL = "https://github.com/clockblocker/reflect-cpp/pull/208"
 DEFAULT_PARKED_PR_LABEL = "#208"
 DEFAULT_SSOT_BRANCH_URL = "https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot"
 GITHUB_COMMENT_MAX_CHARS = 65_536
+
+ItemKey = Union[int, str]
+
+
+def item_key(item: dict[str, Any]) -> ItemKey:
+    """Return canonical item identity: fork_pr (int) for PR-keyed items, else short commit SHA."""
+    fork_pr = item.get("fork_pr")
+    if _is_int(fork_pr):
+        return fork_pr
+    return str(item["commit"])
+
+
+def item_key_label(key: ItemKey) -> str:
+    return f"#{key}" if isinstance(key, int) else str(key)
+
+
+def item_commits(item: dict[str, Any]) -> list[dict[str, str]]:
+    """Return ordered bottom-to-top commit dicts ({commit, full_sha}) for an item or merged entry."""
+    commits = item.get("commits")
+    if isinstance(commits, list) and commits:
+        return [c for c in commits if isinstance(c, dict)]
+    if isinstance(item.get("commit"), str) and isinstance(item.get("full_sha"), str):
+        return [{"commit": item["commit"], "full_sha": item["full_sha"]}]
+    return []
+
+
+def item_primary_commit(item: dict[str, Any]) -> tuple[str, str]:
+    """Return (short_sha, full_sha) for the tip (last) commit of an item."""
+    commits = item_commits(item)
+    if not commits:
+        return "", ""
+    tip = commits[-1]
+    return str(tip.get("commit", "")), str(tip.get("full_sha", ""))
+
+
+def item_parents(item: dict[str, Any]) -> list[ItemKey]:
+    """Return deduplicated ordered parent keys from item['parent'] and optional item['parents']."""
+    out: list[ItemKey] = []
+    par = item.get("parent")
+    if par is not None:
+        out.append(par)
+    extra = item.get("parents")
+    if isinstance(extra, list):
+        for p in extra:
+            if p is not None and p not in out:
+                out.append(p)
+    return out
+
+
+def item_description_filename(item: dict[str, Any]) -> str:
+    """Return description filename: pr-<fork_pr>.md for PR-keyed items, else <commit>.md."""
+    fork_pr = item.get("fork_pr")
+    if _is_int(fork_pr):
+        return f"pr-{fork_pr}.md"
+    return f"{item['commit']}.md"
+
+
+def _fork_pr_url(pr: dict[str, Any], fork_pr: int) -> str:
+    return f"https://github.com/{pr['repo']}/pull/{fork_pr}"
 
 _TRUNCATED_WOLF_SHA = "ac2461f68feda1fdc7a7c8e812b9ab4b80520b7"
 _INLINE_LINK_RE = re.compile(r"(\[(?:`[^`]*`|[^\[\]\\]|\\.)+\])\((https://[^\s)]+)\)")
@@ -280,31 +340,32 @@ def _numeric_score(score: dict[str, Any]) -> int:
 def assign_ranks(items: list[dict[str, Any]]) -> list[tuple[int, dict[str, Any]]]:
     """Compute 1..N ranks via score-prioritized topological sort (max-heap Kahn's algorithm).
 
+    Supports both PR-keyed items (`fork_pr` int with `parent` / `parents` PR numbers,
+    including multi-commit PRs) and legacy commit-keyed items (`commit` hex SHA).
     Ready items (in-degree 0) are popped in order of (-numeric_score, manifest_index),
     placing higher-score items first while strictly respecting every parent -> child
     dependency and breaking equal-score ties deterministically by manifest order.
     """
-    by_commit: dict[str, int] = {}
+    by_key: dict[ItemKey, int] = {}
     for idx, item in enumerate(items):
-        commit = item["commit"]
-        if commit in by_commit:
-            raise ValueError(f"Duplicate commit SHA {commit!r}")
-        by_commit[commit] = idx
+        key = item_key(item)
+        if key in by_key:
+            raise ValueError(f"Duplicate item key {item_key_label(key)!r}")
+        by_key[key] = idx
 
     children: dict[int, list[int]] = {idx: [] for idx in range(len(items))}
     in_degree: list[int] = [0] * len(items)
 
     for idx, item in enumerate(items):
-        parent_sha = item.get("parent")
-        if parent_sha is None:
-            continue
-        if parent_sha not in by_commit:
-            raise ValueError(
-                f"Item {item['commit']!r} references missing parent commit {parent_sha!r}"
-            )
-        parent_idx = by_commit[parent_sha]
-        children[parent_idx].append(idx)
-        in_degree[idx] += 1
+        for par_key in item_parents(item):
+            if par_key not in by_key:
+                raise ValueError(
+                    f"Item {item_key_label(item_key(item))!r} references missing parent "
+                    f"{item_key_label(par_key)!r}"
+                )
+            parent_idx = by_key[par_key]
+            children[parent_idx].append(idx)
+            in_degree[idx] += 1
 
     heap: list[tuple[int, int]] = []
     for idx, deg in enumerate(in_degree):
@@ -321,22 +382,118 @@ def assign_ranks(items: list[dict[str, Any]]) -> list[tuple[int, dict[str, Any]]
                 heapq.heappush(heap, (-_numeric_score(items[child_idx]["score"]), child_idx))
 
     if len(ranked) != len(items):
-        stuck = [items[i]["commit"] for i, deg in enumerate(in_degree) if deg > 0]
+        stuck = [item_key_label(item_key(items[i])) for i, deg in enumerate(in_degree) if deg > 0]
         raise ValueError(
-            f"Parent dependency cycle detected involving commit(s): {', '.join(stuck)}"
+            f"Parent dependency cycle detected involving item(s): {', '.join(stuck)}"
         )
 
     return ranked
 
 
-def _validate_items(items: Any, errors: list[str]) -> dict[str, dict[str, Any]]:
-    by_commit: dict[str, dict[str, Any]] = {}
+def _validate_commit_list(
+    entry: dict[str, Any],
+    prefix: str,
+    seen_commits: dict[str, int],
+    seen_full_shas: dict[str, int],
+    idx: int,
+    errors: list[str],
+    *,
+    forbidden_commits: set[str] | None = None,
+    forbidden_full_shas: set[str] | None = None,
+) -> list[tuple[str, str]]:
+    """Validate commits[] (or legacy commit + full_sha) on an item or merged entry."""
+    pairs: list[tuple[str, str]] = []
+    has_commits = "commits" in entry and entry["commits"] is not None
+    if has_commits:
+        raw_commits = entry["commits"]
+        if not isinstance(raw_commits, list) or not raw_commits:
+            errors.append(f"{prefix}.commits: must be a non-empty list of {{commit, full_sha}}")
+            return pairs
+        for c_idx, cref in enumerate(raw_commits):
+            c_prefix = f"{prefix}.commits[{c_idx}]"
+            if not isinstance(cref, dict):
+                errors.append(f"{c_prefix}: must be an object")
+                continue
+            commit = cref.get("commit")
+            full_sha = cref.get("full_sha")
+            c_ok = isinstance(commit, str) and bool(_HEX8_RE.match(commit))
+            f_ok = isinstance(full_sha, str) and bool(_HEX40_RE.match(full_sha))
+            if not c_ok:
+                errors.append(f"{c_prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}")
+            if not f_ok:
+                errors.append(f"{c_prefix}.full_sha: must be a 40-char lowercase hex SHA, got {full_sha!r}")
+            if c_ok and f_ok and not full_sha.startswith(commit):
+                errors.append(f"{c_prefix}: full_sha {full_sha!r} does not start with commit {commit!r}")
+            if c_ok:
+                if commit in seen_commits:
+                    errors.append(
+                        f"{c_prefix}.commit: duplicate short SHA {commit!r} (first seen at index {seen_commits[commit]})"
+                    )
+                elif forbidden_commits and commit in forbidden_commits:
+                    errors.append(f"{c_prefix}.commit: {commit!r} appears in both 'items' and 'merged'")
+                else:
+                    seen_commits[commit] = idx
+            if f_ok:
+                if full_sha in seen_full_shas:
+                    errors.append(
+                        f"{c_prefix}.full_sha: duplicate full SHA {full_sha!r} (first seen at index {seen_full_shas[full_sha]})"
+                    )
+                elif forbidden_full_shas and full_sha in forbidden_full_shas:
+                    errors.append(f"{c_prefix}.full_sha: {full_sha!r} appears in both 'items' and 'merged'")
+                else:
+                    seen_full_shas[full_sha] = idx
+            if c_ok and f_ok:
+                pairs.append((commit, full_sha))
+        return pairs
+
+    commit = entry.get("commit")
+    full_sha = entry.get("full_sha")
+    commit_ok = isinstance(commit, str) and bool(_HEX8_RE.match(commit))
+    full_ok = isinstance(full_sha, str) and bool(_HEX40_RE.match(full_sha))
+    if not commit_ok:
+        errors.append(f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}")
+    else:
+        if commit in seen_commits:
+            errors.append(
+                f"{prefix}.commit: duplicate short SHA {commit!r} (first seen at index {seen_commits[commit]})"
+            )
+        elif forbidden_commits and commit in forbidden_commits:
+            errors.append(f"{prefix}.commit: {commit!r} appears in both 'items' and 'merged'")
+        else:
+            seen_commits[commit] = idx
+    if not full_ok:
+        errors.append(f"{prefix}.full_sha: must be a 40-char lowercase hex SHA, got {full_sha!r}")
+    else:
+        if full_sha in seen_full_shas:
+            errors.append(
+                f"{prefix}.full_sha: duplicate full SHA {full_sha!r} (first seen at index {seen_full_shas[full_sha]})"
+            )
+        elif forbidden_full_shas and full_sha in forbidden_full_shas:
+            errors.append(f"{prefix}.full_sha: {full_sha!r} appears in both 'items' and 'merged'")
+        else:
+            seen_full_shas[full_sha] = idx
+    if commit_ok and full_ok:
+        if not full_sha.startswith(commit):
+            errors.append(f"{prefix}: full_sha {full_sha!r} does not start with commit {commit!r}")
+        pairs.append((commit, full_sha))
+    return pairs
+
+
+def _validate_items(items: Any, errors: list[str]) -> dict[ItemKey, dict[str, Any]]:
+    by_key: dict[ItemKey, dict[str, Any]] = {}
     if not isinstance(items, list) or not items:
         errors.append("items: must be a non-empty list")
-        return by_commit
+        return by_key
 
     seen_commits: dict[str, int] = {}
     seen_full_shas: dict[str, int] = {}
+    seen_fork_prs: dict[int, int] = {}
+    seen_branches: dict[str, int] = {}
+
+    pr_keyed_count = sum(
+        1 for it in items if isinstance(it, dict) and "fork_pr" in it and it["fork_pr"] is not None
+    )
+    is_pr_keyed = pr_keyed_count > 0
 
     for idx, item in enumerate(items):
         prefix = f"items[{idx}]"
@@ -349,39 +506,36 @@ def _validate_items(items: Any, errors: list[str]) -> dict[str, dict[str, Any]]:
                 f"{prefix}.rank: hand-written 'rank' is forbidden (ranks are computed from score + parent DAG)"
             )
 
-        commit = item.get("commit")
-        full_sha = item.get("full_sha")
-        commit_ok = isinstance(commit, str) and bool(_HEX8_RE.match(commit))
-        full_ok = isinstance(full_sha, str) and bool(_HEX40_RE.match(full_sha))
-        if not commit_ok:
-            errors.append(
-                f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}"
-            )
-        else:
-            if commit in seen_commits:
+        pairs = _validate_commit_list(item, prefix, seen_commits, seen_full_shas, idx, errors)
+
+        if is_pr_keyed:
+            fork_pr = item.get("fork_pr")
+            if not _is_int(fork_pr) or fork_pr < 1:
                 errors.append(
-                    f"{prefix}.commit: duplicate short SHA {commit!r} (first seen at index {seen_commits[commit]})"
+                    f"{prefix}.fork_pr: must be a positive integer in PR-keyed manifest, got {fork_pr!r}"
                 )
             else:
-                seen_commits[commit] = idx
-                by_commit[commit] = item
-
-        if not full_ok:
-            errors.append(
-                f"{prefix}.full_sha: must be a 40-char lowercase hex SHA, got {full_sha!r}"
-            )
-        else:
-            if full_sha in seen_full_shas:
+                if fork_pr in seen_fork_prs:
+                    errors.append(
+                        f"{prefix}.fork_pr: duplicate PR #{fork_pr} (first seen at index {seen_fork_prs[fork_pr]})"
+                    )
+                else:
+                    seen_fork_prs[fork_pr] = idx
+                    by_key[fork_pr] = item
+            branch = item.get("branch")
+            if not _is_nonempty_str(branch):
+                errors.append(f"{prefix}.branch: must be a non-empty string in PR-keyed manifest")
+            elif branch in seen_branches:
                 errors.append(
-                    f"{prefix}.full_sha: duplicate full SHA {full_sha!r} (first seen at index {seen_full_shas[full_sha]})"
+                    f"{prefix}.branch: duplicate branch {branch!r} (first seen at index {seen_branches[branch]})"
                 )
             else:
-                seen_full_shas[full_sha] = idx
-
-        if commit_ok and full_ok and not full_sha.startswith(commit):
-            errors.append(
-                f"{prefix}: full_sha {full_sha!r} does not start with commit {commit!r}"
-            )
+                seen_branches[branch] = idx
+        else:
+            if pairs:
+                by_key[pairs[-1][0]] = item
+            elif isinstance(item.get("commit"), str) and _HEX8_RE.match(item["commit"]):
+                by_key[item["commit"]] = item
 
         if not _is_nonempty_str(item.get("title")):
             errors.append(f"{prefix}.title: must be a non-empty string")
@@ -418,45 +572,87 @@ def _validate_items(items: Any, errors: list[str]) -> dict[str, dict[str, Any]]:
             if not _is_nonempty_str(item["parent_note"]):
                 errors.append(f"{prefix}.parent_note: must be a non-empty string or null")
 
+        if "test_files" in item and item["test_files"] is not None:
+            if not isinstance(item["test_files"], list) or not all(
+                _is_nonempty_str(tf) for tf in item["test_files"]
+            ):
+                errors.append(f"{prefix}.test_files: must be a list of non-empty strings")
+
+        if "agent_notes" in item and item["agent_notes"] is not None:
+            if not isinstance(item["agent_notes"], list) or not all(
+                _is_nonempty_str(an) for an in item["agent_notes"]
+            ):
+                errors.append(f"{prefix}.agent_notes: must be a list of non-empty strings")
+
         _validate_refs(item.get("refs"), f"{prefix}.refs", errors)
 
-    # Second pass: validate parent commit references and check for DAG cycles.
-    parent_edges: dict[str, str] = {}
+    # Second pass: validate parent/parents references and check for DAG cycles.
+    parent_edges: dict[ItemKey, list[ItemKey]] = {}
     for idx, item in enumerate(items):
         if not isinstance(item, dict):
             continue
-        parent = item.get("parent")
-        if parent is None:
-            continue
         prefix = f"items[{idx}]"
-        if not isinstance(parent, str) or not _HEX8_RE.match(parent):
-            errors.append(
-                f"{prefix}.parent: must be an 8-char lowercase hex commit SHA or null, got {parent!r}"
-            )
-            continue
-        if parent not in by_commit:
-            errors.append(
-                f"{prefix}.parent: referenced parent commit {parent!r} does not exist in items"
-            )
-            continue
-        commit = item.get("commit")
-        if isinstance(commit, str) and commit in by_commit:
-            if parent == commit:
-                errors.append(
-                    f"{prefix}.parent: commit {commit!r} cannot be its own parent (dependency cycle)"
-                )
+        raw_parents: list[tuple[str, Any]] = []
+        if item.get("parent") is not None:
+            raw_parents.append((f"{prefix}.parent", item["parent"]))
+        if "parents" in item and item["parents"] is not None:
+            if not isinstance(item["parents"], list):
+                errors.append(f"{prefix}.parents: must be a list")
             else:
-                parent_edges[commit] = parent
+                for p_idx, pval in enumerate(item["parents"]):
+                    raw_parents.append((f"{prefix}.parents[{p_idx}]", pval))
+
+        if not raw_parents:
+            continue
+
+        cur_key: ItemKey | None = None
+        if is_pr_keyed:
+            fp = item.get("fork_pr")
+            if _is_int(fp) and fp in by_key:
+                cur_key = fp
+        else:
+            c_short, _ = item_primary_commit(item)
+            if c_short and c_short in by_key:
+                cur_key = c_short
+
+        for field_label, pval in raw_parents:
+            if is_pr_keyed:
+                if not _is_int(pval) or pval < 1:
+                    errors.append(
+                        f"{field_label}: must be a positive fork_pr integer in PR-keyed manifest, got {pval!r}"
+                    )
+                    continue
+            else:
+                if not isinstance(pval, str) or not _HEX8_RE.match(pval):
+                    errors.append(
+                        f"{field_label}: must be an 8-char lowercase hex commit SHA or null, got {pval!r}"
+                    )
+                    continue
+            if pval not in by_key:
+                errors.append(
+                    f"{field_label}: referenced parent {item_key_label(pval)!r} does not exist in items"
+                )
+                continue
+            if cur_key is not None:
+                if pval == cur_key:
+                    errors.append(
+                        f"{field_label}: item {item_key_label(cur_key)!r} cannot be its own parent (dependency cycle)"
+                    )
+                else:
+                    parent_edges.setdefault(cur_key, [])
+                    if pval not in parent_edges[cur_key]:
+                        parent_edges[cur_key].append(pval)
 
     # Cycle detection across all valid parent -> child edges via Kahn's algorithm.
     if parent_edges:
-        nodes = list(by_commit.keys())
-        children_map: dict[str, list[str]] = {c: [] for c in nodes}
-        indeg: dict[str, int] = {c: 0 for c in nodes}
-        for child, par in parent_edges.items():
-            children_map[par].append(child)
-            indeg[child] += 1
-        ready = [c for c, d in indeg.items() if d == 0]
+        nodes = list(by_key.keys())
+        children_map: dict[ItemKey, list[ItemKey]] = {k: [] for k in nodes}
+        indeg: dict[ItemKey, int] = {k: 0 for k in nodes}
+        for child, pars in parent_edges.items():
+            for par in pars:
+                children_map[par].append(child)
+                indeg[child] += 1
+        ready = [k for k, d in indeg.items() if d == 0]
         visited = 0
         while ready:
             cur = ready.pop()
@@ -466,12 +662,14 @@ def _validate_items(items: Any, errors: list[str]) -> dict[str, dict[str, Any]]:
                 if indeg[nxt] == 0:
                     ready.append(nxt)
         if visited != len(nodes):
-            cycle_nodes = sorted(c for c, d in indeg.items() if d > 0)
+            cycle_nodes = sorted(
+                (item_key_label(k) for k, d in indeg.items() if d > 0)
+            )
             errors.append(
-                f"items: parent dependency cycle detected involving commit(s): {', '.join(cycle_nodes)}"
+                f"items: parent dependency cycle detected involving item(s): {', '.join(cycle_nodes)}"
             )
 
-    return by_commit
+    return by_key
 
 
 def _validate_refs(refs: Any, prefix: str, errors: list[str]) -> None:
@@ -501,18 +699,30 @@ def _validate_refs(refs: Any, prefix: str, errors: list[str]) -> None:
 
 
 def _validate_merged(
-    merged: Any, active_by_commit: dict[str, dict[str, Any]], errors: list[str]
+    merged: Any, active_by_key: dict[ItemKey, dict[str, Any]], errors: list[str]
 ) -> dict[str, dict[str, Any]]:
     by_commit: dict[str, dict[str, Any]] = {}
     if not isinstance(merged, list):
         errors.append("merged: must be a list")
         return by_commit
 
-    active_full_shas = {
-        it.get("full_sha", "") for it in active_by_commit.values() if isinstance(it, dict)
-    }
+    active_short_shas: set[str] = set()
+    active_full_shas: set[str] = set()
+    active_fork_prs: set[int] = set()
+    for it in active_by_key.values():
+        if not isinstance(it, dict):
+            continue
+        if _is_int(it.get("fork_pr")):
+            active_fork_prs.add(it["fork_pr"])
+        for cref in item_commits(it):
+            if cref.get("commit"):
+                active_short_shas.add(cref["commit"])
+            if cref.get("full_sha"):
+                active_full_shas.add(cref["full_sha"])
+
     seen_commits: dict[str, int] = {}
     seen_full_shas: dict[str, int] = {}
+    seen_fork_prs: dict[int, int] = {}
 
     for idx, entry in enumerate(merged):
         prefix = f"merged[{idx}]"
@@ -520,47 +730,33 @@ def _validate_merged(
             errors.append(f"{prefix}: must be an object")
             continue
 
-        commit = entry.get("commit")
-        full_sha = entry.get("full_sha")
-        commit_ok = isinstance(commit, str) and bool(_HEX8_RE.match(commit))
-        full_ok = isinstance(full_sha, str) and bool(_HEX40_RE.match(full_sha))
-        if not commit_ok:
-            errors.append(
-                f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}"
-            )
-        else:
-            if commit in seen_commits:
-                errors.append(
-                    f"{prefix}.commit: duplicate short SHA {commit!r} (first seen at index {seen_commits[commit]})"
-                )
-            elif commit in active_by_commit:
-                errors.append(
-                    f"{prefix}.commit: {commit!r} appears in both 'items' and 'merged'"
-                )
-            else:
-                seen_commits[commit] = idx
-                by_commit[commit] = entry
+        pairs = _validate_commit_list(
+            entry,
+            prefix,
+            seen_commits,
+            seen_full_shas,
+            idx,
+            errors,
+            forbidden_commits=active_short_shas,
+            forbidden_full_shas=active_full_shas,
+        )
+        for short_sha, _ in pairs:
+            by_commit[short_sha] = entry
 
-        if not full_ok:
-            errors.append(
-                f"{prefix}.full_sha: must be a 40-char lowercase hex SHA, got {full_sha!r}"
-            )
-        else:
-            if full_sha in seen_full_shas:
-                errors.append(
-                    f"{prefix}.full_sha: duplicate full SHA {full_sha!r} (first seen at index {seen_full_shas[full_sha]})"
-                )
-            elif full_sha in active_full_shas:
-                errors.append(
-                    f"{prefix}.full_sha: {full_sha!r} appears in both 'items' and 'merged'"
-                )
+        if "fork_pr" in entry and entry["fork_pr"] is not None:
+            fp = entry["fork_pr"]
+            if not _is_int(fp) or fp < 1:
+                errors.append(f"{prefix}.fork_pr: must be a positive integer or null, got {fp!r}")
+            elif fp in seen_fork_prs:
+                errors.append(f"{prefix}.fork_pr: duplicate PR #{fp}")
+            elif fp in active_fork_prs:
+                errors.append(f"{prefix}.fork_pr: PR #{fp} appears in both 'items' and 'merged'")
             else:
-                seen_full_shas[full_sha] = idx
+                seen_fork_prs[fp] = idx
 
-        if commit_ok and full_ok and not full_sha.startswith(commit):
-            errors.append(
-                f"{prefix}: full_sha {full_sha!r} does not start with commit {commit!r}"
-            )
+        if "branch" in entry and entry["branch"] is not None:
+            if not _is_nonempty_str(entry["branch"]):
+                errors.append(f"{prefix}.branch: must be a non-empty string or null")
 
         if not _is_nonempty_str(entry.get("title")):
             errors.append(f"{prefix}.title: must be a non-empty string")
@@ -597,11 +793,17 @@ def _validate_merged(
 
 
 def _validate_follow_ups(
-    follow_ups: Any, by_commit: dict[str, dict[str, Any]], errors: list[str]
+    follow_ups: Any, by_key: dict[ItemKey, dict[str, Any]], errors: list[str]
 ) -> None:
     if not isinstance(follow_ups, list):
         errors.append("follow_ups: must be a list")
         return
+    commit_to_key: dict[str, ItemKey] = {}
+    for k, it in by_key.items():
+        for cref in item_commits(it):
+            if cref.get("commit"):
+                commit_to_key[cref["commit"]] = k
+
     for idx, fu in enumerate(follow_ups):
         prefix = f"follow_ups[{idx}]"
         if not isinstance(fu, dict):
@@ -609,17 +811,28 @@ def _validate_follow_ups(
             continue
         if "rank" in fu:
             errors.append(
-                f"{prefix}.rank: hand-written 'rank' is forbidden (key follow-ups by 'commit' SHA)"
+                f"{prefix}.rank: hand-written 'rank' is forbidden (key follow-ups by 'fork_pr' or 'commit')"
             )
-        commit = fu.get("commit")
-        if not isinstance(commit, str) or not _HEX8_RE.match(commit):
-            errors.append(
-                f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}"
-            )
-        elif by_commit and commit not in by_commit:
-            errors.append(
-                f"{prefix}.commit: referenced commit {commit!r} does not exist in items"
-            )
+        has_pr = "fork_pr" in fu and fu["fork_pr"] is not None
+        has_commit = "commit" in fu and fu["commit"] is not None
+        if not has_pr and not has_commit:
+            errors.append(f"{prefix}: must specify 'fork_pr' or 'commit'")
+        if has_pr:
+            fp = fu["fork_pr"]
+            if not _is_int(fp) or fp < 1:
+                errors.append(f"{prefix}.fork_pr: must be a positive integer, got {fp!r}")
+            elif by_key and fp not in by_key:
+                errors.append(f"{prefix}.fork_pr: referenced PR #{fp} does not exist in items")
+        if has_commit:
+            commit = fu["commit"]
+            if not isinstance(commit, str) or not _HEX8_RE.match(commit):
+                errors.append(
+                    f"{prefix}.commit: must be an 8-char lowercase hex SHA, got {commit!r}"
+                )
+            elif by_key and commit not in by_key and commit not in commit_to_key:
+                errors.append(
+                    f"{prefix}.commit: referenced commit {commit!r} does not exist in items"
+                )
         if not _is_nonempty_str(fu.get("note")):
             errors.append(f"{prefix}.note: must be a non-empty string")
         pr_ref = fu.get("pr_ref")
@@ -710,7 +923,7 @@ def _validate_verification(verification: Any, errors: list[str]) -> None:
 def _validate_against_git(
     data: dict[str, Any],
     git_dir: Path | str,
-    by_commit: dict[str, dict[str, Any]],
+    by_key: dict[ItemKey, dict[str, Any]],
     merged_by_commit: dict[str, dict[str, Any]],
     errors: list[str],
 ) -> None:
@@ -738,13 +951,21 @@ def _validate_against_git(
 
     git_shas = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
     git_pos = {sha: i for i, sha in enumerate(git_shas)}
-    active_shas = [item.get("full_sha", "") for item in items if isinstance(item, dict)]
+    active_shas: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        for cref in item_commits(item):
+            if cref.get("full_sha"):
+                active_shas.append(cref["full_sha"])
     active_set = set(active_shas)
-    merged_set = {
-        entry.get("full_sha", "")
-        for entry in merged_by_commit.values()
-        if isinstance(entry, dict) and entry.get("full_sha")
-    }
+    merged_set: set[str] = set()
+    for entry in merged_by_commit.values():
+        if not isinstance(entry, dict):
+            continue
+        for cref in item_commits(entry):
+            if cref.get("full_sha"):
+                merged_set.add(cref["full_sha"])
     git_set = set(git_shas)
 
     # Commits already moved to `merged` may still sit on the branch prior to the next rebase.
@@ -763,20 +984,55 @@ def _validate_against_git(
             f"{', '.join(extra_in_manifest)}"
         )
 
-    # Verify git branch bottom-to-top order respects every declared parent -> child edge.
+    # Verify intra-PR commit order and parent -> child PR commit ordering on rev_range.
     for item in items:
         if not isinstance(item, dict):
             continue
-        parent_sha = item.get("parent")
-        if not isinstance(parent_sha, str) or parent_sha not in by_commit:
+        c_list = item_commits(item)
+        child_positions = [git_pos[c["full_sha"]] for c in c_list if c.get("full_sha") in git_pos]
+        if len(child_positions) > 1 and child_positions != sorted(child_positions):
+            errors.append(
+                f"git cross-check: commits inside item {item_key_label(item_key(item))!r} "
+                f"are out of git order in {rev_range}"
+            )
+        if not child_positions:
             continue
-        child_full = item.get("full_sha", "")
-        parent_full = by_commit[parent_sha].get("full_sha", "")
-        if child_full in git_pos and parent_full in git_pos:
-            if git_pos[parent_full] >= git_pos[child_full]:
+        min_child_pos = min(child_positions)
+        for par_key in item_parents(item):
+            if par_key not in by_key:
+                continue
+            par_commits = item_commits(by_key[par_key])
+            par_positions = [
+                git_pos[c["full_sha"]] for c in par_commits if c.get("full_sha") in git_pos
+            ]
+            if par_positions and max(par_positions) >= min_child_pos:
                 errors.append(
-                    f"git cross-check: parent commit {parent_sha!r} (git pos {git_pos[parent_full] + 1}) "
-                    f"must precede child {item.get('commit')!r} (git pos {git_pos[child_full] + 1}) in {rev_range}"
+                    f"git cross-check: parent {item_key_label(par_key)!r} "
+                    f"(max git pos {max(par_positions) + 1}) must precede child "
+                    f"{item_key_label(item_key(item))!r} (min git pos {min_child_pos + 1}) in {rev_range}"
+                )
+
+    # Verify fork PR head branches exist in the mirror when PR-keyed.
+    branch_items = [it for it in items if isinstance(it, dict) and _is_nonempty_str(it.get("branch"))]
+    if branch_items:
+        ref_proc = subprocess.run(
+            ["git", f"--git-dir={git_path}", "for-each-ref", "--format=%(refname:short)", "refs/heads/", "refs/remotes/origin/"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if ref_proc.returncode == 0:
+            available_refs = {ln.strip() for ln in ref_proc.stdout.splitlines() if ln.strip()}
+            missing_branches = [
+                f"{item_key_label(item_key(it))} ({it['branch']})"
+                for it in branch_items
+                if it["branch"] not in available_refs and f"origin/{it['branch']}" not in available_refs
+            ]
+            if missing_branches:
+                errors.append(
+                    f"git cross-check: missing PR branch ref(s) in {git_path}: "
+                    + ", ".join(missing_branches[:10])
+                    + (f" (+{len(missing_branches) - 10} more)" if len(missing_branches) > 10 else "")
                 )
 
 
@@ -803,10 +1059,13 @@ def _validate_queue_dir(
     for item in items:
         if not isinstance(item, dict):
             continue
-        commit = item.get("commit")
-        if not isinstance(commit, str) or not _HEX8_RE.match(commit):
-            continue
-        desc_path = desc_dir / f"{commit}.md"
+        if _is_int(item.get("fork_pr")):
+            desc_path = desc_dir / f"pr-{item['fork_pr']}.md"
+        else:
+            commit = item.get("commit")
+            if not isinstance(commit, str) or not _HEX8_RE.match(commit):
+                continue
+            desc_path = desc_dir / f"{commit}.md"
         if not desc_path.is_file():
             errors.append(f"queue_dir: missing PR description file {desc_path}")
             continue
@@ -874,7 +1133,9 @@ def validate_manifest(
 def _match_item_selector(items: list[dict[str, Any]], selector: str) -> int:
     sel = selector.strip()
     if not sel:
-        raise ValueError("Selector must be a non-empty commit SHA prefix or upstream PR number.")
+        raise ValueError(
+            "Selector must be a non-empty fork PR number, upstream PR number, branch, or commit SHA prefix."
+        )
 
     pr_num: int | None = None
     if sel.startswith("#") and sel[1:].isdigit():
@@ -884,30 +1145,40 @@ def _match_item_selector(items: list[dict[str, Any]], selector: str) -> int:
 
     if pr_num is not None:
         pr_matches = [
-            idx for idx, it in enumerate(items) if it.get("upstream_pr") == pr_num
+            idx
+            for idx, it in enumerate(items)
+            if it.get("fork_pr") == pr_num or it.get("upstream_pr") == pr_num
         ]
         if len(pr_matches) == 1:
             return pr_matches[0]
         if len(pr_matches) > 1:
-            commits = ", ".join(items[i]["commit"] for i in pr_matches)
+            labels = ", ".join(item_key_label(item_key(items[i])) for i in pr_matches)
             raise ValueError(
-                f"Ambiguous PR selector {selector!r} matches multiple items: {commits}"
+                f"Ambiguous PR selector {selector!r} matches multiple items: {labels}"
             )
         if sel.startswith("#"):
-            raise ValueError(f"No queued item matches upstream PR #{pr_num}.")
+            raise ValueError(f"No queued item matches PR #{pr_num}.")
+
+    # Branch name exact match
+    branch_matches = [idx for idx, it in enumerate(items) if it.get("branch") == sel]
+    if len(branch_matches) == 1:
+        return branch_matches[0]
 
     sel_lower = sel.lower()
     sha_matches = [
         idx
         for idx, it in enumerate(items)
-        if it["commit"].startswith(sel_lower) or it["full_sha"].startswith(sel_lower)
+        if any(
+            c.get("commit", "").startswith(sel_lower) or c.get("full_sha", "").startswith(sel_lower)
+            for c in item_commits(it)
+        )
     ]
     if len(sha_matches) == 1:
         return sha_matches[0]
     if len(sha_matches) > 1:
-        commits = ", ".join(items[i]["commit"] for i in sha_matches)
+        labels = ", ".join(item_key_label(item_key(items[i])) for i in sha_matches)
         raise ValueError(
-            f"Ambiguous commit selector {selector!r} matches multiple items: {commits}"
+            f"Ambiguous commit selector {selector!r} matches multiple items: {labels}"
         )
     raise ValueError(f"No queued item matches selector {selector!r}.")
 
@@ -934,10 +1205,14 @@ def mark_merged(
     match_idx = _match_item_selector(items, selector)
     item = items[match_idx]
 
+    key = item_key(item)
+    tip_short, tip_full = item_primary_commit(item)
+    item_shas = {c["commit"] for c in item_commits(item) if c.get("commit")}
+
     resolved_pr = upstream_pr if upstream_pr is not None else item.get("upstream_pr")
     if not _is_int(resolved_pr) or resolved_pr < 1:
         raise ValueError(
-            f"Item {item['commit']!r} has no upstream_pr set; pass --upstream-pr <N>."
+            f"Item {item_key_label(key)!r} has no upstream_pr set; pass --upstream-pr <N>."
         )
 
     resolved_merged_at = (
@@ -950,15 +1225,25 @@ def mark_merged(
             f"--merged-at must be a valid YYYY-MM-DD date, got {resolved_merged_at!r}."
         )
 
-    merged_entry: dict[str, Any] = {
-        "commit": item["commit"],
-        "full_sha": item["full_sha"],
-        "title": item["title"],
-        "upstream_pr": resolved_pr,
-        "merged_at": resolved_merged_at,
-        "prod_loc": item["prod_loc"],
-        "files": item["files"],
-    }
+    merged_entry: dict[str, Any] = {}
+    if _is_int(item.get("fork_pr")):
+        merged_entry["fork_pr"] = item["fork_pr"]
+    if item.get("branch"):
+        merged_entry["branch"] = item["branch"]
+    if isinstance(item.get("commits"), list) and item["commits"]:
+        merged_entry["commits"] = item["commits"]
+    else:
+        merged_entry["commit"] = tip_short
+        merged_entry["full_sha"] = tip_full
+    merged_entry.update(
+        {
+            "title": item["title"],
+            "upstream_pr": resolved_pr,
+            "merged_at": resolved_merged_at,
+            "prod_loc": item["prod_loc"],
+            "files": item["files"],
+        }
+    )
     if item.get("files_note"):
         merged_entry["files_note"] = item["files_note"]
     merged_entry["score"] = item["score"]
@@ -969,23 +1254,36 @@ def mark_merged(
     del items[match_idx]
     updated["merged"].append(merged_entry)
 
-    # Unblock children whose parent pointed to this merged commit.
-    commit_sha = item["commit"]
+    # Unblock children whose parent/parents pointed to this merged PR/commit.
     unblocked: list[str] = []
     unlock_note = f"parent merged upstream (`#{resolved_pr}`)"
     for child in items:
-        if child.get("parent") == commit_sha:
+        changed = False
+        if child.get("parent") == key:
             child.pop("parent", None)
+            changed = True
+        if isinstance(child.get("parents"), list) and key in child["parents"]:
+            remaining = [p for p in child["parents"] if p != key]
+            if remaining:
+                child["parents"] = remaining
+            else:
+                child.pop("parents", None)
+            changed = True
+        if changed:
             existing_note = child.get("parent_note")
             if existing_note:
                 child["parent_note"] = f"{existing_note}; {unlock_note}"
             else:
                 child["parent_note"] = unlock_note
-            unblocked.append(child["commit"])
+            unblocked.append(item_key_label(item_key(child)))
 
-    # Drop any follow-ups targeting the merged commit.
+    # Drop any follow-ups targeting the merged PR or any of its commits.
     orig_follow_ups = updated["follow_ups"]
-    kept_follow_ups = [fu for fu in orig_follow_ups if fu["commit"] != commit_sha]
+    kept_follow_ups = [
+        fu
+        for fu in orig_follow_ups
+        if fu.get("fork_pr") != key and fu.get("commit") not in item_shas
+    ]
     dropped_follow_ups = len(orig_follow_ups) - len(kept_follow_ups)
     updated["follow_ups"] = kept_follow_ups
 
@@ -995,7 +1293,9 @@ def mark_merged(
         raise ValueError(f"Post-merge manifest validation failed:\n  - {joined}")
 
     summary = {
-        "commit": commit_sha,
+        "key": item_key_label(key),
+        "commit": tip_short,
+        "fork_pr": item.get("fork_pr"),
         "title": item["title"],
         "upstream_pr": resolved_pr,
         "merged_at": resolved_merged_at,
@@ -1163,16 +1463,18 @@ def _collect_url_counts(data: dict[str, Any]) -> dict[str, int]:
     for c in rubric["corpus"]:
         _bump(c["url"])
     for item in data["items"]:
-        commit_url = _pr_commit_url(pr, item["full_sha"])
+        _, tip_full = item_primary_commit(item)
+        commit_url = _pr_commit_url(pr, tip_full) if tip_full else ""
         _bump(commit_url)
+        fork_pr = item.get("fork_pr")
+        if _is_int(fork_pr):
+            _bump(_fork_pr_url(pr, fork_pr))
         if item.get("upstream_pr") is not None:
-            # Used in both PR title link and Status column link.
             pr_url = f"https://github.com/{upstream_repo}/pull/{item['upstream_pr']}"
             _bump(pr_url)
             _bump(pr_url)
         else:
-            # PR title link reuses the PR commit URL.
-            _bump(commit_url)
+            _bump(_fork_pr_url(pr, fork_pr) if _is_int(fork_pr) else commit_url)
         for ref in item.get("refs", []):
             _bump(ref.get("url"))
     for fu in data.get("follow_ups", []):
@@ -1224,26 +1526,34 @@ def _format_parked_score(raw_score: int | str) -> str:
 def _format_parent(
     item: dict[str, Any],
     *,
-    rank_by_commit: dict[str, int],
-    by_commit: dict[str, dict[str, Any]],
+    rank_by_key: dict[ItemKey, int],
+    by_key: dict[ItemKey, dict[str, Any]],
     pr: dict[str, Any],
     upstream_repo: str,
     registry: _LinkRegistry,
 ) -> str:
-    parent_sha = item.get("parent")
+    parent_keys = item_parents(item)
     parent_note = item.get("parent_note")
-    if parent_sha is None:
+    if not parent_keys:
         base = "—"
     else:
-        parent_rank = rank_by_commit[parent_sha]
-        parent_item = by_commit[parent_sha]
-        if parent_item.get("upstream_pr") is not None:
-            pr_num = parent_item["upstream_pr"]
-            target_url = f"https://github.com/{upstream_repo}/pull/{pr_num}"
-            base = registry.link(f"#{pr_num}", target_url)
-        else:
-            target_url = _pr_commit_url(pr, parent_item["full_sha"])
-            base = registry.link(f"Rank {parent_rank}", target_url)
+        rendered_parents: list[str] = []
+        for pk in parent_keys:
+            parent_rank = rank_by_key[pk]
+            parent_item = by_key[pk]
+            if parent_item.get("upstream_pr") is not None:
+                pr_num = parent_item["upstream_pr"]
+                target_url = f"https://github.com/{upstream_repo}/pull/{pr_num}"
+                rendered_parents.append(registry.link(f"#{pr_num}", target_url))
+            elif _is_int(parent_item.get("fork_pr")):
+                fp_num = parent_item["fork_pr"]
+                target_url = _fork_pr_url(pr, fp_num)
+                rendered_parents.append(registry.link(f"#{fp_num}", target_url))
+            else:
+                _, parent_full = item_primary_commit(parent_item)
+                target_url = _pr_commit_url(pr, parent_full)
+                rendered_parents.append(registry.link(f"Rank {parent_rank}", target_url))
+        base = ", ".join(rendered_parents)
     if parent_note:
         return f"{base} *({parent_note})*"
     return base
@@ -1286,8 +1596,15 @@ def render_agent_comment(
     verification = data["verification"]
 
     ranked_items = assign_ranks(items)
-    rank_by_commit = {item["commit"]: rank for rank, item in ranked_items}
-    by_commit = {item["commit"]: item for _, item in ranked_items}
+    rank_by_key: dict[ItemKey, int] = {item_key(item): rank for rank, item in ranked_items}
+    by_key: dict[ItemKey, dict[str, Any]] = {item_key(item): item for _, item in ranked_items}
+    commit_to_key: dict[str, ItemKey] = {}
+    for _, item in ranked_items:
+        k = item_key(item)
+        for cref in item_commits(item):
+            if cref.get("commit"):
+                commit_to_key[cref["commit"]] = k
+    is_pr_keyed = any(_is_int(item.get("fork_pr")) for _, item in ranked_items)
     url_counts = _collect_url_counts(data)
     registry = _LinkRegistry()
 
@@ -1339,52 +1656,101 @@ def render_agent_comment(
             f"| **{axis['code']} — {axis['label']}** | 0–{axis['max_points']} | {axis['criteria']} |"
         )
 
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "### 2. Full Queue Index (Bottom → Top)",
-            "",
-            "| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |",
-            "| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
-        ]
-    )
+    if is_pr_keyed:
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "### 2. Full Queue Index (Bottom → Top)",
+                "",
+                "| Rank | Fork PR | Commit(s) | Title | Status | Prod LOC | Score | Parent | Refs |",
+                "| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "### 2. Full Queue Index (Bottom → Top)",
+                "",
+                "| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |",
+                "| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+            ]
+        )
 
     for rank, item in ranked_items:
-        commit_url = _pr_commit_url(pr, item["full_sha"])
-        commit_cell = registry.link(f"`{item['commit']}`", commit_url)
+        commits = item_commits(item)
+        tip_short, tip_full = item_primary_commit(item)
+        commit_url = _pr_commit_url(pr, tip_full)
+        commit_cell = registry.link(f"`{tip_short}`", commit_url)
+        if len(commits) > 1:
+            commit_cell = f"{commit_cell} *(+{len(commits) - 1})*"
         title_label = _escape_md_link_label(item["title"])
+        fork_pr_num = item.get("fork_pr")
         if item.get("upstream_pr") is not None:
             pr_url = f"https://github.com/{upstream_repo}/pull/{item['upstream_pr']}"
             pr_cell = registry.link(title_label, pr_url)
+        elif _is_int(fork_pr_num):
+            pr_cell = registry.link(title_label, _fork_pr_url(pr, fork_pr_num))
         else:
             pr_cell = registry.link(title_label, commit_url)
-        row = [
-            f"**{rank}**",
-            commit_cell,
-            pr_cell,
-            _format_status(item, upstream_repo, registry),
-            _format_prod_loc(item),
-            _format_score(item["score"]),
-            _format_parent(
-                item,
-                rank_by_commit=rank_by_commit,
-                by_commit=by_commit,
-                pr=pr,
-                upstream_repo=upstream_repo,
-                registry=registry,
-            ),
-            _format_refs(item["refs"], registry),
-        ]
+        parent_cell = _format_parent(
+            item,
+            rank_by_key=rank_by_key,
+            by_key=by_key,
+            pr=pr,
+            upstream_repo=upstream_repo,
+            registry=registry,
+        )
+        if is_pr_keyed:
+            fork_pr_cell = (
+                registry.link(f"#{fork_pr_num}", _fork_pr_url(pr, fork_pr_num))
+                if _is_int(fork_pr_num)
+                else "—"
+            )
+            row = [
+                f"**{rank}**",
+                fork_pr_cell,
+                commit_cell,
+                pr_cell,
+                _format_status(item, upstream_repo, registry),
+                _format_prod_loc(item),
+                _format_score(item["score"]),
+                parent_cell,
+                _format_refs(item["refs"], registry),
+            ]
+        else:
+            row = [
+                f"**{rank}**",
+                commit_cell,
+                pr_cell,
+                _format_status(item, upstream_repo, registry),
+                _format_prod_loc(item),
+                _format_score(item["score"]),
+                parent_cell,
+                _format_refs(item["refs"], registry),
+            ]
         lines.append("| " + " | ".join(row) + " |")
 
     lines.extend(["", "---", "", "### 3. Open Follow-Ups", ""])
     if follow_ups:
-        ordered_follow_ups = sorted(follow_ups, key=lambda fu: rank_by_commit[fu["commit"]])
+        def _fu_key(fu: dict[str, Any]) -> ItemKey:
+            if _is_int(fu.get("fork_pr")) and fu["fork_pr"] in rank_by_key:
+                return fu["fork_pr"]
+            c = fu.get("commit", "")
+            return commit_to_key.get(c, c)
+
+        ordered_follow_ups = sorted(follow_ups, key=lambda fu: rank_by_key[_fu_key(fu)])
         for fu in ordered_follow_ups:
-            fu_rank = rank_by_commit[fu["commit"]]
-            detail = f"`{fu['commit']}`"
+            fk = _fu_key(fu)
+            fu_rank = rank_by_key[fk]
+            if isinstance(fk, int):
+                detail = registry.link(f"#{fk}", _fork_pr_url(pr, fk))
+            else:
+                detail = f"`{fk}`"
             pr_ref = fu.get("pr_ref")
             if isinstance(pr_ref, dict):
                 prefix = pr_ref.get("prefix", "")
@@ -1483,7 +1849,11 @@ def render_merged_comment(
             pr_title_cell = registry.link(title_label, pr_url)
             upstream_pr_cell = registry.link(f"#{pr_num}", pr_url)
             merged_at_cell = entry.get("merged_at") or "—"
-            commit_cell = f"`{entry['commit']}`"
+            entry_commits = item_commits(entry)
+            tip_short, _ = item_primary_commit(entry)
+            commit_cell = f"`{tip_short}`"
+            if len(entry_commits) > 1:
+                commit_cell = f"{commit_cell} *(+{len(entry_commits) - 1})*"
             refs_cell = _format_refs(entry.get("refs", []), registry)
             note = entry.get("note")
             if note:
@@ -1529,7 +1899,11 @@ def _escape_heading_html(text: str) -> str:
 
 
 def _format_pr_body_heading(
-    rank: int, item: dict[str, Any], *, upstream_repo: str
+    rank: int,
+    item: dict[str, Any],
+    *,
+    upstream_repo: str,
+    fork_repo: str | None = None,
 ) -> str:
     title = _escape_heading_html(item["title"])
 
@@ -1545,10 +1919,15 @@ def _format_pr_body_heading(
                     title = title.replace(token, f"([#{tail}]({url}))", 1)
 
     suffix_parts: list[str] = []
+    fork_pr = item.get("fork_pr")
+    if _is_int(fork_pr) and fork_repo:
+        fpr_url = f"https://github.com/{fork_repo}/pull/{fork_pr}"
+        suffix_parts.append(f"([#{fork_pr}]({fpr_url}))")
     upstream_pr = item.get("upstream_pr")
     if upstream_pr is not None:
         pr_url = f"https://github.com/{upstream_repo}/pull/{upstream_pr}"
-        suffix_parts.append(f"([#{upstream_pr}]({pr_url}))")
+        label = f"upstream #{upstream_pr}" if suffix_parts else f"#{upstream_pr}"
+        suffix_parts.append(f"([{label}]({pr_url}))")
 
     if suffix_parts:
         return f"### {rank}. {title} {' '.join(suffix_parts)}"
@@ -1691,12 +2070,29 @@ def _part_comment_marker(base_marker: str, part_index: int) -> str:
     return f"{base_marker}-part-{part_index}"
 
 
+def _demote_embedded_headings(markdown: str) -> str:
+    """Demote `## Heading` -> `#### Heading` outside code fences when embedding inside `### Rank`."""
+    out: list[str] = []
+    in_fence = False
+    for line in markdown.splitlines():
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if not in_fence and line.startswith("## "):
+            out.append("#### " + line[3:])
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 def _render_description_chunk(
     tier_blocks: list[tuple[int, list[tuple[int, dict[str, Any]]]]],
     *,
     marker: str,
     heading: str,
     upstream_repo: str,
+    fork_repo: str | None = None,
     desc_dir: Path,
     source_label: str,
 ) -> str:
@@ -1720,8 +2116,12 @@ def _render_description_chunk(
         sections.append("<details>")
         sections.append(f"<summary><strong>{summary}</strong></summary>")
         for rank, item in bucket:
-            desc_body = (desc_dir / f"{item['commit']}.md").read_text(encoding="utf-8").strip()
-            item_heading = _format_pr_body_heading(rank, item, upstream_repo=upstream_repo)
+            desc_body = _demote_embedded_headings(
+                (desc_dir / item_description_filename(item)).read_text(encoding="utf-8").strip()
+            )
+            item_heading = _format_pr_body_heading(
+                rank, item, upstream_repo=upstream_repo, fork_repo=fork_repo
+            )
             sections.append("")
             sections.append(item_heading)
             sections.append("")
@@ -1754,6 +2154,7 @@ def render_descriptions_comments(
         )
 
     pr = data["pr"]
+    fork_repo = pr["repo"]
     upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
     base_marker = pr.get("descriptions_comment_marker") or DEFAULT_DESCRIPTIONS_COMMENT_MARKER
     ranked_items = assign_ranks(data["items"])
@@ -1778,6 +2179,7 @@ def render_descriptions_comments(
         marker=base_marker,
         heading="## PR Descriptions",
         upstream_repo=upstream_repo,
+        fork_repo=fork_repo,
         desc_dir=desc_dir,
         source_label=source_label,
     )
@@ -1794,6 +2196,7 @@ def render_descriptions_comments(
             marker=probe_marker,
             heading="## PR Descriptions (Part 99/99)",
             upstream_repo=upstream_repo,
+            fork_repo=fork_repo,
             desc_dir=desc_dir,
             source_label=source_label,
         )
@@ -1801,7 +2204,7 @@ def render_descriptions_comments(
             return [(tier_num, bucket)]
         if len(bucket) == 1:
             raise ValueError(
-                f"Single PR description for {bucket[0][1]['commit']} ({len(probe)} chars) "
+                f"Single PR description for {item_key_label(item_key(bucket[0][1]))} ({len(probe)} chars) "
                 f"meets or exceeds limit ({max_chars} chars)."
             )
         mid = len(bucket) // 2
@@ -1822,6 +2225,7 @@ def render_descriptions_comments(
                 marker=probe_marker,
                 heading="## PR Descriptions (Part 99/99)",
                 upstream_repo=upstream_repo,
+                fork_repo=fork_repo,
                 desc_dir=desc_dir,
                 source_label=source_label,
             )
@@ -1844,6 +2248,7 @@ def render_descriptions_comments(
             marker=marker,
             heading=heading,
             upstream_repo=upstream_repo,
+            fork_repo=fork_repo,
             desc_dir=desc_dir,
             source_label=source_label,
         )
@@ -2281,4 +2686,248 @@ def sync_comment(
             save_manifest(manifest_path, updated_data)
             print(f"Updated pr.comment_urls in {source_label}")
 
+    return rc
+
+
+def render_fork_pr_body(
+    data: dict[str, Any],
+    item: dict[str, Any],
+    rank: int,
+    queue_dir: Path | str,
+    *,
+    by_key: dict[ItemKey, dict[str, Any]] | None = None,
+    source_label: str = "queue/upstream-queue.json",
+) -> str:
+    """Deterministically render an individual fork PR body from its local description + manifest metadata."""
+    qdir = Path(queue_dir)
+    pr = data["pr"]
+    fork_repo = pr["repo"]
+    upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
+    queue_pr_url = f"https://github.com/{fork_repo}/pull/{pr['number']}"
+
+    if by_key is None:
+        by_key = {item_key(it): it for it in data.get("items", []) if isinstance(it, dict)}
+
+    desc_path = qdir / "descriptions" / item_description_filename(item)
+    desc_body = desc_path.read_text(encoding="utf-8").strip()
+
+    sections: list[str] = [
+        "> *AI-authored below this line.*",
+        f"<!-- generated-from: {source_label} -->",
+    ]
+
+    # Top context line: upstream issue/PR links (no bare #N on the fork repo).
+    upstream_links: list[str] = []
+    up_prefix = f"https://github.com/{upstream_repo}/"
+    for ref in item.get("refs", []):
+        url = ref.get("url")
+        if not isinstance(url, str) or not url.startswith(up_prefix):
+            continue
+        tail = url[len(up_prefix) :]
+        m = re.match(r"^(issues|pull)/(\d+)$", tail)
+        if not m:
+            continue
+        kind, num = m.group(1), m.group(2)
+        prefix = (ref.get("prefix") or "").strip()
+        if prefix.lower().startswith("closes"):
+            verb = "Addresses"
+        elif prefix:
+            verb = prefix
+        elif kind == "issues":
+            verb = "Addresses"
+        else:
+            verb = "Related"
+        upstream_links.append(f"{verb} [{upstream_repo}#{num}]({url})")
+    if item.get("upstream_pr") is not None:
+        up_num = item["upstream_pr"]
+        up_url = f"https://github.com/{upstream_repo}/pull/{up_num}"
+        upstream_links.insert(0, f"Upstream PR: [{upstream_repo}#{up_num}]({up_url})")
+    if upstream_links:
+        sections.append("")
+        sections.append(" · ".join(upstream_links))
+
+    # Stacked-on notice when this PR builds on parent fork PR(s).
+    par_keys = item_parents(item)
+    if par_keys:
+        par_parts: list[str] = []
+        for pk in par_keys:
+            pit = by_key.get(pk)
+            if pit and _is_int(pit.get("fork_pr")):
+                fp_num = pit["fork_pr"]
+                p_url = _fork_pr_url(pr, fp_num)
+                p_branch = pit.get("branch")
+                if p_branch:
+                    par_parts.append(f"[#{fp_num}]({p_url}) (`{p_branch}`)")
+                else:
+                    par_parts.append(f"[#{fp_num}]({p_url})")
+        if par_parts:
+            sections.append("")
+            sections.append("> **Stacked on:** " + ", ".join(par_parts))
+
+    sections.append("")
+    sections.append(desc_body)
+
+    # Collapsible For Agents metadata block.
+    commits = item_commits(item)
+    commit_links = ", ".join(
+        f"[`{c['commit']}`]({_pr_commit_url(pr, c['full_sha'])})" for c in commits
+    )
+    score = item["score"]
+    score_parts = [f"`{score['total']}/100`"]
+    if all(ax in score for ax in ("S", "M", "D", "R")):
+        score_parts.append(
+            f"(`S={score['S']}`, `M={score['M']}`, `D={score['D']}`, `R={score['R']}`)"
+        )
+    elif score.get("note"):
+        score_parts.append(f"({score['note']})")
+
+    agent_lines: list[str] = [
+        f"- **Queue placement:** Rank {rank} in [`upstream-queue`]({queue_pr_url}) ({commit_links}) · Score {' '.join(score_parts)} · `{item['prod_loc']}` ({item['files']}f)",
+    ]
+    if item.get("parent_note"):
+        agent_lines.append(f"- **Stacking note:** {item['parent_note']}")
+    test_files = item.get("test_files") or []
+    if test_files:
+        tf_links = ", ".join(
+            f"[`{tf}`](https://github.com/{DEFAULT_WORKBENCH_REPO}/blob/main/{tf})"
+            for tf in test_files
+        )
+        agent_lines.append(f"- **Standalone regression tests:** {tf_links}")
+    for note in item.get("agent_notes") or []:
+        agent_lines.append(f"- {note}")
+
+    sections.extend(
+        [
+            "",
+            "<details>",
+            "<summary><strong>For Agents</strong></summary>",
+            "",
+            *agent_lines,
+            "",
+            "</details>",
+        ]
+    )
+    return "\n".join(sections) + "\n"
+
+
+def _fetch_fork_prs_batch(
+    repo: str, pr_numbers: list[int], *, batch_size: int = 20
+) -> dict[int, dict[str, str]]:
+    """Fetch id, url, body, baseRefName, and headRefName for multiple PRs in batched GraphQL calls."""
+    owner, name = repo.split("/", 1)
+    result: dict[int, dict[str, str]] = {}
+    for start in range(0, len(pr_numbers), batch_size):
+        chunk = pr_numbers[start : start + batch_size]
+        fields = "\n".join(
+            f"  pr{n}: pullRequest(number: {n}) {{ id url body baseRefName headRefName state }}"
+            for n in chunk
+        )
+        query = f"""query($owner: String!, $name: String!) {{
+  repository(owner: $owner, name: $name) {{
+{fields}
+  }}
+}}"""
+        data = _run_gh_graphql(query, {"owner": owner, "name": name})
+        repo_node = data.get("repository") or {}
+        for n in chunk:
+            node = repo_node.get(f"pr{n}")
+            if node:
+                result[n] = {
+                    "id": node["id"],
+                    "url": node.get("url") or "",
+                    "body": node.get("body") or "",
+                    "baseRefName": node.get("baseRefName") or "",
+                    "headRefName": node.get("headRefName") or "",
+                    "state": node.get("state") or "",
+                }
+    return result
+
+
+def sync_fork_prs(
+    data: dict[str, Any],
+    *,
+    queue_dir: Path | str,
+    check_only: bool = False,
+    dry_run: bool = False,
+    pr_numbers: list[int] | None = None,
+    source_label: str = "queue/upstream-queue.json",
+) -> int:
+    """Check or sync individual fork PR bodies from queue/descriptions/pr-<N>.md + manifest metadata."""
+    qdir = Path(queue_dir)
+    errors = validate_manifest(data, queue_dir=qdir)
+    if errors:
+        joined = "\n  - ".join(errors)
+        raise ValueError(f"Cannot sync fork PRs for invalid manifest/queue_dir:\n  - {joined}")
+
+    pr = data["pr"]
+    repo = pr["repo"]
+    ranked_items = assign_ranks(data["items"])
+    by_key: dict[ItemKey, dict[str, Any]] = {item_key(it): it for _, it in ranked_items}
+
+    target_set = set(pr_numbers) if pr_numbers else None
+    targets: list[tuple[int, dict[str, Any]]] = []
+    for rank, item in ranked_items:
+        fp = item.get("fork_pr")
+        if not _is_int(fp):
+            continue
+        if target_set is not None and fp not in target_set:
+            continue
+        targets.append((rank, item))
+
+    if target_set is not None:
+        found_prs = {it["fork_pr"] for _, it in targets}
+        missing_prs = sorted(target_set - found_prs)
+        if missing_prs:
+            raise ValueError(
+                f"Requested --pr number(s) not found in manifest items: "
+                + ", ".join(f"#{n}" for n in missing_prs)
+            )
+
+    if not targets:
+        print("No PR-keyed items with fork_pr found in manifest.")
+        return 0
+
+    live_map = _fetch_fork_prs_batch(repo, [it["fork_pr"] for _, it in targets])
+
+    rc = 0
+    up_to_date = 0
+    updated_cnt = 0
+    drifted_cnt = 0
+
+    for rank, item in targets:
+        fp = item["fork_pr"]
+        live = live_map.get(fp)
+        if live is None:
+            print(f"ERROR: fork PR {repo}#{fp} not found on GitHub.", file=sys.stderr)
+            rc = 1
+            continue
+        expected = render_fork_pr_body(
+            data, item, rank, qdir, by_key=by_key, source_label=source_label
+        )
+        live_norm = _normalize_md(live["body"])
+        expected_norm = _normalize_md(expected)
+        if live_norm == expected_norm:
+            up_to_date += 1
+            continue
+        drifted_cnt += 1
+        if check_only:
+            print(f"DRIFT [fork-pr #{fp}]: {repo}#{fp} ({item['branch']}) differs from pr-{fp}.md")
+            print(_format_diff_summary(live_norm, expected_norm, max_lines=20))
+            rc = 1
+        elif dry_run:
+            print(f"[dry-run] Would update {repo}#{fp} ({len(expected)} chars) {live['url']}")
+        else:
+            _run_gh_graphql(
+                _UPDATE_PR_BODY_MUTATION,
+                {"pullRequestId": live["id"], "body": expected},
+            )
+            updated_cnt += 1
+            print(f"Updated [fork-pr #{fp}] ({len(expected)} chars): {live['url']}")
+
+    if check_only:
+        print(f"Fork PR check: {up_to_date}/{len(targets)} up to date, {drifted_cnt} drifted.")
+    elif dry_run:
+        print(f"[dry-run] Fork PR sync: {up_to_date}/{len(targets)} up to date, {drifted_cnt} would update.")
+    else:
+        print(f"Fork PR sync: {updated_cnt} updated, {up_to_date} already up to date ({len(targets)} total).")
     return rc

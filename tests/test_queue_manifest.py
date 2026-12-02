@@ -22,14 +22,20 @@ from workbench.queue_manifest import (
     DEFAULT_UPSTREAM_REPO,
     GITHUB_COMMENT_MAX_CHARS,
     assign_ranks,
+    item_description_filename,
+    item_key,
+    item_key_label,
+    item_primary_commit,
     load_manifest,
     mark_merged,
     render_agent_comment,
     render_descriptions_comment,
     render_descriptions_comments,
+    render_fork_pr_body,
     render_merged_comment,
     render_pr_body,
     sync_comment,
+    sync_fork_prs,
     validate_manifest,
 )
 
@@ -106,16 +112,19 @@ class TestQueueManifest(unittest.TestCase):
         item_schema = schema["properties"]["items"]["items"]
         self.assertNotIn("rank", item_schema["required"])
         self.assertNotIn("rank", item_schema["properties"])
-        self.assertEqual(item_schema["properties"]["parent"]["type"], ["string", "null"])
+        self.assertIn("fork_pr", item_schema["properties"])
+        self.assertIn("branch", item_schema["properties"])
+        self.assertIn("commits", item_schema["properties"])
+        self.assertIn("oneOf", item_schema["properties"]["parent"])
         fu_schema = schema["properties"]["follow_ups"]["items"]
         self.assertNotIn("rank", fu_schema["required"])
         self.assertNotIn("rank", fu_schema["properties"])
 
     def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
         self.assertEqual(self.manifest["pr"]["number"], 209)
-        self.assertEqual(len(self.manifest["items"]), 53)
+        self.assertEqual(len(self.manifest["items"]), 60)
         self.assertEqual(len(self.manifest["merged"]), 1)
-        self.assertEqual(self.manifest["merged"][0]["commit"], "d1f84224")
+        self.assertEqual(item_primary_commit(self.manifest["merged"][0])[0], "d1f84224")
         self.assertEqual(len(self.manifest["parked"]), 14)
         self.assertEqual(len(self.manifest["follow_ups"]), 0)
         self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
@@ -171,7 +180,7 @@ class TestQueueManifest(unittest.TestCase):
         bad["items"][0]["rank"] = 1
         bad["follow_ups"] = [
             {
-                "commit": bad["items"][0]["commit"],
+                "fork_pr": bad["items"][0]["fork_pr"],
                 "note": "synthetic follow-up",
                 "rank": 1,
             }
@@ -182,11 +191,13 @@ class TestQueueManifest(unittest.TestCase):
 
     def test_negative_duplicate_short_and_full_sha(self) -> None:
         bad = copy.deepcopy(self.manifest)
-        bad["items"][1]["commit"] = bad["items"][0]["commit"]
-        bad["items"][1]["full_sha"] = bad["items"][0]["full_sha"]
+        bad["items"][1]["commits"][0]["commit"] = bad["items"][0]["commits"][0]["commit"]
+        bad["items"][1]["commits"][0]["full_sha"] = bad["items"][0]["commits"][0]["full_sha"]
+        bad["items"][1]["fork_pr"] = bad["items"][0]["fork_pr"]
         errs = validate_manifest(bad)
         self.assertTrue(any("duplicate short SHA" in e for e in errs), errs)
         self.assertTrue(any("duplicate full SHA" in e for e in errs), errs)
+        self.assertTrue(any("duplicate PR" in e for e in errs), errs)
 
     def test_negative_score_sum_mismatch(self) -> None:
         bad = copy.deepcopy(self.manifest)
@@ -211,10 +222,10 @@ class TestQueueManifest(unittest.TestCase):
     def test_negative_parent_cycle_and_missing_parent(self) -> None:
         # 2-node cycle A -> B -> A
         cyclic = copy.deepcopy(self.manifest)
-        a_sha = cyclic["items"][1]["commit"]
-        b_sha = cyclic["items"][2]["commit"]
-        cyclic["items"][1]["parent"] = b_sha
-        cyclic["items"][2]["parent"] = a_sha
+        a_pr = cyclic["items"][1]["fork_pr"]
+        b_pr = cyclic["items"][2]["fork_pr"]
+        cyclic["items"][1]["parent"] = b_pr
+        cyclic["items"][2]["parent"] = a_pr
         errs = validate_manifest(cyclic)
         self.assertTrue(any("cycle" in e for e in errs), errs)
         with self.assertRaises(ValueError):
@@ -222,13 +233,13 @@ class TestQueueManifest(unittest.TestCase):
 
         # Self-cycle A -> A
         self_cyc = copy.deepcopy(self.manifest)
-        self_cyc["items"][1]["parent"] = self_cyc["items"][1]["commit"]
+        self_cyc["items"][1]["parent"] = self_cyc["items"][1]["fork_pr"]
         errs_self = validate_manifest(self_cyc)
         self.assertTrue(any("cannot be its own parent" in e for e in errs_self), errs_self)
 
-        # Missing parent SHA
+        # Missing parent PR
         missing = copy.deepcopy(self.manifest)
-        missing["items"][1]["parent"] = "deadbeef"
+        missing["items"][1]["parent"] = 999999
         errs_missing = validate_manifest(missing)
         self.assertTrue(any("does not exist in items" in e for e in errs_missing), errs_missing)
         with self.assertRaises(ValueError):
@@ -252,13 +263,13 @@ class TestQueueManifest(unittest.TestCase):
 
     def test_negative_short_and_full_sha_mismatch(self) -> None:
         bad = copy.deepcopy(self.manifest)
-        bad["items"][1]["commit"] = "deadbeef"
+        bad["items"][1]["commits"][0]["commit"] = "deadbeef"
         errs = validate_manifest(bad)
         self.assertTrue(any("does not start with commit" in e for e in errs), errs)
 
         bad_len = copy.deepcopy(self.manifest)
-        bad_len["items"][1]["commit"] = "e5c6053"  # 7 chars instead of 8
-        bad_len["items"][1]["full_sha"] = "e5c60531"  # 8 chars instead of 40
+        bad_len["items"][1]["commits"][0]["commit"] = "e5c6053"  # 7 chars instead of 8
+        bad_len["items"][1]["commits"][0]["full_sha"] = "e5c60531"  # 8 chars instead of 40
         errs2 = validate_manifest(bad_len)
         self.assertTrue(any("8-char lowercase hex" in e for e in errs2), errs2)
         self.assertTrue(any("40-char lowercase hex" in e for e in errs2), errs2)
@@ -357,47 +368,53 @@ class TestQueueManifest(unittest.TestCase):
             self.assertEqual(validate_manifest(merged_manifest, git_dir=git_dir), [])
 
     def test_mark_merged_by_sha_and_pr_unblocks_children_and_drops_followups(self) -> None:
-        # Match by short commit SHA prefix (#801, which has a dependent child item; attach a synthetic follow-up to test dropping).
+        # Match by short commit SHA prefix (#801 / fork PR #72, which has dependent child #219).
         pr801_item = next(it for it in self.manifest["items"] if it.get("upstream_pr") == 801)
-        pr801_sha = pr801_item["commit"]
-        child_sha = next(it["commit"] for it in self.manifest["items"] if it.get("parent") == pr801_sha)
-        other_sha = next(it["commit"] for it in self.manifest["items"] if it["commit"] not in (pr801_sha, child_sha))
+        pr801_key = item_key(pr801_item)
+        pr801_sha, _ = item_primary_commit(pr801_item)
+        child_item = next(it for it in self.manifest["items"] if it.get("parent") == pr801_key)
+        child_key = item_key(child_item)
+        other_item = next(
+            it for it in self.manifest["items"] if item_key(it) not in (pr801_key, child_key)
+        )
+        other_key = item_key(other_item)
 
         manifest_with_fu = copy.deepcopy(self.manifest)
         manifest_with_fu["follow_ups"] = [
-            {"commit": pr801_sha, "note": "synthetic nit for #801"},
-            {"commit": other_sha, "note": "unrelated synthetic nit"},
+            {"fork_pr": pr801_key, "note": "synthetic nit for #801"},
+            {"fork_pr": other_key, "note": "unrelated synthetic nit"},
         ]
         updated, summary = mark_merged(
             manifest_with_fu, pr801_sha, merged_at="2026-11-30", note="merged cleanly"
         )
         self.assertEqual(summary["commit"], pr801_sha)
+        self.assertEqual(summary["fork_pr"], pr801_key)
         self.assertEqual(summary["upstream_pr"], 801)
         self.assertEqual(summary["merged_at"], "2026-11-30")
-        self.assertEqual(summary["unblocked_children"], [child_sha])
+        self.assertEqual(summary["unblocked_children"], [item_key_label(child_key)])
         self.assertEqual(summary["dropped_follow_ups"], 1)
 
         self.assertEqual(len(updated["items"]), len(manifest_with_fu["items"]) - 1)
         self.assertEqual(len(updated["merged"]), len(manifest_with_fu["merged"]) + 1)
-        self.assertEqual(updated["merged"][-1]["commit"], pr801_sha)
+        self.assertEqual(item_primary_commit(updated["merged"][-1])[0], pr801_sha)
         self.assertEqual(updated["merged"][-1]["note"], "merged cleanly")
 
         # Child is unblocked (parent removed, parent_note populated).
-        child = next(it for it in updated["items"] if it["commit"] == child_sha)
+        child = next(it for it in updated["items"] if item_key(it) == child_key)
         self.assertNotIn("parent", child)
         self.assertIn("#801", child["parent_note"])
 
         # Follow-up for #801 dropped; unrelated follow-up remains intact.
         self.assertEqual(len(updated["follow_ups"]), len(manifest_with_fu["follow_ups"]) - 1)
-        self.assertNotIn(pr801_sha, [fu["commit"] for fu in updated["follow_ups"]])
+        self.assertNotIn(pr801_key, [fu.get("fork_pr") for fu in updated["follow_ups"]])
 
         # Valid against real mirror.git even though #801 hasn't been dropped by rebase yet!
         self.assertEqual(validate_manifest(updated), [])
         if MIRROR_PATH.exists():
             self.assertEqual(validate_manifest(updated, git_dir=MIRROR_PATH), [])
 
-        # Match by PR number ("801" and "#801") produces the same move.
-        for sel in ("801", "#801"):
+        # Match by upstream PR ("801", "#801") or fork PR ("72", "#72") produces the same move.
+        for sel in ("801", "#801", str(pr801_key), f"#{pr801_key}"):
             upd_pr, sum_pr = mark_merged(self.manifest, sel, merged_at="2026-11-30")
             self.assertEqual(sum_pr["commit"], pr801_sha)
             self.assertEqual(len(upd_pr["merged"]), len(self.manifest["merged"]) + 1)
@@ -407,11 +424,12 @@ class TestQueueManifest(unittest.TestCase):
             mark_merged(self.manifest, "deadbeef")
 
         # Item without upstream_pr requires --upstream-pr.
-        no_pr_sha = next(it["commit"] for it in self.manifest["items"] if it.get("upstream_pr") is None)
+        no_pr_item = next(it for it in self.manifest["items"] if it.get("upstream_pr") is None)
+        no_pr_sel = f"#{no_pr_item['fork_pr']}"
         with self.assertRaises(ValueError):
-            mark_merged(self.manifest, no_pr_sha)
+            mark_merged(self.manifest, no_pr_sel)
         upd_explicit, sum_explicit = mark_merged(
-            self.manifest, no_pr_sha, upstream_pr=810, merged_at="2026-11-30"
+            self.manifest, no_pr_sel, upstream_pr=810, merged_at="2026-11-30"
         )
         self.assertEqual(sum_explicit["upstream_pr"], 810)
         self.assertEqual(upd_explicit["merged"][-1]["upstream_pr"], 810)
@@ -472,7 +490,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("<details>", body)
         self.assertNotIn("<!-- jump-links -->", body)
         self.assertNotIn(TRUNCATED_WOLF_SHA, body)
-        self.assertLess(len(body), 8000)
+        self.assertLess(len(body), 10000)
 
         # Removing pr.comment_urls.descriptions falls back gracefully to plain 'PR Descriptions'.
         no_desc_url = copy.deepcopy(self.manifest)
@@ -542,16 +560,17 @@ class TestQueueManifest(unittest.TestCase):
         # Merged item d1f84224 stays archived on disk, NOT rendered in active PR descriptions!
         self.assertTrue((QUEUE_DIR / "descriptions" / "d1f84224.md").is_file())
 
-        # All 53 active items rendered with contiguous headings ### 1. .. ### 53.
-        self.assertEqual(len(all_headings), 53)
+        # All active items rendered with contiguous headings ### 1. .. ### N.
+        n_items = len(self.manifest["items"])
+        self.assertEqual(len(all_headings), n_items)
         for idx, h in enumerate(all_headings, start=1):
             self.assertTrue(h.startswith(f"### {idx}. "), f"Expected ### {idx}., got {h}")
 
-        # Dynamic tier summaries cover Ranks 1–53 across 3 tiers with clean human labels (no score text, no #N).
+        # Dynamic tier summaries cover Ranks 1..N across 3 tiers with clean human labels (no score text, no #N).
         self.assertEqual(len(all_summaries), 3)
-        self.assertIn("Tier 1 (Ranks 1–11)", all_summaries[0])
-        self.assertIn("Tier 2 (Ranks 12–28)", all_summaries[1])
-        self.assertIn("Tier 3 (Ranks 29–53)", all_summaries[2])
+        self.assertIn("Tier 1 (Ranks 1–", all_summaries[0])
+        self.assertIn("Tier 2 (Ranks ", all_summaries[1])
+        self.assertIn(f"–{n_items})", all_summaries[2])
         for s in all_summaries:
             self.assertNotIn("score", s.lower())
             self.assertNotRegex(s, r"#\d+")
@@ -566,13 +585,13 @@ class TestQueueManifest(unittest.TestCase):
 
             (qdir / "pr-header.md").write_text("# Header\n", encoding="utf-8")
             for item in self.manifest["items"]:
-                (qdir / "descriptions" / f"{item['commit']}.md").write_text(
-                    "**Problem:** ok\n", encoding="utf-8"
+                (qdir / "descriptions" / item_description_filename(item)).write_text(
+                    "## Problem\n\nok\n", encoding="utf-8"
                 )
             self.assertEqual(validate_manifest(self.manifest, queue_dir=qdir), [])
 
-            first_sha = self.manifest["items"][0]["commit"]
-            (qdir / "descriptions" / f"{first_sha}.md").write_text(
+            first_desc = item_description_filename(self.manifest["items"][0])
+            (qdir / "descriptions" / first_desc).write_text(
                 f"bad link {TRUNCATED_WOLF_SHA}\n", encoding="utf-8"
             )
             errs_wolf = validate_manifest(self.manifest, queue_dir=qdir)
@@ -598,34 +617,45 @@ class TestQueueManifest(unittest.TestCase):
         self.assertEqual(len(set(defs.values())), len(defs))
 
         ranked = assign_ranks(self.manifest["items"])
-        rank_by_commit = {it["commit"]: r for r, it in ranked}
-        by_commit = {it["commit"]: it for _, it in ranked}
+        by_key = {item_key(it): it for _, it in ranked}
 
         rows = _extract_queue_table_rows(rendered)
-        self.assertEqual(len(rows), 53)
-        self.assertIn("| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |", rendered)
+        self.assertEqual(len(rows), len(self.manifest["items"]))
+        self.assertIn(
+            "| Rank | Fork PR | Commit(s) | Title | Status | Prod LOC | Score | Parent | Refs |",
+            rendered,
+        )
         self.assertNotIn("Score (`S+M+D+R`)", rendered)
         pr = self.manifest["pr"]
         upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
         for (rank, item), cells in zip(ranked, rows):
-            self.assertEqual(len(cells), 8, f"Rank #{rank} expected 8 columns, got {cells}")
+            self.assertEqual(len(cells), 9, f"Rank {rank} expected 9 columns, got {cells}")
             self.assertEqual(cells[0], f"**{rank}**")
-            # Clean canonical status (no parenthetical status_note clutter).
-            self.assertNotIn("*(", cells[3], f"Rank #{rank} status_note leaked: {cells[3]}")
-            # Clean single-integer score (no est./split/breakdown/+ clutter).
-            self.assertRegex(cells[5], r"^\*\*\d+\*\*$", f"Rank #{rank} score not clean int: {cells[5]}")
+            # Fork PR cell links directly to clockblocker/reflect-cpp#<fork_pr>.
+            fpr_match = re.fullmatch(r"\[#(\d+)\]\[([^\]]+)\]", cells[1])
+            self.assertIsNotNone(fpr_match, f"Rank {rank} Fork PR cell not linked: {cells[1]}")
+            assert fpr_match is not None
+            self.assertEqual(int(fpr_match.group(1)), item["fork_pr"])
+            expected_fpr_url = f"https://github.com/{pr['repo']}/pull/{item['fork_pr']}"
+            self.assertEqual(defs[fpr_match.group(2)], expected_fpr_url)
 
+            # Clean canonical status (no parenthetical status_note clutter).
+            self.assertNotIn("*(", cells[4], f"Rank {rank} status_note leaked: {cells[4]}")
+            # Clean single-integer score (no est./split/breakdown/+ clutter).
+            self.assertRegex(cells[6], r"^\*\*\d+\*\*$", f"Rank {rank} score not clean int: {cells[6]}")
+
+            tip_short, tip_full = item_primary_commit(item)
             expected_commit_url = (
-                f"https://github.com/{pr['repo']}/pull/{pr['number']}/commits/{item['full_sha']}"
+                f"https://github.com/{pr['repo']}/pull/{pr['number']}/commits/{tip_full}"
             )
-            commit_match = re.fullmatch(r"\[`([0-9a-f]{8})`\]\[([^\]]+)\]", cells[1])
-            self.assertIsNotNone(commit_match, f"Rank #{rank} Commit cell not linked: {cells[1]}")
+            commit_match = re.match(r"\[`([0-9a-f]{8})`\]\[([^\]]+)\]", cells[2])
+            self.assertIsNotNone(commit_match, f"Rank {rank} Commit cell not linked: {cells[2]}")
             assert commit_match is not None
-            self.assertEqual(commit_match.group(1), item["commit"])
+            self.assertEqual(commit_match.group(1), tip_short)
             self.assertEqual(defs[commit_match.group(2)], expected_commit_url)
 
-            pr_match = re.fullmatch(r"\[(.+)\]\[([^\]]+)\]", cells[2])
-            self.assertIsNotNone(pr_match, f"Rank #{rank} PR title cell not linked: {cells[2]}")
+            pr_match = re.fullmatch(r"\[(.+)\]\[([^\]]+)\]", cells[3])
+            self.assertIsNotNone(pr_match, f"Rank {rank} Title cell not linked: {cells[3]}")
             assert pr_match is not None
             pr_link_url = defs[pr_match.group(2)]
             if item.get("upstream_pr") is not None:
@@ -634,36 +664,30 @@ class TestQueueManifest(unittest.TestCase):
                 )
                 self.assertEqual(pr_link_url, expected_pr_url)
             else:
-                self.assertEqual(pr_link_url, expected_commit_url)
+                self.assertEqual(pr_link_url, expected_fpr_url)
 
-            parent_sha = item.get("parent")
-            if parent_sha is not None:
-                p_rank = rank_by_commit[parent_sha]
-                p_item = by_commit[parent_sha]
+            parent_key = item.get("parent")
+            if parent_key is not None:
+                p_item = by_key[parent_key]
+                p_match = re.match(r"\[#(\d+)\]\[([^\]]+)\]", cells[7])
+                self.assertIsNotNone(p_match, f"Rank {rank} Parent cell not linked: {cells[7]}")
+                assert p_match is not None
                 if p_item.get("upstream_pr") is not None:
-                    p_match = re.match(r"\[#(\d+)\]\[([^\]]+)\]", cells[6])
-                    self.assertIsNotNone(p_match, f"Rank {rank} Parent cell not linked: {cells[6]}")
-                    assert p_match is not None
                     self.assertEqual(int(p_match.group(1)), p_item["upstream_pr"])
                     expected_p_url = (
                         f"https://github.com/{upstream_repo}/pull/{p_item['upstream_pr']}"
                     )
                 else:
-                    p_match = re.match(r"\[Rank (\d+)\]\[([^\]]+)\]", cells[6])
-                    self.assertIsNotNone(p_match, f"Rank {rank} Parent cell not linked: {cells[6]}")
-                    assert p_match is not None
-                    self.assertEqual(int(p_match.group(1)), p_rank)
-                    expected_p_url = (
-                        f"https://github.com/{pr['repo']}/pull/{pr['number']}/commits/{p_item['full_sha']}"
-                    )
+                    self.assertEqual(int(p_match.group(1)), p_item["fork_pr"])
+                    expected_p_url = f"https://github.com/{pr['repo']}/pull/{p_item['fork_pr']}"
                 self.assertEqual(defs[p_match.group(2)], expected_p_url)
 
         # Follow-ups resolve their computed rank dynamically without bare #N auto-linking.
-        rank8_sha = ranked[7][1]["commit"]
+        rank8_pr = ranked[7][1]["fork_pr"]
         with_fu = copy.deepcopy(self.manifest)
-        with_fu["follow_ups"] = [{"commit": rank8_sha, "note": "synthetic nit"}]
+        with_fu["follow_ups"] = [{"fork_pr": rank8_pr, "note": "synthetic nit"}]
         rendered_fu = render_agent_comment(with_fu)
-        self.assertIn(f"- **Rank 8** (`{rank8_sha}`", rendered_fu)
+        self.assertIn(f"- **Rank 8** ([#{rank8_pr}]", rendered_fu)
         self.assertNotIn("- **#8**", rendered_fu)
 
         # All 14 parked rows appear under section 4 with clean single-integer scores.
@@ -687,6 +711,12 @@ class TestQueueManifest(unittest.TestCase):
         }
         for idx, (_, part_md) in enumerate(render_descriptions_comments(self.manifest, QUEUE_DIR), start=1):
             outputs[f"descriptions-part-{idx}"] = part_md
+        ranked = assign_ranks(self.manifest["items"])
+        by_key = {item_key(it): it for _, it in ranked}
+        for rank, item in ranked:
+            outputs[f"fork-pr-{item['fork_pr']}"] = render_fork_pr_body(
+                self.manifest, item, rank, QUEUE_DIR, by_key=by_key
+            )
         link_re = re.compile(r"\[(?:`[^`]*`|[^\[\]\\]|\\.)+\](?:\([^)]*\)|\[[^\]]*\])")
         inline_code_re = re.compile(r"`[^`]*`")
         bare_hash_re = re.compile(r"(?<![A-Za-z0-9_/#])#(\d+)\b")
@@ -1035,7 +1065,7 @@ class TestQueueManifest(unittest.TestCase):
             self.assertIn("## Highlights", res_body.stdout)
             self.assertIn("## Parked Work", res_body.stdout)
             self.assertNotIn("## PR Descriptions", res_body.stdout)
-            self.assertLess(len(res_body.stdout), 8000)
+            self.assertLess(len(res_body.stdout), 10000)
 
             res_desc = subprocess.run(
                 [sys.executable, str(ROOT / "wb.py"), "queue", "render", "--target", "descriptions"],
@@ -1046,13 +1076,16 @@ class TestQueueManifest(unittest.TestCase):
             self.assertEqual(res_desc.returncode, 0, res_desc.stderr)
             self.assertTrue(res_desc.stdout.startswith("> *AI-authored below this line.*"))
             self.assertIn("<!-- pr-descriptions -->", res_desc.stdout)
-            self.assertIn("<!-- pr-descriptions-part-2 -->", res_desc.stdout)
-            self.assertIn("## PR Descriptions (Part 1/2)", res_desc.stdout)
-            self.assertIn("## PR Descriptions (Part 2/2)", res_desc.stdout)
 
             # CLI mark-merged + render --target merged on a temp manifest copy.
-            pr801_sha = next(it["commit"] for it in self.manifest["items"] if it.get("upstream_pr") == 801)
-            pr801_child = next(it["commit"] for it in self.manifest["items"] if it.get("parent") == pr801_sha)
+            pr801_item = next(it for it in self.manifest["items"] if it.get("upstream_pr") == 801)
+            pr801_key = item_key(pr801_item)
+            pr801_sha, _ = item_primary_commit(pr801_item)
+            pr801_child = next(
+                item_key_label(item_key(it))
+                for it in self.manifest["items"]
+                if it.get("parent") == pr801_key
+            )
             tmp_manifest = Path(tmp) / "queue.json"
             tmp_manifest.write_text(MANIFEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
             res_mm = subprocess.run(
@@ -1072,7 +1105,7 @@ class TestQueueManifest(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(res_mm.returncode, 0, res_mm.stderr)
-            self.assertIn(f"Marked {pr801_sha} (#801", res_mm.stdout)
+            self.assertIn(f"Marked {item_key_label(pr801_key)} (#801", res_mm.stdout)
             self.assertIn(f"unblocked children: {pr801_child}", res_mm.stdout)
 
             res_merged_render = subprocess.run(
@@ -1115,6 +1148,155 @@ class TestQueueManifest(unittest.TestCase):
             )
             self.assertEqual(res_bad.returncode, 1)
             self.assertIn("score.S", res_bad.stderr)
+
+    def test_pr_keyed_multi_commit_topo_sort_and_fork_pr_sync(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            env = {
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.com",
+            }
+            subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, capture_output=True)
+            (repo / "f.txt").write_text("base\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, capture_output=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-m", "base"],
+                check=True,
+                capture_output=True,
+                env=env,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "checkout", "-b", "queue"],
+                check=True,
+                capture_output=True,
+            )
+            shas: list[str] = []
+            for idx in (1, 2, 3):
+                (repo / "f.txt").write_text(f"c{idx}\n", encoding="utf-8")
+                subprocess.run(["git", "-C", str(repo), "add", "f.txt"], check=True, capture_output=True)
+                subprocess.run(
+                    ["git", "-C", str(repo), "commit", "-m", f"commit {idx}"],
+                    check=True,
+                    capture_output=True,
+                    env=env,
+                )
+                shas.append(
+                    subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+                )
+            subprocess.run(["git", "-C", str(repo), "branch", "pr-parent", shas[1]], check=True)
+            subprocess.run(["git", "-C", str(repo), "branch", "pr-child", shas[2]], check=True)
+
+            qdir = Path(tmp) / "queue"
+            (qdir / "descriptions").mkdir(parents=True)
+            (qdir / "pr-header.md").write_text("# Queue\n", encoding="utf-8")
+            (qdir / "descriptions" / "pr-301.md").write_text(
+                "## Problem\n\nParent problem.\n\n## Summary\n\n- Two commits.\n", encoding="utf-8"
+            )
+            (qdir / "descriptions" / "pr-302.md").write_text(
+                "## Problem\n\nChild problem.\n\n## Summary\n\n- Builds on parent.\n", encoding="utf-8"
+            )
+
+            mini = copy.deepcopy(self.manifest)
+            mini["pr"]["base"] = "main"
+            mini["pr"]["branch"] = "queue"
+            mini["merged"] = []
+            mini["follow_ups"] = []
+            mini["items"] = [
+                {
+                    "fork_pr": 302,
+                    "branch": "pr-child",
+                    "commits": [{"commit": shas[2][:8], "full_sha": shas[2]}],
+                    "title": "Child PR",
+                    "status": "Ready",
+                    "prod_loc": "+2/-0",
+                    "files": 1,
+                    "score": {"total": 95, "S": 30, "M": 25, "D": 25, "R": 15},
+                    "parent": 301,
+                    "refs": [],
+                },
+                {
+                    "fork_pr": 301,
+                    "branch": "pr-parent",
+                    "commits": [
+                        {"commit": shas[0][:8], "full_sha": shas[0]},
+                        {"commit": shas[1][:8], "full_sha": shas[1]},
+                    ],
+                    "title": "Multi-commit parent PR",
+                    "status": "Ready",
+                    "prod_loc": "+5/-1",
+                    "files": 2,
+                    "score": {"total": 80, "S": 25, "M": 20, "D": 20, "R": 15},
+                    "refs": [],
+                },
+            ]
+
+            git_dir = repo / ".git"
+            self.assertEqual(validate_manifest(mini, git_dir=git_dir, queue_dir=qdir), [])
+
+            # Score-prioritized topo sort puts lower-score parent (#301) ahead of higher-score child (#302).
+            ranked = assign_ranks(mini["items"])
+            self.assertEqual([(r, it["fork_pr"]) for r, it in ranked], [(1, 301), (2, 302)])
+
+            # Out-of-order commits within a multi-commit PR fail git cross-check.
+            bad_order = copy.deepcopy(mini)
+            bad_order["items"][1]["commits"].reverse()
+            errs = validate_manifest(bad_order, git_dir=git_dir, queue_dir=qdir)
+            self.assertTrue(any("out of git order" in e for e in errs), errs)
+
+            # Rendered fork PR bodies include multi-commit links and Stacked-on banner.
+            body_301 = render_fork_pr_body(mini, ranked[0][1], 1, qdir)
+            body_302 = render_fork_pr_body(mini, ranked[1][1], 2, qdir)
+            self.assertIn(shas[0][:8], body_301)
+            self.assertIn(shas[1][:8], body_301)
+            self.assertIn("> **Stacked on:** [#301]", body_302)
+            self.assertIn("`pr-parent`", body_302)
+
+            # Agent comment annotates multi-commit PR with *(+1)*.
+            agents_md = render_agent_comment(mini)
+            self.assertIn("*(+1)*", agents_md)
+
+            # Mocked batched sync_fork_prs detects drift on #302 and updates only #302.
+            batch_resp = {
+                "repository": {
+                    "pr301": {
+                        "id": "PR_301",
+                        "url": "https://github.com/clockblocker/reflect-cpp/pull/301",
+                        "body": body_301,
+                        "baseRefName": "main",
+                        "headRefName": "pr-parent",
+                        "state": "OPEN",
+                    },
+                    "pr302": {
+                        "id": "PR_302",
+                        "url": "https://github.com/clockblocker/reflect-cpp/pull/302",
+                        "body": "stale child body\n",
+                        "baseRefName": "pr-parent",
+                        "headRefName": "pr-child",
+                        "state": "OPEN",
+                    },
+                }
+            }
+            update_resp = {
+                "updatePullRequest": {
+                    "pullRequest": {
+                        "id": "PR_302",
+                        "url": "https://github.com/clockblocker/reflect-cpp/pull/302",
+                    }
+                }
+            }
+            with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=batch_resp):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(sync_fork_prs(mini, queue_dir=qdir, check_only=True), 1)
+            with mock.patch(
+                "workbench.queue_manifest._run_gh_graphql", side_effect=[batch_resp, update_resp]
+            ) as m_gh:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(sync_fork_prs(mini, queue_dir=qdir, check_only=False), 0)
+                self.assertEqual(m_gh.call_count, 2)
+                self.assertEqual(m_gh.call_args_list[1].args[1]["pullRequestId"], "PR_302")
 
 
 if __name__ == "__main__":

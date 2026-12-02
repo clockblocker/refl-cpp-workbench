@@ -181,13 +181,11 @@
     "items": {
       "type": "array",
       "minItems": 1,
-      "description": "Queue entries in bottom-to-top git order (used as tie-breaker for equal scores; ranks 1..N are computed dynamically via score-prioritized topological sort).",
+      "description": "Queue entries (PR-keyed via fork_pr + branch + commits[], or legacy commit-keyed). Ranks 1..N are computed dynamically via score-prioritized topological sort over the PR DAG.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "commit",
-          "full_sha",
           "title",
           "status",
           "prod_loc",
@@ -195,21 +193,43 @@
           "score",
           "refs"
         ],
+        "anyOf": [
+          {"required": ["fork_pr", "branch", "commits"]},
+          {"required": ["commit", "full_sha"]}
+        ],
         "properties": {
+          "fork_pr": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Canonical pull request number on pr.repo (e.g. 210 on clockblocker/reflect-cpp)."
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Head branch name on pr.repo for this PR (e.g. 'fix-msvc-1452-invoke-result')."
+          },
+          "commits": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Ordered bottom-to-top commits on pr.branch belonging to this PR (supports single- and multi-commit PRs).",
+            "items": {
+              "$ref": "#/$defs/commitRef"
+            }
+          },
           "commit": {
             "type": "string",
             "pattern": "^[0-9a-f]{8}$",
-            "description": "8-character lowercase hex short SHA."
+            "description": "Legacy single-commit 8-character lowercase hex short SHA."
           },
           "full_sha": {
             "type": "string",
             "pattern": "^[0-9a-f]{40}$",
-            "description": "40-character lowercase hex full commit SHA matching commit prefix."
+            "description": "Legacy single-commit 40-character lowercase hex full commit SHA matching commit prefix."
           },
           "title": {
             "type": "string",
             "minLength": 1,
-            "description": "Commit subject line."
+            "description": "PR / commit subject line."
           },
           "status": {
             "type": "string",
@@ -245,9 +265,22 @@
             "$ref": "#/$defs/score"
           },
           "parent": {
-            "type": ["string", "null"],
-            "pattern": "^[0-9a-f]{8}$",
-            "description": "Optional 8-char short commit SHA of the parent item this commit depends on."
+            "oneOf": [
+              {"type": "integer", "minimum": 1},
+              {"type": "string", "pattern": "^[0-9a-f]{8}$"},
+              {"type": "null"}
+            ],
+            "description": "Optional parent fork_pr number (or legacy 8-char commit SHA) this PR stacks on."
+          },
+          "parents": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {"type": "integer", "minimum": 1},
+                {"type": "string", "pattern": "^[0-9a-f]{8}$"}
+              ]
+            },
+            "description": "Optional additional parent PR numbers (or legacy commit SHAs) for multi-parent DAG dependencies."
           },
           "parent_note": {
             "type": ["string", "null"],
@@ -256,6 +289,22 @@
           },
           "refs": {
             "$ref": "#/$defs/refs"
+          },
+          "test_files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Optional standalone queue-tests/ file paths in refl-cpp-workbench covering this PR."
+          },
+          "agent_notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Optional agent-only bullet points rendered inside the fork PR's collapsible For Agents block."
           }
         }
       }
@@ -267,8 +316,6 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "commit",
-          "full_sha",
           "title",
           "upstream_pr",
           "prod_loc",
@@ -276,7 +323,26 @@
           "score",
           "refs"
         ],
+        "anyOf": [
+          {"required": ["commits"]},
+          {"required": ["commit", "full_sha"]}
+        ],
         "properties": {
+          "fork_pr": {
+            "type": ["integer", "null"],
+            "minimum": 1
+          },
+          "branch": {
+            "type": ["string", "null"],
+            "minLength": 1
+          },
+          "commits": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/commitRef"
+            }
+          },
           "commit": {
             "type": "string",
             "pattern": "^[0-9a-f]{8}$"
@@ -325,12 +391,20 @@
     },
     "follow_ups": {
       "type": "array",
-      "description": "Open follow-up items keyed by short commit SHA.",
+      "description": "Open follow-up items keyed by fork_pr number or short commit SHA.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["commit", "note"],
+        "required": ["note"],
+        "anyOf": [
+          {"required": ["fork_pr"]},
+          {"required": ["commit"]}
+        ],
         "properties": {
+          "fork_pr": {
+            "type": "integer",
+            "minimum": 1
+          },
           "commit": {
             "type": "string",
             "pattern": "^[0-9a-f]{8}$"
@@ -472,6 +546,23 @@
     }
   },
   "$defs": {
+    "commitRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "full_sha"],
+      "properties": {
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}$",
+          "description": "8-character lowercase hex short SHA."
+        },
+        "full_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "description": "40-character lowercase hex full commit SHA matching commit prefix."
+        }
+      }
+    },
     "httpsUrl": {
       "type": "string",
       "format": "uri",

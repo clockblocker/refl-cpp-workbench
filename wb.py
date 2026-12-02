@@ -29,14 +29,17 @@ from workbench.presets import PRESETS, RunPreset, resolve_preset_targets
 from workbench.queue_manifest import (
     DEFAULT_MANIFEST_REL,
     DEFAULT_MIRROR_REL,
+    assign_ranks,
     load_manifest,
     mark_merged,
     render_agent_comment,
     render_descriptions_comments,
+    render_fork_pr_body,
     render_merged_comment,
     render_pr_body,
     save_manifest,
     sync_comment,
+    sync_fork_prs,
     validate_manifest,
 )
 from workbench.report import format_issue_post_hint, write_ab_report, write_single_report
@@ -944,7 +947,7 @@ def cmd_queue(args: argparse.Namespace) -> int:
             else ""
         )
         print(
-            f"Marked {summary['commit']} (#{summary['upstream_pr']}, {summary['merged_at']}) "
+            f"Marked {summary.get('key', summary['commit'])} (#{summary['upstream_pr']}, {summary['merged_at']}) "
             f"as merged in {source_label}{unblocked_txt}{fu_txt}."
         )
         return 0
@@ -963,6 +966,18 @@ def cmd_queue(args: argparse.Namespace) -> int:
                 rendered = "\n\n---\n\n".join(body.rstrip("\n") for _, body in desc_parts) + "\n"
             elif render_target == "merged":
                 rendered = render_merged_comment(data, source_label=source_label)
+            elif render_target == "fork-pr":
+                pr_num = getattr(args, "pr", None)
+                if not pr_num:
+                    raise ValueError("`refl-wb queue render fork-pr` requires --pr <N>.")
+                ranked = assign_ranks(data["items"])
+                found = [(r, it) for r, it in ranked if it.get("fork_pr") == pr_num]
+                if not found:
+                    raise ValueError(f"No queued item matches fork_pr #{pr_num}.")
+                rank, item = found[0]
+                rendered = render_fork_pr_body(
+                    data, item, rank, manifest_path.parent, source_label=source_label
+                )
             else:
                 rendered = render_agent_comment(data, source_label=source_label)
         except ValueError as ex:
@@ -980,7 +995,36 @@ def cmd_queue(args: argparse.Namespace) -> int:
 
     if action in ("check", "sync"):
         target = getattr(args, "target", "all")
+        pr_filter = getattr(args, "pr", None) or None
         try:
+            if target == "fork-prs":
+                return sync_fork_prs(
+                    data,
+                    queue_dir=manifest_path.parent,
+                    check_only=(action == "check"),
+                    dry_run=bool(getattr(args, "dry_run", False)),
+                    pr_numbers=pr_filter,
+                    source_label=source_label,
+                )
+            if target == "all-with-prs":
+                rc1 = sync_comment(
+                    data,
+                    check_only=(action == "check"),
+                    dry_run=bool(getattr(args, "dry_run", False)),
+                    source_label=source_label,
+                    target="all",
+                    queue_dir=manifest_path.parent,
+                    manifest_path=manifest_path,
+                )
+                rc2 = sync_fork_prs(
+                    data,
+                    queue_dir=manifest_path.parent,
+                    check_only=(action == "check"),
+                    dry_run=bool(getattr(args, "dry_run", False)),
+                    pr_numbers=pr_filter,
+                    source_label=source_label,
+                )
+                return 0 if (rc1 == 0 and rc2 == 0) else 1
             return sync_comment(
                 data,
                 check_only=(action == "check"),
@@ -1437,17 +1481,23 @@ def build_parser() -> argparse.ArgumentParser:
     pq_render.add_argument(
         "target_pos",
         nargs="?",
-        choices=["body", "descriptions", "agents", "merged"],
+        choices=["body", "descriptions", "agents", "merged", "fork-pr"],
         default=None,
         metavar="target",
-        help="Target to render: body | descriptions | agents | merged (default: agents)",
+        help="Target to render: body | descriptions | agents | merged | fork-pr (default: agents)",
     )
     _add_manifest_arg(pq_render)
     pq_render.add_argument(
         "--target",
-        choices=["body", "descriptions", "agents", "merged"],
+        choices=["body", "descriptions", "agents", "merged", "fork-pr"],
         default=None,
         help="Alias for positional target (default: agents)",
+    )
+    pq_render.add_argument(
+        "--pr",
+        type=int,
+        default=None,
+        help="Fork PR number when rendering target 'fork-pr'",
     )
     pq_render.add_argument(
         "-o",
@@ -1464,9 +1514,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_git_args(pq_check)
     pq_check.add_argument(
         "--target",
-        choices=["all", "body", "descriptions", "agents", "merged"],
+        choices=["all", "body", "descriptions", "agents", "merged", "fork-prs", "all-with-prs"],
         default="all",
         help="Which PR target(s) to check (default: all)",
+    )
+    pq_check.add_argument(
+        "--pr",
+        type=int,
+        action="append",
+        default=[],
+        help="Limit fork-prs check to specific fork PR number(s) (repeatable)",
     )
     pq_check.set_defaults(func=cmd_queue)
 
@@ -1478,9 +1535,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_git_args(pq_sync)
     pq_sync.add_argument(
         "--target",
-        choices=["all", "body", "descriptions", "agents", "merged"],
+        choices=["all", "body", "descriptions", "agents", "merged", "fork-prs", "all-with-prs"],
         default="all",
         help="Which PR target(s) to sync (default: all)",
+    )
+    pq_sync.add_argument(
+        "--pr",
+        type=int,
+        action="append",
+        default=[],
+        help="Limit fork-prs sync to specific fork PR number(s) (repeatable)",
     )
     pq_sync.add_argument(
         "--dry-run",

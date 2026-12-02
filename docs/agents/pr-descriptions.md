@@ -18,7 +18,7 @@ Start every AI-authored PR description on line 1 with:
 
 Write for a busy human reviewer who decides in seconds whether a PR is worth reading.
 
-1. **Problem first:** Open with `**Problem:**` (or `## Problem`) in 1–2 plain-English sentences—or a numbered trade-off—stating the concrete consumer pain. Quantify why the current workaround hurts using verified structural costs (e.g., $O(\text{nodes})$ heap allocations, double reflection passes, wire escaping) or real measured numbers (wall time, `.o` size, RSS, warning counts).
+1. **Problem first — short, tweet-sized paragraphs:** Open with `**Problem:**` (or `## Problem`) using 1–2 short, airy paragraphs (one thought per paragraph, blank line between them—never pack multiple technical sentences into a single dense block). State the concrete consumer pain and quantify why the current workaround hurts using verified structural costs (e.g., $O(\text{nodes})$ heap allocations, double reflection passes, wire escaping) or real measured numbers (wall time, `.o` size, RSS, warning counts).
    - **Link measurement issues:** Never cite performance numbers without linking the GitHub issue documenting how they were measured (hardware/compiler, flags, baseline/candidate SHAs, noise floor).
    - **Use nested lists (`li`) for multiple technical angles:** Break multi-metric results (`.o` size, compile wall time, peak RSS) into sub-bullets rather than chaining 3–4 metrics into one sentence.
 2. **Concrete example immediately after the problem:**
@@ -26,7 +26,7 @@ Write for a busy human reviewer who decides in seconds whether a PR is worth rea
    - **Proposed interfaces / schema features:** realistic C++ usage snippet (plus generated JSON, Schema, or `--help` output when that is the payoff).
    - **Perf / header hygiene:** the triggering compiler flags or structural bottleneck paired with verified measurements.
    - Verify every type name, method signature, and output against the actual branch diff and tests before publishing.
-3. **Short plain-English summary bullets:** Keep to 2–3 tight bullets covering contract, backwards compatibility, and scope. Keep prose scannable by capping inline code tokens per sentence and moving exhaustive symbol/accessor inventories into agent metadata.
+3. **Short plain-English summary bullets:** Keep to 2–3 tight bullets proportional to the change size (don't write a file-by-file symbol laundry list for a 15-LOC fix). Move exhaustive symbol inventories, CI command matrices, and verification tables into `<details><summary><strong>For Agents</strong></summary>` (or the `<!-- for-agents -->` comment). Keep prose scannable by capping inline code tokens per sentence.
 
 ## OSS consumer citations
 
