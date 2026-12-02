@@ -6,7 +6,7 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
-> **Production-focused diff:** The 53 standalone queue test files (~10.1k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
+> **Production-focused diff:** The 59 standalone queue test files (~11.7k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
 >
 > **Code-generated — do not edit this PR description or its generated comments via GitHub UI or `gh`.** Edit [`queue/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue) in [`refl-cpp-workbench`](https://github.com/clockblocker/refl-cpp-workbench) and run `refl-wb queue sync` (or `python3 wb.py queue sync`).
 >
@@ -43,6 +43,10 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
   - **GCC 13.4.0 JSON:** `Record2` **+23.8%** MB/s (`Record2<true>` **+18.7%**), `Record16` **+14.9%**, `citm_read` **+9.7%**, `BM_licenses` **-7.7%** latency
   - **Clang 23.1.6 JSON:** `BM_canada_reflect_cpp` **-4.5%** latency; `Record2`/`Record16`/write benchmarks at parity (within `±3.3%` noise floor)
   - **Algorithmic scale (Clang 23 `-O3`):** `json::write(rfl::Generic)` depth-100 **66.9x** (`read` **6.0x**), FlexBuffers/CBOR/UBJSON 256-key lookup **10.4x–22.5x**, `strings::replace_all`/`split` **21.7x–22.5x**, `TaggedUnion::operator==` (64 alts) **16.9x** (`read` **2.5x**), `TupleReader` (64f) **8.0x**, `json::to_schema` (128f) **6.3x**, `bson::write` (10k nested) **1.6x**
+- **Cap'n Proto & ordered-map runtime** *(quiet-host `taskset -c 0`, Clang 23.1.6 & GCC 13.4.0 `-O3` — [refl-cpp-workbench#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44))*:
+  - **Cap'n Proto packed writes** (`N=3`, 6 large workloads): **1.40x–1.84x** faster (Clang) / **1.35x–1.82x** (GCC) via positional `DynamicStruct` writes, hoisted map handles, and length-aware `Text`; `write_unpacked` reaches **1.59x–2.13x** (Clang) / **1.53x–2.01x** (GCC) vs. packed baseline
+  - **Cap'n Proto typed `List<T>` numeric fast path** (`N=5` micro / `N=3` end-to-end): bulk 100k scalar reads **19.0x–34.5x** faster (`int32_t` **34.5x**, `double` **23.8x** Clang); `SensorStream` end-to-end reads **1.30x–1.31x** faster
+  - **Ordered `MapReader` `emplace_hint(end())`** (`N=5` JSON): sorted 10k `std::map` reads **3.41x** faster (Clang) / **2.29x** (GCC); `ServiceManifest` Cap'n Proto reads **1.14x** (Clang) / **1.11x** (GCC)
 
 *\*`moqx` has 2 intentional test diffs from upstream bugfixes: negative-to-unsigned YAML rejection and `TaggedUnion` `oneOf` / flattened `anyOf` JSON Schema.*
 
@@ -54,6 +58,7 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 - **Public reflection primitives:** thin headers for `rfl::type_name<T>` and `rfl::StringLiteral` (with `+` and `Literal::name_view()`), avoiding `rfl::internal::`.
 - **First-class JSON flags:** version-guarded `rfl::json::read_*` / `write_*` constants replacing `YYJSON_*` macros.
 - **Cleaner JSON Schema:** `oneOf` for `rfl::TaggedUnion`, flattened `anyOf` for optional variants, plus `rfl::IntegerBounds` and `rfl::VariantsAsOneOf`.
+- **Cap'n Proto `ReaderOptions` & unpacked I/O:** configurable traversal/nesting limits across all `rfl::capnproto::read` overloads (with `kj::Exception` → `rfl::Error` safety) plus zero-pack `write_unpacked` / `read_unpacked`.
 
 ### CMake & packaging
 

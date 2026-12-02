@@ -1543,6 +1543,157 @@
           "raw": "`perf/algo-a3b-builders`"
         }
       ]
+    },
+    {
+      "commit": "3798c4c3",
+      "full_sha": "3798c4c395b56d84bd29eb0a364e8afcf3ee9fbb",
+      "title": "fix(capnproto): support rfl::Vectorstring in struct fields and unions",
+      "status": "Ready",
+      "prod_loc": "+6/-2",
+      "files": 1,
+      "score": {
+        "total": 92,
+        "S": 30,
+        "M": 29,
+        "D": 18,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "#466",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/466"
+        },
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        }
+      ]
+    },
+    {
+      "commit": "4c80e3db",
+      "full_sha": "4c80e3db396daa51c011426e303b54006fe698fa",
+      "title": "perf(parsing): use emplace_hint(end()) for ordered maps in MapReader",
+      "status": "Ready",
+      "prod_loc": "+9/-1",
+      "files": 1,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 27,
+        "D": 22,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        }
+      ]
+    },
+    {
+      "commit": "2d48c5bd",
+      "full_sha": "2d48c5bd4eb754e63de8a681b0c4766caf41a2d9",
+      "title": "perf(capnproto): positional DynamicStruct writes, hoisted map handles, and length-aware Text",
+      "status": "Ready",
+      "prod_loc": "+252/-179",
+      "files": 3,
+      "score": {
+        "total": 88,
+        "S": 25,
+        "M": 27,
+        "D": 23,
+        "R": 13
+      },
+      "parent": "3798c4c3",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        },
+        {
+          "label": "`refl-cpp-workbench#37`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
+        }
+      ]
+    },
+    {
+      "commit": "c0d2e604",
+      "full_sha": "c0d2e604c4b802d85704a687df3a07471c3caa4a",
+      "title": "perf(capnproto): typed capnp::List<T> fast path for numeric vectors and arrays",
+      "status": "Ready",
+      "prod_loc": "+187/-0",
+      "files": 2,
+      "score": {
+        "total": 92,
+        "S": 27,
+        "M": 27,
+        "D": 25,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        },
+        {
+          "label": "`refl-cpp-workbench#37`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
+        }
+      ]
+    },
+    {
+      "commit": "63cafefd",
+      "full_sha": "63cafefdd740974cc01d984a7422742001eb4e9c",
+      "title": "fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions",
+      "status": "Ready",
+      "prod_loc": "+123/-51",
+      "files": 2,
+      "score": {
+        "total": 93,
+        "S": 27,
+        "M": 29,
+        "D": 23,
+        "R": 14
+      },
+      "parent": "2d48c5bd",
+      "parent_note": "textual hunk",
+      "refs": [
+        {
+          "label": "#674",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/674"
+        },
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        }
+      ]
+    },
+    {
+      "commit": "23146188",
+      "full_sha": "231461884195fb56f82c149c28e69e3b628061c5",
+      "title": "feat(capnproto): add capnp::ReaderOptions overloads and unpacked flat-array read/write",
+      "status": "Ready",
+      "prod_loc": "+171/-42",
+      "files": 2,
+      "files_note": "+ 1 doc",
+      "score": {
+        "total": 85,
+        "S": 26,
+        "M": 25,
+        "D": 22,
+        "R": 12
+      },
+      "parent": "63cafefd",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        },
+        {
+          "label": "`refl-cpp-workbench#37`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
+        }
+      ]
     }
   ],
   "merged": [
@@ -1656,6 +1807,37 @@
   "verification": [
     {
       "target": "upstream-queue",
+      "sha": "23146188",
+      "note": "59 active + 1 merged (`d1f84224`) = 60 commits on branch; adds 6 single-purpose Cap'n Proto & `MapReader` commits (`3798c4c3..23146188`) on `7bfe63c5` + 6 standalone test files in `refl-cpp-workbench/queue-tests/` (59 files, ~11.7k LoC); 6/6 SHIP after 2-round adversarial maintainer review",
+      "checks": [
+        {
+          "label": "External `queue-tests/` suite (all 12 formats, 59 files)",
+          "context": "`-DQUEUE_TESTS_ALL_FORMATS=ON -DQUEUE_TESTS_STRICT_WARNINGS=ON`, Release",
+          "details": "**0 warnings, 226/226 passed** on both Clang 23.1.6 and GCC 13.4.0 against `23146188`."
+        },
+        {
+          "label": "Upstream `reflect-cpp` CI tests (static + shared)",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, JSON + Cap'n Proto",
+          "details": "**0 warnings, 672/672 passed** (1 expected locale skip) across Clang 23.1.6 static, Clang 23.1.6 shared (`-DREFLECTCPP_BUILD_SHARED=ON`), and GCC 13.4.0 static."
+        },
+        {
+          "label": "Standalone `CHECK_HEADERS` (7 touched headers)",
+          "context": "`-Wall -Wextra -Wextra-semi -Werror`, C++20 default / `-DREFLECTCPP_C_ARRAYS_OR_INHERITANCE` / `-std=c++23 -DREFLECTCPP_USE_STD_EXPECTED`",
+          "details": "**42/42 PASS, 0 warnings** across Clang 23.1.6 and GCC 13.4.0."
+        },
+        {
+          "label": "Clang 23.1.6 ASan + UBSan + LSan",
+          "context": "`-fsanitize=address,undefined -fno-sanitize-recover=all`",
+          "details": "**35/35** `queue-tests-capnproto` + **8/8** `test_map_reader_hint` PASS, **0 errors, 0 leaks**."
+        },
+        {
+          "label": "Quiet-host strictly interleaved benchmarks (`taskset -c 0`, Clang 23 & GCC 13 `-O3`)",
+          "details": "`MapReader` sorted 10k **3.41×** Clang / **2.29×** GCC (`N=5`); PR 3 Cap'n Proto packed writes **1.40×–1.84×** Clang / **1.35×–1.82×** GCC (`N=3`, 6 large workloads); PR 4 typed `List<T>` bulk reads **19×–34.5×** (`N=5`), `SensorStream` end-to-end **1.30×–1.31×**; PR 6 unpacked adds **1.08×–1.39×** write (**1.53×–2.13×** cumulative vs Base packed). Full receipts in [`refl-cpp-workbench#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)."
+        }
+      ]
+    },
+    {
+      "target": "upstream-queue (prior 54-commit baseline)",
       "sha": "7bfe63c5",
       "note": "53 active + 1 merged (`d1f84224`) = 54 commits on branch; 53 standalone queue test files (~10.1k LoC) extracted to `refl-cpp-workbench/queue-tests/` (0 bytes changed outside `tests/` vs `04e6f0a9`), both Rank 8 (`3b7d217c`) & Rank 48 (`2b9873a5`) polish follow-ups + GCC 14+ `Literal.hpp`/`nth_element_t.hpp` fixes included, 10 `< 65` candidates deferred to `refl-cpp-workbench#36`",
       "checks": [

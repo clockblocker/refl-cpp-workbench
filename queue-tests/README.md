@@ -1,6 +1,6 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **53 test files (~10.1k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **59 test files (~11.7k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
@@ -28,7 +28,12 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`avro/test_description_deprecated_named_type.cpp`](./avro/test_description_deprecated_named_type.cpp) | 67 | fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers |
 | [`bson/test_large_nested_objects.cpp`](./bson/test_large_nested_objects.cpp) | 95 | perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack |
 | [`capnproto/test_description_deprecated_named_type.cpp`](./capnproto/test_description_deprecated_named_type.cpp) | 80 | fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers |
+| [`capnproto/test_error_safety.cpp`](./capnproto/test_error_safety.cpp) | 199 | fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions |
+| [`capnproto/test_fast_dynamic_paths.cpp`](./capnproto/test_fast_dynamic_paths.cpp) | 232 | perf(capnproto): positional DynamicStruct writes, hoisted map handles, and length-aware Text |
 | [`capnproto/test_large_union.cpp`](./capnproto/test_large_union.cpp) | 183 | perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack |
+| [`capnproto/test_numeric_list_fast_path.cpp`](./capnproto/test_numeric_list_fast_path.cpp) | 289 | perf(capnproto): typed capnp::List<T> fast path for numeric vectors and arrays |
+| [`capnproto/test_unpacked_and_options.cpp`](./capnproto/test_unpacked_and_options.cpp) | 375 | feat(capnproto): add capnp::ReaderOptions overloads and unpacked flat-array read/write |
+| [`capnproto/test_vectorstring.cpp`](./capnproto/test_vectorstring.cpp) | 190 | fix(capnproto): support rfl::Vectorstring in struct fields and unions |
 | [`cbor/test_object_lookup.cpp`](./cbor/test_object_lookup.cpp) | 73 | perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack |
 | [`cli/test_nested_prefixes_and_scale.cpp`](./cli/test_nested_prefixes_and_scale.cpp) | 493 | perf(cli): lower_bound prefix skipping in cli::Reader, O(F) usage positionals, and O(F) option/usage symbols |
 | [`cli/test_usage.cpp`](./cli/test_usage.cpp) | 410 | feat(cli): add rfl::cli::usage to generate usage and help text (#692) |
@@ -55,6 +60,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_json_flags.cpp`](./json/test_json_flags.cpp) | 137 | feat(json): add first-class rfl::json read and write flag constants |
 | [`json/test_json_schema_one_of.cpp`](./json/test_json_schema_one_of.cpp) | 165 | feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375) |
 | [`json/test_literal_queue.cpp`](./json/test_literal_queue.cpp) | 320 | perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal |
+| [`json/test_map_reader_hint.cpp`](./json/test_map_reader_hint.cpp) | 312 | perf(parsing): use emplace_hint(end()) for ordered maps in MapReader |
 | [`json/test_named_tuple_parser_isolation.cpp`](./json/test_named_tuple_parser_isolation.cpp) | 75 | perf(schema): fast-path scalar defaults in NamedTupleParser::to_schema |
 | [`json/test_named_tuple_traits.cpp`](./json/test_named_tuple_traits.cpp) | 400 | perf(named-tuple): O(1)-instantiation find_index, non-recursive find_extra_fields, and fold-based struct traits |
 | [`json/test_nth_element_and_field_names.cpp`](./json/test_nth_element_and_field_names.cpp) | 347 | perf(internal): O(1) nth_element/nth_element_t, single-bind C++20 get_field_names, and guaranteed O(N log N) no_duplicate_field_names |
