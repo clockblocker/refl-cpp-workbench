@@ -1694,6 +1694,37 @@
           "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
         }
       ]
+    },
+    {
+      "commit": "b535434b",
+      "full_sha": "b535434bf40756f7b0d5a24f7a95018047772e68",
+      "title": "fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805)",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+14/-14",
+      "files": 6,
+      "score": {
+        "total": 94,
+        "S": 28,
+        "M": 29,
+        "D": 22,
+        "R": 15
+      },
+      "refs": [
+        {
+          "prefix": "Closes ",
+          "label": "#805",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/805"
+        },
+        {
+          "prefix": "Follow-up to ",
+          "label": "#794",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/794"
+        },
+        {
+          "raw": "MSVC 14.52 `C3539`"
+        }
+      ]
     }
   ],
   "merged": [
@@ -1805,6 +1836,33 @@
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "b535434b",
+      "note": "60 active + 1 merged (`d1f84224`) = 61 commits on branch; adds MSVC 14.52 `C3539` follow-up to `#794` (`b535434b`, `+14/-14` across 6 headers, 0 remaining `std::invoke_result` in `include/`) + `queue-tests/json/test_invoke_result_decltype.cpp` (60 files, ~11.9k LoC); polished after cold adversarial maintainer review",
+      "checks": [
+        {
+          "label": "External `queue-tests/` suite (all 12 formats, 60 files)",
+          "context": "`-DQUEUE_TESTS_ALL_FORMATS=ON -DQUEUE_TESTS_STRICT_WARNINGS=ON`, Release",
+          "details": "**0 warnings, 229/229 passed** on both Clang 23.1.6 and GCC 13.4.0 against `b535434b`."
+        },
+        {
+          "label": "Upstream `reflect-cpp` CI tests",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, JSON/Generic/CLI/Env",
+          "details": "**0 warnings, 609/609 passed** (1 expected locale skip) on both Clang 23.1.6 and GCC 13.4.0, plus post-polish `reflect-cpp-generic-tests` (`Result`/`Expected`) PASS on both."
+        },
+        {
+          "label": "Standalone `CHECK_HEADERS` (6 touched headers)",
+          "context": "`-Wall -Wextra -Wextra-semi -Werror`, C++20 default / `-DREFLECTCPP_C_ARRAYS_OR_INHERITANCE` / `-std=c++23 -DREFLECTCPP_USE_STD_EXPECTED`",
+          "details": "**36/36 PASS, 0 warnings** across Clang 23.1.6 and GCC 13.4.0; clean `git apply --check` onto both `upstream/main` (`aaa991b5`) and `origin/main` (`290bdb24`)."
+        },
+        {
+          "label": "Clang 23.1.6 ASan + UBSan + LSan & C++23 `std::expected`",
+          "context": "`-fsanitize=address,undefined -fno-sanitize-recover=all` and `-std=c++23 -DREFLECTCPP_USE_STD_EXPECTED`",
+          "details": "**3/3** `test_invoke_result_decltype` PASS in both modes, **0 errors, 0 leaks, 0 warnings**."
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "23146188",

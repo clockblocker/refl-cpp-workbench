@@ -1,6 +1,6 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **59 test files (~11.7k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **60 test files (~11.9k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
@@ -57,6 +57,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_has_default_val.cpp`](./json/test_has_default_val.cpp) | 290 | perf(internal): add apply_to_fields and avoid NamedTuple in HasDefaultVal |
 | [`json/test_integer_bounds_schema.cpp`](./json/test_integer_bounds_schema.cpp) | 125 | feat(json-schema): add rfl::IntegerBounds opt-in processor (#683) |
 | [`json/test_integers_queue.cpp`](./json/test_integers_queue.cpp) | 50 | fix(json): reject uint64 > INT64_MAX instead of silently wrapping into signed integers |
+| [`json/test_invoke_result_decltype.cpp`](./json/test_invoke_result_decltype.cpp) | 205 | fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805) |
 | [`json/test_json_flags.cpp`](./json/test_json_flags.cpp) | 137 | feat(json): add first-class rfl::json read and write flag constants |
 | [`json/test_json_schema_one_of.cpp`](./json/test_json_schema_one_of.cpp) | 165 | feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375) |
 | [`json/test_literal_queue.cpp`](./json/test_literal_queue.cpp) | 320 | perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal |
