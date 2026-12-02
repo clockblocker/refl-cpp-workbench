@@ -2250,6 +2250,43 @@
         "**Full-tree audit:** `0` remaining `std::invoke_result` / `std::result_of` / `std::is_invocable*` / uncalled `decltype(auto-fn)` sites across `include/` and `src/` (including C++26 headers).",
         "**Upstream prep:** Applies cleanly to `upstream/main` (`aaa991b5`), no parent dependencies. When opening upstream, swap top line to `Closes #805` and strip this block."
       ]
+    },
+    {
+      "fork_pr": 260,
+      "branch": "queue/perf-peel-transparent-wrappers",
+      "commits": [
+        {
+          "commit": "0bca6f0f",
+          "full_sha": "0bca6f0f4992df73958efed4821e261e9bf80ce1"
+        }
+      ],
+      "title": "perf(parsing): peel transparent metadata wrappers before Parser read, write, and to_schema",
+      "status": "Ready",
+      "prod_loc": "+495/-26",
+      "files": 4,
+      "score": {
+        "total": 82,
+        "S": 21,
+        "M": 25,
+        "D": 24,
+        "R": 12
+      },
+      "parent": 234,
+      "parent_note": "+ `#228`, `#257`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#45`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/45"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_peel_transparent_wrappers.cpp"
+      ],
+      "agent_notes": [
+        "**Verification:** `CHECK_HEADERS` `24/24` PASS (`-Wall -Wextra -Wextra-semi -Wsign-conversion -Wpedantic -Werror`, Clang 23 & GCC 13 across C++20/23 & C-arrays); `queue-tests/` `234/234` PASS across all 12 formats on Clang 23 & GCC 13; ASan+UBSan `5/5` PASS (`0` errors/leaks); upstream CI `673/673` PASS (Clang 23 JSON+YAML, `0` warnings).",
+        "**Benchmarks (`refl-cpp-workbench#45`, `N=3` interleaved):** `moqx` `Loader.cpp` `-23.2%` `.o` / `-12.7%` wall / `-11.0%` RSS (`-6.8%` full build); `slang-server` `Config.cpp` `-20.7%` `.o` / `-17.5%` `.text` / `-16.5%` wall / `-53.1%` wrapper symbols; 64-field wrapped stress `-44.0%` `.o` & `-51.1%` `.text` (Clang 23), `-52.4%` `.text` (GCC 13), `-36.2%` wall & `-10.5 MB` `.o` (Clang 23 Debug).",
+        "**Portability:** Uses `RFL_PEEL_ALWAYS_INLINE` (`inline` on MSVC, `RFL_ALWAYS_INLINE` on GCC/Clang) to prevent MSVC `/W4 /WX` `C4714`, suppresses discarded-branch `C4100`, guards `schema_meta_count > 0` (no `std::array<..., 0>` / `C4127`), and uses `constexpr` + `static constexpr` `.rodata` for older Clang compatibility."
+      ]
     }
   ],
   "merged": [
@@ -2367,6 +2404,37 @@
   "verification": [
     {
       "target": "upstream-queue",
+      "sha": "0bca6f0f",
+      "note": "61 active + 1 merged (`d1f84224`) = 62 commits on branch; adds standalone transparent metadata wrapper peeling (`#260`, `0bca6f0f`, `+495/-26` across 4 headers) + `queue-tests/json/test_peel_transparent_wrappers.cpp` (61 files, ~12.2k LoC); polished after adversarial maintainer review (MSVC `C4714`/`C4100`/`C4127` + Clang 15 `constexpr` fixes)",
+      "checks": [
+        {
+          "label": "External `queue-tests/` suite (all 12 formats, 61 files)",
+          "context": "`-DQUEUE_TESTS_ALL_FORMATS=ON -DQUEUE_TESTS_STRICT_WARNINGS=ON`, Release",
+          "details": "**0 warnings, 234/234 passed** on both Clang 23.1.6 and GCC 13.4.0 against `0bca6f0f`."
+        },
+        {
+          "label": "Upstream `reflect-cpp` CI tests",
+          "context": "`-DREFLECTCPP_STRICT_WARNINGS=ON`, JSON+YAML",
+          "details": "**0 warnings, 673/673 passed** (1 expected locale skip) on Clang 23.1.6 Release."
+        },
+        {
+          "label": "Standalone `CHECK_HEADERS` (4 touched headers)",
+          "context": "`-Wall -Wextra -Wextra-semi -Wsign-conversion -Wpedantic -Werror`, C++20 / C++23 / `-DREFLECTCPP_C_ARRAYS_OR_INHERITANCE`",
+          "details": "**24/24 PASS, 0 warnings** across Clang 23.1.6 and GCC 13.4.0."
+        },
+        {
+          "label": "Clang 23.1.6 ASan + UBSan",
+          "context": "`-fsanitize=address,undefined`, `RelWithDebInfo`",
+          "details": "**5/5** `test_peel_transparent_wrappers` PASS, **0 errors, 0 leaks, 0 warnings**."
+        },
+        {
+          "label": "Real OSS & synthetic compile A/B (`N=3` interleaved)",
+          "details": "`moqx` `Loader.cpp` **-23.2%** `.o` / **-12.7%** wall / **-11.0%** RSS (full build **-6.8%**); `slang-server` `Config.cpp` **-20.7%** `.o` / **-16.5%** wall / **-53.1%** wrapper symbols; 64-field wrapped stress **-51.1%** `.text` (Clang 23) / **-52.4%** `.text` (GCC 13) / **-36.2%** wall & **-10.5 MB** `.o` (Debug). Full receipt in [`refl-cpp-workbench#45`](https://github.com/clockblocker/refl-cpp-workbench/issues/45)."
+        }
+      ]
+    },
+    {
+      "target": "upstream-queue",
       "sha": "b535434b",
       "note": "60 active + 1 merged (`d1f84224`) = 61 commits on branch; adds MSVC 14.52 `C3539` follow-up to `#794` (`b535434b`, `+14/-14` across 6 headers, 0 remaining `std::invoke_result` in `include/`) + `queue-tests/json/test_invoke_result_decltype.cpp` (60 files, ~11.9k LoC); polished after cold adversarial maintainer review",
       "checks": [
@@ -2419,7 +2487,7 @@
         },
         {
           "label": "Quiet-host strictly interleaved benchmarks (`taskset -c 0`, Clang 23 & GCC 13 `-O3`)",
-          "details": "`MapReader` sorted 10k **3.41×** Clang / **2.29×** GCC (`N=5`); PR 3 Cap'n Proto packed writes **1.40×–1.84×** Clang / **1.35×–1.82×** GCC (`N=3`, 6 large workloads); PR 4 typed `List<T>` bulk reads **19×–34.5×** (`N=5`), `SensorStream` end-to-end **1.30×–1.31×**; PR 6 unpacked adds **1.08×–1.39×** write (**1.53×–2.13×** cumulative vs Base packed). Full receipts in [`refl-cpp-workbench#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)."
+          "details": "`MapReader` sorted 10k **3.41\u00d7** Clang / **2.29\u00d7** GCC (`N=5`); PR 3 Cap'n Proto packed writes **1.40\u00d7\u20131.84\u00d7** Clang / **1.35\u00d7\u20131.82\u00d7** GCC (`N=3`, 6 large workloads); PR 4 typed `List<T>` bulk reads **19\u00d7\u201334.5\u00d7** (`N=5`), `SensorStream` end-to-end **1.30\u00d7\u20131.31\u00d7**; PR 6 unpacked adds **1.08\u00d7\u20131.39\u00d7** write (**1.53\u00d7\u20132.13\u00d7** cumulative vs Base packed). Full receipts in [`refl-cpp-workbench#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)."
         }
       ]
     },
@@ -2466,7 +2534,7 @@
           "details": "10 candidates below the `< 65` Judge / zero-regression cutline excluded from both `upstream-queue` and `discuss/ssot`: `C2b` (58), `A3b-ops` (57), `C5c` (57), `C3a` (56), `C3b` (56), `A4` (53), `C5f` (53), `C5a` (52), `C5b` (51), `C5e-avro` (42)."
         },
         {
-          "label": "Unified end-to-end 54-commit A/B (`290bdb24` → `35ab9cfb`; zero perf/codegen delta to `7bfe63c5`)",
+          "label": "Unified end-to-end 54-commit A/B (`290bdb24` \u2192 `35ab9cfb`; zero perf/codegen delta to `7bfe63c5`)",
           "details": "Single sequential quiet-host run across all 6 real OSS consumers + `N=3` interleaved Clang 23 & GCC 13 `refl-wb bench` + scale microbenchmarks: `sqlgen` `-24.9%` build / `-20.7%` `.o`, `cuda-quantum` `-12.3%` build / `-23.3%` YAML `.o`, `slang-server` `-4.5%` build / `-12.6%` RSS, `libreflectcpp.a` `-14.0%` to `-17.6%`, `compile_stress_wide` `-43.9%` wall (Clang 23) / `-74.5%` wall & `-79.8%` RSS (GCC 13). Full captured tables in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218)."
         }
       ]

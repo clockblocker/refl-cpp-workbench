@@ -6,7 +6,7 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
-> **Production-focused diff:** The 60 standalone queue test files (~11.9k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
+> **Production-focused diff:** The 61 standalone queue test files (~12.2k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
 >
 > **Code-generated — do not edit this PR description or its generated comments via GitHub UI or `gh`.** Edit [`queue/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue) in [`refl-cpp-workbench`](https://github.com/clockblocker/refl-cpp-workbench) and run `refl-wb queue sync` (or `python3 wb.py queue sync`).
 >
@@ -47,6 +47,10 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
   - **Cap'n Proto packed writes** (`N=3`, 6 large workloads): **1.40x–1.84x** faster (Clang) / **1.35x–1.82x** (GCC) via positional `DynamicStruct` writes, hoisted map handles, and length-aware `Text`; `write_unpacked` reaches **1.59x–2.13x** (Clang) / **1.53x–2.01x** (GCC) vs. packed baseline
   - **Cap'n Proto typed `List<T>` numeric fast path** (`N=5` micro / `N=3` end-to-end): bulk 100k scalar reads **19.0x–34.5x** faster (`int32_t` **34.5x**, `double` **23.8x** Clang); `SensorStream` end-to-end reads **1.30x–1.31x** faster
   - **Ordered `MapReader` `emplace_hint(end())`** (`N=5` JSON): sorted 10k `std::map` reads **3.41x** faster (Clang) / **2.29x** (GCC); `ServiceManifest` Cap'n Proto reads **1.14x** (Clang) / **1.11x** (GCC)
+- **Transparent metadata wrapper peeling** *(on top of the queue, `N=3` interleaved — [refl-cpp-workbench#45](https://github.com/clockblocker/refl-cpp-workbench/issues/45))*:
+  - **`openmoq/moqx`** (`184` wrapper sites): `Loader.cpp` `.o` **-23.2%**, wall **-12.7%**, RSS **-11.0%**; full project build **-6.8%**
+  - **`hudson-trading/slang-server`** (`29` sites, PCH-free): `Config.cpp` `.o` **-20.7%**, `.text` **-17.5%**, wall **-16.5%**, wrapper symbols **-53.1%**
+  - **64-field wrapped config stress:** `.text` **-51.1%** (Clang 23) / **-52.4%** (GCC 13), wall **-22.3% to -36.2%** (Release/Debug), Debug `.o` **-10.5 MB**
 
 *\*`moqx` has 2 intentional test diffs from upstream bugfixes: negative-to-unsigned YAML rejection and `TaggedUnion` `oneOf` / flattened `anyOf` JSON Schema.*
 

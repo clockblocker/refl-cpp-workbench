@@ -1,6 +1,6 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **60 test files (~11.9k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **61 test files (~12.2k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
@@ -69,6 +69,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_one_of_queue.cpp`](./json/test_one_of_queue.cpp) | 41 | fix(validation): fix rfl::OneOf broken .and_then().or_else() composition |
 | [`json/test_optional_variant_schema.cpp`](./json/test_optional_variant_schema.cpp) | 51 | fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic |
 | [`json/test_parsing_dispatch_and_isolation.cpp`](./json/test_parsing_dispatch_and_isolation.cpp) | 609 | perf(parsing): O(1) TupleReader dispatch, strip-name/destructor symbol isolation, stack found_ in ViewReaderWithDefault, and O(1) VectorParser::write size |
+| [`json/test_peel_transparent_wrappers.cpp`](./json/test_peel_transparent_wrappers.cpp) | 289 | perf(parsing): peel transparent metadata wrappers before Parser read, write, and to_schema |
 | [`json/test_raw.cpp`](./json/test_raw.cpp) | 242 | feat(json): add rfl::json::Raw for passthrough raw JSON values (#368) |
 | [`json/test_schema_scale.cpp`](./json/test_schema_scale.cpp) | 380 | perf(schema): eliminate O(N^2) Object::operator[] schema insertions and unnecessary schema AST copies |
 | [`json/test_string_literal.cpp`](./json/test_string_literal.cpp) | 128 | feat(reflection): expose public rfl::StringLiteral header and constexpr helpers |
