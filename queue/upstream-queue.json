@@ -2216,8 +2216,8 @@
         }
       ],
       "title": "fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805)",
-      "status": "Ready",
-      "status_note": "polished",
+      "status": "Open upstream",
+      "upstream_pr": 806,
       "prod_loc": "+14/-14",
       "files": 6,
       "score": {
