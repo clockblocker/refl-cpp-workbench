@@ -478,7 +478,7 @@ class TestQueueManifest(unittest.TestCase):
             "https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp",
             body,
         )
-        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218", body)
+        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165", body)
         self.assertIn("## Parked Work", body)
         self.assertIn("https://github.com/clockblocker/reflect-cpp/pull/208", body)
         curls = self.manifest["pr"].get("comment_urls") or {}

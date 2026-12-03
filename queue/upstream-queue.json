@@ -817,14 +817,14 @@
       "branch": "queue/perf-named-tuple-parser-isolation",
       "commits": [
         {
-          "commit": "7003ead7",
-          "full_sha": "7003ead794ea5aee410e410133edf575574cedf1"
+          "commit": "4e17f7a5",
+          "full_sha": "4e17f7a5ce2012adfbe38d1e023bb976ae655562"
         }
       ],
       "title": "perf(parsing): isolate per-field helpers in NamedTupleParser, destructors, and flatten",
       "status": "Ready",
       "status_note": "split 2/5 of #118",
-      "prod_loc": "+298/-227",
+      "prod_loc": "+303/-227",
       "files": 3,
       "score": {
         "total": 85,
@@ -857,8 +857,8 @@
       "branch": "queue/perf-tuple-positions-and-lambdas",
       "commits": [
         {
-          "commit": "5f85a912",
-          "full_sha": "5f85a9123382211f8ca8ac2e2b6a90930d84a2a0"
+          "commit": "6f8dd02b",
+          "full_sha": "6f8dd02b6b617d9b41fa49277c6162efc33ce681"
         }
       ],
       "title": "perf(tuple): replace O(N^2) calculate_positions fold and per-index Tuple lambdas",
@@ -894,8 +894,8 @@
       "branch": "perf-apply-to-fields-has-default-val",
       "commits": [
         {
-          "commit": "ba007eed",
-          "full_sha": "ba007eedf30312ee35b7ad15fb0eeb400fd88ac5"
+          "commit": "52a67d5e",
+          "full_sha": "52a67d5ed7e2f5fa5f531db8e8443b5e2936a53f"
         }
       ],
       "title": "perf(internal): add apply_to_fields and avoid NamedTuple in HasDefaultVal",
@@ -936,8 +936,8 @@
       "branch": "queue/fix-error-details-variant-paths",
       "commits": [
         {
-          "commit": "7caae912",
-          "full_sha": "7caae912bb2100b9d6a004e281076ed93eee4837"
+          "commit": "d83aefd3",
+          "full_sha": "d83aefd3d83e59b3abfaa90ddce622da19451212"
         }
       ],
       "title": "fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion",
@@ -969,8 +969,8 @@
       "branch": "queue/perf-generic-zero-copy",
       "commits": [
         {
-          "commit": "0c64f23d",
-          "full_sha": "0c64f23ddb6530eadf4c4107205885cf8583e338"
+          "commit": "dde4888a",
+          "full_sha": "dde4888a75dc21f8e9ba80b5b275e6242c13160a"
         }
       ],
       "title": "perf(generic): eliminate O(N*D) subtree deep copies in Generic construction, write, and is_empty",
@@ -1003,8 +1003,8 @@
       "branch": "queue/perf-num-fields-binary-search",
       "commits": [
         {
-          "commit": "f2933beb",
-          "full_sha": "f2933beb9f05e0c1370448185d984e6fb909c750"
+          "commit": "5ef60c9f",
+          "full_sha": "5ef60c9ff7b302161e44e53aa10937437de53ddc"
         }
       ],
       "title": "perf(internal): use O(log N) exponential + binary search in cpp20::num_fields",
@@ -1039,8 +1039,8 @@
       "branch": "queue/perf-view-reader-isolation",
       "commits": [
         {
-          "commit": "effb0f7c",
-          "full_sha": "effb0f7cb7910c551f64726b0a7d6dfc4ac92648"
+          "commit": "654cb38c",
+          "full_sha": "654cb38cab2556706efa52c43a452a72e8d02a62"
         }
       ],
       "title": "perf(parsing): isolate per-field helpers in ViewReader and ViewReaderWithDefault",
@@ -1081,8 +1081,8 @@
       "branch": "queue/feat-transform-enum-names",
       "commits": [
         {
-          "commit": "f095e6fb",
-          "full_sha": "f095e6fb13fbe2b67f9d6a15294e0c450ac25b9e"
+          "commit": "1ec92e47",
+          "full_sha": "1ec92e4706659ed3501b2dc1b2d0fe817d08e65d"
         }
       ],
       "title": "feat(enums): add rfl::TransformEnumNames processors (#731)",
@@ -1120,8 +1120,8 @@
       "branch": "queue/feat-public-type-name",
       "commits": [
         {
-          "commit": "bcd8f9d8",
-          "full_sha": "bcd8f9d80540be935b3e28dd7ba4e389f5a4b31b"
+          "commit": "fe20f8db",
+          "full_sha": "fe20f8dbb41aa4604976bb1a6fe42e1c75781f73"
         }
       ],
       "title": "feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T>",
@@ -1161,8 +1161,8 @@
       "branch": "queue/perf-schema-scalar-defaults",
       "commits": [
         {
-          "commit": "bfe34018",
-          "full_sha": "bfe34018404dd595d62012ead209256f428732fb"
+          "commit": "5f4def4a",
+          "full_sha": "5f4def4a17bb2809a130f96f3eccee5925e58a6f"
         }
       ],
       "title": "perf(schema): fast-path scalar defaults in NamedTupleParser::to_schema",
@@ -1198,8 +1198,8 @@
       "branch": "queue/perf-cli-reader-and-usage",
       "commits": [
         {
-          "commit": "a332dda1",
-          "full_sha": "a332dda12bec85dc56a26db50fa58b14b962092c"
+          "commit": "027fc702",
+          "full_sha": "027fc7020faaa86e37cab77a88648da3f778c5de"
         }
       ],
       "title": "perf(cli): lower_bound prefix skipping in cli::Reader, O(F) usage positionals, and O(F) option/usage symbols",
@@ -1236,8 +1236,8 @@
       "branch": "queue/perf-named-tuple-traits",
       "commits": [
         {
-          "commit": "732e0f98",
-          "full_sha": "732e0f98e93d84ab31d4176fbfaf444ca0e1d7b1"
+          "commit": "f09c67e5",
+          "full_sha": "f09c67e5b8c00e0dc5feb5fc8d972659bd479e1e"
         }
       ],
       "title": "perf(named-tuple): O(1)-instantiation find_index, non-recursive find_extra_fields, and fold-based struct traits",
@@ -1271,8 +1271,8 @@
       "branch": "queue/perf-case-transform-zero-copy",
       "commits": [
         {
-          "commit": "5c994dbf",
-          "full_sha": "5c994dbfd42b94eb86b4bd9e64b262886d3c525e"
+          "commit": "439ae364",
+          "full_sha": "439ae364e78f692352af4f5a8d57a8efc3027687"
         }
       ],
       "title": "perf(processors): eliminate redundant Tuple round-trip copies in case-transform processors",
@@ -1306,8 +1306,8 @@
       "branch": "queue/feat-json-schema-integer-bounds",
       "commits": [
         {
-          "commit": "526eb7b7",
-          "full_sha": "526eb7b7ab92eb7e86910eb2242366e46571869e"
+          "commit": "64a2659d",
+          "full_sha": "64a2659dd59f777145e698d05a89b72982ba7a5c"
         }
       ],
       "title": "feat(json-schema): add rfl::IntegerBounds opt-in processor (#683)",
@@ -1344,8 +1344,8 @@
       "branch": "queue/fix-schema-isalnum-ub",
       "commits": [
         {
-          "commit": "d240a041",
-          "full_sha": "d240a041e7c196871aa54180b0cb1a1f13ec305b"
+          "commit": "d29d3b0b",
+          "full_sha": "d29d3b0b0d05d5219157f7ed448cedaa50606304"
         }
       ],
       "title": "fix(schema): cast char to unsigned char for std::isalnum and add missing includes in make_type_name.hpp",
@@ -1368,8 +1368,8 @@
       "branch": "queue/feat-public-string-literal",
       "commits": [
         {
-          "commit": "a56289db",
-          "full_sha": "a56289db2e7ca699f64b5c176659afcd94fa8739"
+          "commit": "5657a7ad",
+          "full_sha": "5657a7ad816bfc110d87022b43cde87a5e06f932"
         }
       ],
       "title": "feat(reflection): expose public rfl::StringLiteral header and constexpr helpers",
@@ -1413,8 +1413,8 @@
       "branch": "queue/perf-literal-lookup",
       "commits": [
         {
-          "commit": "505bde31",
-          "full_sha": "505bde31b8995b0435892cb937a2b761dedf08a0"
+          "commit": "46af4bdb",
+          "full_sha": "46af4bdb41608f6887dc90b01e4972deccdcb104"
         }
       ],
       "title": "perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal",
@@ -1447,8 +1447,8 @@
       "branch": "queue/perf-format-lookups-and-bson-stack",
       "commits": [
         {
-          "commit": "b2a93adc",
-          "full_sha": "b2a93adcad2c89ef3af0dac039a9b235969362aa"
+          "commit": "c4e1757b",
+          "full_sha": "c4e1757b3055d6f6810fdfdfe4c4f2ebbaf1334c"
         }
       ],
       "title": "perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack",
@@ -1484,8 +1484,8 @@
       "branch": "queue/perf-nth-element-and-field-names",
       "commits": [
         {
-          "commit": "b1ec799b",
-          "full_sha": "b1ec799b1a93b70311f1a2fbe8b3f905afc73599"
+          "commit": "ab2b359f",
+          "full_sha": "ab2b359f655bea51694b6862a4ba351647aeedf2"
         }
       ],
       "title": "perf(internal): O(1) nth_element/nth_element_t, single-bind C++20 get_field_names, and guaranteed O(N log N) no_duplicate_field_names",
@@ -1521,8 +1521,8 @@
       "branch": "queue/feat-variants-as-one-of",
       "commits": [
         {
-          "commit": "c218cb99",
-          "full_sha": "c218cb99aeea909eb961a74c36c5fad041dbc101"
+          "commit": "9e432f91",
+          "full_sha": "9e432f91ea338d069fd209144950a92300621e36"
         }
       ],
       "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
@@ -1553,8 +1553,8 @@
       "branch": "queue/perf-variant-parser-dispatch",
       "commits": [
         {
-          "commit": "b4a233e1",
-          "full_sha": "b4a233e19815f9a77b51d7806f358817705b10cd"
+          "commit": "4504b742",
+          "full_sha": "4504b7420436da10447a230925cf8782d629fca6"
         }
       ],
       "title": "perf(parsing): short-circuit dispatch and symbol isolation for ParserVariant, ParserRflVariant, and schemaful::VariantReader",
@@ -1587,8 +1587,8 @@
       "branch": "queue/perf-field-name-lookup",
       "commits": [
         {
-          "commit": "32f5fcfb",
-          "full_sha": "32f5fcfb9f2da0f5816a43291482faa6f00d5cc2"
+          "commit": "530480b2",
+          "full_sha": "530480b203efe2e04ed72d15a1f3ebba9909b422"
         }
       ],
       "title": "perf(parsing): add FieldNameLookup cursor-hint and binary-search field dispatch",
@@ -1631,8 +1631,8 @@
       "branch": "queue/perf-tagged-and-field-variant-dispatch",
       "commits": [
         {
-          "commit": "0576c04b",
-          "full_sha": "0576c04bee87f22cad6e4b2590c4377eca5a5d8c"
+          "commit": "1ae4f647",
+          "full_sha": "1ae4f647a3a5d04aa99c224f2bb49f413867b533"
         }
       ],
       "title": "perf(parsing): O(log K) lookup and symbol isolation for FieldVariantReader, FieldVariantParser, and ParserTaggedUnion",
@@ -1666,8 +1666,8 @@
       "branch": "queue/perf-tuple-reader-and-vector-write",
       "commits": [
         {
-          "commit": "7fc3375d",
-          "full_sha": "7fc3375d8e10557e3cce3f46f2e7c623d53bc8b4"
+          "commit": "91c1292f",
+          "full_sha": "91c1292fdcebba4d79e2030c0fb77c33cc9645dc"
         }
       ],
       "title": "perf(parsing): O(1) TupleReader dispatch, strip-name/destructor symbol isolation, stack found_ in ViewReaderWithDefault, and O(1) VectorParser::write size",
@@ -1701,8 +1701,8 @@
       "branch": "queue/fix-schema-unwrap-description-deprecated",
       "commits": [
         {
-          "commit": "8f506eaf",
-          "full_sha": "8f506eaf46ae36b8c91752f017ed7845f2bdd367"
+          "commit": "081e66c3",
+          "full_sha": "081e66c32b14cfe4c80e21584b5ba0e054560453"
         }
       ],
       "title": "fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers",
@@ -1729,8 +1729,8 @@
       "branch": "queue/feat-enum-names-trait",
       "commits": [
         {
-          "commit": "f0a7850c",
-          "full_sha": "f0a7850c9eb336b42e634d7f903a11f84ba58b2b"
+          "commit": "603b2cb4",
+          "full_sha": "603b2cb46f6b182c3f7e1ca752986ad5f7c7767a"
         }
       ],
       "title": "feat(enums): add rfl::EnumNames<E> per-enum wire-name trait (#106)",
@@ -1766,8 +1766,8 @@
       "branch": "json-raw",
       "commits": [
         {
-          "commit": "52aaaaac",
-          "full_sha": "52aaaaac99e7facbfdedc995362c3d2193ab5a0e"
+          "commit": "bf4209d4",
+          "full_sha": "bf4209d43e8e57f609b93026433b0a268c2cd653"
         }
       ],
       "title": "feat(json): add rfl::json::Raw for passthrough raw JSON values (#368)",
@@ -1794,8 +1794,8 @@
       "branch": "queue/perf-rfl-variant-visit",
       "commits": [
         {
-          "commit": "2b9873a5",
-          "full_sha": "2b9873a532f00968b413c95f5a06a57143617244"
+          "commit": "4e7c74ba",
+          "full_sha": "4e7c74ba9c3a08b20dfa0b3f2922da93d52a688b"
         }
       ],
       "title": "perf(variant): inline switch-based Variant::visit, O(1) get_if/element_index, and O(K) TaggedUnion::operator==",
@@ -1827,8 +1827,8 @@
       "branch": "queue/perf-tuple-cat-and-move-from-tuple",
       "commits": [
         {
-          "commit": "7c449ff1",
-          "full_sha": "7c449ff11abfcc57b911bcf1f6d482f36baedc05"
+          "commit": "b14a7f9e",
+          "full_sha": "b14a7f9e76506b3451dae3ea03ae8e94a3878ecd"
         }
       ],
       "title": "perf(tuple): single-pass O(N) tuple_cat, move_from_tuple fast path, wrap_in_fields, and concat_literals",
@@ -1865,8 +1865,8 @@
       "branch": "queue/build-cmake-subproject-ergonomics",
       "commits": [
         {
-          "commit": "f93d1a18",
-          "full_sha": "f93d1a186016123b5073dfe57cce508cc88f1d6f"
+          "commit": "41613b34",
+          "full_sha": "41613b341f11caa46eb865dd587897af4eefce6a"
         }
       ],
       "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
@@ -1907,8 +1907,8 @@
       "branch": "queue/perf-schema-object-and-ast",
       "commits": [
         {
-          "commit": "96883cfb",
-          "full_sha": "96883cfb4c5aae2ea3a38392e41cb3b4b3b4b549"
+          "commit": "c19e8c84",
+          "full_sha": "c19e8c84c9751c34d433ce0d27af454f99b42863"
         }
       ],
       "title": "perf(schema): eliminate O(N^2) Object::operator[] schema insertions and unnecessary schema AST copies",
@@ -1942,8 +1942,8 @@
       "branch": "queue/build-cmake-yyjson-visibility",
       "commits": [
         {
-          "commit": "a7ae2e65",
-          "full_sha": "a7ae2e65ff6c04f7e6381dd81b596b93d92a9baa"
+          "commit": "eec23bfe",
+          "full_sha": "eec23bfe7b85a3dbbfee10a9da298bad460c0112"
         }
       ],
       "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
@@ -1973,13 +1973,13 @@
       "branch": "queue/perf-define-builders-and-remove-fields",
       "commits": [
         {
-          "commit": "7bfe63c5",
-          "full_sha": "7bfe63c509e3a61b4737f873f379626c5bc8acf0"
+          "commit": "1397bebb",
+          "full_sha": "1397bebb345cc9480d2536b7720ae58337de7056"
         }
       ],
       "title": "perf(internal): O(N) remove_fields and balanced define_* type builders",
       "status": "Ready",
-      "prod_loc": "+511/-149",
+      "prod_loc": "+515/-148",
       "files": 6,
       "score": {
         "total": 66,
@@ -2006,8 +2006,8 @@
       "branch": "queue/fix-capnp-vectorstring",
       "commits": [
         {
-          "commit": "3798c4c3",
-          "full_sha": "3798c4c395b56d84bd29eb0a364e8afcf3ee9fbb"
+          "commit": "35d4ba86",
+          "full_sha": "35d4ba863eb93cfa39d3dab127fe19ace3b7971f"
         }
       ],
       "title": "fix(capnproto): support rfl::Vectorstring in struct fields and unions",
@@ -2040,8 +2040,8 @@
       "branch": "queue/perf-map-reader-emplace-hint",
       "commits": [
         {
-          "commit": "4c80e3db",
-          "full_sha": "4c80e3db396daa51c011426e303b54006fe698fa"
+          "commit": "6708afea",
+          "full_sha": "6708afeaf82b856cc9d0f5cd4249b9b849c322b9"
         }
       ],
       "title": "perf(parsing): use emplace_hint(end()) for ordered maps in MapReader",
@@ -2070,8 +2070,8 @@
       "branch": "queue/perf-capnp-fast-dynamic-paths",
       "commits": [
         {
-          "commit": "2d48c5bd",
-          "full_sha": "2d48c5bd4eb754e63de8a681b0c4766caf41a2d9"
+          "commit": "e7abb802",
+          "full_sha": "e7abb8029158d56e88c40375ea79c1c2b64678a7"
         }
       ],
       "title": "perf(capnproto): positional DynamicStruct writes, hoisted map handles, and length-aware Text",
@@ -2105,8 +2105,8 @@
       "branch": "queue/perf-capnp-numeric-list-fast-path",
       "commits": [
         {
-          "commit": "c0d2e604",
-          "full_sha": "c0d2e604c4b802d85704a687df3a07471c3caa4a"
+          "commit": "04015933",
+          "full_sha": "04015933172fed94f77434d2ba9d1f670de353db"
         }
       ],
       "title": "perf(capnproto): typed capnp::List<T> fast path for numeric vectors and arrays",
@@ -2139,8 +2139,8 @@
       "branch": "queue/fix-capnp-reader-exceptions",
       "commits": [
         {
-          "commit": "63cafefd",
-          "full_sha": "63cafefdd740974cc01d984a7422742001eb4e9c"
+          "commit": "f9c004d4",
+          "full_sha": "f9c004d406bb26b95b08db78d95bd104daf202d0"
         }
       ],
       "title": "fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions",
@@ -2175,8 +2175,8 @@
       "branch": "queue/feat-capnp-options-and-unpacked",
       "commits": [
         {
-          "commit": "23146188",
-          "full_sha": "231461884195fb56f82c149c28e69e3b628061c5"
+          "commit": "e582504a",
+          "full_sha": "e582504a7239891b58d608fa384059022d8bba75"
         }
       ],
       "title": "feat(capnproto): add capnp::ReaderOptions overloads and unpacked flat-array read/write",
@@ -2211,8 +2211,8 @@
       "branch": "fix-msvc-1452-invoke-result",
       "commits": [
         {
-          "commit": "b535434b",
-          "full_sha": "b535434bf40756f7b0d5a24f7a95018047772e68"
+          "commit": "0f1ad5a0",
+          "full_sha": "0f1ad5a0a9a849720f97c620f78436df88ec2410"
         }
       ],
       "title": "fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805)",
@@ -2256,8 +2256,8 @@
       "branch": "queue/perf-peel-transparent-wrappers",
       "commits": [
         {
-          "commit": "0bca6f0f",
-          "full_sha": "0bca6f0f4992df73958efed4821e261e9bf80ce1"
+          "commit": "3d33e721",
+          "full_sha": "3d33e7218ccaa35751be14d1d106578c7ebde399"
         }
       ],
       "title": "perf(parsing): peel transparent metadata wrappers before Parser read, write, and to_schema",
@@ -2404,6 +2404,32 @@
   "verification": [
     {
       "target": "upstream-queue",
+      "sha": "3d33e721",
+      "note": "61 active + 1 merged (`d1f84224`) = 62 commits on branch; folds two Windows MSVC fixes into their owning PRs (`remove_fields.hpp` `keep_field_at` for MSVC `C3546` in fork PR 259 / `1397bebb`, and `NamedTupleParser.hpp` MSVC `inline` guard on `handle_missing_named_tuple_field` for `C4714` in fork PR 228 / `4e17f7a5` + stacked fork PR 237) and remeasures the full 62-commit queue end-to-end.",
+      "checks": [
+        {
+          "label": "Windows standalone & multi-format matrix (VS 2022 MSVC 19.44 + clang-cl 19.1.5)",
+          "context": "VS 2022 MSBuild STATIC/SHARED, Ninja MSVC STATIC/SHARED, Ninja `clang-cl` STATIC/SHARED (Rel + Dbg), `-DREFLECTCPP_STRICT_WARNINGS=ON`",
+          "details": "**607/607 PASS** across all 6 standalone configurations; **1,038/1,038 PASS** on 9-format STATIC (JSON, Cap'n Proto, YAML, XML, CBOR, FlexBuffers, UBJSON, TOML, Avro); **980/980 PASS** on 8-format SHARED."
+        },
+        {
+          "label": "Windows `queue-tests/` (10 format suites) + CMake install/subprojects + 4 OSS consumers",
+          "context": "Ninja MSVC & `clang-cl`, CMake 3.22.6 & 4.4.4, VS 2022 & Ninja MSVC",
+          "details": "**231/231 PASS** on Ninja MSVC (`0` `NamedTupleParser.hpp` `C4714` warnings) and **231/231 PASS** on `clang-cl` (`0` warnings); all install/`find_package` + B1–B5 subproject smoke tests (including `/W4 /WX`) PASS; `sqlgen` **96/96** × 2, `cppcheck` (`WARNINGS_ARE_ERRORS=ON`) PASS × 2, `ccache` (`CCACHE_DEV_MODE=ON`) **297/297** × 2, `slang-server` **557/563** × 2 (baseline symlink parity), `0` `rfl` warnings."
+        },
+        {
+          "label": "Linux external `queue-tests/` (all 12 formats, 61 files) & header checks",
+          "context": "`-DQUEUE_TESTS_ALL_FORMATS=ON -DQUEUE_TESTS_STRICT_WARNINGS=ON`, Clang 23.1.6 & GCC 13.4.0 Release",
+          "details": "**0 warnings, 234/234 PASS** on both Clang 23.1.6 and GCC 13.4.0; **8/8 PASS** standalone `-Wall -Wextra -Wpedantic -Werror` C++20/23 header checks on `remove_fields.hpp` and `NamedTupleParser.hpp`."
+        },
+        {
+          "label": "Unified end-to-end 62-commit A/B (`290bdb24` → `3d33e721`)",
+          "details": "Single sequential quiet-host run across all 6 real OSS consumers + `reflect-cpp-self` + `N=3` interleaved Clang 23 & GCC 13 `refl-wb bench` + thin headers: `sqlgen` `-23.6%` build / `-20.6%` `.o`, `cuda-quantum` `-14.2%` build / `-23.8%` YAML `.o`, `slang-server` `-2.4%` build / `-12.8%` RSS (`Config.cpp` `-23.3%` wall / `-58.0%` `.o`), `moqx` `Loader.cpp` `-23.7%` wall / `-21.0%` `.o` / `-18.3%` RSS (`moqx_config_test` `-8.0%`), `wolf` `-4.3%` build / `-5.1%` `wolftests`, `reflect-cpp-self` `-4.0%` build / `-21.8%` RSS, `compile_stress_wide` `-43.4%` wall (Clang 23) / `-74.3%` wall & `-79.6%` RSS (GCC 13), GCC JSON `Record2` `+26.3%` / `Record16` `+22.8%`, Clang `BM_canada` `-7.0%`. Full receipt in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165)."
+        }
+      ]
+    },
+    {
+      "target": "upstream-queue",
       "sha": "0bca6f0f",
       "note": "61 active + 1 merged (`d1f84224`) = 62 commits on branch; adds standalone transparent metadata wrapper peeling (`#260`, `0bca6f0f`, `+495/-26` across 4 headers) + `queue-tests/json/test_peel_transparent_wrappers.cpp` (61 files, ~12.2k LoC); polished after adversarial maintainer review (MSVC `C4714`/`C4100`/`C4127` + Clang 15 `constexpr` fixes)",
       "checks": [
@@ -2487,7 +2513,7 @@
         },
         {
           "label": "Quiet-host strictly interleaved benchmarks (`taskset -c 0`, Clang 23 & GCC 13 `-O3`)",
-          "details": "`MapReader` sorted 10k **3.41\u00d7** Clang / **2.29\u00d7** GCC (`N=5`); PR 3 Cap'n Proto packed writes **1.40\u00d7\u20131.84\u00d7** Clang / **1.35\u00d7\u20131.82\u00d7** GCC (`N=3`, 6 large workloads); PR 4 typed `List<T>` bulk reads **19\u00d7\u201334.5\u00d7** (`N=5`), `SensorStream` end-to-end **1.30\u00d7\u20131.31\u00d7**; PR 6 unpacked adds **1.08\u00d7\u20131.39\u00d7** write (**1.53\u00d7\u20132.13\u00d7** cumulative vs Base packed). Full receipts in [`refl-cpp-workbench#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)."
+          "details": "`MapReader` sorted 10k **3.41×** Clang / **2.29×** GCC (`N=5`); PR 3 Cap'n Proto packed writes **1.40×–1.84×** Clang / **1.35×–1.82×** GCC (`N=3`, 6 large workloads); PR 4 typed `List<T>` bulk reads **19×–34.5×** (`N=5`), `SensorStream` end-to-end **1.30×–1.31×**; PR 6 unpacked adds **1.08×–1.39×** write (**1.53×–2.13×** cumulative vs Base packed). Full receipts in [`refl-cpp-workbench#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)."
         }
       ]
     },
@@ -2534,7 +2560,7 @@
           "details": "10 candidates below the `< 65` Judge / zero-regression cutline excluded from both `upstream-queue` and `discuss/ssot`: `C2b` (58), `A3b-ops` (57), `C5c` (57), `C3a` (56), `C3b` (56), `A4` (53), `C5f` (53), `C5a` (52), `C5b` (51), `C5e-avro` (42)."
         },
         {
-          "label": "Unified end-to-end 54-commit A/B (`290bdb24` \u2192 `35ab9cfb`; zero perf/codegen delta to `7bfe63c5`)",
+          "label": "Unified end-to-end 54-commit A/B (`290bdb24` → `35ab9cfb`; zero perf/codegen delta to `7bfe63c5`)",
           "details": "Single sequential quiet-host run across all 6 real OSS consumers + `N=3` interleaved Clang 23 & GCC 13 `refl-wb bench` + scale microbenchmarks: `sqlgen` `-24.9%` build / `-20.7%` `.o`, `cuda-quantum` `-12.3%` build / `-23.3%` YAML `.o`, `slang-server` `-4.5%` build / `-12.6%` RSS, `libreflectcpp.a` `-14.0%` to `-17.6%`, `compile_stress_wide` `-43.9%` wall (Clang 23) / `-74.5%` wall & `-79.8%` RSS (GCC 13). Full captured tables in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7289377218)."
         }
       ]
