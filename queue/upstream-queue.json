@@ -2641,18 +2641,18 @@
   "follow_ups": [],
   "parked": [
     {
-      "item": "`rfl::DefaultTag<Discriminator, Tag>`",
-      "score": 60,
-      "why": "No upstream issue; `#455` precedent preferred `std::variant<TaggedUnion<...>, Fallback>`; global discriminator collision & `cli`/`env`/`msgpack` contract gaps."
-    },
-    {
-      "item": "`rfl::capnproto` `ConstexprLayout` + `DirectCodec`",
+      "item": "`rfl::capnproto` `SchemaPlan` + `DirectCodec`",
       "issue": {
         "label": "`#262`",
         "url": "https://github.com/clockblocker/reflect-cpp/pull/262"
       },
-      "score": 59,
-      "why": "Reaches 0.84x–1.23x of native `capnpc-c++` (5x–62x over `upstream-queue`) with zero public API changes and zero `rfl::parsing` edits (`refl-cpp-workbench#37` Cut 3), but relies on Cap'n Proto `capnp::_::` generated-code wire primitives and a `constexpr` `HoleSet` layout mirror (~1.9k prod LOC across 6 `capnproto/` headers) requiring upstream maintainer sign-off."
+      "score": 64,
+      "why": "Reaches 0.76x–1.28x of native `capnpc-c++` (3.3x–60x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (layouts extracted once from `libcapnpc` `capnp::StructSchema` in `DirectPlan.cpp`), and zero `rfl::parsing` edits (`refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives (~1.57k prod LOC across 8 `capnproto/` files)."
+    },
+    {
+      "item": "`rfl::DefaultTag<Discriminator, Tag>`",
+      "score": 60,
+      "why": "No upstream issue; `#455` precedent preferred `std::variant<TaggedUnion<...>, Fallback>`; global discriminator collision & `cli`/`env`/`msgpack` contract gaps."
     },
     {
       "item": "`rfl::Int64AsString`",
