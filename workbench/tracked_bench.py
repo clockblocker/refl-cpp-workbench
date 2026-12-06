@@ -9,13 +9,13 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .build import RunResult, run_target_variant
-from .config import CorpusConfig, TargetConfig, select_targets
+from .config import CorpusConfig, ReflectCppConfig, TargetConfig, select_targets
 from .env import (
     HostResources,
     Toolchain,
@@ -25,9 +25,20 @@ from .env import (
     find_vcpkg_toolchain,
     resolve_target_jobs,
 )
-from .git_ops import ResolvedVariant, ensure_target_checkout, resolve_reflect_cpp_variant
+from .git_ops import (
+    ResolvedVariant,
+    _try_resolve_local_ref,
+    ensure_target_checkout,
+    resolve_reflect_cpp_variant,
+)
 from .inject import prepare_injection
-from .interleaved import VariantSpec, format_pct, pct_delta, run_interleaved
+from .interleaved import (
+    VariantSpec,
+    format_pct,
+    pct_delta,
+    run_candidate_only_measurements,
+    run_interleaved,
+)
 from .queue_manifest import (
     DEFAULT_MANIFEST_REL,
     load_manifest,
@@ -71,6 +82,26 @@ HEAVY_TARGET_LOW_RAM_JOB_CAP = 3
 INFORMATIONAL_GOLDEN_KEYS = frozenset({"schema_fnv1a"})
 
 _HEX_SHA_PREFIX_RE = re.compile(r"^([0-9a-fA-F]{7,40})")
+_FULL_SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
+
+SNAPSHOT_VERSION = 1
+SNAPSHOT_PREFIX = "<!-- tracked-bench-snapshot-v1 "
+SNAPSHOT_SUFFIX = " -->"
+_SNAPSHOT_COMMENT_RE = re.compile(
+    r"<!--\s*tracked-bench-snapshot-v1\s+(\{.*?\})\s*-->",
+    re.DOTALL,
+)
+
+_RUN_RESULT_FIELDS = frozenset(f.name for f in fields(RunResult))
+_COMPACT_COLD_OMIT_FIELDS = frozenset(
+    {
+        "passed_tests",
+        "object_sizes",
+        "ninja_top_tus_sec",
+        "time_trace",
+        "log_dir",
+    }
+)
 
 
 def consumer_issue_marker(target_name: str) -> str:
@@ -344,6 +375,94 @@ def _collect_queue_provenance(
     }
 
 
+def normalize_cmake_args(cmake_args: list[str] | tuple[str, ...] | None) -> list[str]:
+    """Normalize extra CMake -D... arguments into a canonical sorted list for strict comparison."""
+    if not cmake_args:
+        return []
+    return sorted(str(a).strip() for a in cmake_args if str(a).strip())
+
+
+def _extract_cmake_args_from_repro(repro_cmd: str) -> list[str]:
+    """Fallback parser to recover --cmake-arg values from legacy tracked-bench.json repro_command."""
+    if not repro_cmd:
+        return []
+    try:
+        tokens = shlex.split(repro_cmd)
+    except ValueError:
+        return []
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--cmake-arg" and i + 1 < len(tokens):
+            out.append(tokens[i + 1])
+            i += 2
+            continue
+        if tok.startswith("--cmake-arg="):
+            out.append(tok.split("=", 1)[1])
+        i += 1
+    return normalize_cmake_args(out)
+
+
+def _compute_ccache_state(tc: Toolchain, no_ccache: bool, env: dict[str, str]) -> str:
+    if no_ccache:
+        return "off"
+    if tc.compiler_launcher:
+        return _tool_version_line(tc.compiler_launcher, ["--version"], env)
+    return "off (unavailable)"
+
+
+def _compute_vcpkg_state(no_vcpkg: bool, env: dict[str, str]) -> str:
+    vcpkg_tc = find_vcpkg_toolchain(env)
+    if no_vcpkg:
+        return "off (--no-vcpkg)"
+    if vcpkg_tc is not None:
+        vcpkg_exe = shutil.which("vcpkg", path=env.get("PATH") or env.get("Path"))
+        return (
+            _tool_version_line(vcpkg_exe, ["--version"], env)
+            if vcpkg_exe
+            else str(vcpkg_tc.parents[2])
+        )
+    return "off (not found)"
+
+
+def _normalize_vcpkg_for_match(state: str, platform_name: str) -> str:
+    s = state.strip()
+    # On macOS when vcpkg is absent, no_vcpkg=False and no_vcpkg=True take the exact same build path.
+    if platform_name == "macos" and s in ("off (not found)", "off (--no-vcpkg)", "off"):
+        return "off"
+    return s
+
+
+def _resolve_ref_sha_readonly(
+    spec: str,
+    rc: ReflectCppConfig,
+    work_dir: Path,
+    env: dict[str, str],
+) -> str | None:
+    """Resolve a reflect-cpp ref/path to a clean 40-char commit SHA without mutating worktrees."""
+    s = spec.strip()
+    if not s:
+        return None
+    cand = Path(s).expanduser()
+    if cand.exists() and cand.is_dir():
+        resolved = cand.resolve()
+        dirty = _git_output(["status", "--porcelain"], resolved, env)
+        if dirty:
+            # Never reuse a cached baseline for a dirty local checkout.
+            return None
+        sha = _git_output(["rev-parse", "--verify", "HEAD^{commit}"], resolved, env).lower()
+        return sha if _FULL_SHA_RE.fullmatch(sha) else None
+    if _FULL_SHA_RE.fullmatch(s):
+        return s.lower()
+    mirror = work_dir / "reflect-cpp" / "mirror.git"
+    if mirror.exists():
+        sha = _try_resolve_local_ref(mirror, s, rc, env)
+        if sha and _FULL_SHA_RE.fullmatch(sha.strip()):
+            return sha.strip().lower()
+    return None
+
+
 def collect_provenance(
     *,
     root: Path,
@@ -357,6 +476,8 @@ def collect_provenance(
     requested_jobs: int | None,
     no_ccache: bool,
     no_vcpkg: bool,
+    cmake_args: list[str] | None = None,
+    base_sha_override: str | None = None,
     manifest_path: Path | None = None,
     now_utc: datetime | None = None,
 ) -> dict[str, Any]:
@@ -366,7 +487,11 @@ def collect_provenance(
     date_str = dt.strftime("%Y-%m-%d")
     iso_str = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    base_sha = _resolve_full_sha(var_a, env)
+    base_sha = (
+        base_sha_override.strip().lower()
+        if base_sha_override and base_sha_override.strip()
+        else _resolve_full_sha(var_a, env)
+    )
     cand_sha = _resolve_full_sha(var_b, env)
     base_short = base_sha[:12] if len(base_sha) >= 12 else var_a.rev
     cand_short = cand_sha[:12] if len(cand_sha) >= 12 else var_b.rev
@@ -374,25 +499,8 @@ def collect_provenance(
     comp_full = compiler_version(tc.cxx, env)
     cmake_ver = _tool_version_line(tc.cmake, ["--version"], env)
     ninja_ver = _tool_version_line(tc.ninja, ["--version"], env) if tc.ninja else "unavailable"
-    if no_ccache:
-        ccache_state = "off"
-    elif tc.compiler_launcher:
-        ccache_state = _tool_version_line(tc.compiler_launcher, ["--version"], env)
-    else:
-        ccache_state = "off (unavailable)"
-
-    vcpkg_tc = find_vcpkg_toolchain(env)
-    if no_vcpkg:
-        vcpkg_state = "off (--no-vcpkg)"
-    elif vcpkg_tc is not None:
-        vcpkg_exe = shutil.which("vcpkg", path=env.get("PATH") or env.get("Path"))
-        vcpkg_state = (
-            _tool_version_line(vcpkg_exe, ["--version"], env)
-            if vcpkg_exe
-            else str(vcpkg_tc.parents[2])
-        )
-    else:
-        vcpkg_state = "off (not found)"
+    ccache_state = _compute_ccache_state(tc, no_ccache, env)
+    vcpkg_state = _compute_vcpkg_state(no_vcpkg, env)
 
     wb_sha = _git_output(["rev-parse", "--short=12", "HEAD"], root, env) or "unknown"
     queue_info = _collect_queue_provenance(
@@ -425,6 +533,7 @@ def collect_provenance(
             "vcpkg": vcpkg_state,
             "build_type": build_type,
             "jobs": str(requested_jobs) if requested_jobs is not None else "adaptive",
+            "cmake_args": normalize_cmake_args(cmake_args),
             "workbench_sha": wb_sha,
         },
     }
@@ -439,6 +548,9 @@ def build_repro_command(
     no_ccache: bool,
     clean_between_targets: bool,
     cmake_args: list[str] | None = None,
+    reuse_baseline: bool = False,
+    baseline_receipts: list[str] | None = None,
+    reuse_baseline_from_github: bool = False,
 ) -> str:
     tc = provenance.get("toolchain", {})
     parts = [
@@ -466,6 +578,12 @@ def build_repro_command(
         parts.append("--no-clean-between-targets")
     for ca in cmake_args or []:
         parts.extend(["--cmake-arg", ca])
+    if reuse_baseline_from_github:
+        parts.append("--reuse-baseline-from-github")
+    elif reuse_baseline and not baseline_receipts:
+        parts.append("--reuse-baseline")
+    for br in baseline_receipts or []:
+        parts.extend(["--baseline-receipt", str(br)])
     return " ".join(shlex.quote(p) for p in parts)
 
 
@@ -488,9 +606,20 @@ def summarize_consumer_ab(
     *,
     jobs: int,
     interleaved: dict[str, Any] | None = None,
+    baseline_source: str = "measured",
+    baseline_receipt: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute structured A/B metrics, regressions, and deltas for one consumer target."""
-    tdiff = _compute_per_test_diff(ra, rb)
+    if (ra.tests_passed > 0 and not ra.passed_tests) or (rb.tests_passed > 0 and not rb.passed_tests):
+        # Compact GitHub snapshots omit per-test passed_tests lists; avoid false added/vanished diffs.
+        tdiff = {
+            "newly_failing": sorted(set(rb.failed_tests) - set(ra.failed_tests)),
+            "newly_passing": [],
+            "vanished_passing": [],
+            "added_passing": [],
+        }
+    else:
+        tdiff = _compute_per_test_diff(ra, rb)
     golden_mismatches: list[str] = []
     golden_notes: list[str] = []
     for k in sorted(set(ra.golden_hashes) | set(rb.golden_hashes)):
@@ -544,6 +673,8 @@ def summarize_consumer_ab(
         "injection": target.injection,
         "notes": target.notes,
         "jobs": jobs,
+        "baseline_source": baseline_source,
+        "baseline_receipt": baseline_receipt,
         "status_a": _status_badge(ra),
         "status_b": _status_badge(rb),
         "has_regression": has_regression,
@@ -766,20 +897,828 @@ def upsert_consumer_history_row(
     return f"{before}{HISTORY_START_MARKER}{new_middle}{HISTORY_END_MARKER}{after}"
 
 
-def _truncate_github_comment(markdown: str) -> str:
-    if len(markdown) <= GITHUB_COMMENT_MAX_CHARS:
+def _truncate_github_comment(markdown: str, *, max_chars: int = GITHUB_COMMENT_MAX_CHARS) -> str:
+    if len(markdown) <= max_chars:
         return markdown
     footer = (
         "\n\n---\n"
         f"> _Truncated to fit GitHub's {GITHUB_COMMENT_MAX_CHARS:,}-character limit. "
         "See local `tracked-bench.json` for full details._\n"
     )
-    budget = GITHUB_COMMENT_MAX_CHARS - len(footer)
+    budget = max(0, max_chars - len(footer))
     cut = markdown[:budget]
     last_nl = cut.rfind("\n")
     if last_nl > 0:
         cut = cut[:last_nl]
     return cut + footer
+
+
+# ---------------------------------------------------------------------------
+# Baseline Receipt Reuse & Self-Contained GitHub Snapshots
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class CachedBaseline:
+    target: str
+    side: str  # "baseline" | "candidate"
+    source: str  # "local" | "github"
+    run_id: str
+    date: str
+    timestamp: str
+    timestamp_iso: str
+    reflect_cpp_sha: str
+    reflect_cpp_ref: str
+    repo_rev: str | None
+    jobs: int
+    path: str | None
+    issue_url: str | None
+    comment_url: str | None
+    cold: RunResult
+    surgical_tus: dict[str, dict[str, Any]]
+    control_tu: dict[str, Any] | None
+    runtime_benchmarks: dict[str, dict[str, Any]]
+    golden_hashes: dict[str, str]
+    from_reused_side: bool = False
+
+    def receipt_meta(self) -> dict[str, Any]:
+        return {
+            "source": self.source,
+            "run_id": self.run_id,
+            "timestamp": self.timestamp,
+            "date": self.date,
+            "side": self.side,
+            "path": self.path,
+            "issue_url": self.issue_url,
+            "comment_url": self.comment_url,
+        }
+
+
+def _clean_single_variant_tu_stats(stats: dict[str, Any]) -> dict[str, Any]:
+    cleaned = copy.deepcopy(stats)
+    for k in (
+        "wall_delta_vs_first_pct",
+        "wall_delta_vs_prev_pct",
+        "rss_delta_vs_first_pct",
+        "rss_delta_vs_prev_pct",
+        "object_delta_vs_first_pct",
+        "object_delta_vs_prev_pct",
+    ):
+        cleaned[k] = None
+    return cleaned
+
+
+def _clean_single_variant_rt_stats(stats: dict[str, Any]) -> dict[str, Any]:
+    cleaned = copy.deepcopy(stats)
+    cleaned["delta_vs_first_pct"] = None
+    cleaned["delta_vs_prev_pct"] = None
+    return cleaned
+
+
+def _compact_cold_dict(cold: dict[str, Any]) -> dict[str, Any]:
+    """Return a compact cold RunResult dict suitable for GitHub snapshot comments."""
+    out: dict[str, Any] = {}
+    for k, v in cold.items():
+        if k in _COMPACT_COLD_OMIT_FIELDS:
+            continue
+        if k == "error_summary" and not v:
+            continue
+        out[k] = copy.deepcopy(v)
+    return out
+
+
+def _extract_side_interleaved_from_consumer(
+    consumer: dict[str, Any],
+    target_name: str,
+    side_letter: str,
+) -> tuple[
+    dict[str, dict[str, Any]],
+    dict[str, Any] | None,
+    dict[str, dict[str, Any]],
+    dict[str, str],
+]:
+    surgical_tus: dict[str, dict[str, Any]] = {}
+    control_tu: dict[str, Any] | None = None
+    runtime_benchmarks: dict[str, dict[str, Any]] = {}
+    golden_hashes: dict[str, str] = {}
+
+    inter = consumer.get("interleaved")
+    if isinstance(inter, dict):
+        for entry in inter.get("surgical_tus") or []:
+            tu_name = str(entry.get("tu") or "").strip()
+            vdata = (entry.get("variants") or {}).get(side_letter)
+            if tu_name and isinstance(vdata, dict) and vdata.get("ok"):
+                surgical_tus[tu_name] = _clean_single_variant_tu_stats(vdata)
+
+        ctrl = inter.get("control_tu")
+        if isinstance(ctrl, dict) and ctrl.get("tu"):
+            vctrl = (ctrl.get("variants") or {}).get(side_letter)
+            if isinstance(vctrl, dict) and vctrl.get("ok"):
+                control_tu = {
+                    "tu": str(ctrl["tu"]),
+                    "stats": _clean_single_variant_tu_stats(vctrl),
+                }
+
+        rt_map = (inter.get("runtime_benchmarks") or {}).get(target_name, {})
+        if isinstance(rt_map, dict):
+            for metric_name, per_var in rt_map.items():
+                if isinstance(per_var, dict):
+                    vstats = per_var.get(side_letter)
+                    if isinstance(vstats, dict) and "median" in vstats:
+                        runtime_benchmarks[str(metric_name)] = _clean_single_variant_rt_stats(vstats)
+
+        gh_map = inter.get("golden_hashes")
+        if isinstance(gh_map, dict):
+            for gk, by_var in gh_map.items():
+                if isinstance(by_var, dict) and side_letter in by_var:
+                    golden_hashes[str(gk)] = str(by_var[side_letter])
+
+    # Backfill golden hashes from cold side dict if not already recorded from interleaved runs
+    cold_key = "a" if side_letter == "A" else "b"
+    cold_dict = consumer.get(cold_key) or {}
+    if isinstance(cold_dict, dict):
+        for gk, gv in (cold_dict.get("golden_hashes") or {}).items():
+            full_gk = f"{target_name}.{gk}" if "." not in str(gk) else str(gk)
+            golden_hashes.setdefault(full_gk, str(gv))
+
+    return surgical_tus, control_tu, runtime_benchmarks, golden_hashes
+
+
+def _reconstruct_run_result_as_baseline(cold_dict: dict[str, Any], target_name: str, rev: str) -> RunResult:
+    """Reconstruct a RunResult dataclass (with variant='A') from a serialized cold dict."""
+    kwargs: dict[str, Any] = {}
+    for k, v in cold_dict.items():
+        if k in _RUN_RESULT_FIELDS:
+            kwargs[k] = copy.deepcopy(v)
+    kwargs["target"] = str(kwargs.get("target") or target_name)
+    kwargs["variant"] = "A"
+    kwargs["rev"] = str(kwargs.get("rev") or rev)
+    return RunResult(**kwargs)
+
+
+def _extract_payload_cmake_args(payload: dict[str, Any]) -> list[str]:
+    tc = (payload.get("provenance") or {}).get("toolchain") or {}
+    if isinstance(tc.get("cmake_args"), list):
+        return normalize_cmake_args([str(x) for x in tc["cmake_args"]])
+    return _extract_cmake_args_from_repro(str(payload.get("repro_command") or ""))
+
+
+def build_consumer_snapshot(payload: dict[str, Any], target_name: str) -> dict[str, Any]:
+    """Build a compact self-contained snapshot dict for embedding in a GitHub receipt comment."""
+    prov = payload["provenance"]
+    machine = prov.get("machine") or {}
+    tc = prov.get("toolchain") or {}
+    consumer = payload["consumers"][target_name]
+    cmake_args = _extract_payload_cmake_args(payload)
+
+    sides: dict[str, Any] = {}
+    for side_name, side_letter, cold_key, sha_key, ref_key in (
+        ("baseline", "A", "a", "base_sha", "base_ref"),
+        ("candidate", "B", "b", "candidate_sha", "candidate_ref"),
+    ):
+        cold = consumer.get(cold_key) or {}
+        tus, ctrl, rt, golden = _extract_side_interleaved_from_consumer(
+            consumer, target_name, side_letter
+        )
+        sides[side_name] = {
+            "ref": prov.get(ref_key, ""),
+            "sha": str(prov.get(sha_key, "")).strip().lower(),
+            "reused": (side_name == "baseline" and consumer.get("baseline_source") == "reused"),
+            "cold": _compact_cold_dict(cold),
+            "surgical_tus": tus,
+            "control_tu": ctrl,
+            "runtime_benchmarks": rt,
+            "golden_hashes": golden,
+        }
+
+    return {
+        "v": SNAPSHOT_VERSION,
+        "run_id": prov.get("run_id", ""),
+        "date": prov.get("date", ""),
+        "timestamp": prov.get("timestamp", ""),
+        "timestamp_iso": prov.get("timestamp_iso", ""),
+        "target": target_name,
+        "repo_rev": consumer.get("rev"),
+        "jobs": consumer.get("jobs"),
+        "machine": {
+            "platform": machine.get("platform", ""),
+            "platform_id": machine.get("platform_id", ""),
+            "os_name": machine.get("os_name", ""),
+            "os_version": machine.get("os_version", ""),
+            "os_build": machine.get("os_build", ""),
+            "arch": machine.get("arch", ""),
+            "cpu_brand": machine.get("cpu_brand", ""),
+            "logical_cores": machine.get("logical_cores"),
+            "total_ram_gib": machine.get("total_ram_gib"),
+        },
+        "toolchain": {
+            "compiler": tc.get("compiler", ""),
+            "compiler_slug": tc.get("compiler_slug", ""),
+            "build_type": tc.get("build_type", ""),
+            "ccache": tc.get("ccache", ""),
+            "vcpkg": tc.get("vcpkg", ""),
+            "cmake_args": cmake_args,
+        },
+        "sides": sides,
+    }
+
+
+def encode_receipt_snapshot(payload: dict[str, Any], target_name: str) -> str:
+    """Serialize a consumer snapshot into an invisible HTML comment safe for GitHub Markdown."""
+    snap = build_consumer_snapshot(payload, target_name)
+    raw = json.dumps(snap, separators=(",", ":"), sort_keys=True)
+    # Escape '--' so HTML comment parsers never split on flags like '--no-vcpkg'.
+    safe = raw.replace("--", r"-\u002d")
+    return f"{SNAPSHOT_PREFIX}{safe}{SNAPSHOT_SUFFIX}"
+
+
+def parse_receipt_snapshots(markdown: str) -> list[dict[str, Any]]:
+    """Extract and parse all `<!-- tracked-bench-snapshot-v1 ... -->` JSON blocks from a comment."""
+    out: list[dict[str, Any]] = []
+    if not markdown:
+        return out
+    for m in _SNAPSHOT_COMMENT_RE.finditer(markdown):
+        try:
+            obj = json.loads(m.group(1))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and obj.get("v") == SNAPSHOT_VERSION and isinstance(obj.get("sides"), dict):
+            out.append(obj)
+    return out
+
+
+def strip_receipt_snapshots(markdown: str) -> str:
+    """Remove any embedded snapshot comment footer while preserving all visible content."""
+    return _SNAPSHOT_COMMENT_RE.sub("", markdown).rstrip() + "\n"
+
+
+def _check_side_compatibility(
+    *,
+    target: TargetConfig,
+    req_base_sha: str,
+    req_machine: dict[str, Any],
+    req_compiler: str,
+    req_build_type: str,
+    req_jobs: int,
+    req_ccache: str,
+    req_vcpkg: str,
+    req_cmake_args: list[str],
+    skip_tests: bool,
+    rec_target: str,
+    rec_repo_rev: str | None,
+    rec_jobs: Any,
+    rec_machine: dict[str, Any],
+    rec_toolchain: dict[str, Any],
+    rec_cmake_args: list[str],
+    rec_sha: str,
+    rec_cold: dict[str, Any],
+) -> tuple[bool, list[str]]:
+    """Strictly verify whether a cached single-side measurement matches the requested baseline A."""
+    mismatches: list[str] = []
+
+    if rec_target != target.name:
+        return False, [f"target '{rec_target}' != '{target.name}'"]
+
+    clean_req_sha = req_base_sha.strip().lower()
+    clean_rec_sha = rec_sha.strip().lower()
+    if not _FULL_SHA_RE.fullmatch(clean_req_sha):
+        return False, [f"requested base SHA '{req_base_sha}' is not a full 40-char SHA"]
+    if not _FULL_SHA_RE.fullmatch(clean_rec_sha) or clean_rec_sha != clean_req_sha:
+        mismatches.append(f"sha '{clean_rec_sha[:12] or 'missing'}' != '{clean_req_sha[:12]}'")
+
+    # Consumer repo_rev (strictly compare when recorded or configured on target)
+    req_rev = target.rev or None
+    norm_rec_rev = rec_repo_rev or None
+    if norm_rec_rev != req_rev:
+        mismatches.append(
+            f"repo_rev '{(norm_rec_rev or 'none')[:12]}' != '{(req_rev or 'none')[:12]}'"
+        )
+
+    # Machine signature
+    for key in ("os_name", "os_version", "os_build", "arch", "cpu_brand"):
+        rv = str(rec_machine.get(key) or "")
+        cv = str(req_machine.get(key) or "")
+        if rv != cv:
+            mismatches.append(f"machine.{key} '{rv}' != '{cv}'")
+    try:
+        r_cores = int(rec_machine.get("logical_cores"))
+        c_cores = int(req_machine.get("logical_cores"))
+        if r_cores != c_cores:
+            mismatches.append(f"machine.logical_cores {r_cores} != {c_cores}")
+    except (TypeError, ValueError):
+        mismatches.append("machine.logical_cores missing")
+    try:
+        r_ram = round(float(rec_machine.get("total_ram_gib")), 2)
+        c_ram = round(float(req_machine.get("total_ram_gib")), 2)
+        if r_ram != c_ram:
+            mismatches.append(f"machine.total_ram_gib {r_ram} != {c_ram}")
+    except (TypeError, ValueError):
+        mismatches.append("machine.total_ram_gib missing")
+
+    # Build config
+    rec_comp = str(rec_toolchain.get("compiler") or "")
+    if rec_comp != req_compiler:
+        mismatches.append(f"compiler '{rec_comp}' != '{req_compiler}'")
+
+    rec_bt = str(rec_toolchain.get("build_type") or "")
+    eff_bt = target.effective_build_type(req_build_type)
+    rec_eff_bt = str(rec_cold.get("effective_build_type") or rec_bt)
+    if rec_bt != req_build_type or rec_eff_bt != eff_bt:
+        mismatches.append(f"build_type '{rec_bt}' != '{req_build_type}'")
+
+    try:
+        r_jobs = int(rec_jobs)
+        if r_jobs != int(req_jobs):
+            mismatches.append(f"jobs {r_jobs} != {req_jobs}")
+    except (TypeError, ValueError):
+        mismatches.append(f"jobs '{rec_jobs}' != {req_jobs}")
+
+    rec_ccache = str(rec_toolchain.get("ccache") or "").strip()
+    if rec_ccache != req_ccache.strip():
+        mismatches.append(f"ccache '{rec_ccache}' != '{req_ccache}'")
+
+    plat = str(req_machine.get("platform") or "")
+    rec_vcpkg = _normalize_vcpkg_for_match(str(rec_toolchain.get("vcpkg") or ""), plat)
+    cur_vcpkg = _normalize_vcpkg_for_match(req_vcpkg, plat)
+    if rec_vcpkg != cur_vcpkg:
+        mismatches.append(f"vcpkg '{rec_toolchain.get('vcpkg', '')}' != '{req_vcpkg}'")
+
+    norm_rec_cmake = normalize_cmake_args(rec_cmake_args)
+    norm_req_cmake = normalize_cmake_args(req_cmake_args)
+    if norm_rec_cmake != norm_req_cmake:
+        mismatches.append(f"cmake_args {norm_rec_cmake} != {norm_req_cmake}")
+
+    # Cached side must have passed build & tests cleanly
+    if not bool(rec_cold.get("configure_ok")) or not bool(rec_cold.get("build_ok")):
+        mismatches.append("cached build did not pass cleanly")
+    elif float(rec_cold.get("build_sec") or 0.0) <= 0.0:
+        mismatches.append("cached build timing missing")
+    else:
+        test_ok = rec_cold.get("test_ok")
+        failed_tests = rec_cold.get("failed_tests") or []
+        if target.ctest_enabled and not skip_tests:
+            if test_ok is not True or failed_tests:
+                mismatches.append("cached tests did not pass cleanly")
+        elif test_ok is False or failed_tests:
+            mismatches.append("cached tests failed")
+
+    return (len(mismatches) == 0), mismatches
+
+
+def _match_rank_key(m: CachedBaseline) -> tuple[Any, ...]:
+    return (
+        0 if m.from_reused_side else 1,
+        m.timestamp or "",
+        1 if m.comment_url else 0,
+        1 if (m.surgical_tus or m.runtime_benchmarks) else 0,
+        1 if m.source == "local" else 0,
+        1 if m.side == "baseline" else 0,
+    )
+
+
+def discover_local_receipt_paths(
+    results_dir: Path,
+    explicit_receipts: list[str | Path] | None = None,
+) -> list[Path]:
+    """Return candidate local tracked-bench.json paths to inspect for baseline reuse."""
+    paths: list[Path] = []
+    seen: set[str] = set()
+
+    if explicit_receipts:
+        for raw in explicit_receipts:
+            p = Path(raw).expanduser().resolve()
+            cand = (p / "tracked-bench.json") if p.is_dir() else p
+            key = str(cand)
+            if key not in seen:
+                seen.add(key)
+                paths.append(cand)
+        return paths
+
+    if results_dir.is_dir():
+        for run_dir in sorted(results_dir.glob("tracked-bench-*"), reverse=True):
+            cand = run_dir / "tracked-bench.json"
+            if cand.is_file():
+                key = str(cand.resolve())
+                if key not in seen:
+                    seen.add(key)
+                    paths.append(cand.resolve())
+    return paths
+
+
+def _evaluate_local_payload_for_target(
+    payload: dict[str, Any],
+    json_path: Path,
+    *,
+    target: TargetConfig,
+    req_base_sha: str,
+    req_machine: dict[str, Any],
+    req_compiler: str,
+    req_build_type: str,
+    req_jobs: int,
+    req_ccache: str,
+    req_vcpkg: str,
+    req_cmake_args: list[str],
+    skip_tests: bool,
+) -> tuple[list[CachedBaseline], list[tuple[bool, int, str]]]:
+    """Evaluate both baseline & candidate sides of a local tracked-bench.json for one target."""
+    matches: list[CachedBaseline] = []
+    near_misses: list[tuple[bool, int, str]] = []
+
+    consumers = payload.get("consumers")
+    if not isinstance(consumers, dict) or target.name not in consumers:
+        return matches, near_misses
+
+    prov = payload.get("provenance") or {}
+    rec_machine = prov.get("machine") or {}
+    rec_tc = prov.get("toolchain") or {}
+    rec_cmake_args = _extract_payload_cmake_args(payload)
+    run_id = str(prov.get("run_id") or json_path.parent.name)
+    consumer = consumers[target.name]
+    pub = consumer.get("published") or {}
+
+    for side_name, side_letter, cold_key, sha_key, ref_key in (
+        ("baseline", "A", "a", "base_sha", "base_ref"),
+        ("candidate", "B", "b", "candidate_sha", "candidate_ref"),
+    ):
+        rec_sha = str(prov.get(sha_key) or "").strip().lower()
+        rec_cold = consumer.get(cold_key)
+        if not isinstance(rec_cold, dict):
+            continue
+        ok, reasons = _check_side_compatibility(
+            target=target,
+            req_base_sha=req_base_sha,
+            req_machine=req_machine,
+            req_compiler=req_compiler,
+            req_build_type=req_build_type,
+            req_jobs=req_jobs,
+            req_ccache=req_ccache,
+            req_vcpkg=req_vcpkg,
+            req_cmake_args=req_cmake_args,
+            skip_tests=skip_tests,
+            rec_target=str(consumer.get("target") or target.name),
+            rec_repo_rev=consumer.get("rev"),
+            rec_jobs=consumer.get("jobs"),
+            rec_machine=rec_machine,
+            rec_toolchain=rec_tc,
+            rec_cmake_args=rec_cmake_args,
+            rec_sha=rec_sha,
+            rec_cold=rec_cold,
+        )
+        if ok:
+            tus, ctrl, rt, golden = _extract_side_interleaved_from_consumer(
+                consumer, target.name, side_letter
+            )
+            cold_rr = _reconstruct_run_result_as_baseline(
+                rec_cold, target.name, rec_sha[:12]
+            )
+            matches.append(
+                CachedBaseline(
+                    target=target.name,
+                    side=side_name,
+                    source="local",
+                    run_id=run_id,
+                    date=str(prov.get("date") or ""),
+                    timestamp=str(prov.get("timestamp") or ""),
+                    timestamp_iso=str(prov.get("timestamp_iso") or ""),
+                    reflect_cpp_sha=rec_sha,
+                    reflect_cpp_ref=str(prov.get(ref_key) or rec_sha[:12]),
+                    repo_rev=consumer.get("rev"),
+                    jobs=int(consumer.get("jobs") or req_jobs),
+                    path=str(json_path),
+                    issue_url=pub.get("issue_url"),
+                    comment_url=pub.get("comment_url"),
+                    cold=cold_rr,
+                    surgical_tus=tus,
+                    control_tu=ctrl,
+                    runtime_benchmarks=rt,
+                    golden_hashes=golden,
+                    from_reused_side=(
+                        side_name == "baseline" and consumer.get("baseline_source") == "reused"
+                    ),
+                )
+            )
+        else:
+            sha_matched = (
+                bool(_FULL_SHA_RE.fullmatch(rec_sha))
+                and rec_sha == req_base_sha.strip().lower()
+            )
+            near_misses.append(
+                (sha_matched, len(reasons), f"{'; '.join(reasons[:2])} in {run_id}[{side_name}]")
+            )
+
+    return matches, near_misses
+
+
+def _evaluate_snapshot_for_target(
+    snap: dict[str, Any],
+    *,
+    issue_url: str | None,
+    comment_url: str | None,
+    target: TargetConfig,
+    req_base_sha: str,
+    req_machine: dict[str, Any],
+    req_compiler: str,
+    req_build_type: str,
+    req_jobs: int,
+    req_ccache: str,
+    req_vcpkg: str,
+    req_cmake_args: list[str],
+    skip_tests: bool,
+) -> tuple[list[CachedBaseline], list[tuple[bool, int, str]]]:
+    """Evaluate both baseline & candidate sides of a GitHub snapshot JSON for one target."""
+    matches: list[CachedBaseline] = []
+    near_misses: list[tuple[bool, int, str]] = []
+
+    rec_target = str(snap.get("target") or "")
+    if rec_target != target.name:
+        return matches, near_misses
+
+    rec_machine = snap.get("machine") or {}
+    rec_tc = snap.get("toolchain") or {}
+    rec_cmake_args = (
+        normalize_cmake_args([str(x) for x in rec_tc["cmake_args"]])
+        if isinstance(rec_tc.get("cmake_args"), list)
+        else []
+    )
+    run_id = str(snap.get("run_id") or "github-snapshot")
+    sides = snap.get("sides") or {}
+
+    for side_name in ("baseline", "candidate"):
+        side_obj = sides.get(side_name)
+        if not isinstance(side_obj, dict):
+            continue
+        rec_sha = str(side_obj.get("sha") or "").strip().lower()
+        rec_cold = side_obj.get("cold")
+        if not isinstance(rec_cold, dict):
+            continue
+        ok, reasons = _check_side_compatibility(
+            target=target,
+            req_base_sha=req_base_sha,
+            req_machine=req_machine,
+            req_compiler=req_compiler,
+            req_build_type=req_build_type,
+            req_jobs=req_jobs,
+            req_ccache=req_ccache,
+            req_vcpkg=req_vcpkg,
+            req_cmake_args=req_cmake_args,
+            skip_tests=skip_tests,
+            rec_target=rec_target,
+            rec_repo_rev=snap.get("repo_rev"),
+            rec_jobs=snap.get("jobs"),
+            rec_machine=rec_machine,
+            rec_toolchain=rec_tc,
+            rec_cmake_args=rec_cmake_args,
+            rec_sha=rec_sha,
+            rec_cold=rec_cold,
+        )
+        if ok:
+            cold_rr = _reconstruct_run_result_as_baseline(rec_cold, target.name, rec_sha[:12])
+            tus_raw = side_obj.get("surgical_tus") or {}
+            tus = {
+                str(k): _clean_single_variant_tu_stats(v)
+                for k, v in tus_raw.items()
+                if isinstance(v, dict) and v.get("ok")
+            }
+            ctrl_raw = side_obj.get("control_tu")
+            ctrl = None
+            if (
+                isinstance(ctrl_raw, dict)
+                and ctrl_raw.get("tu")
+                and isinstance(ctrl_raw.get("stats"), dict)
+                and ctrl_raw["stats"].get("ok")
+            ):
+                ctrl = {
+                    "tu": str(ctrl_raw["tu"]),
+                    "stats": _clean_single_variant_tu_stats(ctrl_raw["stats"]),
+                }
+            rt_raw = side_obj.get("runtime_benchmarks") or {}
+            rt = {
+                str(k): _clean_single_variant_rt_stats(v)
+                for k, v in rt_raw.items()
+                if isinstance(v, dict) and "median" in v
+            }
+            golden = {str(k): str(v) for k, v in (side_obj.get("golden_hashes") or {}).items()}
+            for gk, gv in (cold_rr.golden_hashes or {}).items():
+                full_gk = f"{target.name}.{gk}" if "." not in str(gk) else str(gk)
+                golden.setdefault(full_gk, str(gv))
+
+            matches.append(
+                CachedBaseline(
+                    target=target.name,
+                    side=side_name,
+                    source="github",
+                    run_id=run_id,
+                    date=str(snap.get("date") or ""),
+                    timestamp=str(snap.get("timestamp") or ""),
+                    timestamp_iso=str(snap.get("timestamp_iso") or ""),
+                    reflect_cpp_sha=rec_sha,
+                    reflect_cpp_ref=str(side_obj.get("ref") or rec_sha[:12]),
+                    repo_rev=snap.get("repo_rev"),
+                    jobs=int(snap.get("jobs") or req_jobs),
+                    path=None,
+                    issue_url=issue_url,
+                    comment_url=comment_url,
+                    cold=cold_rr,
+                    surgical_tus=tus,
+                    control_tu=ctrl,
+                    runtime_benchmarks=rt,
+                    golden_hashes=golden,
+                    from_reused_side=bool(side_obj.get("reused", False)),
+                )
+            )
+        else:
+            sha_matched = (
+                bool(_FULL_SHA_RE.fullmatch(rec_sha))
+                and rec_sha == req_base_sha.strip().lower()
+            )
+            near_misses.append(
+                (
+                    sha_matched,
+                    len(reasons),
+                    f"{'; '.join(reasons[:2])} in github:{run_id}[{side_name}]",
+                )
+            )
+
+    return matches, near_misses
+
+
+def _summarize_miss_reason(
+    near_misses: list[tuple[bool, int, str]],
+    *,
+    req_base_sha: str,
+    checked_local: int,
+    checked_gh: bool,
+    gh_error: str | None = None,
+) -> str:
+    if near_misses:
+        # Prefer showing the closest candidate that actually matched the requested base SHA
+        sha_hits = [nm for nm in near_misses if nm[0]]
+        if sha_hits:
+            sha_hits.sort(key=lambda x: x[1])
+            return sha_hits[0][2]
+        return (
+            f"no receipt matching base SHA {req_base_sha[:12]} "
+            f"(checked {checked_local} local receipt(s)"
+            + (", plus GitHub issues" if checked_gh else "")
+            + ")"
+        )
+    if gh_error:
+        return f"no local match; GitHub lookup failed ({gh_error})"
+    if checked_gh:
+        return f"no matching receipts found locally ({checked_local}) or on GitHub"
+    return f"no local receipts found for target (checked {checked_local} file(s))"
+
+
+def resolve_baseline_cache(
+    *,
+    targets: list[TargetConfig],
+    base_sha: str | None,
+    base_ref: str,
+    machine: dict[str, Any],
+    compiler: str,
+    build_type: str,
+    requested_jobs: int | None,
+    host: HostResources,
+    ccache_state: str,
+    vcpkg_state: str,
+    cmake_args: list[str],
+    skip_tests: bool,
+    results_dir: Path,
+    explicit_receipts: list[str | Path] | None = None,
+    reuse_from_github: bool = False,
+    issue_repo: str = DEFAULT_ISSUE_REPO,
+) -> tuple[dict[str, CachedBaseline], dict[str, str]]:
+    """Find strictly compatible cached baseline A measurements per target (local first, optional GitHub fallback)."""
+    hits: dict[str, CachedBaseline] = {}
+    misses: dict[str, str] = {}
+
+    if not base_sha or not _FULL_SHA_RE.fullmatch(base_sha.strip()):
+        reason = f"could not resolve base ref '{base_ref}' to a clean 40-char commit SHA"
+        for t in targets:
+            misses[t.name] = reason
+        return hits, misses
+
+    clean_base_sha = base_sha.strip().lower()
+    norm_cmake_args = normalize_cmake_args(cmake_args)
+    local_paths = discover_local_receipt_paths(results_dir, explicit_receipts)
+
+    loaded_local: list[tuple[Path, dict[str, Any]]] = []
+    for p in local_paths:
+        if not p.is_file():
+            continue
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if isinstance(data, dict) and "provenance" in data and "consumers" in data:
+            loaded_local.append((p, data))
+
+    near_misses_by_target: dict[str, list[tuple[bool, int, str]]] = {t.name: [] for t in targets}
+    target_jobs: dict[str, int] = {
+        t.name: resolve_tracked_jobs(t, requested_jobs, build_type, host) for t in targets
+    }
+
+    # 1. Local receipt lookup
+    for target in targets:
+        t_matches: list[CachedBaseline] = []
+        for p, data in loaded_local:
+            m_list, nm_list = _evaluate_local_payload_for_target(
+                data,
+                p,
+                target=target,
+                req_base_sha=clean_base_sha,
+                req_machine=machine,
+                req_compiler=compiler,
+                req_build_type=build_type,
+                req_jobs=target_jobs[target.name],
+                req_ccache=ccache_state,
+                req_vcpkg=vcpkg_state,
+                req_cmake_args=norm_cmake_args,
+                skip_tests=skip_tests,
+            )
+            t_matches.extend(m_list)
+            near_misses_by_target[target.name].extend(nm_list)
+        if t_matches:
+            t_matches.sort(key=_match_rank_key, reverse=True)
+            hits[target.name] = t_matches[0]
+
+    # 2. Optional GitHub fallback for targets without a local hit
+    unmatched = [t for t in targets if t.name not in hits]
+    gh_error: str | None = None
+    if reuse_from_github and unmatched:
+        issues: list[dict[str, Any]] = []
+        try:
+            issues = _list_repo_issues(issue_repo)
+        except Exception as ex:
+            gh_error = str(ex).splitlines()[0]
+
+        if gh_error is None:
+            for target in unmatched:
+                iss = _find_consumer_issue_in_list(issues, target.name)
+                if iss is None:
+                    continue
+                issue_number = int(iss["number"])
+                issue_url = str(
+                    iss.get("url") or f"https://github.com/{issue_repo}/issues/{issue_number}"
+                )
+                try:
+                    comments = _list_issue_comments(issue_repo, issue_number)
+                except Exception as ex:
+                    gh_error = str(ex).splitlines()[0]
+                    continue
+                t_matches = []
+                for comment in comments:
+                    body = str(comment.get("body") or "")
+                    c_url = comment.get("html_url")
+                    for snap in parse_receipt_snapshots(body):
+                        m_list, nm_list = _evaluate_snapshot_for_target(
+                            snap,
+                            issue_url=issue_url,
+                            comment_url=c_url,
+                            target=target,
+                            req_base_sha=clean_base_sha,
+                            req_machine=machine,
+                            req_compiler=compiler,
+                            req_build_type=build_type,
+                            req_jobs=target_jobs[target.name],
+                            req_ccache=ccache_state,
+                            req_vcpkg=vcpkg_state,
+                            req_cmake_args=norm_cmake_args,
+                            skip_tests=skip_tests,
+                        )
+                        t_matches.extend(m_list)
+                        near_misses_by_target[target.name].extend(nm_list)
+                if t_matches:
+                    t_matches.sort(key=_match_rank_key, reverse=True)
+                    hits[target.name] = t_matches[0]
+
+    for target in targets:
+        if target.name not in hits:
+            misses[target.name] = _summarize_miss_reason(
+                near_misses_by_target[target.name],
+                req_base_sha=clean_base_sha,
+                checked_local=len(loaded_local),
+                checked_gh=reuse_from_github,
+                gh_error=gh_error,
+            )
+
+    return hits, misses
+
+
+def _format_baseline_receipt_ref(br: dict[str, Any]) -> str:
+    if br.get("comment_url"):
+        return f"[source receipt]({br['comment_url']})"
+    if br.get("issue_url"):
+        return f"[source issue]({br['issue_url']})"
+    if br.get("path"):
+        return f"`{Path(str(br['path'])).name}`"
+    return f"`{br.get('source', 'local')}`"
+
+
+def _format_baseline_hit_line(cached: CachedBaseline) -> str:
+    url_part = f", {cached.comment_url}" if cached.comment_url else ""
+    date_part = f", {cached.date}" if cached.date else ""
+    return f"HIT  ({cached.source} {cached.run_id} [{cached.side}]{date_part}{url_part})"
 
 
 def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -> str:
@@ -793,6 +1732,8 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
     tc = prov["toolchain"]
     q = prov.get("queue")
     run_id = prov["run_id"]
+    is_reused = consumer.get("baseline_source") == "reused"
+    br = consumer.get("baseline_receipt") if is_reused else None
 
     cand_line = _format_ref_with_sha(
         prov["candidate_ref"], prov["candidate_short_sha"], prov["candidate_sha"]
@@ -822,24 +1763,53 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
         "",
         f"- **Date (UTC)**: `{prov['timestamp_iso']}`",
         f"- **Baseline (`A`)**: {base_line}",
-        f"- **Candidate (`B`)**: {cand_line}",
-        f"- **Machine**: {machine['summary']}",
-        f"- **Compiler**: `{tc['compiler']}`",
-        f"- **Build tools**: `{tc['cmake']}` | Ninja `{tc['ninja']}` | Generator `{tc['generator']}`",
-        f"- **Environment**: `build_type={tc['build_type']}` | `jobs={consumer['jobs']}` | `ccache={tc['ccache']}` | `vcpkg={tc['vcpkg']}` | workbench `{tc['workbench_sha']}`",
-        "",
-        "### Cold Clean A/B Summary",
-        "",
-        "| Metric | Baseline (`A`) | Candidate (`B`) | Delta |",
-        "| :--- | ---: | ---: | ---: |",
-        f"| Status | {consumer['status_a']} | {consumer['status_b']} | {'REGRESSION' if consumer['has_regression'] else 'OK'} |",
-        f"| Configure wall (s) | {ra['configure_sec']:.2f} | {rb['configure_sec']:.2f} | {_pct(ra['configure_sec'], rb['configure_sec'])} |",
-        f"| Build wall (s) | {ra['build_sec']:.2f} | {rb['build_sec']:.2f} | {_fmt_delta_short(deltas.get('build_sec_pct'))} |",
-        f"| Peak RSS (MiB) | {_fmt_mib_from_kb(ra['build_peak_rss_kb'])} | {_fmt_mib_from_kb(rb['build_peak_rss_kb'])} | {_fmt_delta_short(deltas.get('peak_rss_pct'))} |",
-        f"| Total `.o` size | {_fmt_bytes(ra['object_total_bytes'])} ({ra['object_count']}) | {_fmt_bytes(rb['object_total_bytes'])} ({rb['object_count']}) | {_fmt_delta_short(deltas.get('object_total_bytes_pct'))} |",
-        f"| Max `.o` size | {_fmt_bytes(ra['object_max_bytes'])} | {_fmt_bytes(rb['object_max_bytes'])} | {_fmt_delta_short(deltas.get('object_max_bytes_pct'))} |",
-        f"| CTest wall (s) | {ra['test_sec']:.2f} | {rb['test_sec']:.2f} | {_pct(ra['test_sec'], rb['test_sec'])} |",
     ]
+    if is_reused and isinstance(br, dict):
+        src_ref = _format_baseline_receipt_ref(br)
+        lines.append(
+            f"- **Baseline Source**: reused from `{br.get('run_id', '?')}` "
+            f"(`{br.get('side', '?')}` side, `{br.get('date', '?')}`, {src_ref}) — "
+            "candidate-only measurement (wall-clock timing comparisons are **non-interleaved**; "
+            "`.o`/binary sizes, peak RSS, and test/golden checks are exact)"
+        )
+    lines.extend(
+        [
+            f"- **Candidate (`B`)**: {cand_line}",
+            f"- **Machine**: {machine['summary']}",
+            f"- **Compiler**: `{tc['compiler']}`",
+            f"- **Build tools**: `{tc['cmake']}` | Ninja `{tc['ninja']}` | Generator `{tc['generator']}`",
+            f"- **Environment**: `build_type={tc['build_type']}` | `jobs={consumer['jobs']}` | `ccache={tc['ccache']}` | `vcpkg={tc['vcpkg']}` | workbench `{tc['workbench_sha']}`",
+            "",
+            (
+                "### Cold Clean A/B Summary (Reused Baseline)"
+                if is_reused
+                else "### Cold Clean A/B Summary"
+            ),
+            "",
+        ]
+    )
+    if is_reused and isinstance(br, dict):
+        src_ref = _format_baseline_receipt_ref(br)
+        lines.extend(
+            [
+                f"> **Reused baseline (`A`)** from `{br.get('run_id', '?')}` (`{br.get('side', '?')}` side, {src_ref}). "
+                "Wall-clock timing deltas are **non-interleaved**; `.o`/binary sizes, peak RSS, and test/golden results are exact.",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "| Metric | Baseline (`A`) | Candidate (`B`) | Delta |",
+            "| :--- | ---: | ---: | ---: |",
+            f"| Status | {consumer['status_a']} | {consumer['status_b']} | {'REGRESSION' if consumer['has_regression'] else 'OK'} |",
+            f"| Configure wall (s) | {ra['configure_sec']:.2f} | {rb['configure_sec']:.2f} | {_pct(ra['configure_sec'], rb['configure_sec'])} |",
+            f"| Build wall (s) | {ra['build_sec']:.2f} | {rb['build_sec']:.2f} | {_fmt_delta_short(deltas.get('build_sec_pct'))} |",
+            f"| Peak RSS (MiB) | {_fmt_mib_from_kb(ra['build_peak_rss_kb'])} | {_fmt_mib_from_kb(rb['build_peak_rss_kb'])} | {_fmt_delta_short(deltas.get('peak_rss_pct'))} |",
+            f"| Total `.o` size | {_fmt_bytes(ra['object_total_bytes'])} ({ra['object_count']}) | {_fmt_bytes(rb['object_total_bytes'])} ({rb['object_count']}) | {_fmt_delta_short(deltas.get('object_total_bytes_pct'))} |",
+            f"| Max `.o` size | {_fmt_bytes(ra['object_max_bytes'])} | {_fmt_bytes(rb['object_max_bytes'])} | {_fmt_delta_short(deltas.get('object_max_bytes_pct'))} |",
+            f"| CTest wall (s) | {ra['test_sec']:.2f} | {rb['test_sec']:.2f} | {_pct(ra['test_sec'], rb['test_sec'])} |",
+        ]
+    )
 
     # Artifact sizes
     a_bins = ra.get("binary_sizes") or {}
@@ -859,9 +1829,14 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
             sa, sb = int(a_bins[art]), int(b_bins[art])
             lines.append(f"| `{art}` | {sa:,} | {sb:,} | {_pct(float(sa), float(sb))} |")
 
-    # Interleaved surgical TUs and runtime benchmarks
+    # Interleaved (or candidate-only vs reused baseline) surgical TUs and runtime benchmarks
     inter = consumer.get("interleaved")
     if isinstance(inter, dict):
+        non_interleaved = bool(
+            is_reused
+            or inter.get("non_interleaved")
+            or (inter.get("meta") or {}).get("non_interleaved")
+        )
         nf = inter.get("noise_floor")
         surgical = inter.get("surgical_tus") or []
         if surgical:
@@ -871,10 +1846,15 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
                 if isinstance(nf, dict) and nf.get("tu")
                 else ""
             )
+            tu_heading = (
+                f"### Surgical Single-TU Compiles (`N={reps}`, Candidate-Only vs Reused Baseline{nf_note})"
+                if non_interleaved
+                else f"### Interleaved Surgical Single-TU Compiles (`N={reps}`{nf_note})"
+            )
             lines.extend(
                 [
                     "",
-                    f"### Interleaved Surgical Single-TU Compiles (`N={reps}`{nf_note})",
+                    tu_heading,
                     "",
                     "| TU | Median A (s) | Median B (s) | Wall Δ | Peak RSS A → B (MiB) | RSS Δ | `.o` A → B (B) | `.o` Δ |",
                     "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -882,22 +1862,32 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
             )
             for entry in surgical:
                 tu = entry.get("tu", "")
-                va = (entry.get("variants") or {}).get("A", {})
-                vb = (entry.get("variants") or {}).get("B", {})
-                if not va.get("ok") or not vb.get("ok"):
+                va = (entry.get("variants") or {}).get("A")
+                vb = (entry.get("variants") or {}).get("B")
+                if not isinstance(vb, dict) or not vb.get("ok"):
                     lines.append(f"| `{tu}` | FAIL | FAIL | — | — | — | — | — |")
                     continue
-                wa = va["wall_sec"]["median"]
                 wb_s = vb["wall_sec"]["median"]
-                rss_a = va["peak_rss_kb"]["median"]
                 rss_b = vb["peak_rss_kb"]["median"]
+                obj_b = vb["object_bytes"]["median"]
+                if not isinstance(va, dict) or not va.get("ok"):
+                    if va is None:
+                        rss_cell = f"n/a → {rss_b / 1024.0:.1f}" if rss_b > 0 else "n/a"
+                        obj_cell = f"n/a → {obj_b:,}" if obj_b > 0 else "n/a"
+                        lines.append(
+                            f"| `{tu}` | n/a | {wb_s:.3f} | — | {rss_cell} | — | {obj_cell} | — |"
+                        )
+                    else:
+                        lines.append(f"| `{tu}` | FAIL | {wb_s:.3f} | — | — | — | — | — |")
+                    continue
+                wa = va["wall_sec"]["median"]
+                rss_a = va["peak_rss_kb"]["median"]
                 rss_cell = (
                     f"{rss_a / 1024.0:.1f} → {rss_b / 1024.0:.1f}"
                     if (rss_a > 0 and rss_b > 0)
                     else "n/a"
                 )
                 obj_a = va["object_bytes"]["median"]
-                obj_b = vb["object_bytes"]["median"]
                 obj_cell = f"{obj_a:,} → {obj_b:,}" if (obj_a > 0 and obj_b > 0) else "n/a"
                 lines.append(
                     f"| `{tu}` | {wa:.3f} | {wb_s:.3f} | {format_pct(vb.get('wall_delta_vs_first_pct'))} | "
@@ -908,10 +1898,15 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
         rt_all = (inter.get("runtime_benchmarks") or {}).get(target_name, {})
         if rt_all:
             reps = inter.get("meta", {}).get("repeats") or inter.get("repeats") or "?"
+            rt_heading = (
+                f"### Runtime Benchmarks (`N={reps}`, Candidate-Only vs Reused Baseline)"
+                if non_interleaved
+                else f"### Interleaved Runtime Benchmarks (`N={reps}`)"
+            )
             lines.extend(
                 [
                     "",
-                    f"### Interleaved Runtime Benchmarks (`N={reps}`)",
+                    rt_heading,
                     "",
                     "| Metric | Median A | Median B | Spread A / B | Delta |",
                     "| :--- | ---: | ---: | ---: | ---: |",
@@ -920,7 +1915,13 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
             for metric_name, per_var in sorted(rt_all.items()):
                 va = per_var.get("A")
                 vb = per_var.get("B")
-                if not va or not vb:
+                if not vb:
+                    continue
+                if not va:
+                    lines.append(
+                        f"| `{metric_name}` | n/a | {vb['median']:.3f} | "
+                        f"n/a / {vb['spread_pct']:.2f}% | — |"
+                    )
                     continue
                 lines.append(
                     f"| `{metric_name}` | {va['median']:.3f} | {vb['median']:.3f} | "
@@ -1004,7 +2005,12 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
             ]
         )
 
-    return _truncate_github_comment("\n".join(lines) + "\n")
+    visible_md = "\n".join(lines) + "\n"
+    snapshot_block = "\n" + encode_receipt_snapshot(payload, target_name) + "\n"
+    if len(visible_md) + len(snapshot_block) <= GITHUB_COMMENT_MAX_CHARS:
+        return visible_md + snapshot_block
+    max_visible = GITHUB_COMMENT_MAX_CHARS - len(snapshot_block)
+    return _truncate_github_comment(visible_md, max_chars=max_visible) + snapshot_block
 
 
 def _consumer_receipt_link(consumer: dict[str, Any]) -> str:
@@ -1016,6 +2022,35 @@ def _consumer_receipt_link(consumer: dict[str, Any]) -> str:
     return f"`receipt-{consumer['target']}.md`"
 
 
+def _summarize_reused_baselines(consumers: dict[str, Any]) -> tuple[list[str], str]:
+    """Return (reused_target_names, concise_provenance_clause) for consumers that reused baseline A."""
+    reused_names: list[str] = []
+    grouped: dict[tuple[str, str, str], list[tuple[str, dict[str, Any]]]] = {}
+    for name, c in consumers.items():
+        if c.get("baseline_source") == "reused":
+            reused_names.append(name)
+            br = c.get("baseline_receipt") or {}
+            key = (
+                str(br.get("run_id") or "?"),
+                str(br.get("side") or "?"),
+                str(br.get("date") or "?"),
+            )
+            grouped.setdefault(key, []).append((name, br))
+    if not reused_names:
+        return [], ""
+
+    clauses: list[str] = []
+    for (run_id, side, date_str), entries in grouped.items():
+        first_br = entries[0][1]
+        if len(entries) == 1 and first_br.get("comment_url"):
+            clauses.append(
+                f"`{run_id}` (`{side}` side, {date_str}, [source receipt]({first_br['comment_url']}))"
+            )
+        else:
+            clauses.append(f"`{run_id}` (`{side}` side, {date_str})")
+    return reused_names, "; ".join(clauses)
+
+
 def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
     """Render a rollup summary comment suitable for posting to a parent issue (e.g. #34)."""
     prov = payload["provenance"]
@@ -1023,6 +2058,8 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
     tc = prov["toolchain"]
     q = prov.get("queue")
     run_id = prov["run_id"]
+    consumers = payload.get("consumers", {})
+    reused_names, reused_clause = _summarize_reused_baselines(consumers)
 
     cand_desc = f"`{prov['candidate_ref']}` (`{prov['candidate_short_sha']}`)"
     if q and q.get("pr_number"):
@@ -1048,20 +2085,35 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
         f"- **Range**: {base_range} → {cand_desc}",
         f"- **Machine**: {machine['summary']}",
         f"- **Toolchain**: `{tc['compiler']}` | `{tc['cmake']}` | Ninja `{tc['ninja']}` | `ccache={tc['ccache']}` | `vcpkg={tc['vcpkg']}` | workbench `{tc['workbench_sha']}`",
-        "",
-        "### Per-Consumer Cold Clean A/B Summary",
-        "",
-        "| Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` Δ | Key Artifact Δ | Tests | Receipt |",
-        "| :--- | :--- | :--- | ---: | :--- | :--- | :--- |",
     ]
+    if reused_names:
+        lines.append(
+            f"- **Baseline Reuse**: `{len(reused_names)}/{len(consumers)}` consumer(s) reused baseline `A` from {reused_clause} "
+            "(timing comparisons for reused baselines are **non-interleaved**; `.o`/binary sizes, peak RSS, and test/golden checks are exact)"
+        )
+    lines.extend(
+        [
+            "",
+            "### Per-Consumer Cold Clean A/B Summary",
+            "",
+            "| Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` Δ | Key Artifact Δ | Tests | Receipt |",
+            "| :--- | :--- | :--- | ---: | :--- | :--- | :--- |",
+        ]
+    )
 
     surgical_rows: list[str] = []
     runtime_rows: list[str] = []
+    any_reused_surgical = False
+    any_measured_surgical = False
+    any_reused_runtime = False
+    any_measured_runtime = False
 
-    for name, c in payload.get("consumers", {}).items():
+    for name, c in consumers.items():
         ra = c["a"]
         rb = c["b"]
         d = c["deltas"]
+        is_reused = c.get("baseline_source") == "reused"
+        br = c.get("baseline_receipt") if is_reused else None
         build_cell = f"{ra['build_sec']:.1f} → {rb['build_sec']:.1f} s ({_fmt_delta_short(d.get('build_sec_pct'))})"
         if ra["build_peak_rss_kb"] > 0 and rb["build_peak_rss_kb"] > 0:
             rss_cell = (
@@ -1073,17 +2125,32 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
         obj_cell = _fmt_delta_short(d.get("object_total_bytes_pct"))
         kb = _pick_key_binary(c)
         bin_cell = f"`{kb[0]}` {_fmt_delta_short(kb[3])}" if kb else "n/a"
+        receipt_cell = _consumer_receipt_link(c)
+        if is_reused:
+            if isinstance(br, dict) and br.get("comment_url"):
+                receipt_cell += f" *(base: [reused]({br['comment_url']}))*"
+            else:
+                receipt_cell += " *(reused base)*"
         lines.append(
             f"| `{name}` | {build_cell} | {rss_cell} | {obj_cell} | {bin_cell} | "
-            f"{c['status_b']} | {_consumer_receipt_link(c)} |"
+            f"{c['status_b']} | {receipt_cell} |"
         )
 
         inter = c.get("interleaved")
         if isinstance(inter, dict):
+            non_inter = bool(
+                is_reused
+                or inter.get("non_interleaved")
+                or (inter.get("meta") or {}).get("non_interleaved")
+            )
             for entry in inter.get("surgical_tus") or []:
-                va = (entry.get("variants") or {}).get("A", {})
-                vb = (entry.get("variants") or {}).get("B", {})
-                if va.get("ok") and vb.get("ok"):
+                va = (entry.get("variants") or {}).get("A")
+                vb = (entry.get("variants") or {}).get("B")
+                if isinstance(va, dict) and va.get("ok") and isinstance(vb, dict) and vb.get("ok"):
+                    if non_inter:
+                        any_reused_surgical = True
+                    else:
+                        any_measured_surgical = True
                     surgical_rows.append(
                         f"| `{name}` | `{entry.get('tu', '')}` | "
                         f"{va['wall_sec']['median']:.3f} → {vb['wall_sec']['median']:.3f} s "
@@ -1091,21 +2158,42 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
                         f"{format_pct(vb.get('rss_delta_vs_first_pct'))} | "
                         f"{format_pct(vb.get('object_delta_vs_first_pct'))} |"
                     )
+                elif va is None and isinstance(vb, dict) and vb.get("ok"):
+                    any_reused_surgical = True
+                    surgical_rows.append(
+                        f"| `{name}` | `{entry.get('tu', '')}` | "
+                        f"n/a → {vb['wall_sec']['median']:.3f} s (—) | — | — |"
+                    )
             rt_map = (inter.get("runtime_benchmarks") or {}).get(name, {})
             for metric_name, per_var in sorted(rt_map.items()):
                 va = per_var.get("A")
                 vb = per_var.get("B")
                 if va and vb:
+                    if non_inter:
+                        any_reused_runtime = True
+                    else:
+                        any_measured_runtime = True
                     runtime_rows.append(
                         f"| `{name}.{metric_name}` | {va['median']:.3f} | {vb['median']:.3f} | "
                         f"{format_pct(vb.get('delta_vs_first_pct'))} |"
                     )
+                elif not va and vb:
+                    any_reused_runtime = True
+                    runtime_rows.append(
+                        f"| `{name}.{metric_name}` | n/a | {vb['median']:.3f} | — |"
+                    )
 
     if surgical_rows:
+        if any_reused_surgical and not any_measured_surgical:
+            tu_title = "### Surgical Single-TU Highlights (Reused Baseline — Non-Interleaved)"
+        elif any_reused_surgical and any_measured_surgical:
+            tu_title = "### Surgical Single-TU Highlights (Mixed Interleaved / Reused Baseline)"
+        else:
+            tu_title = "### Interleaved Surgical Single-TU Highlights"
         lines.extend(
             [
                 "",
-                "### Interleaved Surgical Single-TU Highlights",
+                tu_title,
                 "",
                 "| Consumer | TU | Median Wall A → B (Δ) | RSS Δ | `.o` Δ |",
                 "| :--- | :--- | :--- | ---: | ---: |",
@@ -1114,10 +2202,16 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
         )
 
     if runtime_rows:
+        if any_reused_runtime and not any_measured_runtime:
+            rt_title = "### Runtime Benchmark Highlights (Reused Baseline — Non-Interleaved)"
+        elif any_reused_runtime and any_measured_runtime:
+            rt_title = "### Runtime Benchmark Highlights (Mixed Interleaved / Reused Baseline)"
+        else:
+            rt_title = "### Interleaved Runtime Benchmark Highlights"
         lines.extend(
             [
                 "",
-                "### Interleaved Runtime Benchmark Highlights",
+                rt_title,
                 "",
                 "| Metric | Median A | Median B | Delta |",
                 "| :--- | ---: | ---: | ---: |",
@@ -1152,6 +2246,8 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
     machine = prov["machine"]
     tc = prov["toolchain"]
     start_marker, end_marker = pr_header_markers(machine["platform_id"])
+    consumers = payload.get("consumers", {})
+    reused_names, reused_clause = _summarize_reused_baselines(consumers)
 
     summary_pub = (payload.get("published") or {}).get("summary_issue") or {}
     rollup_link = ""
@@ -1173,7 +2269,7 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
         "| Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` Δ | Key Binary Δ | Tests | Receipt |",
         "| :--- | :--- | :--- | ---: | :--- | :--- | :--- |",
     ]
-    for name, c in payload.get("consumers", {}).items():
+    for name, c in consumers.items():
         ra = c["a"]
         rb = c["b"]
         d = c["deltas"]
@@ -1191,6 +2287,20 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
         lines.append(
             f"| `{name}` | {build_cell} | {rss_cell} | {obj_cell} | {bin_cell} | "
             f"{c['status_b']} | {_consumer_receipt_link(c)} |"
+        )
+
+    if reused_names:
+        scope = (
+            "all consumers"
+            if len(reused_names) == len(consumers)
+            else ", ".join(f"`{n}`" for n in reused_names)
+        )
+        lines.extend(
+            [
+                "",
+                f"*Baseline `A` reused for {scope} from {reused_clause} "
+                "(wall-clock timing deltas are non-interleaved; `.o`/binary sizes, peak RSS, and test checks are exact).*",
+            ]
         )
 
     skipped = payload.get("skipped") or {}
@@ -1228,12 +2338,17 @@ def _build_verification_check(payload: dict[str, Any]) -> dict[str, str]:
     prov = payload["provenance"]
     machine = prov["machine"]
     tc = prov["toolchain"]
+    consumers = payload.get("consumers", {})
+    reused_names, _ = _summarize_reused_baselines(consumers)
 
     label = f"Tracked A/B ({machine['platform_label']}, {tc['compiler_short']}, {tc['build_type']})"
+    reuse_note = (
+        f", reused baseline ({len(reused_names)}/{len(consumers)})" if reused_names else ""
+    )
     context = (
         f"{prov['date']}, {machine['summary']}, "
         f"`{prov['base_short_sha'][:8]}` → `{prov['candidate_short_sha'][:8]}`, "
-        f"ccache={tc['ccache']}, jobs={tc['jobs']}"
+        f"ccache={tc['ccache']}, jobs={tc['jobs']}{reuse_note}"
     )
 
     parts: list[str] = []
@@ -1360,12 +2475,19 @@ def run_tracked_bench(
     results_dir: Path | None = None,
     output_dir: Path | None = None,
     manifest_path: Path | None = None,
+    reuse_baseline: bool = False,
+    baseline_receipts: list[str | Path] | None = None,
+    reuse_baseline_from_github: bool = False,
+    issue_repo: str = DEFAULT_ISSUE_REPO,
     dry_run: bool = False,
 ) -> tuple[dict[str, Any], Path, bool]:
     """Execute a full tracked A/B benchmark run across consumers and persist structured receipts."""
     eff_base = base_ref or corpus.reflect_cpp.default_rev
     eff_cand = candidate_ref or DEFAULT_CANDIDATE_REF
     parsed_names = parse_target_list(target_names)
+    eff_reuse = bool(reuse_baseline or baseline_receipts or reuse_baseline_from_github)
+    norm_cmake_args = normalize_cmake_args(cmake_args)
+    base_results = results_dir.resolve() if results_dir is not None else (root / "results")
 
     if parsed_names:
         selected = select_targets(
@@ -1397,20 +2519,60 @@ def run_tracked_bench(
 
     if dry_run:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        base_results = results_dir.resolve() if results_dir is not None else (root / "results")
         report_dir = (
             output_dir.resolve()
             if output_dir is not None
             else (base_results / f"tracked-bench-{stamp}-{tc.compiler_slug}-{build_type}")
         )
-        print(f"=== Tracked Bench Plan (dry-run) ===")
-        print(f"  Machine    : {_detect_machine_info(tc, host)['summary']}")
-        print(f"  Compiler   : {compiler_version(tc.cxx, env)} | {build_type}")
+        machine = _detect_machine_info(tc, host)
+        comp_full = compiler_version(tc.cxx, env)
+        baseline_cache_info: dict[str, Any] | None = None
+
+        print("=== Tracked Bench Plan (dry-run) ===")
+        print(f"  Machine    : {machine['summary']}")
+        print(f"  Compiler   : {comp_full} | {build_type}")
         print(f"  Baseline A : {eff_base}")
         print(f"  Candidate B: {eff_cand}")
         print(
             f"  Runnable   : {', '.join(f'{t.name}(j={resolve_tracked_jobs(t, requested_jobs, build_type, host)})' for t in runnable) or 'none'}"
         )
+        if eff_reuse and runnable:
+            base_sha_ro = _resolve_ref_sha_readonly(eff_base, corpus.reflect_cpp, work_dir, env)
+            ccache_state = _compute_ccache_state(tc, no_ccache, env)
+            vcpkg_state = _compute_vcpkg_state(no_vcpkg, env)
+            hits, misses = resolve_baseline_cache(
+                targets=runnable,
+                base_sha=base_sha_ro,
+                base_ref=eff_base,
+                machine=machine,
+                compiler=comp_full,
+                build_type=build_type,
+                requested_jobs=requested_jobs,
+                host=host,
+                ccache_state=ccache_state,
+                vcpkg_state=vcpkg_state,
+                cmake_args=norm_cmake_args,
+                skip_tests=skip_tests,
+                results_dir=base_results,
+                explicit_receipts=baseline_receipts,
+                reuse_from_github=reuse_baseline_from_github,
+                issue_repo=issue_repo,
+            )
+            print(
+                f"  Baseline   : reuse enabled ({len(hits)}/{len(runnable)} HIT, {len(misses)} MISS)"
+                + (f" [base_sha={base_sha_ro[:12]}]" if base_sha_ro else "")
+            )
+            for t in runnable:
+                if t.name in hits:
+                    print(f"    - {t.name:<18}: {_format_baseline_hit_line(hits[t.name])}")
+                else:
+                    print(f"    - {t.name:<18}: MISS ({misses[t.name]})")
+            baseline_cache_info = {
+                "enabled": True,
+                "base_sha": base_sha_ro,
+                "hits": {name: cb.receipt_meta() for name, cb in hits.items()},
+                "misses": misses,
+            }
         if skipped:
             print("  Skipped    :")
             for tname, info in skipped.items():
@@ -1420,7 +2582,7 @@ def run_tracked_bench(
             f"no_vcpkg={no_vcpkg} | clean_between_targets={clean_between_targets}"
         )
         print(f"  Output Dir : {report_dir}")
-        dry_payload = {
+        dry_payload: dict[str, Any] = {
             "schema_version": TRACKED_BENCH_SCHEMA_VERSION,
             "kind": "tracked-bench",
             "dry_run": True,
@@ -1430,7 +2592,7 @@ def run_tracked_bench(
                 "timestamp": stamp,
                 "base_ref": eff_base,
                 "candidate_ref": eff_cand,
-                "machine": _detect_machine_info(tc, host),
+                "machine": machine,
             },
             "targets_requested": [t.name for t in selected],
             "consumers": {},
@@ -1439,6 +2601,8 @@ def run_tracked_bench(
             "has_failure": False,
             "has_regression": False,
         }
+        if baseline_cache_info is not None:
+            dry_payload["baseline_cache"] = baseline_cache_info
         return dry_payload, report_dir, False
 
     if not runnable:
@@ -1447,12 +2611,89 @@ def run_tracked_bench(
             + ", ".join(f"{k} ({v['reason']})" for k, v in skipped.items())
         )
 
-    var_a = resolve_reflect_cpp_variant(
-        "A", eff_base, corpus.reflect_cpp, work_dir, env, refresh=refresh
-    )
-    var_b = resolve_reflect_cpp_variant(
-        "B", eff_cand, corpus.reflect_cpp, work_dir, env, refresh=refresh
-    )
+    baseline_hits: dict[str, CachedBaseline] = {}
+    baseline_misses: dict[str, str] = {}
+    base_sha_override: str | None = None
+
+    if eff_reuse:
+        var_b = resolve_reflect_cpp_variant(
+            "B", eff_cand, corpus.reflect_cpp, work_dir, env, refresh=refresh
+        )
+        machine_now = _detect_machine_info(tc, host)
+        comp_now = compiler_version(tc.cxx, env)
+        ccache_now = _compute_ccache_state(tc, no_ccache, env)
+        vcpkg_now = _compute_vcpkg_state(no_vcpkg, env)
+
+        base_sha_ro = _resolve_ref_sha_readonly(eff_base, corpus.reflect_cpp, work_dir, env)
+        if base_sha_ro:
+            baseline_hits, baseline_misses = resolve_baseline_cache(
+                targets=runnable,
+                base_sha=base_sha_ro,
+                base_ref=eff_base,
+                machine=machine_now,
+                compiler=comp_now,
+                build_type=build_type,
+                requested_jobs=requested_jobs,
+                host=host,
+                ccache_state=ccache_now,
+                vcpkg_state=vcpkg_now,
+                cmake_args=norm_cmake_args,
+                skip_tests=skip_tests,
+                results_dir=base_results,
+                explicit_receipts=baseline_receipts,
+                reuse_from_github=reuse_baseline_from_github,
+                issue_repo=issue_repo,
+            )
+
+        if base_sha_ro and len(baseline_hits) == len(runnable):
+            cand_a = Path(eff_base).expanduser()
+            is_local_a = cand_a.exists() and cand_a.is_dir()
+            var_a = ResolvedVariant(
+                label="A",
+                spec=eff_base,
+                path=cand_a.resolve() if is_local_a else (work_dir / "reflect-cpp" / "wt-A"),
+                rev=base_sha_ro[:12],
+                is_local=is_local_a,
+            )
+            base_sha_override = base_sha_ro
+        else:
+            var_a = resolve_reflect_cpp_variant(
+                "A",
+                eff_base,
+                corpus.reflect_cpp,
+                work_dir,
+                env,
+                refresh=(refresh and var_b.is_local),
+            )
+            resolved_base_sha = _resolve_full_sha(var_a, env)
+            if not base_sha_ro:
+                baseline_hits, baseline_misses = resolve_baseline_cache(
+                    targets=runnable,
+                    base_sha=resolved_base_sha,
+                    base_ref=eff_base,
+                    machine=machine_now,
+                    compiler=comp_now,
+                    build_type=build_type,
+                    requested_jobs=requested_jobs,
+                    host=host,
+                    ccache_state=ccache_now,
+                    vcpkg_state=vcpkg_now,
+                    cmake_args=norm_cmake_args,
+                    skip_tests=skip_tests,
+                    results_dir=base_results,
+                    explicit_receipts=baseline_receipts,
+                    reuse_from_github=reuse_baseline_from_github,
+                    issue_repo=issue_repo,
+                )
+            if _FULL_SHA_RE.fullmatch(resolved_base_sha):
+                base_sha_override = resolved_base_sha
+    else:
+        var_a = resolve_reflect_cpp_variant(
+            "A", eff_base, corpus.reflect_cpp, work_dir, env, refresh=refresh
+        )
+        var_b = resolve_reflect_cpp_variant(
+            "B", eff_cand, corpus.reflect_cpp, work_dir, env, refresh=refresh
+        )
 
     provenance = collect_provenance(
         root=root,
@@ -1466,10 +2707,11 @@ def run_tracked_bench(
         requested_jobs=requested_jobs,
         no_ccache=no_ccache,
         no_vcpkg=no_vcpkg,
+        cmake_args=cmake_args,
+        base_sha_override=base_sha_override,
         manifest_path=manifest_path,
     )
 
-    base_results = results_dir.resolve() if results_dir is not None else (root / "results")
     report_dir = (
         output_dir.resolve()
         if output_dir is not None
@@ -1485,6 +2727,9 @@ def run_tracked_bench(
         no_ccache=no_ccache,
         clean_between_targets=clean_between_targets,
         cmake_args=cmake_args,
+        reuse_baseline=eff_reuse,
+        baseline_receipts=[str(p) for p in (baseline_receipts or [])] or None,
+        reuse_baseline_from_github=reuse_baseline_from_github,
     )
 
     print(f"=== refl-cpp-workbench Tracked Bench ({provenance['run_id']}) ===")
@@ -1493,6 +2738,15 @@ def run_tracked_bench(
     print(f"  Candidate B: {var_b.spec} ({provenance['candidate_short_sha']})")
     print(f"  Compiler   : {provenance['toolchain']['compiler']} | {build_type}")
     print(f"  Targets    : {', '.join(t.name for t in runnable)}")
+    if eff_reuse:
+        print(
+            f"  Baseline   : reuse enabled ({len(baseline_hits)}/{len(runnable)} HIT, {len(baseline_misses)} MISS)"
+        )
+        for t in runnable:
+            if t.name in baseline_hits:
+                print(f"    - {t.name:<18}: {_format_baseline_hit_line(baseline_hits[t.name])}")
+            else:
+                print(f"    - {t.name:<18}: MISS ({baseline_misses.get(t.name, 'no match')})")
     if skipped:
         for tname, info in skipped.items():
             print(f"  [skip] {tname}: {info['reason']}")
@@ -1516,15 +2770,18 @@ def run_tracked_bench(
 
     for target in runnable:
         eff_jobs = resolve_tracked_jobs(target, requested_jobs, build_type, host)
-        print(f"\n--- [{target.name}] cold clean A/B (jobs={eff_jobs}) ---")
+        cached_a = baseline_hits.get(target.name)
         base_checkout = ensure_target_checkout(target, root, work_dir, env, no_vcpkg=no_vcpkg)
 
-        pair: dict[str, RunResult] = {}
-        for var in (var_a, var_b):
-            plan = prepare_injection(
+        if cached_a is not None:
+            print(
+                f"\n--- [{target.name}] candidate-only cold clean B "
+                f"(jobs={eff_jobs}; reusing baseline A from {cached_a.source} {cached_a.run_id}[{cached_a.side}]) ---"
+            )
+            plan_b = prepare_injection(
                 target=target,
                 base_checkout=base_checkout,
-                variant=var,
+                variant=var_b,
                 tc=tc,
                 work_dir=work_dir,
                 build_type=build_type,
@@ -1534,10 +2791,10 @@ def run_tracked_bench(
                 corpus_root=root,
                 clean=True,
             )
-            pair[var.label] = run_target_variant(
+            rb = run_target_variant(
                 target=target,
-                variant=var,
-                plan=plan,
+                variant=var_b,
+                plan=plan_b,
                 tc=tc,
                 work_dir=work_dir,
                 logs_root=logs_root,
@@ -1550,53 +2807,122 @@ def run_tracked_bench(
                 skip_tests=skip_tests,
                 extra_cmake_args=cmake_args,
             )
-
-        ra, rb = pair["A"], pair["B"]
+            ra = cached_a.cold
+        else:
+            print(f"\n--- [{target.name}] cold clean A/B (jobs={eff_jobs}) ---")
+            pair: dict[str, RunResult] = {}
+            for var in (var_a, var_b):
+                plan = prepare_injection(
+                    target=target,
+                    base_checkout=base_checkout,
+                    variant=var,
+                    tc=tc,
+                    work_dir=work_dir,
+                    build_type=build_type,
+                    jobs=eff_jobs,
+                    env=env,
+                    no_vcpkg=no_vcpkg,
+                    corpus_root=root,
+                    clean=True,
+                )
+                pair[var.label] = run_target_variant(
+                    target=target,
+                    variant=var,
+                    plan=plan,
+                    tc=tc,
+                    work_dir=work_dir,
+                    logs_root=logs_root,
+                    env=env,
+                    build_type=build_type,
+                    jobs=eff_jobs,
+                    clean=True,
+                    use_ccache=not no_ccache,
+                    time_trace=False,
+                    skip_tests=skip_tests,
+                    extra_cmake_args=cmake_args,
+                )
+            ra, rb = pair["A"], pair["B"]
 
         interleaved_data: dict[str, Any] | None = None
         has_tus = bool(target.surgical_tus)
         has_rt = bool(target.bench_command)
         if interleaved_runs > 0 and ra.build_ok and rb.build_ok and (has_tus or has_rt):
             inter_mode = "both" if (has_tus and has_rt) else ("tu" if has_tus else "runtime")
-            print(
-                f"--- [{target.name}] interleaved {inter_mode} (N={interleaved_runs}, reusing cold build dirs) ---"
-            )
-            try:
-                _, inter_json_path, _ = run_interleaved(
-                    corpus=corpus,
-                    root=root,
-                    work_dir=work_dir,
-                    tc=tc,
-                    env=env,
-                    variant_specs=[
-                        VariantSpec("A", str(var_a.path)),
-                        VariantSpec("B", str(var_b.path)),
-                    ],
-                    target_names=[target.name],
-                    mode=inter_mode,
-                    repeats=interleaved_runs,
-                    warmup=0,
-                    tu_patterns=list(target.surgical_tus),
-                    control_tu=target.control_tu,
-                    build_type=build_type,
-                    requested_jobs=eff_jobs,
-                    clean=False,
-                    use_ccache=False,
-                    no_vcpkg=no_vcpkg,
-                    refresh=False,
-                    skip_build=True,
-                    extra_cmake_args=cmake_args or [],
-                    extra_bench_args=[],
-                    output_dir=report_dir / "interleaved" / target.name,
-                    run_prefix=f"tracked-{target.name}",
+            if cached_a is not None:
+                print(
+                    f"--- [{target.name}] candidate-only {inter_mode} "
+                    f"(N={interleaved_runs}, comparing against reused baseline A) ---"
                 )
-                interleaved_data = json.loads(inter_json_path.read_text(encoding="utf-8"))
-            except Exception as ex:
-                print(f"  [warn] interleaved measurement failed for {target.name}: {ex}")
-                interleaved_data = {"errors": [str(ex)], "has_failure": True}
+                try:
+                    _, inter_json_path, _ = run_candidate_only_measurements(
+                        target=target,
+                        variant_b=var_b,
+                        tc=tc,
+                        work_dir=work_dir,
+                        env=env,
+                        mode=inter_mode,
+                        repeats=interleaved_runs,
+                        tu_patterns=list(target.surgical_tus),
+                        control_tu=target.control_tu,
+                        build_type=build_type,
+                        output_dir=report_dir / "interleaved" / target.name,
+                        cached_a_ref=provenance["base_ref"],
+                        cached_a_rev=provenance["base_short_sha"],
+                        cached_a_surgical_tus=cached_a.surgical_tus,
+                        cached_a_control_tu=cached_a.control_tu,
+                        cached_a_runtime_benchmarks=cached_a.runtime_benchmarks,
+                        cached_a_golden_hashes=cached_a.golden_hashes,
+                    )
+                    interleaved_data = json.loads(inter_json_path.read_text(encoding="utf-8"))
+                except Exception as ex:
+                    print(f"  [warn] candidate-only measurement failed for {target.name}: {ex}")
+                    interleaved_data = {"errors": [str(ex)], "has_failure": True}
+            else:
+                print(
+                    f"--- [{target.name}] interleaved {inter_mode} (N={interleaved_runs}, reusing cold build dirs) ---"
+                )
+                try:
+                    _, inter_json_path, _ = run_interleaved(
+                        corpus=corpus,
+                        root=root,
+                        work_dir=work_dir,
+                        tc=tc,
+                        env=env,
+                        variant_specs=[
+                            VariantSpec("A", str(var_a.path)),
+                            VariantSpec("B", str(var_b.path)),
+                        ],
+                        target_names=[target.name],
+                        mode=inter_mode,
+                        repeats=interleaved_runs,
+                        warmup=0,
+                        tu_patterns=list(target.surgical_tus),
+                        control_tu=target.control_tu,
+                        build_type=build_type,
+                        requested_jobs=eff_jobs,
+                        clean=False,
+                        use_ccache=False,
+                        no_vcpkg=no_vcpkg,
+                        refresh=False,
+                        skip_build=True,
+                        extra_cmake_args=cmake_args or [],
+                        extra_bench_args=[],
+                        output_dir=report_dir / "interleaved" / target.name,
+                        run_prefix=f"tracked-{target.name}",
+                    )
+                    interleaved_data = json.loads(inter_json_path.read_text(encoding="utf-8"))
+                except Exception as ex:
+                    print(f"  [warn] interleaved measurement failed for {target.name}: {ex}")
+                    interleaved_data = {"errors": [str(ex)], "has_failure": True}
 
         consumer_summary = summarize_consumer_ab(
-            target, ra, rb, jobs=eff_jobs, interleaved=interleaved_data
+            target,
+            ra,
+            rb,
+            jobs=eff_jobs,
+            interleaved=interleaved_data,
+            baseline_source="reused" if cached_a is not None else "measured",
+            baseline_receipt=cached_a.receipt_meta() if cached_a is not None else None,
         )
         payload["consumers"][target.name] = consumer_summary
 

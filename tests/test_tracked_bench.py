@@ -22,6 +22,7 @@ from workbench.build import RunResult
 from workbench.config import load_corpus
 from workbench.env import HostResources, Toolchain
 from workbench.git_ops import ResolvedVariant
+from workbench.interleaved import SurgicalTUSample
 from workbench.queue_manifest import (
     load_manifest,
     render_agent_comment,
@@ -35,8 +36,10 @@ from workbench.tracked_bench import (
     build_repro_command,
     collect_provenance,
     consumer_issue_marker,
+    encode_receipt_snapshot,
     format_history_row,
     load_tracked_bench_results,
+    parse_receipt_snapshots,
     parse_target_list,
     pr_header_markers,
     publish_tracked_bench,
@@ -44,9 +47,11 @@ from workbench.tracked_bench import (
     render_consumer_receipt_comment,
     render_pr_header_section,
     render_rollup_summary_comment,
+    resolve_baseline_cache,
     resolve_tracked_jobs,
     run_tracked_bench,
     short_compiler_label,
+    strip_receipt_snapshots,
     summarize_consumer_ab,
     update_queue_from_tracked_bench,
     upsert_consumer_history_row,
@@ -1012,6 +1017,631 @@ class TestTrackedBench(unittest.TestCase):
             "- **Baseline (`A`)**: `290bdb24b7d6` (full `290bdb24b7d6e9a1bbd578f817079802f3f0cdc9`)",
             receipt,
         )
+
+    def test_baseline_cache_matches_both_sides_and_tiebreaks(self) -> None:
+        corpus = load_corpus(ROOT)
+        base_sha = "290bdb24b7d6e9a1bbd578f817079802f3f0cdc9"
+        cand_sha = "3d33e7218ccaa35751be14d1d106578c7ebde399"
+        host = HostResources(
+            cpu_count=8,
+            total_ram_gib=16.0,
+            available_ram_gib=9.0,
+            usable_ram_gib=7.2,
+            free_disk_gib=20.0,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results_dir = Path(tmp) / "results"
+            # Older receipt (published URL) + newer receipt (same SHA)
+            older = _make_sample_payload(
+                cand_sha=cand_sha,
+                base_sha=base_sha,
+                run_id="20261205T050000Z-clangpp-Release",
+            )
+            older["provenance"]["timestamp"] = "20261205T050000Z"
+            older["provenance"]["date"] = "2026-12-05"
+            older["provenance"]["toolchain"]["cmake_args"] = ["-DFOO=1", "-DBAR=2"]
+            older["consumers"]["synthetic"]["jobs"] = 4
+            older["consumers"]["sqlgen"]["jobs"] = 4
+            older["consumers"]["slang-server"]["jobs"] = 3
+            older["consumers"]["synthetic"]["published"] = {
+                "issue_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46",
+                "comment_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-100",
+            }
+            write_tracked_bench_artifacts(results_dir / "tracked-bench-20261205T050000Z-clangpp-Release", older)
+
+            newer = _make_sample_payload(
+                cand_sha=cand_sha,
+                base_sha=base_sha,
+                run_id="20261206T060000Z-clangpp-Release",
+            )
+            newer["provenance"]["toolchain"]["cmake_args"] = ["-DBAR=2", "-DFOO=1"]
+            newer["consumers"]["synthetic"]["jobs"] = 4
+            newer["consumers"]["sqlgen"]["jobs"] = 4
+            newer["consumers"]["slang-server"]["jobs"] = 3
+            write_tracked_bench_artifacts(results_dir / "tracked-bench-20261206T060000Z-clangpp-Release", newer)
+
+            # Same timestamp as newer, but with published comment_url -> wins tiebreak!
+            newer_pub = _make_sample_payload(
+                cand_sha=cand_sha,
+                base_sha=base_sha,
+                run_id="20261206T060000Z-clangpp-Release-pub",
+            )
+            newer_pub["provenance"]["toolchain"]["cmake_args"] = ["-DFOO=1", "-DBAR=2"]
+            newer_pub["consumers"]["synthetic"]["jobs"] = 4
+            newer_pub["consumers"]["sqlgen"]["jobs"] = 4
+            newer_pub["consumers"]["slang-server"]["jobs"] = 3
+            newer_pub["consumers"]["synthetic"]["published"] = {
+                "issue_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46",
+                "comment_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-200",
+            }
+            write_tracked_bench_artifacts(
+                results_dir / "tracked-bench-20261206T060000Z-clangpp-Release-pub", newer_pub
+            )
+
+            targets = [corpus.targets["synthetic"], corpus.targets["sqlgen"], corpus.targets["slang-server"]]
+            machine = newer["provenance"]["machine"]
+            tc_info = newer["provenance"]["toolchain"]
+
+            # 1. Request cand_sha as new base -> matches candidate side!
+            hits_cand, misses_cand = resolve_baseline_cache(
+                targets=targets,
+                base_sha=cand_sha,
+                base_ref=cand_sha,
+                machine=machine,
+                compiler=tc_info["compiler"],
+                build_type="Release",
+                requested_jobs=4,
+                host=host,
+                ccache_state="off",
+                vcpkg_state="off (--no-vcpkg)",  # macOS normalizes off (--no-vcpkg) == off (not found)
+                cmake_args=["-DBAR=2", "-DFOO=1"],  # order-insensitive normalized match
+                skip_tests=False,
+                results_dir=results_dir,
+            )
+            self.assertEqual(misses_cand, {})
+            self.assertEqual(set(hits_cand.keys()), {"synthetic", "sqlgen", "slang-server"})
+            self.assertEqual(hits_cand["synthetic"].side, "candidate")
+            self.assertEqual(hits_cand["synthetic"].cold.variant, "A")
+            # Newest + published comment_url tiebreaker wins
+            self.assertEqual(
+                hits_cand["synthetic"].comment_url,
+                "https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-200",
+            )
+            # Candidate-side surgical TU deltas were cleared on extraction
+            self.assertIsNone(
+                hits_cand["synthetic"].surgical_tus["compile_stress_wide.cpp"]["wall_delta_vs_first_pct"]
+            )
+            self.assertAlmostEqual(
+                hits_cand["synthetic"].surgical_tus["compile_stress_wide.cpp"]["wall_sec"]["median"],
+                5.500,
+            )
+
+            # 2. Request base_sha as new base -> matches baseline side!
+            hits_base, misses_base = resolve_baseline_cache(
+                targets=targets,
+                base_sha=base_sha,
+                base_ref=base_sha,
+                machine=machine,
+                compiler=tc_info["compiler"],
+                build_type="Release",
+                requested_jobs=4,
+                host=host,
+                ccache_state="off",
+                vcpkg_state="off (not found)",
+                cmake_args=["-DFOO=1", "-DBAR=2"],
+                skip_tests=False,
+                results_dir=results_dir,
+            )
+            self.assertEqual(misses_base, {})
+            self.assertEqual(hits_base["synthetic"].side, "baseline")
+            self.assertAlmostEqual(hits_base["synthetic"].cold.build_sec, 14.20)
+
+    def test_baseline_cache_strict_rejection_on_mismatches(self) -> None:
+        corpus = load_corpus(ROOT)
+        cand_sha = "3d33e7218ccaa35751be14d1d106578c7ebde399"
+        host = HostResources(
+            cpu_count=8,
+            total_ram_gib=16.0,
+            available_ram_gib=9.0,
+            usable_ram_gib=7.2,
+            free_disk_gib=20.0,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results_dir = Path(tmp) / "results"
+            sample = _make_sample_payload(cand_sha=cand_sha)
+            sample["provenance"]["toolchain"]["cmake_args"] = []
+            sample["consumers"]["sqlgen"]["jobs"] = 4
+            sample["consumers"]["synthetic"]["jobs"] = 4
+            write_tracked_bench_artifacts(
+                results_dir / "tracked-bench-20261206T060000Z-clangpp-Release", sample
+            )
+
+            sqlgen_t = corpus.targets["sqlgen"]
+            machine = sample["provenance"]["machine"]
+            compiler = sample["provenance"]["toolchain"]["compiler"]
+
+            def _lookup(**overrides: Any) -> tuple[dict[str, Any], dict[str, str]]:
+                kwargs: dict[str, Any] = dict(
+                    targets=[sqlgen_t],
+                    base_sha=cand_sha,
+                    base_ref=cand_sha,
+                    machine=dict(machine),
+                    compiler=compiler,
+                    build_type="Release",
+                    requested_jobs=4,
+                    host=host,
+                    ccache_state="off",
+                    vcpkg_state="off (not found)",
+                    cmake_args=[],
+                    skip_tests=False,
+                    results_dir=results_dir,
+                )
+                kwargs.update(overrides)
+                return resolve_baseline_cache(**kwargs)
+
+            # Baseline check: exact match succeeds
+            h, m = _lookup()
+            self.assertIn("sqlgen", h)
+            self.assertEqual(m, {})
+
+            # 1. build_type mismatch
+            h, m = _lookup(build_type="Debug")
+            self.assertEqual(h, {})
+            self.assertIn("build_type", m["sqlgen"])
+
+            # 2. jobs mismatch
+            h, m = _lookup(requested_jobs=2)
+            self.assertEqual(h, {})
+            self.assertIn("jobs", m["sqlgen"])
+
+            # 3. compiler_version mismatch
+            h, m = _lookup(compiler="Apple clang version 18.0.0")
+            self.assertEqual(h, {})
+            self.assertIn("compiler", m["sqlgen"])
+
+            # 4. machine mismatch (OS version / CPU / cores / RAM)
+            m_os = dict(machine, os_version="28.0.0")
+            h, m = _lookup(machine=m_os)
+            self.assertEqual(h, {})
+            self.assertIn("machine.os_version", m["sqlgen"])
+
+            m_ram = dict(machine, total_ram_gib=32.0)
+            h, m = _lookup(machine=m_ram)
+            self.assertEqual(h, {})
+            self.assertIn("machine.total_ram_gib", m["sqlgen"])
+
+            # 5. cmake_args mismatch
+            h, m = _lookup(cmake_args=["-DWB_EXTRA=1"])
+            self.assertEqual(h, {})
+            self.assertIn("cmake_args", m["sqlgen"])
+
+            # 6. ccache mismatch
+            h, m = _lookup(ccache_state="ccache version 4.10")
+            self.assertEqual(h, {})
+            self.assertIn("ccache", m["sqlgen"])
+
+            # 7. vcpkg mismatch
+            h, m = _lookup(vcpkg_state="vcpkg version 2026-01-01")
+            self.assertEqual(h, {})
+            self.assertIn("vcpkg", m["sqlgen"])
+
+            # 8. consumer repo_rev mismatch
+            sample_bad_rev = _make_sample_payload(cand_sha=cand_sha)
+            sample_bad_rev["consumers"]["sqlgen"]["jobs"] = 4
+            sample_bad_rev["consumers"]["sqlgen"]["rev"] = "0000000000000000000000000000000000000000"
+            rdir_rev = Path(tmp) / "results-rev"
+            write_tracked_bench_artifacts(rdir_rev / "tracked-bench-rev", sample_bad_rev)
+            h, m = _lookup(results_dir=rdir_rev)
+            self.assertEqual(h, {})
+            self.assertIn("repo_rev", m["sqlgen"])
+
+            # 9. failed build or failed tests in cached side must never be reused
+            sample_fail = _make_sample_payload(cand_sha=cand_sha)
+            sample_fail["consumers"]["sqlgen"]["jobs"] = 4
+            sample_fail["consumers"]["sqlgen"]["b"]["test_ok"] = False
+            rdir_fail = Path(tmp) / "results-fail"
+            write_tracked_bench_artifacts(rdir_fail / "tracked-bench-fail", sample_fail)
+            h, m = _lookup(results_dir=rdir_fail)
+            self.assertEqual(h, {})
+            self.assertIn("tests did not pass", m["sqlgen"])
+
+            sample_build_fail = _make_sample_payload(cand_sha=cand_sha)
+            sample_build_fail["consumers"]["sqlgen"]["jobs"] = 4
+            sample_build_fail["consumers"]["sqlgen"]["b"]["build_ok"] = False
+            rdir_bfail = Path(tmp) / "results-bfail"
+            write_tracked_bench_artifacts(rdir_bfail / "tracked-bench-bfail", sample_build_fail)
+            h, m = _lookup(results_dir=rdir_bfail)
+            self.assertEqual(h, {})
+            self.assertIn("build did not pass", m["sqlgen"])
+
+    def test_candidate_only_execution_partial_hit_and_reused_disclosure(self) -> None:
+        corpus = load_corpus(ROOT)
+        base_sha = "3d33e7218ccaa35751be14d1d106578c7ebde399"
+        prop_sha = "abcdef0123456789abcdef0123456789abcdef01"
+        old_main = "290bdb24b7d6e9a1bbd578f817079802f3f0cdc9"
+        tc = Toolchain(
+            platform="macos",
+            git="git",
+            cmake="cmake",
+            ctest="ctest",
+            ninja="ninja",
+            ccache=None,
+            sccache=None,
+            cxx="/usr/bin/clang++",
+            cc="/usr/bin/clang",
+            generator="Ninja",
+        )
+        fixed_host = HostResources(
+            cpu_count=8,
+            total_ram_gib=16.0,
+            available_ram_gib=9.0,
+            usable_ram_gib=7.2,
+            free_disk_gib=20.0,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            work_dir = tmp_path / ".work"
+            results_dir = tmp_path / "results"
+
+            # Seed prior receipt containing `synthetic` (HIT with surgical TUs + runtime)
+            # and `sqlgen` (HIT without interleaved data), but NOT `fanuc-libs` (MISS -> partial hit!)
+            prior = _make_sample_payload(
+                cand_sha=base_sha,
+                base_sha=old_main,
+                run_id="20261206T052041Z-clangpp-Release",
+            )
+            del prior["consumers"]["slang-server"]
+            prior["consumers"]["synthetic"]["jobs"] = 4
+            prior["consumers"]["synthetic"]["published"] = {
+                "issue_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46",
+                "comment_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570",
+            }
+            # Include all 3 synthetic surgical TUs + control TU on candidate side B
+            prior["consumers"]["synthetic"]["interleaved"]["control_tu"] = {
+                "tu": "control_noop.cpp",
+                "variants": {
+                    "A": {
+                        "ok": True,
+                        "wall_sec": {"n": 3, "median": 0.40, "min_val": 0.39, "max_val": 0.41, "spread_pct": 5.0, "samples": [0.39, 0.40, 0.41]},
+                        "peak_rss_kb": {"median": 120000, "min": 120000, "max": 120000, "deterministic": True, "samples": [120000, 120000, 120000]},
+                        "object_bytes": {"median": 3224, "min": 3224, "max": 3224, "deterministic": True, "samples": [3224, 3224, 3224]},
+                    },
+                    "B": {
+                        "ok": True,
+                        "wall_sec": {"n": 3, "median": 0.40, "min_val": 0.39, "max_val": 0.41, "spread_pct": 5.0, "samples": [0.39, 0.40, 0.41]},
+                        "peak_rss_kb": {"median": 120000, "min": 120000, "max": 120000, "deterministic": True, "samples": [120000, 120000, 120000]},
+                        "object_bytes": {"median": 3224, "min": 3224, "max": 3224, "deterministic": True, "samples": [3224, 3224, 3224]},
+                    },
+                },
+            }
+            prior["consumers"]["sqlgen"]["jobs"] = 4
+            prior["consumers"]["sqlgen"]["interleaved"] = None
+            write_tracked_bench_artifacts(
+                results_dir / "tracked-bench-20261206T052041Z-clangpp-Release", prior
+            )
+
+            var_a = ResolvedVariant("A", base_sha, tmp_path / "wt-a", base_sha[:12], is_local=False)
+            var_b = ResolvedVariant("B", prop_sha, tmp_path / "wt-b", prop_sha[:12], is_local=False)
+            var_a.path.mkdir()
+            var_b.path.mkdir()
+
+            invoked_builds: list[tuple[str, str]] = []
+
+            def fake_run_target_variant(target, variant, **kwargs) -> RunResult:
+                invoked_builds.append((target.name, variant.label))
+                bdir = work_dir / "builds" / target.name / f"{variant.label}-clangpp-Release"
+                bdir.mkdir(parents=True, exist_ok=True)
+                # Populate compile_commands.json so candidate-only surgical TU path runs cleanly
+                cc_entries = [
+                    {"directory": str(bdir), "file": str(bdir / "compile_stress_large.cpp"), "arguments": ["clang++", "-c", "compile_stress_large.cpp", "-o", "large.o"]},
+                    {"directory": str(bdir), "file": str(bdir / "compile_stress_wide.cpp"), "arguments": ["clang++", "-c", "compile_stress_wide.cpp", "-o", "wide.o"]},
+                    {"directory": str(bdir), "file": str(bdir / "citm_bench.cpp"), "arguments": ["clang++", "-c", "citm_bench.cpp", "-o", "citm.o"]},
+                    {"directory": str(bdir), "file": str(bdir / "control_noop.cpp"), "arguments": ["clang++", "-c", "control_noop.cpp", "-o", "ctrl.o"]},
+                    {"directory": str(bdir), "file": str(bdir / "serialization.cpp"), "arguments": ["clang++", "-c", "serialization.cpp", "-o", "ser.o"]},
+                ]
+                (bdir / "compile_commands.json").write_text(json.dumps(cc_entries), encoding="utf-8")
+                if target.name == "synthetic":
+                    return RunResult(
+                        target="synthetic",
+                        variant=variant.label,
+                        rev=variant.rev,
+                        effective_build_type="Release",
+                        compiler_slug="clangpp",
+                        configure_ok=True,
+                        build_ok=True,
+                        test_ok=True,
+                        configure_sec=0.30,
+                        build_sec=8.21,
+                        build_peak_rss_kb=540 * 1024,
+                        test_sec=0.25,
+                        tests_passed=1,
+                        tests_total=1,
+                        object_count=9,
+                        object_total_bytes=2 * 1024 * 1024,
+                        object_max_bytes=500 * 1024,
+                        binary_sizes={"wb_compile_stress_wide": 750000, "reflectcpp": 900000},
+                        golden_hashes={"citm": "abc123"},
+                    )
+                return RunResult(
+                    target=target.name,
+                    variant=variant.label,
+                    rev=variant.rev,
+                    effective_build_type="Release",
+                    compiler_slug="clangpp",
+                    configure_ok=True,
+                    build_ok=True,
+                    test_ok=True,
+                    build_sec=20.0 if variant.label == "A" else 18.0,
+                    build_peak_rss_kb=400 * 1024,
+                    tests_passed=30,
+                    tests_total=30,
+                    object_count=12,
+                    object_total_bytes=4096,
+                    object_max_bytes=1024,
+                )
+
+            def fake_surgical_compile(entry, *, repeat, variant_label, **kwargs) -> SurgicalTUSample:
+                fname = Path(str(entry["file"])).name
+                if fname == "compile_stress_wide.cpp":
+                    return SurgicalTUSample(
+                        repeat=repeat,
+                        variant=variant_label,
+                        wall_sec=4.40,  # cached A (old B) was 5.50 -> -20.0%
+                        peak_rss_kb=432 * 1024,  # cached A was 540 MiB -> -20.0%
+                        object_bytes=530000,  # cached A was 1,060,000 -> -50.0%
+                        ok=True,
+                    )
+                return SurgicalTUSample(
+                    repeat=repeat,
+                    variant=variant_label,
+                    wall_sec=0.40,
+                    peak_rss_kb=120000,
+                    object_bytes=3224,
+                    ok=True,
+                )
+
+            def fake_rt_once(**kwargs):
+                # cached A (old B) citm_read_mb_s was 2147.0 -> +10% = 2361.7
+                return True, {"citm_read_mb_s": 2361.7}, {"citm": "abc123"}, ""
+
+            def fake_resolve_variant(label, spec, *args, **kwargs):
+                return var_a if label == "A" else var_b
+
+            with (
+                mock.patch("workbench.tracked_bench.detect_host_resources", return_value=fixed_host),
+                mock.patch("workbench.tracked_bench._detect_machine_info", return_value=prior["provenance"]["machine"]),
+                mock.patch("workbench.tracked_bench.compiler_version", return_value=prior["provenance"]["toolchain"]["compiler"]),
+                mock.patch("workbench.tracked_bench._tool_version_line", side_effect=["cmake version 4.4.4", "1.13.2"]),
+                mock.patch("workbench.tracked_bench.find_vcpkg_toolchain", return_value=None),
+                mock.patch("workbench.tracked_bench.resolve_reflect_cpp_variant", side_effect=fake_resolve_variant),
+                mock.patch("workbench.tracked_bench._resolve_full_sha", side_effect=lambda v, e: base_sha if v.label == "A" else prop_sha),
+                mock.patch("workbench.tracked_bench.ensure_target_checkout", return_value=tmp_path / "src"),
+                mock.patch("workbench.tracked_bench.prepare_injection", return_value=mock.Mock()),
+                mock.patch("workbench.tracked_bench.run_target_variant", side_effect=fake_run_target_variant),
+                mock.patch("workbench.interleaved._execute_surgical_tu_compile", side_effect=fake_surgical_compile),
+                mock.patch("workbench.interleaved._run_runtime_bench_once", side_effect=fake_rt_once),
+                mock.patch("workbench.interleaved.compiler_version", return_value=prior["provenance"]["toolchain"]["compiler"]),
+                mock.patch("workbench.interleaved.ensure_citm_catalog", return_value=tmp_path / "citm.json"),
+            ):
+                payload, report_dir, has_issue = run_tracked_bench(
+                    corpus=corpus,
+                    root=ROOT,
+                    work_dir=work_dir,
+                    tc=tc,
+                    env={},
+                    base_ref=base_sha,
+                    candidate_ref=prop_sha,
+                    target_names=["synthetic,fanuc-libs"],
+                    build_type="Release",
+                    requested_jobs=4,
+                    interleaved_runs=2,
+                    no_vcpkg=False,
+                    no_ccache=True,
+                    clean_between_targets=True,
+                    results_dir=results_dir,
+                    manifest_path=MANIFEST_PATH,
+                    reuse_baseline=True,
+                )
+
+            self.assertFalse(has_issue)
+            # Partial hit: synthetic ONLY built B (never A); fanuc-libs missed so built both A and B!
+            self.assertIn(("synthetic", "B"), invoked_builds)
+            self.assertNotIn(("synthetic", "A"), invoked_builds)
+            self.assertIn(("fanuc-libs", "A"), invoked_builds)
+            self.assertIn(("fanuc-libs", "B"), invoked_builds)
+
+            # Provenance recorded accurately in tracked-bench.json
+            synth_c = payload["consumers"]["synthetic"]
+            fanuc_c = payload["consumers"]["fanuc-libs"]
+            self.assertEqual(synth_c["baseline_source"], "reused")
+            self.assertEqual(synth_c["baseline_receipt"]["source"], "local")
+            self.assertEqual(synth_c["baseline_receipt"]["side"], "candidate")
+            self.assertEqual(synth_c["baseline_receipt"]["run_id"], "20261206T052041Z-clangpp-Release")
+            self.assertEqual(
+                synth_c["baseline_receipt"]["comment_url"],
+                "https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570",
+            )
+            self.assertEqual(fanuc_c["baseline_source"], "measured")
+            self.assertIsNone(fanuc_c["baseline_receipt"])
+
+            # Surgical TU deltas computed accurately against cached A (which was prior B: 5.50s / 540MiB / 1.06MB)
+            wide_tu = next(
+                x for x in synth_c["interleaved"]["surgical_tus"] if x["tu"] == "compile_stress_wide.cpp"
+            )
+            self.assertAlmostEqual(wide_tu["variants"]["B"]["wall_delta_vs_first_pct"], -20.0, places=2)
+            self.assertAlmostEqual(wide_tu["variants"]["B"]["rss_delta_vs_first_pct"], -20.0, places=2)
+            self.assertAlmostEqual(wide_tu["variants"]["B"]["object_delta_vs_first_pct"], -50.0, places=2)
+            # Surgical TU not present in cached A (compile_stress_large.cpp) gracefully records B without failing
+            large_tu = next(
+                x for x in synth_c["interleaved"]["surgical_tus"] if x["tu"] == "compile_stress_large.cpp"
+            )
+            self.assertNotIn("A", large_tu["variants"])
+            self.assertTrue(large_tu["variants"]["B"]["ok"])
+            # Runtime delta computed accurately against cached A (2147.0 -> 2361.7 = +10.0%)
+            rt_entry = synth_c["interleaved"]["runtime_benchmarks"]["synthetic"]["citm_read_mb_s"]
+            self.assertAlmostEqual(rt_entry["B"]["delta_vs_first_pct"], 10.0, places=2)
+
+            # Disclosure in consumer receipt, rollup summary, and PR header (and zero bare #N!)
+            receipt_md = (report_dir / "receipt-synthetic.md").read_text(encoding="utf-8")
+            summary_md = (report_dir / "summary.md").read_text(encoding="utf-8")
+            pr_block = render_pr_header_section(payload)
+
+            self.assertIn("reused from `20261206T052041Z-clangpp-Release`", receipt_md)
+            self.assertIn("issuecomment-7452522570", receipt_md)
+            self.assertIn("non-interleaved", receipt_md)
+            self.assertIn("Candidate-Only vs Reused Baseline", receipt_md)
+            self.assertIn("| `compile_stress_large.cpp` | n/a |", receipt_md)
+            self.assertIn("Baseline Reuse", summary_md)
+            self.assertIn("non-interleaved", summary_md)
+            self.assertIn("Mixed Interleaved / Reused Baseline", summary_md)
+            self.assertIn("Baseline `A` reused for `synthetic`", pr_block)
+            self.assertIn("non-interleaved", pr_block)
+
+            for label, md in (
+                ("receipt_md", receipt_md),
+                ("summary_md", summary_md),
+                ("pr_block", pr_block),
+            ):
+                self.assertEqual(_find_bare_hash_numbers(md), [], f"Bare #N found in {label}")
+
+    def test_snapshot_roundtrip_and_mocked_github_baseline_reuse(self) -> None:
+        corpus = load_corpus(ROOT)
+        cand_sha = "3d33e7218ccaa35751be14d1d106578c7ebde399"
+        base_sha = "290bdb24b7d6e9a1bbd578f817079802f3f0cdc9"
+        payload = _make_sample_payload(cand_sha=cand_sha, base_sha=base_sha)
+        payload["provenance"]["toolchain"]["vcpkg"] = "off (--no-vcpkg)"
+        payload["consumers"]["synthetic"]["jobs"] = 4
+        payload["consumers"]["slang-server"]["jobs"] = 3
+
+        # Render full receipt comment -> contains invisible snapshot comment with escaped '--'
+        receipt_synth = render_consumer_receipt_comment(payload, "synthetic")
+        self.assertIn("<!-- tracked-bench-snapshot-v1 ", receipt_synth)
+        # Ensure '--no-vcpkg' inside snapshot did not leak raw '--' into the HTML comment payload
+        snap_raw = receipt_synth.split("<!-- tracked-bench-snapshot-v1 ", 1)[1].split(" -->", 1)[0]
+        self.assertNotIn("--", snap_raw)
+        # Parsing round-trips cleanly and preserves vcpkg='--no-vcpkg', both sides, surgical TUs & runtime
+        snaps = parse_receipt_snapshots(receipt_synth)
+        self.assertEqual(len(snaps), 1)
+        self.assertEqual(snaps[0]["target"], "synthetic")
+        self.assertEqual(snaps[0]["toolchain"]["vcpkg"], "off (--no-vcpkg)")
+        self.assertEqual(snaps[0]["sides"]["baseline"]["sha"], base_sha)
+        self.assertEqual(snaps[0]["sides"]["candidate"]["sha"], cand_sha)
+        self.assertIn("compile_stress_wide.cpp", snaps[0]["sides"]["candidate"]["surgical_tus"])
+        self.assertIn("citm_read_mb_s", snaps[0]["sides"]["candidate"]["runtime_benchmarks"])
+        # Stripping snapshot leaves clean visible Markdown without snapshot marker
+        visible = strip_receipt_snapshots(receipt_synth)
+        self.assertNotIn("tracked-bench-snapshot-v1", visible)
+        self.assertIn("## Run Receipt", visible)
+
+        # Mock GitHub issues & comments for `--reuse-baseline-from-github` with empty local results dir
+        receipt_slang = render_consumer_receipt_comment(payload, "slang-server")
+        fake_issues = [
+            {
+                "number": 46,
+                "title": "Tracked Benchmarks: synthetic",
+                "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46",
+                "body": render_consumer_issue_body(payload["consumers"]["synthetic"]),
+            },
+            {
+                "number": 50,
+                "title": "Tracked Benchmarks: slang-server",
+                "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/50",
+                "body": render_consumer_issue_body(payload["consumers"]["slang-server"]),
+            },
+        ]
+        fake_comments = {
+            46: [
+                {
+                    "id": 7452522570,
+                    "html_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570",
+                    "body": receipt_synth,
+                }
+            ],
+            50: [
+                {
+                    "id": 7452524817,
+                    "html_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7452524817",
+                    "body": receipt_slang,
+                }
+            ],
+        }
+
+        def fake_gh(args: list[str], *, input_json=None) -> str:
+            if args[:2] == ["issue", "list"]:
+                return json.dumps(fake_issues)
+            if args[0] == "api" and "/comments" in args[1]:
+                m = re.search(r"/issues/(\d+)/comments", args[1])
+                assert m is not None
+                return json.dumps(fake_comments.get(int(m.group(1)), []))
+            raise AssertionError(f"Unexpected gh call: {args}")
+
+        host = HostResources(
+            cpu_count=8,
+            total_ram_gib=16.0,
+            available_ram_gib=9.0,
+            usable_ram_gib=7.2,
+            free_disk_gib=20.0,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_results = Path(tmp) / "empty-results"
+            empty_results.mkdir()
+            with mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_gh):
+                hits, misses = resolve_baseline_cache(
+                    targets=[corpus.targets["synthetic"], corpus.targets["slang-server"]],
+                    base_sha=cand_sha,
+                    base_ref=cand_sha,
+                    machine=payload["provenance"]["machine"],
+                    compiler=payload["provenance"]["toolchain"]["compiler"],
+                    build_type="Release",
+                    requested_jobs=4,
+                    host=host,
+                    ccache_state="off",
+                    vcpkg_state="off (not found)",
+                    cmake_args=[],
+                    skip_tests=False,
+                    results_dir=empty_results,
+                    reuse_from_github=True,
+                )
+
+            self.assertEqual(misses, {})
+            self.assertEqual(set(hits.keys()), {"synthetic", "slang-server"})
+            self.assertEqual(hits["synthetic"].source, "github")
+            self.assertEqual(hits["synthetic"].side, "candidate")
+            self.assertEqual(
+                hits["synthetic"].comment_url,
+                "https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570",
+            )
+            self.assertEqual(hits["slang-server"].source, "github")
+            self.assertEqual(hits["slang-server"].cold.tests_passed, 561)
+            # Compact GitHub snapshot omits passed_tests -> summarize_consumer_ab avoids bogus added_passing
+            slang_b = RunResult(
+                target="slang-server",
+                variant="B",
+                rev="abcdef012345",
+                effective_build_type="Release",
+                compiler_slug="clangpp",
+                configure_ok=True,
+                build_ok=True,
+                test_ok=True,
+                build_sec=260.0,
+                build_peak_rss_kb=1800 * 1024,
+                tests_passed=561,
+                tests_total=561,
+                passed_tests=[f"test_{i}" for i in range(561)],
+            )
+            ab = summarize_consumer_ab(
+                corpus.targets["slang-server"],
+                hits["slang-server"].cold,
+                slang_b,
+                jobs=3,
+                baseline_source="reused",
+                baseline_receipt=hits["slang-server"].receipt_meta(),
+            )
+            self.assertFalse(ab["has_regression"])
+            self.assertEqual(ab["per_test_diff"]["added_passing"], [])
 
 
 if __name__ == "__main__":

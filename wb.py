@@ -1107,6 +1107,13 @@ def cmd_tracked_bench(args: argparse.Namespace) -> int:
         clean_between = not bool(getattr(args, "no_clean_between_targets", False))
         skip_incompat = not bool(getattr(args, "no_skip_incompatible", False))
         raw_targets = [*(getattr(args, "targets", None) or []), *(getattr(args, "target", None) or [])]
+        baseline_receipts = list(getattr(args, "baseline_receipt", None) or [])
+        reuse_from_github = bool(getattr(args, "reuse_baseline_from_github", False))
+        reuse_baseline = (
+            bool(getattr(args, "reuse_baseline", False))
+            or bool(baseline_receipts)
+            or reuse_from_github
+        )
 
         try:
             payload, report_dir, has_issue = run_tracked_bench(
@@ -1132,6 +1139,10 @@ def cmd_tracked_bench(args: argparse.Namespace) -> int:
                 results_dir=_results_dir(args),
                 output_dir=Path(args.output_dir) if args.output_dir else None,
                 manifest_path=manifest_path,
+                reuse_baseline=reuse_baseline,
+                baseline_receipts=baseline_receipts or None,
+                reuse_baseline_from_github=reuse_from_github,
+                issue_repo=args.issue_repo,
                 dry_run=dry_run,
             )
         except (ValueError, RuntimeError, OSError) as ex:
@@ -1812,6 +1823,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep-going",
         action="store_true",
         help="Continue remaining targets if a target fails or regresses",
+    )
+    p_tb.add_argument(
+        "--reuse-baseline",
+        action="store_true",
+        help="Reuse strictly matching single-side baseline A measurements from local results/tracked-bench-*/tracked-bench.json (checks both baseline & candidate sides)",
+    )
+    p_tb.add_argument(
+        "--baseline-receipt",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="Explicit tracked-bench.json file or run directory to search for baseline reuse (repeatable; implies --reuse-baseline)",
+    )
+    p_tb.add_argument(
+        "--reuse-baseline-from-github",
+        action="store_true",
+        help="Search consumer GitHub tracking issues in --issue-repo for embedded receipt snapshots if no local baseline matches (implies --reuse-baseline)",
     )
     p_tb.add_argument("--output-dir", help="Override tracked-bench output directory inside results/")
     p_tb.add_argument(

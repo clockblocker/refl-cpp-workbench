@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -605,12 +606,20 @@ def format_interleaved_markdown(report: dict[str, Any]) -> str:
     cycle_str = " -> ".join(variant_order)
 
     lines: list[str] = [
-        "# reflect-cpp Interleaved Benchmark & Surgical-TU Report",
+        (
+            "# reflect-cpp Candidate-Only Benchmark & Surgical-TU Report (Reused Baseline)"
+            if meta.get("non_interleaved")
+            else "# reflect-cpp Interleaved Benchmark & Surgical-TU Report"
+        ),
         "",
         f"- **Platform**: `{meta.get('platform', 'unknown')}`",
         f"- **Compiler**: `{meta.get('compiler', 'unknown')}` (`{meta.get('compiler_slug', '')}`)",
         f"- **Build Type**: `{meta.get('build_type', '')}` | **Mode**: `{meta.get('mode', '')}`",
-        f"- **Repeats (`N`)**: `{repeats}` | **Interleaved Cycle**: `{cycle_str}` × {repeats}",
+        (
+            f"- **Repeats (`N`)**: `{repeats}` | **Mode**: candidate-only vs reused baseline (`non-interleaved`)"
+            if meta.get("non_interleaved")
+            else f"- **Repeats (`N`)**: `{repeats}` | **Interleaved Cycle**: `{cycle_str}` × {repeats}"
+        ),
         "",
         "## Variants",
         "",
@@ -642,7 +651,10 @@ def format_interleaved_markdown(report: dict[str, Any]) -> str:
         ])
         for label in variant_order:
             vd = control_tu.get("variants", {}).get(label)
-            if not vd or not vd.get("ok"):
+            if vd is None:
+                lines.append(f"| `{label}` | n/a | — | — | — | — | — | — | — |")
+                continue
+            if not vd.get("ok"):
                 lines.append(f"| `{label}` | FAIL | — | — | — | — | — | — | — |")
                 continue
             ws = vd["wall_sec"]
@@ -671,7 +683,12 @@ def format_interleaved_markdown(report: dict[str, Any]) -> str:
             tu_name = entry.get("tu", "")
             for label in variant_order:
                 vd = entry.get("variants", {}).get(label)
-                if not vd or not vd.get("ok"):
+                if vd is None:
+                    lines.append(
+                        f"| `{tname}` | `{tu_name}` | `{label}` | n/a | — | — | — | — | — | — | — | — | — |"
+                    )
+                    continue
+                if not vd.get("ok"):
                     lines.append(
                         f"| `{tname}` | `{tu_name}` | `{label}` | FAIL | — | — | — | — | — | — | — | — | — |"
                     )
@@ -698,9 +715,14 @@ def format_interleaved_markdown(report: dict[str, Any]) -> str:
     # Runtime benchmark results
     runtime_benches: dict[str, dict[str, dict[str, Any]]] = report.get("runtime_benchmarks", {})
     if runtime_benches:
+        rt_heading = (
+            "## Runtime Benchmarks (Candidate-Only vs Reused Baseline)"
+            if meta.get("non_interleaved")
+            else "## Runtime Benchmarks (Strictly Interleaved)"
+        )
         lines.extend([
             "",
-            "## Runtime Benchmarks (Strictly Interleaved)",
+            rt_heading,
             "",
             f"| Metric | Variant | Median | Min | Max | Spread % | Δ vs `{first_label}` | Δ vs Prev |",
             "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -834,6 +856,333 @@ def _execute_surgical_tu_compile(
         ok=ok,
         error=err,
     )
+
+
+def _run_runtime_bench_once(
+    *,
+    target: TargetConfig,
+    build_dir: Path,
+    eff_build_type: str,
+    citm_path: Path | None,
+    bench_env: dict[str, str],
+    logs_root: Path,
+    label: str,
+    tag: str,
+    extra_bench_args: list[str],
+) -> tuple[bool, dict[str, float], dict[str, str], str]:
+    bcmd = resolve_bench_command(
+        target.bench_command, build_dir, eff_build_type, citm_path=citm_path
+    )
+    bcmd.extend(extra_bench_args)
+    proc = subprocess.run(
+        bcmd,
+        cwd=str(build_dir),
+        env=bench_env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    log_file = logs_root / f"bench_{target.name}_{label}_{tag}.log"
+    log_file.parent.mkdir(parents=True, exist_ok=True)
+    log_file.write_text(proc.stdout, encoding="utf-8")
+    if proc.returncode != 0:
+        return False, {}, {}, _extract_error_tail(proc.stdout)
+    m, g, errs = parse_runtime_bench_output(proc.stdout)
+    if errs:
+        return False, m, g, "; ".join(errs)
+    return True, m, g, ""
+
+
+def _clear_variant_tu_deltas(stats: dict[str, Any]) -> dict[str, Any]:
+    cleaned = copy.deepcopy(stats)
+    for key in (
+        "wall_delta_vs_first_pct",
+        "wall_delta_vs_prev_pct",
+        "rss_delta_vs_first_pct",
+        "rss_delta_vs_prev_pct",
+        "object_delta_vs_first_pct",
+        "object_delta_vs_prev_pct",
+    ):
+        cleaned[key] = None
+    return cleaned
+
+
+def _merge_surgical_tu_with_cached_baseline(
+    tu_name: str,
+    b_samples: list[SurgicalTUSample],
+    cached_a_stats: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Summarize candidate-only surgical TU samples and compute deltas against cached baseline A."""
+    b_summary = summarize_surgical_tu(tu_name, ["B"], {"B": b_samples})
+    vb = copy.deepcopy(b_summary["variants"]["B"])
+    variants_out: dict[str, Any] = {}
+    if isinstance(cached_a_stats, dict) and cached_a_stats.get("ok"):
+        va = _clear_variant_tu_deltas(cached_a_stats)
+        variants_out["A"] = va
+        if vb.get("ok"):
+            wa = float((va.get("wall_sec") or {}).get("median", 0.0))
+            wb = float((vb.get("wall_sec") or {}).get("median", 0.0))
+            wd = pct_delta(wa, wb) if wa > 0.0 else None
+            vb["wall_delta_vs_first_pct"] = wd
+            vb["wall_delta_vs_prev_pct"] = wd
+
+            ra_kb = int((va.get("peak_rss_kb") or {}).get("median", 0))
+            rb_kb = int((vb.get("peak_rss_kb") or {}).get("median", 0))
+            rd = pct_delta(float(ra_kb), float(rb_kb)) if (ra_kb > 0 and rb_kb > 0) else None
+            vb["rss_delta_vs_first_pct"] = rd
+            vb["rss_delta_vs_prev_pct"] = rd
+
+            oa = int((va.get("object_bytes") or {}).get("median", 0))
+            ob = int((vb.get("object_bytes") or {}).get("median", 0))
+            od = pct_delta(float(oa), float(ob)) if (oa > 0 and ob > 0) else None
+            vb["object_delta_vs_first_pct"] = od
+            vb["object_delta_vs_prev_pct"] = od
+    variants_out["B"] = vb
+    return {"tu": tu_name, "variants": variants_out}
+
+
+def run_candidate_only_measurements(
+    *,
+    target: TargetConfig,
+    variant_b: ResolvedVariant,
+    tc: Toolchain,
+    work_dir: Path,
+    env: dict[str, str],
+    mode: str,
+    repeats: int,
+    tu_patterns: list[str],
+    control_tu: str | None,
+    build_type: str,
+    output_dir: Path,
+    extra_bench_args: list[str] | None = None,
+    cached_a_ref: str = "",
+    cached_a_rev: str = "",
+    cached_a_surgical_tus: dict[str, dict[str, Any]] | None = None,
+    cached_a_control_tu: dict[str, Any] | None = None,
+    cached_a_runtime_benchmarks: dict[str, dict[str, Any]] | None = None,
+    cached_a_golden_hashes: dict[str, str] | None = None,
+) -> tuple[Path, Path, bool]:
+    """Run N-repeat surgical TU compiles and/or runtime benchmarks on B alone against cached A."""
+    if repeats < 1:
+        raise ValueError(f"repeats must be >= 1, got {repeats}")
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    report_dir = output_dir.resolve()
+    logs_root = report_dir / "logs"
+    surgical_tmp = report_dir / "surgical_tmp"
+    eff_build_type = target.effective_build_type(build_type)
+    build_dir_b = work_dir / "builds" / target.name / f"{variant_b.label}-{tc.compiler_slug}-{eff_build_type}"
+
+    has_failure = False
+    errors: list[str] = []
+    runtime_benchmarks: dict[str, dict[str, dict[str, Any]]] = {}
+    surgical_tus_report: list[dict[str, Any]] = []
+    control_summary: dict[str, Any] | None = None
+    noise_floor: ControlNoiseFloor | None = None
+    golden_hashes: dict[str, dict[str, str]] = {}
+    golden_mismatches: list[str] = []
+
+    cached_tus = cached_a_surgical_tus or {}
+    cached_rt = cached_a_runtime_benchmarks or {}
+    cached_golden = cached_a_golden_hashes or {}
+    bench_extra = list(extra_bench_args or [])
+
+    # 1. Runtime benchmarks on B alone
+    if mode in ("runtime", "both") and target.bench_command:
+        citm_path = ensure_citm_catalog(work_dir) if target.needs_citm_catalog else None
+        bench_env = env.copy()
+        if citm_path is not None:
+            bench_env["WB_CITM_CATALOG_PATH"] = str(citm_path)
+
+        b_runs: list[dict[str, float]] = []
+        for rep in range(repeats):
+            print(f"[candidate-only][{target.name}] runtime rep {rep + 1}/{repeats} variant B...")
+            ok, metrics, golden, err = _run_runtime_bench_once(
+                target=target,
+                build_dir=build_dir_b,
+                eff_build_type=eff_build_type,
+                citm_path=citm_path,
+                bench_env=bench_env,
+                logs_root=logs_root,
+                label="B",
+                tag=f"rep{rep}",
+                extra_bench_args=bench_extra,
+            )
+            if not ok:
+                has_failure = True
+                errors.append(f"[{target.name}][B] runtime rep {rep + 1} failed: {err}")
+                continue
+            b_runs.append(metrics)
+            for gk, gv in golden.items():
+                full_gk = f"{target.name}.{gk}"
+                golden_hashes.setdefault(full_gk, {})
+                prev_v = golden_hashes[full_gk].get("B")
+                if prev_v is not None and prev_v != gv:
+                    has_failure = True
+                    golden_mismatches.append(
+                        f"`{full_gk}` non-deterministic within variant `B`: `{prev_v}` vs `{gv}`"
+                    )
+                golden_hashes[full_gk]["B"] = gv
+
+        b_rt_summary = summarize_runtime_metrics(["B"], {"B": b_runs})
+        merged_rt: dict[str, dict[str, Any]] = {}
+        for metric_name, per_var_b in sorted(b_rt_summary.items()):
+            vb = copy.deepcopy(per_var_b["B"])
+            va_raw = cached_rt.get(metric_name)
+            if isinstance(va_raw, dict) and "median" in va_raw:
+                va = copy.deepcopy(va_raw)
+                va["delta_vs_first_pct"] = None
+                va["delta_vs_prev_pct"] = None
+                d = pct_delta(float(va["median"]), float(vb["median"]))
+                vb["delta_vs_first_pct"] = d
+                vb["delta_vs_prev_pct"] = d
+                merged_rt[metric_name] = {"A": va, "B": vb}
+            else:
+                merged_rt[metric_name] = {"B": vb}
+        if merged_rt:
+            runtime_benchmarks[target.name] = merged_rt
+
+        # Merge cached A golden hashes for cross-variant verification
+        for full_gk, val_a in sorted(cached_golden.items()):
+            if full_gk in golden_hashes:
+                golden_hashes[full_gk]["A"] = str(val_a)
+
+    # 2. Surgical single-TU compiles on B alone
+    if mode in ("tu", "both") and not has_failure:
+        known_target_names = {target.name}
+        active_tus = filter_tu_patterns_for_target(
+            list(tu_patterns), target.name, known_target_names
+        )
+        target_control_tu = resolve_control_tu_for_target(
+            control_tu, target.name, known_target_names
+        )
+        if active_tus or target_control_tu:
+            cc_b = load_compile_commands(build_dir_b, generator=tc.generator)
+
+            if target_control_tu:
+                ctrl_entry = select_compile_entry(cc_b, target_control_tu)
+                ctrl_name = Path(str(ctrl_entry.get("file", target_control_tu))).name
+                ctrl_samples_b: list[SurgicalTUSample] = []
+                for rep in range(repeats):
+                    print(
+                        f"[candidate-only][control:{ctrl_name}] compile rep {rep + 1}/{repeats} variant B..."
+                    )
+                    s = _execute_surgical_tu_compile(
+                        ctrl_entry,
+                        repeat=rep,
+                        variant_label="B",
+                        tmp_dir=surgical_tmp / "control",
+                        tc=tc,
+                        env=env,
+                    )
+                    ctrl_samples_b.append(s)
+                    if not s.ok:
+                        has_failure = True
+                        errors.append(f"[control:{ctrl_name}][B] rep {rep + 1} failed: {s.error}")
+
+                cached_ctrl_stats: dict[str, Any] | None = None
+                if isinstance(cached_a_control_tu, dict):
+                    if cached_a_control_tu.get("tu") == ctrl_name and isinstance(
+                        cached_a_control_tu.get("stats"), dict
+                    ):
+                        cached_ctrl_stats = cached_a_control_tu["stats"]
+                control_summary = _merge_surgical_tu_with_cached_baseline(
+                    ctrl_name, ctrl_samples_b, cached_ctrl_stats
+                )
+                ctrl_order = (
+                    ["A", "B"] if "A" in control_summary.get("variants", {}) else ["B"]
+                )
+                noise_floor = compute_control_noise_floor(control_summary, ctrl_order)
+
+            for tu_pat in active_tus:
+                tu_entry = select_compile_entry(cc_b, tu_pat)
+                tu_name = Path(str(tu_entry.get("file", tu_pat))).name
+                tu_samples_b: list[SurgicalTUSample] = []
+                for rep in range(repeats):
+                    print(
+                        f"[candidate-only][{target.name}:{tu_name}] compile rep {rep + 1}/{repeats} variant B..."
+                    )
+                    s = _execute_surgical_tu_compile(
+                        tu_entry,
+                        repeat=rep,
+                        variant_label="B",
+                        tmp_dir=surgical_tmp / target.name,
+                        tc=tc,
+                        env=env,
+                    )
+                    tu_samples_b.append(s)
+                    if not s.ok:
+                        has_failure = True
+                        errors.append(
+                            f"[{target.name}:{tu_name}][B] rep {rep + 1} failed: {s.error}"
+                        )
+                summary = _merge_surgical_tu_with_cached_baseline(
+                    tu_name, tu_samples_b, cached_tus.get(tu_name)
+                )
+                summary["target"] = target.name
+                surgical_tus_report.append(summary)
+
+    # Cross-variant golden hash comparison
+    for gk, by_var in sorted(golden_hashes.items()):
+        unique_vals = set(by_var.values())
+        if len(unique_vals) > 1:
+            has_failure = True
+            ordered_items = [(lbl, by_var[lbl]) for lbl in ("A", "B") if lbl in by_var]
+            detail = ", ".join(f"{lbl}=`{val}`" for lbl, val in ordered_items)
+            golden_mismatches.append(f"`{gk}` mismatch across variants: {detail}")
+
+    variants_list: list[dict[str, Any]] = [
+        {
+            "label": "A",
+            "spec": cached_a_ref or "reused-baseline",
+            "rev": cached_a_rev,
+            "path": "",
+            "is_local": False,
+            "reused": True,
+        },
+        {
+            "label": "B",
+            "spec": variant_b.spec,
+            "rev": variant_b.rev,
+            "path": str(variant_b.path),
+            "is_local": variant_b.is_local,
+        },
+    ]
+
+    report_payload: dict[str, Any] = {
+        "meta": {
+            "timestamp": stamp,
+            "platform": tc.platform,
+            "compiler": compiler_version(tc.cxx, env),
+            "compiler_slug": tc.compiler_slug,
+            "generator": tc.generator,
+            "build_type": build_type,
+            "mode": mode,
+            "repeats": repeats,
+            "warmup": 0,
+            "targets": [target.name],
+            "skip_build": True,
+            "issue": None,
+            "preset": None,
+            "non_interleaved": True,
+            "baseline_source": "reused",
+        },
+        "non_interleaved": True,
+        "variants": variants_list,
+        "schedule": [{"repeat": rep, "variant": "B"} for rep in range(repeats)],
+        "control_tu": control_summary,
+        "noise_floor": asdict(noise_floor) if noise_floor is not None else None,
+        "surgical_tus": surgical_tus_report,
+        "runtime_benchmarks": runtime_benchmarks,
+        "golden_hashes": golden_hashes,
+        "golden_mismatches": golden_mismatches,
+        "errors": errors,
+        "has_failure": has_failure,
+    }
+    md_path, json_path = write_interleaved_report(report_dir, report_payload)
+    return md_path, json_path, has_failure
 
 
 def run_interleaved(
@@ -970,30 +1319,17 @@ def run_interleaved(
                 bench_env["WB_CITM_CATALOG_PATH"] = str(citm_path)
 
             def _run_bench_once(label: str, tag: str) -> tuple[bool, dict[str, float], dict[str, str], str]:
-                bdir = build_dirs[label]
-                bcmd = resolve_bench_command(
-                    target.bench_command, bdir, eff_build_type, citm_path=citm_path
+                return _run_runtime_bench_once(
+                    target=target,
+                    build_dir=build_dirs[label],
+                    eff_build_type=eff_build_type,
+                    citm_path=citm_path,
+                    bench_env=bench_env,
+                    logs_root=logs_root,
+                    label=label,
+                    tag=tag,
+                    extra_bench_args=extra_bench_args,
                 )
-                bcmd.extend(extra_bench_args)
-                proc = subprocess.run(
-                    bcmd,
-                    cwd=str(bdir),
-                    env=bench_env,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                )
-                log_file = logs_root / f"bench_{target.name}_{label}_{tag}.log"
-                log_file.parent.mkdir(parents=True, exist_ok=True)
-                log_file.write_text(proc.stdout, encoding="utf-8")
-                if proc.returncode != 0:
-                    return False, {}, {}, _extract_error_tail(proc.stdout)
-                m, g, errs = parse_runtime_bench_output(proc.stdout)
-                if errs:
-                    return False, m, g, "; ".join(errs)
-                return True, m, g, ""
 
             for w in range(warmup):
                 for label in variant_order:

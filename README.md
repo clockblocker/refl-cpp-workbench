@@ -48,6 +48,17 @@ refl-wb tracked-bench origin/upstream-queue \
   --targets synthetic,reflect-cpp-self,sqlgen,fanuc-libs,slang-server \
   --interleaved-runs 3 --publish --summary-issue 34 --update-queue --sync-queue
 
+# Benchmark a proposal without re-measuring baseline A (reuses strictly matching local receipts,
+# checking both baseline & candidate sides of prior tracked-bench.json runs)
+refl-wb tracked-bench my-proposal --base 3d33e7218ccaa35751be14d1d106578c7ebde399 \
+  --reuse-baseline --jobs 4 --dry-run
+
+# Pin explicit receipt file(s)/run dir(s), or fall back to GitHub consumer issue snapshots on a fresh clone
+refl-wb tracked-bench my-proposal --base 3d33e7218ccaa35751be14d1d106578c7ebde399 \
+  --baseline-receipt results/tracked-bench-20261206T052041Z-clangpp-Release --jobs 4
+refl-wb tracked-bench my-proposal --base 3d33e7218ccaa35751be14d1d106578c7ebde399 \
+  --reuse-baseline-from-github --jobs 4
+
 # Replay publishing or queue updates from an existing completed run without rebuilding
 refl-wb tracked-bench --from-results results/tracked-bench-<run-id> \
   --publish --summary-issue 34 --update-queue --sync-queue
