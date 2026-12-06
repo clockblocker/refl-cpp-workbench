@@ -894,6 +894,109 @@ class TestTrackedBench(unittest.TestCase):
             self.assertTrue((report_dir / "summary.md").is_file())
             self.assertTrue((report_dir / "receipt-fanuc-libs.md").is_file())
 
+    def test_informational_schema_golden_diff_does_not_flag_regression(self) -> None:
+        corpus = load_corpus(ROOT)
+        synth = corpus.targets["synthetic"]
+        ra = RunResult(
+            target="synthetic",
+            variant="A",
+            rev="290bdb24b7d6",
+            effective_build_type="Release",
+            compiler_slug="clangpp",
+            configure_ok=True,
+            build_ok=True,
+            test_ok=True,
+            build_sec=13.0,
+            build_peak_rss_kb=1000 * 1024,
+            tests_passed=1,
+            tests_total=1,
+            golden_hashes={
+                "small_roundtrip_fnv1a": "aaaa",
+                "fixture_json_fnv1a": "bbbb",
+                "citm_catalog_fnv1a": "cccc",
+                "schema_fnv1a": "8a575a9e746ef957",
+            },
+        )
+        rb_schema_only = RunResult(
+            target="synthetic",
+            variant="B",
+            rev="3d33e7218cca",
+            effective_build_type="Release",
+            compiler_slug="clangpp",
+            configure_ok=True,
+            build_ok=True,
+            test_ok=True,
+            build_sec=10.5,
+            build_peak_rss_kb=660 * 1024,
+            tests_passed=1,
+            tests_total=1,
+            golden_hashes={
+                "small_roundtrip_fnv1a": "aaaa",
+                "fixture_json_fnv1a": "bbbb",
+                "citm_catalog_fnv1a": "cccc",
+                "schema_fnv1a": "987b890951ed96dd",
+            },
+        )
+        summary = summarize_consumer_ab(synth, ra, rb_schema_only, jobs=4)
+        self.assertFalse(summary["has_regression"])
+        self.assertFalse(summary["has_failure"])
+        self.assertEqual(summary["golden_mismatches"], [])
+        self.assertEqual(len(summary["golden_notes"]), 1)
+        self.assertIn("schema_fnv1a", summary["golden_notes"][0])
+
+        # Wire-format mismatch must still be treated as a hard regression
+        rb_wire_bad = RunResult(
+            target="synthetic",
+            variant="B",
+            rev="3d33e7218cca",
+            effective_build_type="Release",
+            compiler_slug="clangpp",
+            configure_ok=True,
+            build_ok=True,
+            test_ok=True,
+            build_sec=10.5,
+            build_peak_rss_kb=660 * 1024,
+            tests_passed=1,
+            tests_total=1,
+            golden_hashes={
+                "small_roundtrip_fnv1a": "aaaa",
+                "fixture_json_fnv1a": "DIFF",
+                "citm_catalog_fnv1a": "cccc",
+                "schema_fnv1a": "987b890951ed96dd",
+            },
+        )
+        summary_bad = summarize_consumer_ab(synth, ra, rb_wire_bad, jobs=4)
+        self.assertTrue(summary_bad["has_regression"])
+        self.assertTrue(summary_bad["has_failure"])
+        self.assertEqual(len(summary_bad["golden_mismatches"]), 1)
+        self.assertIn("fixture_json_fnv1a", summary_bad["golden_mismatches"][0])
+
+        # Receipt renders wire-format OK + informational schema note + clean non-redundant SHA
+        payload = _make_sample_payload()
+        payload["provenance"]["base_ref"] = payload["provenance"]["base_sha"]
+        payload["consumers"]["synthetic"]["has_regression"] = False
+        payload["consumers"]["synthetic"]["golden_mismatches"] = []
+        payload["consumers"]["synthetic"]["golden_notes"] = summary["golden_notes"]
+        payload["consumers"]["synthetic"]["interleaved"]["golden_hashes"] = {
+            "synthetic.small_roundtrip_fnv1a": {"A": "aaaa", "B": "aaaa"},
+            "synthetic.fixture_json_fnv1a": {"A": "bbbb", "B": "bbbb"},
+            "synthetic.citm_catalog_fnv1a": {"A": "cccc", "B": "cccc"},
+            "synthetic.schema_fnv1a": {"A": "8a575a9e746ef957", "B": "987b890951ed96dd"},
+        }
+        payload["consumers"]["synthetic"]["interleaved"]["golden_mismatches"] = [
+            "`synthetic.schema_fnv1a` mismatch across variants: A=`8a575a9e746ef957`, B=`987b890951ed96dd`"
+        ]
+        receipt = render_consumer_receipt_comment(payload, "synthetic")
+        self.assertIn("| Status | PASS (1/1) | PASS (1/1) | OK |", receipt)
+        self.assertIn("Wire-format golden hashes: all `3` key(s) matched identically", receipt)
+        self.assertIn("Schema golden notes (informational", receipt)
+        self.assertNotIn("**Golden hash mismatches:**", receipt)
+        self.assertIn("(`N=3`, control TU `control_noop.cpp`", receipt)
+        self.assertIn(
+            "- **Baseline (`A`)**: `290bdb24b7d6` (full `290bdb24b7d6e9a1bbd578f817079802f3f0cdc9`)",
+            receipt,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

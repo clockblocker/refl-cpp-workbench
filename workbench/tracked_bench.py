@@ -61,6 +61,11 @@ HEAVY_TARGET_RAM_THRESHOLD_GIB = 3.5
 HEAVY_TARGET_LOW_RAM_HOST_GIB = 16.5
 HEAVY_TARGET_LOW_RAM_JOB_CAP = 3
 
+# Golden hashes that track schema text rather than wire-format data equivalence;
+# cross-variant diffs are reported as informational notes rather than hard regressions
+# (e.g. intentional JSON Schema improvements such as TaggedUnion oneOf).
+INFORMATIONAL_GOLDEN_KEYS = frozenset({"schema_fnv1a"})
+
 _HEX_SHA_PREFIX_RE = re.compile(r"^([0-9a-fA-F]{7,40})")
 
 
@@ -460,6 +465,18 @@ def build_repro_command(
     return " ".join(shlex.quote(p) for p in parts)
 
 
+def _is_informational_golden_key(key: str) -> bool:
+    leaf = key.rsplit(".", 1)[-1]
+    return leaf in INFORMATIONAL_GOLDEN_KEYS
+
+
+def _format_ref_with_sha(ref: str, short_sha: str, full_sha: str) -> str:
+    ref_clean = ref.strip()
+    if ref_clean.lower() in (full_sha.lower(), short_sha.lower()):
+        return f"`{short_sha}` (full `{full_sha}`)"
+    return f"`{ref_clean}` (`{short_sha}`, full `{full_sha}`)"
+
+
 def summarize_consumer_ab(
     target: TargetConfig,
     ra: RunResult,
@@ -471,11 +488,16 @@ def summarize_consumer_ab(
     """Compute structured A/B metrics, regressions, and deltas for one consumer target."""
     tdiff = _compute_per_test_diff(ra, rb)
     golden_mismatches: list[str] = []
+    golden_notes: list[str] = []
     for k in sorted(set(ra.golden_hashes) | set(rb.golden_hashes)):
         va = ra.golden_hashes.get(k)
         vb = rb.golden_hashes.get(k)
         if va != vb:
-            golden_mismatches.append(f"`{target.name}.{k}`: A=`{va}` vs B=`{vb}`")
+            entry = f"`{target.name}.{k}`: A=`{va}` vs B=`{vb}`"
+            if _is_informational_golden_key(k):
+                golden_notes.append(entry)
+            else:
+                golden_mismatches.append(entry)
 
     has_regression = False
     if ra.configure_ok and not rb.configure_ok:
@@ -524,6 +546,7 @@ def summarize_consumer_ab(
         "has_failure": has_failure,
         "per_test_diff": tdiff,
         "golden_mismatches": golden_mismatches,
+        "golden_notes": golden_notes,
         "a": asdict(ra),
         "b": asdict(rb),
         "deltas": {
@@ -767,7 +790,9 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
     q = prov.get("queue")
     run_id = prov["run_id"]
 
-    cand_line = f"`{prov['candidate_ref']}` (`{prov['candidate_short_sha']}`, full `{prov['candidate_sha']}`)"
+    cand_line = _format_ref_with_sha(
+        prov["candidate_ref"], prov["candidate_short_sha"], prov["candidate_sha"]
+    )
     if q and q.get("pr_number"):
         pr_repo = q["pr_repo"]
         pr_num = q["pr_number"]
@@ -777,6 +802,10 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
             f"`{q.get('commit_count', '?')}` commits (`{q.get('active_items', '?')}` active, "
             f"`{q.get('merged_items', '?')}` merged)"
         )
+
+    base_line = _format_ref_with_sha(
+        prov["base_ref"], prov["base_short_sha"], prov["base_sha"]
+    )
 
     lines = [
         "> *AI-authored below this line.*",
@@ -788,7 +817,7 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
         "### Provenance",
         "",
         f"- **Date (UTC)**: `{prov['timestamp_iso']}`",
-        f"- **Baseline (`A`)**: `{prov['base_ref']}` (`{prov['base_short_sha']}`, full `{prov['base_sha']}`)",
+        f"- **Baseline (`A`)**: {base_line}",
         f"- **Candidate (`B`)**: {cand_line}",
         f"- **Machine**: {machine['summary']}",
         f"- **Compiler**: `{tc['compiler']}`",
@@ -834,7 +863,7 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
         if surgical:
             reps = inter.get("meta", {}).get("repeats") or inter.get("repeats") or "?"
             nf_note = (
-                f" (control TU `{nf['tu']}` noise floor `±{float(nf['noise_floor_pct']):.2f}%`)"
+                f", control TU `{nf['tu']}` noise floor `±{float(nf['noise_floor_pct']):.2f}%`"
                 if isinstance(nf, dict) and nf.get("tu")
                 else ""
             )
@@ -895,12 +924,33 @@ def render_consumer_receipt_comment(payload: dict[str, Any], target_name: str) -
                     f"{format_pct(vb.get('delta_vs_first_pct'))} |"
                 )
             gh_map = inter.get("golden_hashes") or {}
-            gh_bad = inter.get("golden_mismatches") or []
-            if gh_bad:
-                lines.extend(["", "**Golden hash mismatches:**", *[f"- {m}" for m in gh_bad]])
+            gh_bad_raw = inter.get("golden_mismatches") or []
+            gh_strict_bad: list[str] = []
+            gh_info_notes: list[str] = []
+            for msg in gh_bad_raw:
+                m_key = re.match(r"^`([^`]+)`\s+mismatch across variants:", msg.strip())
+                if m_key and _is_informational_golden_key(m_key.group(1)):
+                    gh_info_notes.append(msg)
+                else:
+                    gh_strict_bad.append(msg)
+            strict_keys = [k for k in gh_map if not _is_informational_golden_key(k)]
+            if gh_strict_bad:
+                lines.extend(["", "**Golden hash mismatches:**", *[f"- {m}" for m in gh_strict_bad]])
+            elif strict_keys:
+                lines.append(
+                    f"\nWire-format golden hashes: all `{len(strict_keys)}` key(s) matched identically across every variant and repeat."
+                )
             elif gh_map:
                 lines.append(
                     f"\nGolden hashes: all `{len(gh_map)}` key(s) matched identically across every variant and repeat."
+                )
+            if gh_info_notes:
+                lines.extend(
+                    [
+                        "",
+                        "**Schema golden notes (informational — expected for JSON Schema PRs):**",
+                        *[f"- {m}" for m in gh_info_notes],
+                    ]
                 )
 
     # Single-run runtime metrics fallback if no interleaved runtime table
@@ -977,6 +1027,13 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
         pr_url = f"https://github.com/{pr_repo}/pull/{pr_num}"
         cand_desc += f" ([{pr_repo} PR {pr_num}]({pr_url}), {q.get('commit_count', '?')} commits)"
 
+    base_range = (
+        f"`{prov['base_short_sha']}`"
+        if prov["base_ref"].strip().lower()
+        in (prov["base_sha"].lower(), prov["base_short_sha"].lower())
+        else f"`{prov['base_short_sha']}` (`{prov['base_ref']}`)"
+    )
+
     lines = [
         "> *AI-authored below this line.*",
         "",
@@ -984,7 +1041,7 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
         "",
         f"## Tracked Benchmark Rollup — {prov['date']} ({machine['platform_label']}, {tc['compiler_short']}, {tc['build_type']})",
         "",
-        f"- **Range**: `{prov['base_short_sha']}` (`{prov['base_ref']}`) → {cand_desc}",
+        f"- **Range**: {base_range} → {cand_desc}",
         f"- **Machine**: {machine['summary']}",
         f"- **Toolchain**: `{tc['compiler']}` | `{tc['cmake']}` | Ninja `{tc['ninja']}` | `ccache={tc['ccache']}` | `vcpkg={tc['vcpkg']}` | workbench `{tc['workbench_sha']}`",
         "",
