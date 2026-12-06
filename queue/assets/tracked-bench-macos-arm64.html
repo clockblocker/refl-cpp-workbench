@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --_fg: var(--foreground, #e6edf3);
+    --_muted: var(--muted-foreground, #8b949e);
+    --_line: var(--border, #21262d);
+    --_good: var(--success, #3fb950);
+    --_warn: var(--warning, #d29922);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --_fg: var(--foreground, #1f2328);
+      --_muted: var(--muted-foreground, #59636e);
+      --_line: var(--border, #d0d7de);
+      --_good: var(--success, #1a7f37);
+      --_warn: var(--warning, #9a6700);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    color: var(--_fg);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--_line);
+  }
+  .hdr-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--_fg);
+  }
+  .hdr-rev {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--_muted);
+    margin-left: 8px;
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--_muted);
+    margin-top: 3px;
+  }
+  .hstats {
+    display: flex;
+    gap: 20px;
+    flex-shrink: 0;
+  }
+  .hstat {
+    text-align: right;
+  }
+  .sec {
+    display: flex;
+    flex-direction: column;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 196px 156px 104px 104px 104px;
+    column-gap: 12px;
+    align-items: center;
+    padding: 7px 0;
+    border-top: 1px solid var(--_line);
+  }
+  .row.th {
+    border-top: none;
+    padding: 0 0 7px 0;
+    align-items: baseline;
+  }
+  .row.split {
+    border-top: 1px dashed var(--_line);
+  }
+  .sec-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--_fg);
+  }
+  .th-axis {
+    position: relative;
+    height: 14px;
+    font-size: 10px;
+    color: var(--_muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .ax-l { position: absolute; right: calc(68% + 16px); top: 0; white-space: nowrap; }
+  .ax-0 { position: absolute; left: 32%; transform: translateX(-50%); top: 0; white-space: nowrap; }
+  .ax-r { position: absolute; right: 0; top: 0; white-space: nowrap; }
+  .th-r {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--_muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .lbl {
+    min-width: 0;
+  }
+  .lbl-a {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--_fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lbl-b {
+    font-size: 10px;
+    color: var(--_muted);
+    margin-top: 1.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .axis {
+    position: relative;
+    height: 22px;
+  }
+  .axis-zero {
+    position: absolute;
+    left: 32%;
+    top: -8px;
+    bottom: -8px;
+    width: 1px;
+    background: var(--_line);
+  }
+  .stem {
+    position: absolute;
+    top: 50%;
+    height: 1.75px;
+    transform: translateY(-50%);
+    opacity: 0.7;
+    border-radius: 1px;
+  }
+  .dot {
+    position: absolute;
+    top: 50%;
+    width: 5.5px;
+    height: 5.5px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .stem.good, .dot.good { background: var(--_good); }
+  .stem.warn, .dot.warn { background: var(--_warn); }
+  .stem.flat, .dot.flat { background: var(--_muted); }
+  .cell {
+    text-align: right;
+  }
+  .c-top {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .c-top.good { color: var(--_good); }
+  .c-top.warn { color: var(--_warn); }
+  .c-top.neu  { color: var(--_fg); font-weight: 500; }
+  .c-top.dim, .c-top.flat { color: var(--_muted); font-weight: 500; }
+  .c-bot {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    color: var(--_muted);
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--_line);
+    font-size: 10px;
+    color: var(--_muted);
+    flex-wrap: wrap;
+  }
+  @media (max-width: 680px) {
+    .hdr { flex-direction: column; align-items: flex-start; }
+    .hstats { width: 100%; justify-content: flex-start; }
+    .hstat { text-align: left; }
+    .row {
+      grid-template-columns: minmax(110px, 1.3fr) minmax(70px, 1fr) repeat(3, minmax(64px, 0.85fr));
+      column-gap: 8px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div>
+      <div class="hdr-title">reflect-cpp Benchmark<span class="hdr-rev">290bdb24 → c36b498d</span></div>
+      <div class="hdr-sub">main vs upstream-queue (66 PRs) · Apple M1 · AppleClang 17 · Release</div>
+    </div>
+    <div class="hstats">
+      <div class="hstat">
+        <div class="c-top good">−21.1%</div>
+        <div class="c-bot">libreflectcpp.a 1.16→0.91M</div>
+      </div>
+      <div class="hstat">
+        <div class="c-top good">5/5 pass</div>
+        <div class="c-bot">1,296 tests · 3/3 wire</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="sec">
+    <div class="row th">
+      <div class="sec-title">Single-TU Compile</div>
+      <div class="th-axis"><span class="ax-l">← worse</span><span class="ax-0">0%</span><span class="ax-r">better →</span></div>
+      <div class="th-r">Wall</div>
+      <div class="th-r">Peak RSS</div>
+      <div class="th-r">.o Size</div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">serialization.cpp</div>
+        <div class="lbl-b">fanuc-libs</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:40.56%"></div>
+        <div class="dot good" style="left:72.56%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−45.1%</div>
+        <div class="c-bot">3.30→1.81s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−43.5%</div>
+        <div class="c-bot">562→317M</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−31.4%</div>
+        <div class="c-bot">360→247K</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">Config.cpp</div>
+        <div class="lbl-b">slang-server</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:21.95%"></div>
+        <div class="dot good" style="left:53.95%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−24.4%</div>
+        <div class="c-bot">2.81→2.12s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−15.1%</div>
+        <div class="c-bot">451→383M</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−69.8%</div>
+        <div class="c-bot">1.28→0.39M</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">test_operations.cpp</div>
+        <div class="lbl-b">sqlgen</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:20.32%"></div>
+        <div class="dot good" style="left:52.32%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−22.6%</div>
+        <div class="c-bot">3.44→2.66s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−18.9%</div>
+        <div class="c-bot">580→470M</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−17.3%</div>
+        <div class="c-bot">6.37→5.26M</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">SlangServer.cpp</div>
+        <div class="lbl-b">slang-server</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:9.27%"></div>
+        <div class="dot good" style="left:41.27%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−10.3%</div>
+        <div class="c-bot">23.96→21.49s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−15.8%</div>
+        <div class="c-bot">2.26→1.90G</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−15.8%</div>
+        <div class="c-bot">3.09→2.60M</div>
+      </div>
+    </div>
+    <div class="row split">
+      <div class="lbl">
+        <div class="lbl-a">compile_stress_wide.cpp</div>
+        <div class="lbl-b">synthetic</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:63.62%"></div>
+        <div class="dot good" style="left:95.62%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−70.7%</div>
+        <div class="c-bot">8.01→2.35s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−63.1%</div>
+        <div class="c-bot">1032→380M</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−96.9%</div>
+        <div class="c-bot">3.77→0.12M</div>
+      </div>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="row th">
+      <div class="sec-title">Cold Clean Builds</div>
+      <div class="th-axis"><span class="ax-0">0%</span></div>
+      <div class="th-r">Build Wall</div>
+      <div class="th-r">Peak RSS</div>
+      <div class="th-r">Binaries</div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">fanuc-libs</div>
+        <div class="lbl-b">30 tests · 66 .o</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:17.66%"></div>
+        <div class="dot good" style="left:49.66%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−19.6%</div>
+        <div class="c-bot">29.2→23.4s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">−0.3%</div>
+        <div class="c-bot">1.18→1.17G</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−4.2%</div>
+        <div class="c-bot">2.50→2.39M</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">sqlgen</div>
+        <div class="lbl-b">96 tests · 98 .o</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:10.12%"></div>
+        <div class="dot good" style="left:42.12%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−11.2%</div>
+        <div class="c-bot">78.0→69.2s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−17.6%</div>
+        <div class="c-bot">610→502M</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−14.2%</div>
+        <div class="c-bot">7.29→6.25M</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">slang-server</div>
+        <div class="lbl-b">561 tests · 371 .o</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:6.50%"></div>
+        <div class="dot good" style="left:38.50%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−7.2%</div>
+        <div class="c-bot">298.0→276.5s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−15.0%</div>
+        <div class="c-bot">2.16→1.84G</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−3.3%</div>
+        <div class="c-bot">31.7→30.6M</div>
+      </div>
+    </div>
+    <div class="row split">
+      <div class="lbl">
+        <div class="lbl-a">reflect-cpp-self†</div>
+        <div class="lbl-b">608 tests · 340 .o</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:52.16%"></div>
+        <div class="dot good" style="left:84.16%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−58.0%</div>
+        <div class="c-bot">162.9→68.5s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−61.1%</div>
+        <div class="c-bot">810→315M</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−16.3%</div>
+        <div class="c-bot">12.8→10.7M</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">synthetic</div>
+        <div class="lbl-b">1 test · 9 .o</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:44.59%"></div>
+        <div class="dot good" style="left:76.59%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−49.5%</div>
+        <div class="c-bot">12.6→6.4s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−60.0%</div>
+        <div class="c-bot">1006→403M</div>
+      </div>
+      <div class="cell">
+        <div class="c-top neu">−80.6%</div>
+        <div class="c-bot">10.8→2.1M</div>
+      </div>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="row th">
+      <div class="sec-title">JSON Runtime</div>
+      <div class="th-axis"><span class="ax-0">0%</span></div>
+      <div class="th-r">Median</div>
+      <div class="th-r">Main (N=3)</div>
+      <div class="th-r">Cand (N=3)</div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">citm_write</div>
+        <div class="lbl-b">throughput · MB/s</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:56.14%"></div>
+        <div class="dot good" style="left:88.14%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">+62.4%</div>
+        <div class="c-bot">748→1215 MB/s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±0.4%</div>
+        <div class="c-bot">746–750</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±0.6%</div>
+        <div class="c-bot">1213–1221</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">json_write</div>
+        <div class="lbl-b">latency · µs</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:23.72%"></div>
+        <div class="dot good" style="left:55.72%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−26.4%</div>
+        <div class="c-bot">2.94→2.16 µs</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±0.7%</div>
+        <div class="c-bot">2.92–2.94</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±2.7%</div>
+        <div class="c-bot">2.15–2.20</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">citm_read</div>
+        <div class="lbl-b">throughput · MB/s</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:9.20%"></div>
+        <div class="dot good" style="left:41.20%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">+10.2%</div>
+        <div class="c-bot">2153→2373 MB/s</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±0.5%</div>
+        <div class="c-bot">2146–2157</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±1.0%</div>
+        <div class="c-bot">2350–2375</div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">
+        <div class="lbl-a">json_read</div>
+        <div class="lbl-b">latency · µs</div>
+      </div>
+      <div class="axis">
+        <div class="axis-zero"></div>
+        <div class="stem good" style="left:32.00%;width:2.93%"></div>
+        <div class="dot good" style="left:34.93%"></div>
+      </div>
+      <div class="cell">
+        <div class="c-top good">−3.3%</div>
+        <div class="c-bot">2.03→1.96 µs</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±0.7%</div>
+        <div class="c-bot">2.02–2.03</div>
+      </div>
+      <div class="cell">
+        <div class="c-top dim">±2.0%</div>
+        <div class="c-bot">1.96–2.00</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Baseline A reused 5/5 (non-interleaved) · schema FNV-1a updated · † .o drops test -ggdb; Binaries = linked sum</span>
+    <span>2026-12-06</span>
+  </footer>
+</div>
+</body>
+</html>

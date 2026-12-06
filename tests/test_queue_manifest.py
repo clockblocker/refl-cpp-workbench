@@ -493,7 +493,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("<details>", body)
         self.assertNotIn("<!-- jump-links -->", body)
         self.assertNotIn(TRUNCATED_WOLF_SHA, body)
-        self.assertLess(len(body), 16000)
+        self.assertLess(len(body), 20000)
 
         # Removing pr.comment_urls.descriptions falls back gracefully to plain 'PR Descriptions'.
         no_desc_url = copy.deepcopy(self.manifest)
@@ -1113,7 +1113,7 @@ class TestQueueManifest(unittest.TestCase):
             self.assertIn("## Highlights", res_body.stdout)
             self.assertIn("## Parked Work", res_body.stdout)
             self.assertNotIn("## PR Descriptions", res_body.stdout)
-            self.assertLess(len(res_body.stdout), 16000)
+            self.assertLess(len(res_body.stdout), 20000)
 
             res_desc = subprocess.run(
                 [sys.executable, str(ROOT / "wb.py"), "queue", "render", "--target", "descriptions"],

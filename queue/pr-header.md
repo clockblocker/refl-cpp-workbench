@@ -23,7 +23,7 @@ Pinned comparison of the full 62-commit queue (`290bdb24b7d6` → `3d33e7218cca`
 | Platform | Toolchains & Environment | Verified Scope & Receipts |
 | :--- | :--- | :--- |
 | **Linux x86_64** | Linux Clang 23.1.6 & GCC 13.4.0 Release (`ccache=off`, quiet host) | 6 OSS consumers + `reflect-cpp-self`, compile stress, JSON / scale / Cap'n Proto runtime ([refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165), [#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44), [#45](https://github.com/clockblocker/refl-cpp-workbench/issues/45)) |
-| **macOS arm64** | Apple M1 (8c / 16 GiB), macOS 27.2.1, Apple Clang 17.0.0 & GCC 16.2 (`2026-12-06`, `347ce8c8`) | 4 consumers + synthetic suite, cold clean + surgical TUs ([rollup #34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7457744893), [#46](https://github.com/clockblocker/refl-cpp-workbench/issues/46)–[#50](https://github.com/clockblocker/refl-cpp-workbench/issues/50)) |
+| **macOS arm64** | Apple M1 (8c / 16 GiB), macOS 27.2.1, Apple Clang 17.0.0 & GCC 16.2 (`2026-12-06`, `c36b498d`) | 5 consumers (incl. `reflect-cpp-self`) + synthetic suite, cold clean + surgical TUs ([rollup #34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459218357), [#46](https://github.com/clockblocker/refl-cpp-workbench/issues/46)–[#50](https://github.com/clockblocker/refl-cpp-workbench/issues/50)) |
 | **Windows x64** | Windows VS 2022 MSVC 19.44 & `clang-cl` 19.1.5 (MSBuild & Ninja) | Standalone + `queue-tests/` across 9 formats, CMake subprojects, 4 OSS consumers |
 
 #### Real OSS consumer builds — Linux x86_64 (`Clang 23.1.6 Release`, [refl-cpp-workbench#34](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165))
@@ -57,33 +57,40 @@ Pinned comparison of the full 62-commit queue (`290bdb24b7d6` → `3d33e7218cca`
 *\*`moqx` (`218/220`) reflects 2 intentional upstream bugfix diffs: negative-to-unsigned YAML rejection and `TaggedUnion` `oneOf` / flattened `anyOf` JSON Schema. †`reflect-cpp-self` skips 1 locale test on both `A` and `B` and adds 1 regression test.*
 
 <!-- tracked-bench:macos-arm64:start -->
-#### Real OSS & synthetic builds — macOS arm64 verification (`290bdb24b7d6` → `347ce8c8d370`, 2026-12-06)
+#### Real OSS & synthetic builds — macOS arm64 verification (`290bdb24b7d6` → `c36b498dd8c7`, 2026-12-06)
 
-Measured on **Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64** with `Apple clang version 17.0.0 (clang-1700.0.13.5)`, CMake `4.4.4`, Ninja `1.13.2`, `Release` (`ccache=off`) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7457744893).
+Measured on **Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64** with `Apple clang version 17.0.0 (clang-1700.0.13.5)`, CMake `4.4.4`, Ninja `1.13.2`, `Release` (`ccache=off`) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459218357).
 
-**1. Targeted `reflect-cpp`-heavy TUs (non-interleaved vs reused baseline; `control_noop.cpp` noise floor ±12.05% wall, 0.00% `.o`):**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg">
+  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue c36b498d)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg" width="728">
+</picture>
+
+**1. Targeted `reflect-cpp`-heavy TUs (non-interleaved vs reused baseline; `control_noop.cpp` noise floor ±2.62% wall, 0.00% `.o`):**
 
 | Consumer | Targeted TU / Lib | Wall A → B (Δ) | Peak RSS Δ | `.o` / Archive Δ | Receipt |
 | :--- | :--- | :--- | ---: | :--- | :--- |
-| `synthetic` | `compile_stress_large.cpp` | 8.63 → 3.51 s (**-59.3%**) | **-39.5%** | **-41.6%** (799 → 467 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229) |
-| `synthetic` | `compile_stress_wide.cpp` | 8.01 → 2.51 s (**-68.7%**) | **-63.1%** | **-96.9%** (3.77 → 0.12 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229) |
-| `synthetic` | `citm_bench.cpp` | 3.01 → 1.33 s (**-55.9%**) | **-34.6%** | **-76.2%** (251 → 60 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229) |
-| `fanuc-libs` | `serialization.cpp` | 3.30 → 1.80 s (**-45.3%**) | **-43.4%** | **-31.4%** (360 → 247 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7457743843) |
-| `slang-server` | `Config.cpp` | 2.81 → 2.22 s (**-21.0%**) | **-15.2%** | **-68.9%** (1.28 → 0.40 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7457744374) |
-| `slang-server` | `SlangServer.cpp` | 23.96 → 20.91 s (**-12.7%**) | **-16.1%** | **-11.8%** (3.09 → 2.72 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7457744374) |
-| `libreflectcpp` | *(shared across consumers)* | — | — | **-20.1% to -21.6%** (1.16 → 0.91 MiB) | [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7457744893) |
+| `synthetic` | `compile_stress_large.cpp` | 8.63 → 3.30 s (**-61.8%**) | **-39.5%** | **-41.6%** (799 → 467 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459215489) |
+| `synthetic` | `compile_stress_wide.cpp` | 8.01 → 2.35 s (**-70.7%**) | **-63.1%** | **-96.9%** (3.77 → 0.12 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459215489) |
+| `synthetic` | `citm_bench.cpp` | 3.01 → 1.21 s (**-59.6%**) | **-34.9%** | **-76.2%** (251 → 60 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459215489) |
+| `sqlgen` | `test_operations.cpp` | 3.44 → 2.66 s (**-22.6%**) | **-18.9%** | **-17.3%** (6.37 → 5.26 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7459216641) |
+| `fanuc-libs` | `serialization.cpp` | 3.30 → 1.81 s (**-45.1%**) | **-43.5%** | **-31.4%** (360 → 247 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7459217293) |
+| `slang-server` | `Config.cpp` | 2.81 → 2.12 s (**-24.4%**) | **-15.1%** | **-69.8%** (1.28 → 0.39 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459217853) |
+| `slang-server` | `SlangServer.cpp` | 23.96 → 21.49 s (**-10.3%**) | **-15.8%** | **-15.8%** (3.09 → 2.60 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459217853) |
+| `libreflectcpp` | *(shared across consumers)* | — | — | **-19.6% to -21.1%** (1.16 → 0.91 MiB) | [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459218357) |
 
 **2. Whole-project end-to-end impact (cold clean builds, `ccache=off`):**
 
 | Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` A → B (Δ) | Key Binary Δ | Tests | Receipt |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `synthetic` | 12.6 → 7.4 s (**-41.3%**) | 1,006 → 403 MiB (**-59.9%**) | 6.37 → 1.75 MiB (**-72.5%**) | `wb_compile_stress_wide` **-97.5%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229) |
-| `reflect-cpp-self` | 162.9 → 76.8 s (**-52.9%**) | 810 → 314 MiB (**-61.2%**) | 584.6 → 25.4 MiB (**-95.7%**) | `reflect-cpp-json-tests` **-17.0%** | PASS (608/608) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7457742730) |
-| `sqlgen` | 91.7 → 83.3 s (**-9.2%**) | 612 → 501 MiB (**-18.2%**) | 340.1 → 278.4 MiB (**-18.1%**) | `sqlgen-sqlite-tests` **-14.4%** | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7457743252) |
-| `fanuc-libs` | 29.2 → 27.3 s (**-6.4%**) | 1,204 → 1,203 MiB (0.0%) | 7.19 → 6.55 MiB (**-8.9%**) | `rmi` **-10.7%** | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7457743843) |
-| `slang-server` | 298.0 → 278.0 s (**-6.7%**) | 2,211 → 1,871 MiB (**-15.4%**) | 46.0 → 42.3 MiB (**-7.9%**) | `slang-server` **-3.7%** | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7457744374) |
+| `synthetic` | 12.6 → 6.4 s (**-49.5%**) | 1,006 → 403 MiB (**-60.0%**) | 6.37 → 1.76 MiB (**-72.4%**) | `wb_compile_stress_wide` **-97.5%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459215489) |
+| `reflect-cpp-self` | 162.9 → 68.5 s (**-58.0%**) | 810 → 315 MiB (**-61.1%**) | 584.6 → 25.3 MiB (**-95.7%**) | `reflect-cpp-json-tests` **-17.3%** | PASS (608/608) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7459216064) |
+| `sqlgen` | 78.0 → 69.2 s (**-11.2%**) | 610 → 502 MiB (**-17.6%**) | 340.1 → 278.6 MiB (**-18.1%**) | `sqlgen-sqlite-tests` **-14.4%** | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7459216641) |
+| `fanuc-libs` | 29.2 → 23.4 s (**-19.6%**) | 1,204 → 1,199 MiB (-0.3%) | 7.19 → 6.55 MiB (**-8.9%**) | `rmi` **-10.9%** | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7459217293) |
+| `slang-server` | 298.0 → 276.5 s (**-7.2%**) | 2,211 → 1,880 MiB (**-15.0%**) | 46.0 → 42.2 MiB (**-8.2%**) | `slang-server` **-5.3%** | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459217853) |
 
-*Baseline `A` reused for all consumers from `20261206T052041Z-clangpp-Release` (`baseline` side, 2026-12-06) (wall-clock timing deltas are non-interleaved; `.o`/binary sizes, peak RSS, and test checks are exact).*
+*Baseline `A` reused for all consumers from `20261206T052041Z-clangpp-Release` (`baseline` side, 2026-12-06); `20261206T142827Z-clangpp-Release` (`baseline` side, 2026-12-06) (wall-clock timing deltas are non-interleaved; `.o`/binary sizes, peak RSS, and test checks are exact).*
 <!-- tracked-bench:macos-arm64:end -->
 
 #### Compile stress & header bloat
