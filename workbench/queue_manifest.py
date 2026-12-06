@@ -1052,6 +1052,16 @@ def _validate_queue_dir(
                 f"queue_dir: {header_path} contains truncated 39-char wolf SHA {_TRUNCATED_WOLF_SHA!r}"
             )
 
+    agent_bench_path = qdir / "agent-benchmarks.md"
+    if agent_bench_path.is_file():
+        bench_txt = agent_bench_path.read_text(encoding="utf-8")
+        if not bench_txt.strip():
+            errors.append(f"queue_dir: agent benchmarks file is empty: {agent_bench_path}")
+        if _TRUNCATED_WOLF_SHA in bench_txt:
+            errors.append(
+                f"queue_dir: {agent_bench_path} contains truncated 39-char wolf SHA {_TRUNCATED_WOLF_SHA!r}"
+            )
+
     items = data.get("items")
     if not isinstance(items, list):
         return
@@ -1583,8 +1593,53 @@ def _format_refs(refs: list[dict[str, Any]], registry: _LinkRegistry) -> str:
     return "".join(pieces)
 
 
+def _deduplicate_inline_links_into_registry(markdown: str, registry: _LinkRegistry) -> str:
+    """Factor repeated or already-registered inline `[label](https://...)` links through `registry`."""
+    lines = markdown.splitlines()
+    url_counts: dict[str, int] = {}
+    in_fence = False
+    for line in lines:
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        for match in _INLINE_LINK_RE.finditer(line):
+            url = match.group(2)
+            url_counts[url] = url_counts.get(url, 0) + 1
+
+    existing_urls = set(registry._url_to_id.keys())
+    factor_urls = {url for url, cnt in url_counts.items() if cnt >= 2 or url in existing_urls}
+    if not factor_urls:
+        return markdown
+
+    out_lines: list[str] = []
+    in_fence = False
+    for line in lines:
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            out_lines.append(line)
+            continue
+        if in_fence:
+            out_lines.append(line)
+            continue
+
+        def _repl(match: re.Match[str]) -> str:
+            label_bracketed, url = match.group(1), match.group(2)
+            if url in factor_urls:
+                ref_id = registry.register(url)
+                return f"{label_bracketed}[{ref_id}]"
+            return match.group(0)
+
+        out_lines.append(_INLINE_LINK_RE.sub(_repl, line))
+    return "\n".join(out_lines)
+
+
 def render_agent_comment(
-    data: dict[str, Any], *, source_label: str = "queue/upstream-queue.json"
+    data: dict[str, Any],
+    *,
+    source_label: str = "queue/upstream-queue.json",
+    queue_dir: Path | str | None = None,
 ) -> str:
     """Deterministically render the 'For Agents' GitHub PR comment from a manifest dict."""
     errors = validate_manifest(data)
@@ -1794,7 +1849,8 @@ def render_agent_comment(
             "### 5. CI & Sanitizer Checks",
             "",
             (
-                "Full compile-time & runtime benchmark receipts live in the PR description above and "
+                "Benchmark summary visual lives in the PR description above; detailed per-platform tables "
+                "are collapsed below and tracked in "
                 f"[`{wb_name}#34`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/34) "
                 f"([`#44`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/44)–"
                 f"[`#50`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/50))."
@@ -1820,6 +1876,28 @@ def render_agent_comment(
             scope_cell = _escape_md_table_cell(chk["context"]) if chk.get("context") else "—"
             result_cell = _escape_md_table_cell(chk["details"])
             lines.append(f"| {check_cell} | {scope_cell} | {result_cell} |")
+
+    if queue_dir is not None:
+        bench_path = Path(queue_dir) / "agent-benchmarks.md"
+        if bench_path.is_file():
+            bench_raw = bench_path.read_text(encoding="utf-8").strip()
+            if bench_raw:
+                bench_md = _deduplicate_inline_links_into_registry(bench_raw, registry)
+                lines.extend(
+                    [
+                        "",
+                        "---",
+                        "",
+                        "### 6. Detailed Benchmark Tables",
+                        "",
+                        "<details>",
+                        "<summary><strong>Per-platform benchmark tables (macOS arm64, Linux x86_64, Compile Stress &amp; Runtime)</strong></summary>",
+                        "",
+                        bench_md,
+                        "",
+                        "</details>",
+                    ]
+                )
 
     defs = registry.render_definitions()
     if defs:
@@ -2636,7 +2714,7 @@ def sync_comment(
                 "agents",
                 agents_marker,
                 pr.get("comment_id"),
-                render_agent_comment(data, source_label=source_label),
+                render_agent_comment(data, source_label=source_label, queue_dir=queue_dir),
             )
         )
     if target == "merged" or (target == "all" and data.get("merged")):

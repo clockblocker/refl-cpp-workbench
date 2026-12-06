@@ -476,12 +476,19 @@ class TestQueueManifest(unittest.TestCase):
         lines = body.splitlines()
         self.assertEqual(lines[0], "> *AI-authored below this line.*")
         self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", body)
+        # Adaptive SVG <picture> sits immediately after the two intro paragraphs, before the Draft PR note.
+        intro_end = body.index("dev-only `vcpkg` submodule removal stays parked on `discuss/ssot`.")
+        pic_idx = body.index("<picture>")
+        draft_idx = body.index("> **Draft PR")
+        self.assertLess(intro_end, pic_idx)
+        self.assertLess(pic_idx, draft_idx)
+        self.assertRegex(body, r"tracked-bench-macos-arm64-dark\.svg\?v=[0-9a-f]{8}-[0-9a-f]{8}")
+        self.assertRegex(body, r"tracked-bench-macos-arm64-light\.svg\?v=[0-9a-f]{8}-[0-9a-f]{8}")
         self.assertIn("## Highlights", body)
-        self.assertIn(
-            "https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp",
-            body,
-        )
-        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165", body)
+        # Detailed benchmark tables are folded into the For Agents comment, not the PR body.
+        self.assertNotIn("| Consumer |", body)
+        self.assertNotIn("| Project |", body)
+        self.assertNotIn("| Benchmark |", body)
         self.assertIn("## Parked Work", body)
         self.assertIn("https://github.com/clockblocker/reflect-cpp/pull/208", body)
         curls = self.manifest["pr"].get("comment_urls") or {}
@@ -493,7 +500,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("<details>", body)
         self.assertNotIn("<!-- jump-links -->", body)
         self.assertNotIn(TRUNCATED_WOLF_SHA, body)
-        self.assertLess(len(body), 20000)
+        self.assertLess(len(body), 8000)
 
         # Removing pr.comment_urls.descriptions falls back gracefully to plain 'PR Descriptions'.
         no_desc_url = copy.deepcopy(self.manifest)
@@ -739,11 +746,28 @@ class TestQueueManifest(unittest.TestCase):
         rendered_no_ctx = render_agent_comment(no_ctx)
         self.assertIn("| **Smoke check** | — | All PASS. |", rendered_no_ctx)
 
+        # Passing queue_dir folds detailed cross-platform benchmark tables into a collapsed section 6.
+        rendered_with_bench = render_agent_comment(self.manifest, queue_dir=QUEUE_DIR)
+        self.assertEqual(rendered_with_bench, render_agent_comment(self.manifest, queue_dir=QUEUE_DIR))
+        self.assertLess(len(rendered_with_bench), GITHUB_COMMENT_MAX_CHARS)
+        self.assertIn("### 6. Detailed Benchmark Tables", rendered_with_bench)
+        self.assertIn("<details>", rendered_with_bench)
+        self.assertIn("</details>", rendered_with_bench)
+        self.assertIn("compile_stress_wide.cpp", rendered_with_bench)
+        self.assertIn("issuecomment-7349710165", rendered_with_bench)
+        self.assertIn("macOS arm64 verification", rendered_with_bench)
+        self.assertIn("**3. JSON runtime", rendered_with_bench)
+        self.assertNotIn("<picture>", rendered_with_bench)
+        defs_b, used_b = _extract_ref_links(rendered_with_bench)
+        self.assertEqual(used_b - set(defs_b.keys()), set())
+        self.assertEqual(set(defs_b.keys()) - used_b, set())
+        self.assertEqual(len(set(defs_b.values())), len(defs_b))
+
     def test_no_bare_hash_numbers_in_any_rendered_markdown(self) -> None:
         """Prevent GitHub from auto-linking bare `#N` queue ranks or upstream refs to random fork PRs."""
         outputs = {
             "body": render_pr_body(self.manifest, QUEUE_DIR),
-            "agents": render_agent_comment(self.manifest),
+            "agents": render_agent_comment(self.manifest, queue_dir=QUEUE_DIR),
             "merged": render_merged_comment(self.manifest),
         }
         for idx, (_, part_md) in enumerate(render_descriptions_comments(self.manifest, QUEUE_DIR), start=1):
@@ -884,7 +908,7 @@ class TestQueueManifest(unittest.TestCase):
                             {
                                 "id": "IC_42",
                                 "url": live_agents_url,
-                                "body": render_agent_comment(self.manifest),
+                                "body": render_agent_comment(self.manifest, queue_dir=QUEUE_DIR),
                             },
                             {
                                 "id": "IC_43",

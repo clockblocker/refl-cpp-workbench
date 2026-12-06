@@ -989,7 +989,9 @@ def cmd_queue(args: argparse.Namespace) -> int:
                     data, item, rank, manifest_path.parent, source_label=source_label
                 )
             else:
-                rendered = render_agent_comment(data, source_label=source_label)
+                rendered = render_agent_comment(
+                    data, source_label=source_label, queue_dir=manifest_path.parent
+                )
         except ValueError as ex:
             print(f"ERROR: {ex}", file=sys.stderr)
             return 1

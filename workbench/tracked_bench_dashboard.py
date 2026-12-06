@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 from dataclasses import dataclass
 from typing import Any
@@ -109,19 +110,31 @@ def dashboard_asset_filenames(platform_id: str) -> tuple[str, str, str]:
     )
 
 
+def dashboard_svg_cache_token(payload: dict[str, Any]) -> str:
+    """Return a deterministic short cache-bust token (`<cand8>-<sha8>`) for raw/Camo/browser caches."""
+    cand8 = str((payload.get("provenance") or {}).get("candidate_short_sha") or "head")[:8]
+    h = hashlib.sha256()
+    h.update(render_dashboard_svg(payload, theme="dark").encode("utf-8"))
+    h.update(b"\n")
+    h.update(render_dashboard_svg(payload, theme="light").encode("utf-8"))
+    return f"{cand8}-{h.hexdigest()[:8]}"
+
+
 def render_pr_header_picture_block(
     platform_id: str,
     *,
     platform_label: str,
     base_sha8: str,
     cand_sha8: str,
+    cache_bust: str | None = None,
     raw_base_url: str = DEFAULT_WORKBENCH_RAW_BASE,
 ) -> list[str]:
     """Render a GitHub dark/light adaptive <picture> block for queue/pr-header.md (zero bare #N)."""
     _, dark_svg, light_svg = dashboard_asset_filenames(platform_id)
     base = raw_base_url.rstrip("/")
-    dark_url = f"{base}/queue/assets/{dark_svg}"
-    light_url = f"{base}/queue/assets/{light_svg}"
+    suffix = f"?v={cache_bust}" if cache_bust else ""
+    dark_url = f"{base}/queue/assets/{dark_svg}{suffix}"
+    light_url = f"{base}/queue/assets/{light_svg}{suffix}"
     alt = (
         f"Tracked A/B benchmark summary ({platform_label}: "
         f"main {base_sha8} vs upstream-queue {cand_sha8})"

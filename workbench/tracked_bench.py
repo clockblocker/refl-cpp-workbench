@@ -58,6 +58,8 @@ from .report import (
 )
 from .tracked_bench_dashboard import (
     dashboard_asset_filenames,
+    dashboard_svg_cache_token,
+    extract_dashboard_model,
     render_dashboard_html,
     render_dashboard_svg,
     render_pr_header_picture_block,
@@ -2396,8 +2398,65 @@ def _render_pr_header_targeted_table(payload: dict[str, Any]) -> list[str]:
     ]
 
 
-def render_pr_header_section(payload: dict[str, Any]) -> str:
-    """Render the delimited platform verification block for queue/pr-header.md (zero bare #N)."""
+def _render_pr_header_runtime_table(payload: dict[str, Any]) -> list[str]:
+    """Render compact JSON runtime table (medians + N=3 ranges) when runtime metrics exist."""
+    model = extract_dashboard_model(payload)
+    if not model.runtime_rows:
+        return []
+
+    rows: list[str] = []
+    for r in model.runtime_rows:
+        fmt_a = f"{r.val_a:.{r.decimals}f}"
+        fmt_b = f"{r.val_b:.{r.decimals}f}"
+        delta = _fmt_delta_bold(r.delta_pct) if abs(r.delta_pct) >= 3.0 else _fmt_delta_short(r.delta_pct)
+        rng_a = f"±{r.spread_a_pct:.1f}% ({r.min_a:.{r.range_decimals}f}–{r.max_a:.{r.range_decimals}f})"
+        rng_b = f"±{r.spread_b_pct:.1f}% ({r.min_b:.{r.range_decimals}f}–{r.max_b:.{r.range_decimals}f})"
+        rows.append(
+            f"| `{r.name}` | {r.context} | {fmt_a} → {fmt_b} {r.unit} ({delta}) | {rng_a} | {rng_b} |"
+        )
+    return [
+        "**3. JSON runtime (`N=3` medians):**",
+        "",
+        "| Metric | Kind | Median A → B (Δ) | Main (`N=3`) | Candidate (`N=3`) |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+        *rows,
+    ]
+
+
+def render_pr_header_visual_section(payload: dict[str, Any]) -> str:
+    """Render the lean SVG <picture> + 1-line provenance block for queue/pr-header.md (zero bare #N)."""
+    prov = payload["provenance"]
+    machine = prov["machine"]
+    tc = prov["toolchain"]
+    start_marker, end_marker = pr_header_markers(machine["platform_id"])
+    base8 = str(prov["base_short_sha"])[:8]
+    cand8 = str(prov["candidate_short_sha"])[:8]
+    cache_bust = dashboard_svg_cache_token(payload)
+
+    summary_pub = (payload.get("published") or {}).get("summary_issue") or {}
+    rollup_link = ""
+    if summary_pub.get("comment_url"):
+        rollup_link = f" — [rollup receipt]({summary_pub['comment_url']})"
+    elif summary_pub.get("issue_url"):
+        rollup_link = f" — [tracking issue]({summary_pub['issue_url']})"
+
+    picture_lines = render_pr_header_picture_block(
+        machine["platform_id"],
+        platform_label=machine["platform_label"],
+        base_sha8=base8,
+        cand_sha8=cand8,
+        cache_bust=cache_bust,
+    )
+    caption = (
+        f"*{machine['summary']} · `{tc['compiler_short']}`, `{tc['build_type']}` "
+        f"(`ccache={tc['ccache']}`) · `{base8}` → `{cand8}` ({prov['date']})"
+        f"{rollup_link} · detailed cross-platform tables collapsed in the **For Agents** comment below.*"
+    )
+    return "\n".join([start_marker, *picture_lines, "", caption, end_marker])
+
+
+def render_pr_header_section(payload: dict[str, Any], *, include_picture: bool = True) -> str:
+    """Render the delimited platform verification tables block (zero bare #N)."""
     prov = payload["provenance"]
     machine = prov["machine"]
     tc = prov["toolchain"]
@@ -2413,12 +2472,7 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
         rollup_link = f" — [tracking issue]({summary_pub['issue_url']})"
 
     targeted_lines = _render_pr_header_targeted_table(payload)
-    picture_lines = render_pr_header_picture_block(
-        machine["platform_id"],
-        platform_label=machine["platform_label"],
-        base_sha8=str(prov["base_short_sha"])[:8],
-        cand_sha8=str(prov["candidate_short_sha"])[:8],
-    )
+    runtime_lines = _render_pr_header_runtime_table(payload)
 
     lines = [
         start_marker,
@@ -2429,9 +2483,16 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
             f"Ninja `{tc['ninja']}`, `{tc['build_type']}` (`ccache={tc['ccache']}`)"
             f"{rollup_link}."
         ),
-        "",
-        *picture_lines,
     ]
+    if include_picture:
+        picture_lines = render_pr_header_picture_block(
+            machine["platform_id"],
+            platform_label=machine["platform_label"],
+            base_sha8=str(prov["base_short_sha"])[:8],
+            cand_sha8=str(prov["candidate_short_sha"])[:8],
+            cache_bust=dashboard_svg_cache_token(payload),
+        )
+        lines.extend(["", *picture_lines])
 
     if targeted_lines:
         lines.extend(["", *targeted_lines, ""])
@@ -2474,6 +2535,9 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
             f"{c['status_b']} | {_consumer_receipt_link(c)} |"
         )
 
+    if runtime_lines:
+        lines.extend(["", *runtime_lines])
+
     if reused_names:
         scope = (
             "all consumers"
@@ -2497,6 +2561,11 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
 
     lines.append(end_marker)
     return "\n".join(lines)
+
+
+def render_agent_benchmark_section(payload: dict[str, Any]) -> str:
+    """Render the detailed per-platform benchmark tables for queue/agent-benchmarks.md (no duplicate SVG)."""
+    return render_pr_header_section(payload, include_picture=False)
 
 
 def upsert_pr_header_block(header_text: str, platform_id: str, block_md: str) -> str:
@@ -3461,24 +3530,38 @@ def update_queue_from_tracked_bench(
     sync_queue: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Update queue/upstream-queue.json verification + queue/pr-header.md block and validate."""
+    """Update queue/upstream-queue.json verification, pr-header.md visual, and agent-benchmarks.md tables."""
     mpath = manifest_path if manifest_path is not None else (root / DEFAULT_MANIFEST_REL)
     qdir = mpath.parent
     header_path = qdir / "pr-header.md"
+    agent_bench_path = qdir / "agent-benchmarks.md"
 
     data = load_manifest(mpath)
     orig_header = header_path.read_text(encoding="utf-8")
+    has_agent_bench = agent_bench_path.is_file()
+    orig_agent_bench = agent_bench_path.read_text(encoding="utf-8") if has_agent_bench else None
 
     updated_data = upsert_manifest_verification(data, payload)
     platform_id = payload["provenance"]["machine"]["platform_id"]
-    header_block = render_pr_header_section(payload)
-    updated_header = upsert_pr_header_block(orig_header, platform_id, header_block)
+    if has_agent_bench and orig_agent_bench is not None:
+        header_block = render_pr_header_visual_section(payload)
+        agent_bench_block = render_agent_benchmark_section(payload)
+        updated_header = upsert_pr_header_block(orig_header, platform_id, header_block)
+        updated_agent_bench: str | None = upsert_pr_header_block(
+            orig_agent_bench, platform_id, agent_bench_block
+        )
+    else:
+        header_block = render_pr_header_section(payload)
+        updated_header = upsert_pr_header_block(orig_header, platform_id, header_block)
+        updated_agent_bench = None
 
     # Validate against schema invariants and render check BEFORE mutating files on disk.
     with tempfile.TemporaryDirectory() as tmp:
         stage_dir = Path(tmp) / "queue"
         stage_dir.mkdir(parents=True)
         (stage_dir / "pr-header.md").write_text(updated_header, encoding="utf-8")
+        if updated_agent_bench is not None:
+            (stage_dir / "agent-benchmarks.md").write_text(updated_agent_bench, encoding="utf-8")
         desc_dir = qdir / "descriptions"
         if desc_dir.is_dir():
             shutil.copytree(desc_dir, stage_dir / "descriptions")
@@ -3489,7 +3572,7 @@ def update_queue_from_tracked_bench(
             raise ValueError(f"Queue manifest validation failed after tracked-bench update:\n  - {joined}")
         # Ensure rendered PR body and For Agents comment stay clean and under GitHub char limits.
         render_pr_body(updated_data, stage_dir)
-        render_agent_comment(updated_data)
+        render_agent_comment(updated_data, queue_dir=stage_dir)
 
     try:
         source_label = mpath.resolve().relative_to(root.resolve()).as_posix()
@@ -3497,7 +3580,8 @@ def update_queue_from_tracked_bench(
         source_label = mpath.as_posix()
 
     if dry_run:
-        print(f"[dry-run] queue update validated OK ({source_label} + {header_path.name})")
+        extra = f" + {agent_bench_path.name}" if updated_agent_bench is not None else ""
+        print(f"[dry-run] queue update validated OK ({source_label} + {header_path.name}{extra})")
         print(f"[dry-run] pr-header.md block ({platform_id}):\n{header_block}")
         if sync_queue:
             print("[dry-run] would invoke `queue sync --target all` on GitHub PR")
@@ -3510,10 +3594,14 @@ def update_queue_from_tracked_bench(
         }
 
     header_path.write_text(updated_header, encoding="utf-8")
+    if updated_agent_bench is not None:
+        agent_bench_path.write_text(updated_agent_bench, encoding="utf-8")
     save_manifest(mpath, updated_data)
     asset_paths = write_queue_dashboard_assets(qdir, payload)
+    extra_msg = f", {agent_bench_path.name}" if updated_agent_bench is not None else ""
     print(
-        f"[queue] updated {source_label} verification, {header_path.name}, and dashboard assets ({platform_id})"
+        f"[queue] updated {source_label} verification, {header_path.name}{extra_msg}, "
+        f"and dashboard assets ({platform_id})"
     )
 
     synced = False

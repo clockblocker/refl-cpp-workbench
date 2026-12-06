@@ -43,9 +43,11 @@ from workbench.tracked_bench import (
     parse_target_list,
     pr_header_markers,
     publish_tracked_bench,
+    render_agent_benchmark_section,
     render_consumer_issue_body,
     render_consumer_receipt_comment,
     render_pr_header_section,
+    render_pr_header_visual_section,
     render_rollup_summary_comment,
     resolve_baseline_cache,
     resolve_tracked_jobs,
@@ -605,23 +607,33 @@ class TestTrackedBench(unittest.TestCase):
             self.assertEqual(_find_bare_hash_numbers(md), [], f"Bare #N found in {label}")
 
     def test_pr_header_upsert_preserves_linux_windows_highlights_idempotently(self) -> None:
-        orig = PR_HEADER_PATH.read_text(encoding="utf-8")
+        orig_header = PR_HEADER_PATH.read_text(encoding="utf-8")
+        agent_bench_path = QUEUE_DIR / "agent-benchmarks.md"
+        orig_bench = agent_bench_path.read_text(encoding="utf-8")
         payload = _make_sample_payload()
-        block1 = render_pr_header_section(payload)
-
-        updated1 = upsert_pr_header_block(orig, "macos-arm64", block1)
+        visual1 = render_pr_header_visual_section(payload)
+        tables1 = render_agent_benchmark_section(payload)
         start_m, end_m = pr_header_markers("macos-arm64")
+
+        # 1. Visual block upserts cleanly into pr-header.md right after intro paragraphs
+        updated_hdr1 = upsert_pr_header_block(orig_header, "macos-arm64", visual1)
+        self.assertIn(start_m, updated_hdr1)
+        self.assertIn(end_m, updated_hdr1)
+        self.assertIn("<picture>", updated_hdr1)
+        self.assertIn("### New features & ergonomics", updated_hdr1)
+        self.assertLess(updated_hdr1.index(end_m), updated_hdr1.index("> **Draft PR"))
+
+        # 2. Detailed tables upsert cleanly into agent-benchmarks.md preserving Linux & Windows tables
+        updated1 = upsert_pr_header_block(orig_bench, "macos-arm64", tables1)
         self.assertIn(start_m, updated1)
         self.assertIn(end_m, updated1)
-        # Existing Linux & Windows highlights preserved intact
+        self.assertNotIn("<picture>", updated1)
         self.assertIn("Linux Clang 23.1.6 & GCC 13.4.0 Release", updated1)
         self.assertIn("Windows VS 2022 MSVC 19.44", updated1)
-        self.assertIn("### New features & ergonomics", updated1)
-        self.assertLess(updated1.index(end_m), updated1.index("### New features & ergonomics"))
 
         # Second upsert with updated text replaces in-place without duplicating markers
-        block2 = block1.replace("69.6 s", "68.0 s")
-        updated2 = upsert_pr_header_block(updated1, "macos-arm64", block2)
+        tables2 = tables1.replace("69.6 s", "68.0 s")
+        updated2 = upsert_pr_header_block(updated1, "macos-arm64", tables2)
         self.assertEqual(updated2.count(start_m), 1)
         self.assertEqual(updated2.count(end_m), 1)
         self.assertIn("68.0 s", updated2)
@@ -706,8 +718,12 @@ class TestTrackedBench(unittest.TestCase):
             saved = load_manifest(tmp_manifest)
             self.assertEqual(validate_manifest(saved, queue_dir=tmp_queue), [])
             pr_body = render_pr_body(saved, tmp_queue)
-            agent_comment = render_agent_comment(saved)
-            self.assertIn("macOS arm64 verification", pr_body)
+            agent_comment = render_agent_comment(saved, queue_dir=tmp_queue)
+            self.assertIn("<picture>", pr_body)
+            self.assertIn("tracked-bench-macos-arm64-dark.svg?v=", pr_body)
+            self.assertNotIn("| Consumer |", pr_body)
+            self.assertIn("macOS arm64 verification", agent_comment)
+            self.assertIn("<details>", agent_comment)
             self.assertIn("Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)", agent_comment)
             self.assertEqual(_find_bare_hash_numbers(pr_body), [])
             self.assertEqual(_find_bare_hash_numbers(agent_comment), [])
@@ -1732,12 +1748,15 @@ class TestTrackedBench(unittest.TestCase):
         ET.fromstring(render_dashboard_svg(payload_min, theme="light"))
         self.assertIn("Cold Clean Builds", render_dashboard_html(payload_min))
 
-        # PR header embeds adaptive <picture> block without bare #N
+        # PR header embeds adaptive <picture> block with cache-busting query string and zero bare #N
         header_block = render_pr_header_section(payload)
-        self.assertIn("<picture>", header_block)
-        self.assertIn("tracked-bench-macos-arm64-dark.svg", header_block)
-        self.assertIn("tracked-bench-macos-arm64-light.svg", header_block)
-        self.assertEqual(_find_bare_hash_numbers(header_block), [])
+        visual_block = render_pr_header_visual_section(payload)
+        for blk in (header_block, visual_block):
+            self.assertIn("<picture>", blk)
+            self.assertIn("tracked-bench-macos-arm64-dark.svg?v=", blk)
+            self.assertIn("tracked-bench-macos-arm64-light.svg?v=", blk)
+            self.assertEqual(_find_bare_hash_numbers(blk), [])
+        self.assertNotIn("| Consumer |", visual_block)
 
         # Artifacts and queue assets write deterministically
         with tempfile.TemporaryDirectory() as tmp:
