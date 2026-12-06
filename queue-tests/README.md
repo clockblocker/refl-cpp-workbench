@@ -1,13 +1,13 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **61 test files (~12.2k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **66 test files (~15.0k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
 ## Build & Run
 
 ```bash
-# Core suites (Generic, JSON, CLI, C-arrays/inheritance)
+# Core suites (Generic, JSON, CLI, C-arrays/inheritance, header-only linkage)
 cmake -S queue-tests -B build-queue-tests -G Ninja \
   -DREFLECTCPP_SOURCE_DIR=/path/to/reflect-cpp \
   -DCMAKE_BUILD_TYPE=Release
@@ -47,6 +47,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`generic/test_tuple_cat.cpp`](./generic/test_tuple_cat.cpp) | 408 | perf(tuple): single-pass O(N) tuple_cat, move_from_tuple fast path, wrap_in_fields, and concat_literals |
 | [`generic/test_tuple_queue.cpp`](./generic/test_tuple_queue.cpp) | 315 | perf(tuple): replace O(N^2) calculate_positions fold and per-index Tuple lambdas |
 | [`generic/test_validator_formatting.cpp`](./generic/test_validator_formatting.cpp) | 200 | perf(headers): trim <functional>, <sstream>, and unused <map> from thin headers |
+| [`header_only/test_headers_only.cpp`](./header_only/test_headers_only.cpp) | 243 | contract(headers): verify reflectcpp::headers pure header-only linkage without libreflectcpp |
 | [`json/test_all_of_queue.cpp`](./json/test_all_of_queue.cpp) | 72 | fix(parsing): prevent std::terminate() at noexcept validation, map-key, and default boundaries |
 | [`json/test_case_transform_zero_copy.cpp`](./json/test_case_transform_zero_copy.cpp) | 223 | perf(processors): eliminate redundant Tuple round-trip copies in case-transform processors |
 | [`json/test_define_builders_and_remove_fields.cpp`](./json/test_define_builders_and_remove_fields.cpp) | 227 | perf(internal): O(N) remove_fields and balanced define_* type builders |
@@ -59,6 +60,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_integers_queue.cpp`](./json/test_integers_queue.cpp) | 50 | fix(json): reject uint64 > INT64_MAX instead of silently wrapping into signed integers |
 | [`json/test_invoke_result_decltype.cpp`](./json/test_invoke_result_decltype.cpp) | 205 | fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805) |
 | [`json/test_json_flags.cpp`](./json/test_json_flags.cpp) | 137 | feat(json): add first-class rfl::json read and write flag constants |
+| [`json/test_json_io_and_custom_parser_contracts.cpp`](./json/test_json_io_and_custom_parser_contracts.cpp) | 497 | contract(json): opaque yyjson flags, stream/file I/O, custom from_json_obj/Parser, and Raw edge cases |
 | [`json/test_json_schema_one_of.cpp`](./json/test_json_schema_one_of.cpp) | 165 | feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375) |
 | [`json/test_literal_queue.cpp`](./json/test_literal_queue.cpp) | 320 | perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal |
 | [`json/test_map_reader_hint.cpp`](./json/test_map_reader_hint.cpp) | 312 | perf(parsing): use emplace_hint(end()) for ordered maps in MapReader |
@@ -68,11 +70,14 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_num_fields.cpp`](./json/test_num_fields.cpp) | 106 | perf(internal): use O(log N) exponential + binary search in cpp20::num_fields |
 | [`json/test_one_of_queue.cpp`](./json/test_one_of_queue.cpp) | 41 | fix(validation): fix rfl::OneOf broken .and_then().or_else() composition |
 | [`json/test_optional_variant_schema.cpp`](./json/test_optional_variant_schema.cpp) | 51 | fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic |
+| [`json/test_parser_trait_contracts.cpp`](./json/test_parser_trait_contracts.cpp) | 683 | contract(parsing): duck-typing negative trait checks, parser arities, and IsReader/IsWriter concepts |
 | [`json/test_parsing_dispatch_and_isolation.cpp`](./json/test_parsing_dispatch_and_isolation.cpp) | 609 | perf(parsing): O(1) TupleReader dispatch, strip-name/destructor symbol isolation, stack found_ in ViewReaderWithDefault, and O(1) VectorParser::write size |
 | [`json/test_peel_transparent_wrappers.cpp`](./json/test_peel_transparent_wrappers.cpp) | 289 | perf(parsing): peel transparent metadata wrappers before Parser read, write, and to_schema |
 | [`json/test_raw.cpp`](./json/test_raw.cpp) | 242 | feat(json): add rfl::json::Raw for passthrough raw JSON values (#368) |
+| [`json/test_schema_emitter_contracts.cpp`](./json/test_schema_emitter_contracts.cpp) | 611 | contract(json-schema): exhaustive schema::Type & ValidationType emitter completeness checks |
 | [`json/test_schema_scale.cpp`](./json/test_schema_scale.cpp) | 380 | perf(schema): eliminate O(N^2) Object::operator[] schema insertions and unnecessary schema AST copies |
 | [`json/test_string_literal.cpp`](./json/test_string_literal.cpp) | 128 | feat(reflection): expose public rfl::StringLiteral header and constexpr helpers |
+| [`json/test_struct_lifecycle_and_table_contracts.cpp`](./json/test_struct_lifecycle_and_table_contracts.cpp) | 793 | contract(parsing): strict partial-destruction lifetime, Error::details() paths, 68-field wide struct, and processor matrix |
 | [`json/test_tagged_and_field_variant_dispatch.cpp`](./json/test_tagged_and_field_variant_dispatch.cpp) | 281 | perf(parsing): O(log K) lookup and symbol isolation for FieldVariantReader, FieldVariantParser, and ParserTaggedUnion |
 | [`json/test_transform_enum_names.cpp`](./json/test_transform_enum_names.cpp) | 135 | feat(enums): add rfl::TransformEnumNames processors (#731) |
 | [`json/test_type_name.cpp`](./json/test_type_name.cpp) | 28 | feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T> |
