@@ -29,6 +29,7 @@ from workbench.queue_manifest import (
     validate_manifest,
 )
 from workbench.tracked_bench import (
+    AUTO_GENERATED_RECEIPT_HEADER,
     HISTORY_END_MARKER,
     HISTORY_START_MARKER,
     build_repro_command,
@@ -482,6 +483,8 @@ class TestTrackedBench(unittest.TestCase):
 
         # Consumer issue body + idempotent history upsert
         init_body = render_consumer_issue_body(payload["consumers"]["sqlgen"])
+        self.assertEqual(init_body.splitlines()[0], AUTO_GENERATED_RECEIPT_HEADER)
+        self.assertNotIn("AI-authored", init_body)
         self.assertIn(consumer_issue_marker("sqlgen"), init_body)
         self.assertIn(HISTORY_START_MARKER, init_body)
         self.assertIn(HISTORY_END_MARKER, init_body)
@@ -520,18 +523,23 @@ class TestTrackedBench(unittest.TestCase):
 
         # Consumer receipt comment & rollup summary & PR header block have zero bare #N
         receipt_synth = render_consumer_receipt_comment(payload, "synthetic")
+        self.assertEqual(receipt_synth.splitlines()[0], AUTO_GENERATED_RECEIPT_HEADER)
+        self.assertNotIn("AI-authored", receipt_synth)
         self.assertIn("compile_stress_wide.cpp", receipt_synth)
         self.assertIn("control_noop.cpp", receipt_synth)
         self.assertIn("citm_read_mb_s", receipt_synth)
         self.assertIn("refl-wb tracked-bench", receipt_synth)
 
         rollup = render_rollup_summary_comment(payload)
+        self.assertEqual(rollup.splitlines()[0], AUTO_GENERATED_RECEIPT_HEADER)
+        self.assertNotIn("AI-authored", rollup)
         self.assertIn("issuecomment-1001", rollup)
         self.assertIn("issuecomment-1002", rollup)
         self.assertIn("Skipped Host-Incompatible Targets", rollup)
         self.assertIn("moqx", rollup)
 
         header_block = render_pr_header_section(payload)
+        self.assertNotIn("AI-authored", header_block)
         self.assertIn("Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64", header_block)
         self.assertIn("issuecomment-1001", header_block)
         self.assertIn("issuecomment-2001", header_block)
@@ -897,6 +905,10 @@ class TestTrackedBench(unittest.TestCase):
             self.assertTrue((report_dir / "tracked-bench.json").is_file())
             self.assertTrue((report_dir / "summary.md").is_file())
             self.assertTrue((report_dir / "receipt-fanuc-libs.md").is_file())
+            for md_name in ("summary.md", "receipt-fanuc-libs.md"):
+                text = (report_dir / md_name).read_text(encoding="utf-8")
+                self.assertEqual(text.splitlines()[0], AUTO_GENERATED_RECEIPT_HEADER)
+                self.assertNotIn("AI-authored", text)
 
     def test_informational_schema_golden_diff_does_not_flag_regression(self) -> None:
         corpus = load_corpus(ROOT)
