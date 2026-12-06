@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <rfl.hpp>
+#include <rfl/internal/cpp20/get_ith_field_from_fake_object.hpp>
 #include <rfl/internal/no_duplicate_field_names.hpp>
 #include <rfl/internal/nth_element.hpp>
 #include <rfl/internal/nth_element_t.hpp>

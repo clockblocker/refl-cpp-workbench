@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <rfl.hpp>
+#include <rfl/internal/concat_literals.hpp>
 #include <rfl/json.hpp>
 #include <string>
 #include <type_traits>

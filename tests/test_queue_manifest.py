@@ -122,10 +122,10 @@ class TestQueueManifest(unittest.TestCase):
 
     def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
         self.assertEqual(self.manifest["pr"]["number"], 209)
-        self.assertEqual(len(self.manifest["items"]), 63)
+        self.assertEqual(len(self.manifest["items"]), 69)
         self.assertEqual(len(self.manifest["merged"]), 1)
         self.assertEqual(item_primary_commit(self.manifest["merged"][0])[0], "d1f84224")
-        self.assertEqual(len(self.manifest["parked"]), 15)
+        self.assertEqual(len(self.manifest["parked"]), 16)
         self.assertEqual(len(self.manifest["follow_ups"]), 0)
         self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
         self.assertEqual(validate_manifest(self.manifest, queue_dir=QUEUE_DIR), [])
@@ -522,9 +522,10 @@ class TestQueueManifest(unittest.TestCase):
     def test_render_descriptions_comment_structure_tiers_links_and_validation(self) -> None:
         parts = render_descriptions_comments(self.manifest, QUEUE_DIR)
         self.assertEqual(parts, render_descriptions_comments(self.manifest, QUEUE_DIR))
-        self.assertEqual(len(parts), 2)
+        self.assertEqual(len(parts), 3)
         self.assertEqual(parts[0][0], "<!-- pr-descriptions -->")
         self.assertEqual(parts[1][0], "<!-- pr-descriptions-part-2 -->")
+        self.assertEqual(parts[2][0], "<!-- pr-descriptions-part-3 -->")
 
         # Single-comment wrapper raises cleanly when multi-part pagination is needed.
         with self.assertRaises(ValueError):
@@ -569,11 +570,11 @@ class TestQueueManifest(unittest.TestCase):
         for idx, h in enumerate(all_headings, start=1):
             self.assertTrue(h.startswith(f"### {idx}. "), f"Expected ### {idx}., got {h}")
 
-        # Dynamic tier summaries cover Ranks 1..N across 3 tiers with clean human labels (no score text, no #N).
-        self.assertEqual(len(all_summaries), 3)
+        # Dynamic tier summaries cover Ranks 1..N across 3+ tiers/continuations with clean human labels (no score text, no #N).
+        self.assertGreaterEqual(len(all_summaries), 3)
         self.assertIn("Tier 1 (Ranks 1–", all_summaries[0])
         self.assertIn("Tier 2 (Ranks ", all_summaries[1])
-        self.assertIn(f"–{n_items})", all_summaries[2])
+        self.assertIn(f"–{n_items})", all_summaries[-1])
         for s in all_summaries:
             self.assertNotIn("score", s.lower())
             self.assertNotRegex(s, r"#\d+")
@@ -693,14 +694,14 @@ class TestQueueManifest(unittest.TestCase):
         self.assertIn(f"- **Rank 8** ([#{rank8_pr}]", rendered_fu)
         self.assertNotIn("- **#8**", rendered_fu)
 
-        # All 15 parked rows appear under section 4 with clean single-integer scores.
+        # All 16 parked rows appear under section 4 with clean single-integer scores.
         parked_section = rendered.split("### 4. Parked")[1].split("### 5. CI & Sanitizer Checks")[0]
         parked_rows = [
             ln
             for ln in parked_section.splitlines()
             if ln.startswith("| ") and not ln.startswith("| Item |") and not ln.startswith("| :---")
         ]
-        self.assertEqual(len(parked_rows), 15)
+        self.assertEqual(len(parked_rows), 16)
         for p_ln in parked_rows:
             p_cells = [c.strip() for c in re.split(r"(?<!\\)\|", p_ln)[1:-1]]
             self.assertRegex(p_cells[1], r"^\*\*\d+\*\*$", f"Parked score not clean int: {p_cells[1]}")
@@ -867,16 +868,18 @@ class TestQueueManifest(unittest.TestCase):
                     ),
                     "comments": {
                         "nodes": [
-                            {
-                                "id": "IC_41",
-                                "url": live_desc_url,
-                                "body": desc_parts[0][1],
-                            },
-                            {
-                                "id": "IC_412",
-                                "url": live_desc2_url,
-                                "body": desc_parts[1][1],
-                            },
+                            *[
+                                {
+                                    "id": "IC_41" if idx == 0 else f"IC_41{idx + 1}",
+                                    "url": (
+                                        live_desc_url
+                                        if idx == 0
+                                        else f"https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-41{idx + 1}"
+                                    ),
+                                    "body": part_body,
+                                }
+                                for idx, (_, part_body) in enumerate(desc_parts)
+                            ],
                             {
                                 "id": "IC_42",
                                 "url": live_agents_url,
@@ -906,16 +909,26 @@ class TestQueueManifest(unittest.TestCase):
         missing_desc_payload = copy.deepcopy(all_payload)
         missing_desc_payload["repository"]["pullRequest"]["body"] = "old body\n"
         missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"] = (
-            missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"][2:]
+            missing_desc_payload["repository"]["pullRequest"]["comments"]["nodes"][len(desc_parts):]
         )
         new_desc_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-5555"
-        new_desc2_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-5556"
-        add_desc_reply = {
-            "addComment": {"commentEdge": {"node": {"id": "IC_5555", "url": new_desc_url}}}
-        }
-        add_desc2_reply = {
-            "addComment": {"commentEdge": {"node": {"id": "IC_5556", "url": new_desc2_url}}}
-        }
+        add_desc_replies = [
+            {
+                "addComment": {
+                    "commentEdge": {
+                        "node": {
+                            "id": f"IC_{5555 + idx}",
+                            "url": (
+                                new_desc_url
+                                if idx == 0
+                                else f"https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-{5555 + idx}"
+                            ),
+                        }
+                    }
+                }
+            }
+            for idx in range(len(desc_parts))
+        ]
         update_pr_ok = {
             "updatePullRequest": {
                 "pullRequest": {
@@ -929,7 +942,7 @@ class TestQueueManifest(unittest.TestCase):
             tmp_manifest.write_text(MANIFEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
             with mock.patch(
                 "workbench.queue_manifest._run_gh_graphql",
-                side_effect=[missing_desc_payload, add_desc_reply, add_desc2_reply, update_pr_ok],
+                side_effect=[missing_desc_payload, *add_desc_replies, update_pr_ok],
             ) as m_gh:
                 with contextlib.redirect_stdout(io.StringIO()):
                     rc = sync_comment(
@@ -940,12 +953,11 @@ class TestQueueManifest(unittest.TestCase):
                         manifest_path=tmp_manifest,
                     )
                 self.assertEqual(rc, 0)
-                self.assertEqual(m_gh.call_count, 4)
-                # 1st/2nd mutations: addComment (descriptions part 1 & 2); 3rd mutation: updatePullRequest (body with new_desc_url).
-                self.assertIn("addComment", m_gh.call_args_list[1].args[0])
-                self.assertIn("addComment", m_gh.call_args_list[2].args[0])
-                self.assertIn("updatePullRequest", m_gh.call_args_list[3].args[0])
-                self.assertIn(new_desc_url, m_gh.call_args_list[3].args[1]["body"])
+                self.assertEqual(m_gh.call_count, 2 + len(desc_parts))
+                for idx in range(len(desc_parts)):
+                    self.assertIn("addComment", m_gh.call_args_list[1 + idx].args[0])
+                self.assertIn("updatePullRequest", m_gh.call_args_list[1 + len(desc_parts)].args[0])
+                self.assertIn(new_desc_url, m_gh.call_args_list[1 + len(desc_parts)].args[1]["body"])
             persisted = load_manifest(tmp_manifest)
             self.assertEqual(persisted["pr"]["comment_urls"]["descriptions"], new_desc_url)
 

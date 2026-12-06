@@ -2352,6 +2352,255 @@
         "**Benchmark (`wb_capnproto_bench`, Apple Clang Release, `N=3` interleaved):** Isolated packing step (`packed - unpacked`) `-28.2%` to `-30.1%` on `small`/`medium` and `-9.7%` to `-24.1%` on `large` (`-0.8%` to `-4.0%` end-to-end on `DynamicStruct`); also trims `<capnp/serialize-packed.h>` and `<kj/io.h>` from `include/rfl/capnproto/write.hpp`.",
         "**Upstream prep:** Stacks directly on `#230` (`queue/feat-capnp-options-and-unpacked`). Pure public `kj::BufferedOutputStream` API with overflow-safe growth and `std::less`+`std::memmove` alias handling."
       ]
+    },
+    {
+      "fork_pr": 264,
+      "branch": "queue/perf-single-nttp-field-names",
+      "commits": [
+        {
+          "commit": "3fd3183b",
+          "full_sha": "3fd3183b7b78f8d91c584719e4fdaa9822b81448"
+        }
+      ],
+      "title": "perf(reflection): single-NTTP C++20 field-name extraction and deduplicate field_extractor",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+501/-2883",
+      "files": 4,
+      "score": {
+        "total": 72,
+        "S": 24,
+        "M": 20,
+        "D": 18,
+        "R": 10
+      },
+      "parent": 246,
+      "parent_note": "+ `#126`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#53`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/53"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_nth_element_and_field_names.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`), `queue-tests` `194/194` PASS, standalone headers `390/390` PASS, and Clang 17 / GCC 16.2 torture tests (operator-local structs, operator-member-fn-ptr NTTPs, weird `StringLiteral` NTTPs, deleted `operator&`, `Rename<\"\">`, `Flatten`, C-arrays) PASS with 0 warnings and 0 `.rodata` signature leaks.",
+        "**Maintainer Re-Judge (`#58`):** Hardened `extract_member_ident` (`sep == 0` -> `{}`), strict ASCII+UTF-8 identifier validation, `static consteval` on `FieldNameCache::compute()`, removed zero-caller `get_*_views`/`RawFieldNameCache`, scalar-pointer `select_msvc_field_ptr` on MSVC fallback, and `{maximum}` interpolation in `scripts/bind_to_tuple.py`."
+      ]
+    },
+    {
+      "fork_pr": 265,
+      "branch": "queue/perf-outline-io-and-generic-helpers",
+      "commits": [
+        {
+          "commit": "f5a535c6",
+          "full_sha": "f5a535c6b2b1741667bdcc4967834d9dbe27e52d"
+        }
+      ],
+      "title": "perf(io): outline heavy codec, time-point, stream I/O, and generic helpers",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+768/-432",
+      "files": 22,
+      "score": {
+        "total": 79,
+        "S": 20,
+        "M": 26,
+        "D": 21,
+        "R": 12
+      },
+      "parent": 67,
+      "parent_note": "+ `#55`, `#220`, `#232`, `#235`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#54`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/54"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_json_io_and_custom_parser_contracts.cpp",
+        "queue-tests/header_only/test_headers_only.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`), `queue-tests` `194/194` static + `194/194` shared `-fvisibility=hidden` PASS (`header-only` `4/4`), standalone headers `392/392` Clang + `149/149` GCC PASS, generic-lambda `save_string`/`save_bytes` PASS on both.",
+        "**Maintainer Re-Judge (`#58`):** Split cleanly out of monolithic PR-C; leaves `Hex.hpp`, `Oct.hpp`, `Timestamp.hpp`, `Error.hpp`, `Literal.hpp`, and `save_*` untouched; uses `namespace rfl::json::internal`, `yyjson_write_err err{};` + null guard, Windows `<clocale>`/`<locale>`/`std::strftime`, and `RFL_API` on all 13 newly outlined symbols."
+      ]
+    },
+    {
+      "fork_pr": 266,
+      "branch": "queue/perf-thin-stl-header-diet",
+      "commits": [
+        {
+          "commit": "f32241c1",
+          "full_sha": "f32241c1864c02a6e5c9e16e818d3c200a4920b9"
+        }
+      ],
+      "title": "perf(headers): trim unused and replaceable heavy STL includes from core headers",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+114/-86",
+      "files": 18,
+      "score": {
+        "total": 89,
+        "S": 27,
+        "M": 28,
+        "D": 21,
+        "R": 13
+      },
+      "parent": 257,
+      "parent_note": "+ `#240`, `#244`, `#251`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#54`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/54"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/header_only/test_headers_only.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`), `queue-tests` `194/194` static + shared hidden PASS (`header-only` `4/4`), standalone headers `390/390` Clang + `152/152` GCC PASS, `0` `.cpp` files modified.",
+        "**Maintainer Re-Judge (`#58`):** Pure header-only STL diet (`-51` transitive headers in `<rfl/json.hpp>`, `-4.9%` `cc1` insns, `0` runtime delta); added direct `<string_view>` in `Validator.hpp` for `std::hash` self-containment and qualified `std::size_t` across all 18 headers."
+      ]
+    },
+    {
+      "fork_pr": 267,
+      "branch": "queue/perf-outline-cold-errors-and-schema",
+      "commits": [
+        {
+          "commit": "29771790",
+          "full_sha": "297717901aeff13f36b13db6c04dd03f9c569640"
+        }
+      ],
+      "title": "perf(parsing): outline cold error formatters and schema wrapper helpers",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+547/-362",
+      "files": 18,
+      "score": {
+        "total": 84,
+        "S": 22,
+        "M": 27,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 257,
+      "parent_note": "+ `#235`, `#248`, `#250`, `#251`, `#260`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#54`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/54"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/header_only/test_headers_only.cpp",
+        "queue-tests/json/test_struct_lifecycle_and_table_contracts.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`), `queue-tests` `194/194` static + shared hidden PASS (`header-only` `4/4`), standalone headers `391/391` Clang + `150/150` GCC PASS.",
+        "**Maintainer Re-Judge (`#58`):** All 28 newly outlined symbols marked `RFL_COLD RFL_API`, `Error.hpp` & `Literal.hpp` untouched (header-only preserved), `<sstream>` dropped from core parsing headers (`-26.9%` `cc1` insns & `-45.5%` `.o` on `14_multi_20x12`), zero runtime regression."
+      ]
+    },
+    {
+      "fork_pr": 268,
+      "branch": "queue/perf-direct-yyjson-schema",
+      "commits": [
+        {
+          "commit": "dc3fdbee",
+          "full_sha": "dc3fdbee0250044b543629d65e7572cdfae014cc"
+        }
+      ],
+      "title": "perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+710/-365",
+      "files": 4,
+      "score": {
+        "total": 83,
+        "S": 22,
+        "M": 27,
+        "D": 23,
+        "R": 11
+      },
+      "parent": 257,
+      "parent_note": "+ `#212`, `#227`, `#241`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#52`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/52"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_schema_emitter_contracts.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON` + Debug + `BUILD_SHARED_LIBS=ON`), `queue-tests` `194/194` static + shared hidden PASS, `REFLECTCPP_JSON=OFF` PASS, GCC 16.2 `to_schema.cpp` 0 warnings, 19/19 byte-for-byte schema oracle parity.",
+        "**Maintainer Re-Judge (`#58`):** Split unrelated `Raw` rewrite out (drops `#67`/`#132` deps), added null-data guard on `yyjson_mut_strncpy`, used `yyjson_mut_obj_remove_keyn`, and qualified `rfl::internal::default_if_missing_v<P>`."
+      ]
+    },
+    {
+      "fork_pr": 269,
+      "branch": "queue/perf-compiled-hybrid-json-engine",
+      "commits": [
+        {
+          "commit": "347ce8c8",
+          "full_sha": "347ce8c8d370e218c9cd4fc9c8a8804745612f0a"
+        }
+      ],
+      "title": "perf(parsing): add compiled hybrid JSON VM engine with direct-buffer writer",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+4343/-95",
+      "files": 16,
+      "score": {
+        "total": 67,
+        "S": 11,
+        "M": 23,
+        "D": 24,
+        "R": 9
+      },
+      "parent": 264,
+      "parent_note": "+ `#260` (transitively `#234`, `#228`, `#257`, `#126`); textual hunks with `#67`, `#220`",
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#55`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/55"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_json_vm_engine.cpp",
+        "queue-tests/json/test_struct_lifecycle_and_table_contracts.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Combined tip `347ce8c8` `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`, `69.61 s` wall vs `176.9 s` `main` = `-60.7%`!), `queue-tests` `203/203` static + `203/203` shared `-fvisibility=hidden` PASS (exact 7 `RFL_API` VM symbols), Clang 17 Debug UBSan + `leaks --atExit` `203/203` PASS (`0` UB, `0` leaked bytes), GCC 16.2 ASan+UBSan `175/175` PASS, `REFLECTCPP_JSON=OFF` PASS, simulated `YYJSON_VERSION_HEX=0x000900` `-Werror` PASS.",
+        "**Maintainer Re-Judge (`#58`):** Passed 9/9 adversarial re-check (`67/100`, 0 Blockers) after dropping non-JSON `TableStructParser`/`TableDrivers` & `extern template` (Conan shared-lib safe), deduplicating `TableVm.cpp` (`3,439 -> 1,868` lines), fixing `ExtraFields` 0-key & exception cleanup, `ReadDefault` `NestedStruct` isolation (`#786`), user-defined aggregate `~Sub()`, `const` `ReadDefault` & peeled wrapper implicit-lifetime guards, `yyjson < 0.10.0` guard, `VmFastBuf` `size_t` overflow guards, `std::size_t` key lengths, and 8 KiB stack pool."
+      ]
     }
   ],
   "merged": [
@@ -2409,6 +2658,15 @@
       "item": "`rfl::Int64AsString`",
       "score": 58,
       "why": "Design questions: processor-wide vs per-field wrapper, strict bare-number rejection, LP64 vs LLP64 `sizeof(long) >= 8` portability trap, validator schema interaction."
+    },
+    {
+      "item": "`<rfl/json/fast.hpp>` opt-in minimal fast-path JSON header (`rfl::json::fast`)",
+      "issue": {
+        "label": "`refl-cpp-workbench#57`",
+        "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/57"
+      },
+      "score": 55,
+      "why": "Cuts `<rfl/json.hpp>` from 371 to 15 local headers (-96%, 0 third-party headers) and reaches 6.16x faster `Wide128` compile over `#269`'s shared compiled VM with zero duplicate codec, but introduces a parallel restricted JSON API (`rfl::json::fast` — no enums, validators, `Rename`/`Flatten`, processors, or custom `Parser` visibility) better suited for a v2 modularization RFC."
     },
     {
       "item": "`rfl::NoDuplicateKeys`",
