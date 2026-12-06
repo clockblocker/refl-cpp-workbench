@@ -642,48 +642,9 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
 
     sections: list[str] = []
 
-    # Section 1: Single-TU Compile
-    if m.tu_rows:
-        rows_html: list[str] = []
-        seen_real = any(not r.is_synthetic for r in m.tu_rows)
-        did_split = False
-        for r in m.tu_rows:
-            split_cls = ""
-            if seen_real and r.is_synthetic and not did_split:
-                split_cls = " split"
-                did_split = True
-            imp = _signed_improvement(r.wall_delta_pct)
-            p_cls = _semantic_state(imp)
-            rss_cls = _secondary_cls(r.rss_delta_pct)
-            obj_cls = _secondary_cls(r.obj_delta_pct)
-            rows_html.append(
-                f"    <div class=\"row{split_cls}\">\n"
-                "      <div class=\"lbl\">\n"
-                f"        <div class=\"lbl-a\">{esc(r.tu)}</div>\n"
-                f"        <div class=\"lbl-b\">{esc(r.consumer)}</div>\n"
-                "      </div>\n"
-                + _lollipop_html(imp) + "\n"
-                + _metric_cell(_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b), p_cls) + "\n"
-                + _metric_cell(_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), rss_cls) + "\n"
-                + _metric_cell(_fmt_pct(r.obj_delta_pct), _fmt_bytes_pair_compact(r.obj_a_bytes, r.obj_b_bytes), obj_cls) + "\n"
-                "    </div>"
-            )
-        sections.append(
-            "  <section class=\"sec\">\n"
-            "    <div class=\"row th\">\n"
-            "      <div class=\"sec-title\">Single-TU Compile</div>\n"
-            "      <div class=\"th-axis\"><span class=\"ax-l\">← worse</span><span class=\"ax-0\">0%</span><span class=\"ax-r\">better →</span></div>\n"
-            "      <div class=\"th-r\">Wall</div>\n"
-            "      <div class=\"th-r\">Peak RSS</div>\n"
-            "      <div class=\"th-r\">.o Size</div>\n"
-            "    </div>\n"
-            + "\n".join(rows_html)
-            + "\n  </section>"
-        )
-
-    # Section 2: Cold Clean Builds
+    # Section 1: Cold Clean Builds
     if m.build_rows:
-        rows_html = []
+        rows_html: list[str] = []
         seen_real = any(not r.is_synthetic for r in m.build_rows)
         did_split = False
         for r in m.build_rows:
@@ -714,19 +675,58 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
                 + _metric_cell(_fmt_pct(r.bin_delta_pct), _fmt_bytes_pair_compact(r.bin_a_bytes, r.bin_b_bytes), bin_cls) + "\n"
                 "    </div>"
             )
+        sections.append(
+            "  <section class=\"sec\">\n"
+            "    <div class=\"row th\">\n"
+            "      <div class=\"sec-title\">Cold Clean Builds</div>\n"
+            "      <div class=\"th-axis\"><span class=\"ax-l\">← worse</span><span class=\"ax-0\">0%</span><span class=\"ax-r\">better →</span></div>\n"
+            "      <div class=\"th-r\">Build Wall</div>\n"
+            "      <div class=\"th-r\">Peak RSS</div>\n"
+            "      <div class=\"th-r\">Binaries</div>\n"
+            "    </div>\n"
+            + "\n".join(rows_html)
+            + "\n  </section>"
+        )
+
+    # Section 2: Single-TU Compile
+    if m.tu_rows:
+        rows_html = []
+        seen_real = any(not r.is_synthetic for r in m.tu_rows)
+        did_split = False
+        for r in m.tu_rows:
+            split_cls = ""
+            if seen_real and r.is_synthetic and not did_split:
+                split_cls = " split"
+                did_split = True
+            imp = _signed_improvement(r.wall_delta_pct)
+            p_cls = _semantic_state(imp)
+            rss_cls = _secondary_cls(r.rss_delta_pct)
+            obj_cls = _secondary_cls(r.obj_delta_pct)
+            rows_html.append(
+                f"    <div class=\"row{split_cls}\">\n"
+                "      <div class=\"lbl\">\n"
+                f"        <div class=\"lbl-a\">{esc(r.tu)}</div>\n"
+                f"        <div class=\"lbl-b\">{esc(r.consumer)}</div>\n"
+                "      </div>\n"
+                + _lollipop_html(imp) + "\n"
+                + _metric_cell(_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b), p_cls) + "\n"
+                + _metric_cell(_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), rss_cls) + "\n"
+                + _metric_cell(_fmt_pct(r.obj_delta_pct), _fmt_bytes_pair_compact(r.obj_a_bytes, r.obj_b_bytes), obj_cls) + "\n"
+                "    </div>"
+            )
         axis_hdr = (
             "<span class=\"ax-l\">← worse</span><span class=\"ax-0\">0%</span><span class=\"ax-r\">better →</span>"
-            if not m.tu_rows
+            if not m.build_rows
             else "<span class=\"ax-0\">0%</span>"
         )
         sections.append(
             "  <section class=\"sec\">\n"
             "    <div class=\"row th\">\n"
-            "      <div class=\"sec-title\">Cold Clean Builds</div>\n"
+            "      <div class=\"sec-title\">Single-TU Compile</div>\n"
             f"      <div class=\"th-axis\">{axis_hdr}</div>\n"
-            "      <div class=\"th-r\">Build Wall</div>\n"
+            "      <div class=\"th-r\">Wall</div>\n"
             "      <div class=\"th-r\">Peak RSS</div>\n"
-            "      <div class=\"th-r\">Binaries</div>\n"
+            "      <div class=\"th-r\">.o Size</div>\n"
             "    </div>\n"
             + "\n".join(rows_html)
             + "\n  </section>"
@@ -1192,30 +1192,7 @@ def render_dashboard_svg(payload: dict[str, Any], *, theme: str = "dark") -> str
             y += row_h
         y += 22
 
-    # Section 1: Single-TU Compile
-    if m.tu_rows:
-        seen_real = any(not r.is_synthetic for r in m.tu_rows)
-        did_split = False
-        sec_rows = []
-        for r in m.tu_rows:
-            sp = bool(seen_real and r.is_synthetic and not did_split)
-            if sp:
-                did_split = True
-            imp = _signed_improvement(r.wall_delta_pct)
-            sec_rows.append(
-                (
-                    r.tu,
-                    r.consumer,
-                    sp,
-                    imp,
-                    (_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b), _semantic_state(imp)),
-                    (_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), _secondary_cls(r.rss_delta_pct)),
-                    (_fmt_pct(r.obj_delta_pct), _fmt_bytes_pair_compact(r.obj_a_bytes, r.obj_b_bytes), _secondary_cls(r.obj_delta_pct)),
-                )
-            )
-        _emit_section("Single-TU Compile", ("Wall", "Peak RSS", ".o Size"), True, sec_rows)
-
-    # Section 2: Cold Clean Builds
+    # Section 1: Cold Clean Builds
     if m.build_rows:
         seen_real = any(not r.is_synthetic for r in m.build_rows)
         did_split = False
@@ -1242,7 +1219,30 @@ def render_dashboard_svg(payload: dict[str, Any], *, theme: str = "dark") -> str
                     (_fmt_pct(r.bin_delta_pct), _fmt_bytes_pair_compact(r.bin_a_bytes, r.bin_b_bytes), _secondary_cls(r.bin_delta_pct)),
                 )
             )
-        _emit_section("Cold Clean Builds", ("Build Wall", "Peak RSS", "Binaries"), not m.tu_rows, sec_rows)
+        _emit_section("Cold Clean Builds", ("Build Wall", "Peak RSS", "Binaries"), True, sec_rows)
+
+    # Section 2: Single-TU Compile
+    if m.tu_rows:
+        seen_real = any(not r.is_synthetic for r in m.tu_rows)
+        did_split = False
+        sec_rows = []
+        for r in m.tu_rows:
+            sp = bool(seen_real and r.is_synthetic and not did_split)
+            if sp:
+                did_split = True
+            imp = _signed_improvement(r.wall_delta_pct)
+            sec_rows.append(
+                (
+                    r.tu,
+                    r.consumer,
+                    sp,
+                    imp,
+                    (_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b), _semantic_state(imp)),
+                    (_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), _secondary_cls(r.rss_delta_pct)),
+                    (_fmt_pct(r.obj_delta_pct), _fmt_bytes_pair_compact(r.obj_a_bytes, r.obj_b_bytes), _secondary_cls(r.obj_delta_pct)),
+                )
+            )
+        _emit_section("Single-TU Compile", ("Wall", "Peak RSS", ".o Size"), not m.build_rows, sec_rows)
 
     # Section 3: JSON Runtime
     if m.runtime_rows:

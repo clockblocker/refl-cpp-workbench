@@ -1885,6 +1885,8 @@ class TestTrackedBench(unittest.TestCase):
             self.assertNotIn("citm_bench.cpp", out)
             self.assertNotIn("µs ↓", out)
             self.assertNotIn("MB/s ↑", out)
+            self.assertLess(out.index("Cold Clean Builds"), out.index("Single-TU Compile"))
+            self.assertLess(out.index("Single-TU Compile"), out.index("JSON Runtime"))
 
 
 if __name__ == "__main__":

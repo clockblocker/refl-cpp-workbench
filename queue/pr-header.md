@@ -6,9 +6,9 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 <!-- tracked-bench:macos-arm64:start -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=d0f7d3d0-a87bf719">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg?v=d0f7d3d0-a87bf719">
-  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue d0f7d3d0)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=d0f7d3d0-a87bf719" width="728">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=d0f7d3d0-2bf46cd4">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg?v=d0f7d3d0-2bf46cd4">
+  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue d0f7d3d0)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=d0f7d3d0-2bf46cd4" width="728">
 </picture>
 
 *Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `290bdb24` → `d0f7d3d0` (2026-12-06) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459562992) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
