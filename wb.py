@@ -44,6 +44,14 @@ from workbench.queue_manifest import (
 )
 from workbench.report import format_issue_post_hint, write_ab_report, write_single_report
 from workbench.scheduler import ScheduledJob, build_parallel_plan, run_lpt_scheduler
+from workbench.tracked_bench import (
+    DEFAULT_CANDIDATE_REF,
+    DEFAULT_ISSUE_REPO,
+    load_tracked_bench_results,
+    publish_tracked_bench,
+    run_tracked_bench,
+    update_queue_from_tracked_bench,
+)
 
 def _detect_root() -> Path:
     """Resolve workbench repo root from CWD (if inside a checkout) or next to wb.py."""
@@ -67,6 +75,7 @@ Presets (start here):
   bench <candidate>     Publishable signal (~10-15 min): N=3 interleaved compile+runtime medians
   full  <candidate>     Full battle-test (~30-60 min): cold clean A/B across Tier 0-2 OSS targets
                         (alias: battle; add --parallel-targets for fast correctness sweeps)
+  tracked-bench         Automated tracked A/B + interleaved receipts, GitHub issue publishing & PR sync
 
 Setup & Discovery:
   doctor                Check host CPUs, RAM, disk, compilers, and caches
@@ -89,6 +98,7 @@ Examples:
   refl-wb quick https://github.com/munich-data-engineering/reflect-cpp/pull/789
   refl-wb bench my-branch --compiler clang++ --issue 14
   refl-wb full  my-branch --parallel-targets --dry-run
+  refl-wb tracked-bench origin/upstream-queue --summary-issue 34 --dry-run
 
 Variant specs accepted anywhere a ref/path is expected:
   local path | branch/tag/SHA | upstream/<branch> | pr/<N> | #<N> |
@@ -1042,6 +1052,139 @@ def cmd_queue(args: argparse.Namespace) -> int:
     return 2
 
 
+def cmd_tracked_bench(args: argparse.Namespace) -> int:
+    from_results = getattr(args, "from_results", None)
+    want_publish = bool(getattr(args, "publish", False))
+    want_sync = bool(getattr(args, "sync_queue", False))
+    want_update_queue = bool(getattr(args, "update_queue", False)) or want_sync
+    dry_run = bool(getattr(args, "dry_run", False))
+
+    manifest_path: Path | None = None
+    if getattr(args, "manifest", None):
+        manifest_path, _ = _resolve_manifest_path(args.manifest)
+    else:
+        default_mp = ROOT / DEFAULT_MANIFEST_REL
+        if default_mp.is_file():
+            manifest_path = default_mp
+
+    has_issue = False
+    json_path: Path | None = None
+
+    if from_results:
+        try:
+            payload, json_path = load_tracked_bench_results(from_results)
+        except (OSError, ValueError) as ex:
+            print(f"ERROR: failed to load --from-results {from_results!r}: {ex}", file=sys.stderr)
+            return 1
+        report_dir = json_path.parent
+        print(f"=== Loaded Tracked Bench Results ({json_path}) ===")
+        print(
+            f"  Run ID     : {payload['provenance'].get('run_id')} | "
+            f"Consumers: {', '.join(payload.get('consumers', {}).keys()) or 'none'}"
+        )
+    else:
+        corpus = load_corpus(ROOT)
+        tc = detect_toolchain(cxx_override=args.compiler, generator_override=args.generator)
+        work_dir = _work_dir(args)
+        env = build_subprocess_env(tc, work_dir, extra=_vcpkg_concurrency_env(args.jobs))
+
+        if not dry_run and (not tc.git or not tc.cmake):
+            print("ERROR: git and cmake are required on PATH. Run `wb.py doctor`.", file=sys.stderr)
+            return 1
+
+        pos = getattr(args, "candidate_pos", None)
+        flag = getattr(args, "candidate", None)
+        if pos and flag and pos != flag:
+            print(
+                f"ERROR: Specify candidate either positionally ({pos!r}) or via --candidate ({flag!r}), not both.",
+                file=sys.stderr,
+            )
+            return 2
+        candidate_ref = pos or flag or DEFAULT_CANDIDATE_REF
+        base_ref = getattr(args, "base", None) or corpus.reflect_cpp.default_rev
+
+        no_ccache = not bool(getattr(args, "ccache", False))
+        clean_between = not bool(getattr(args, "no_clean_between_targets", False))
+        skip_incompat = not bool(getattr(args, "no_skip_incompatible", False))
+        raw_targets = [*(getattr(args, "targets", None) or []), *(getattr(args, "target", None) or [])]
+
+        try:
+            payload, report_dir, has_issue = run_tracked_bench(
+                corpus=corpus,
+                root=ROOT,
+                work_dir=work_dir,
+                tc=tc,
+                env=env,
+                base_ref=base_ref,
+                candidate_ref=candidate_ref,
+                target_names=raw_targets or None,
+                build_type=args.build_type,
+                requested_jobs=args.jobs,
+                interleaved_runs=args.interleaved_runs,
+                no_vcpkg=args.no_vcpkg,
+                no_ccache=no_ccache,
+                clean_between_targets=clean_between,
+                cmake_args=args.cmake_arg or [],
+                refresh=args.refresh,
+                skip_tests=args.skip_tests,
+                skip_incompatible=skip_incompat,
+                keep_going=args.keep_going,
+                results_dir=_results_dir(args),
+                output_dir=Path(args.output_dir) if args.output_dir else None,
+                manifest_path=manifest_path,
+                dry_run=dry_run,
+            )
+        except (ValueError, RuntimeError, OSError) as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 1
+
+        json_path = report_dir / "tracked-bench.json"
+        if dry_run:
+            if want_publish:
+                print(
+                    f"[dry-run] would publish per-consumer receipt issues to {args.issue_repo}"
+                    + (f" and rollup comment on #{args.summary_issue}" if args.summary_issue else "")
+                )
+            if want_update_queue:
+                print(
+                    "[dry-run] would update queue/upstream-queue.json verification and queue/pr-header.md"
+                    + (" + sync GitHub PR" if want_sync else "")
+                )
+            return 0
+
+        print(f"\nTracked bench artifacts written to:\n  {json_path}\n  {report_dir / 'summary.md'}")
+
+    if want_publish:
+        try:
+            publish_tracked_bench(
+                payload,
+                issue_repo=args.issue_repo,
+                summary_issue=args.summary_issue,
+                dry_run=dry_run,
+                json_path=json_path,
+            )
+        except (RuntimeError, ValueError, OSError) as ex:
+            print(f"ERROR during GitHub publishing: {ex}", file=sys.stderr)
+            return 1
+
+    if want_update_queue:
+        git_dir = _resolve_queue_git_dir(args, action="validate")
+        try:
+            update_queue_from_tracked_bench(
+                payload,
+                root=ROOT,
+                manifest_path=manifest_path,
+                git_dir=git_dir,
+                sync_queue=want_sync,
+                dry_run=dry_run,
+            )
+        except (RuntimeError, ValueError, OSError) as ex:
+            print(f"ERROR during queue update: {ex}", file=sys.stderr)
+            return 1
+
+    return 2 if has_issue else 0
+
+
 def _add_common_build_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--target", action="append", default=[], help="Specific target name (repeatable)")
     p.add_argument("--tier", type=int, help="Exact tier to select")
@@ -1552,6 +1695,177 @@ def build_parser() -> argparse.ArgumentParser:
         help="Show planned GitHub update/diff without mutating GitHub",
     )
     pq_sync.set_defaults(func=cmd_queue)
+
+    p_tb = sub.add_parser(
+        "tracked-bench",
+        description=(
+            "Run automated cold clean A/B + optional interleaved surgical-TU/runtime benchmarks "
+            "with full provenance, per-consumer GitHub receipt issues, and queue/PR SSOT sync."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  refl-wb tracked-bench origin/upstream-queue --dry-run\n"
+            "  refl-wb tracked-bench origin/upstream-queue --targets synthetic,reflect-cpp-self,sqlgen,fanuc-libs,slang-server \\\n"
+            "    --interleaved-runs 3 --publish --summary-issue 34 --update-queue --sync-queue\n"
+            "  refl-wb tracked-bench --from-results results/tracked-bench-... --publish --summary-issue 34 --update-queue --dry-run"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_tb.add_argument(
+        "candidate_pos",
+        nargs="?",
+        metavar="candidate",
+        help=f"Candidate reflect-cpp git ref or local path (default: {DEFAULT_CANDIDATE_REF})",
+    )
+    p_tb.add_argument(
+        "--candidate",
+        help="Candidate reflect-cpp git ref or local path (alias for positional candidate)",
+    )
+    p_tb.add_argument(
+        "--base",
+        "--baseline",
+        dest="base",
+        help="Baseline reflect-cpp git ref or local path (default: corpus.toml default_rev)",
+    )
+    p_tb.add_argument(
+        "--targets",
+        action="append",
+        default=[],
+        help="Comma-separated or repeatable target names (default: all Tier 0-2 targets for host platform)",
+    )
+    p_tb.add_argument(
+        "--target",
+        action="append",
+        default=[],
+        help="Alias for --targets (repeatable)",
+    )
+    p_tb.add_argument("--compiler", help="Override C++ compiler (e.g. clang++, g++, cl)")
+    p_tb.add_argument("--generator", help="Override CMake generator")
+    p_tb.add_argument(
+        "--build-type",
+        default="Release",
+        choices=["Debug", "RelWithDebInfo", "Release"],
+        help="CMake build type (default: Release)",
+    )
+    p_tb.add_argument(
+        "--jobs",
+        type=int,
+        default=None,
+        help="Parallel build/test jobs (default: RAM-aware adaptive; heavy targets capped at 3 on <=16 GiB RAM)",
+    )
+    p_tb.add_argument(
+        "--interleaved-runs",
+        type=int,
+        default=3,
+        help="Interleaved surgical-TU / runtime repeat count per target (default: 3; 0 to skip)",
+    )
+    p_tb.add_argument(
+        "--no-vcpkg",
+        action="store_true",
+        help="Skip vcpkg for vcpkg_overlay targets (auto-enabled on macOS when vcpkg is absent)",
+    )
+    tb_cache = p_tb.add_mutually_exclusive_group()
+    tb_cache.add_argument(
+        "--no-ccache",
+        action="store_true",
+        default=True,
+        help="Disable ccache/sccache for cold clean builds (default)",
+    )
+    tb_cache.add_argument(
+        "--ccache",
+        action="store_true",
+        help="Allow ccache/sccache during builds",
+    )
+    tb_clean = p_tb.add_mutually_exclusive_group()
+    tb_clean.add_argument(
+        "--clean-between-targets",
+        action="store_true",
+        default=True,
+        help="Delete .work/builds/<target> after recording metrics to preserve disk space (default)",
+    )
+    tb_clean.add_argument(
+        "--no-clean-between-targets",
+        action="store_true",
+        help="Keep .work/builds/<target> directories on disk after each target finishes",
+    )
+    tb_compat = p_tb.add_mutually_exclusive_group()
+    tb_compat.add_argument(
+        "--skip-incompatible",
+        action="store_true",
+        default=True,
+        help="Gracefully skip known host-incompatible targets with explicit reason (default)",
+    )
+    tb_compat.add_argument(
+        "--no-skip-incompatible",
+        action="store_true",
+        help="Attempt to build even targets known to be incompatible on this host",
+    )
+    p_tb.add_argument(
+        "--cmake-arg",
+        action="append",
+        default=[],
+        help="Extra -D... arg forwarded to CMake (repeatable)",
+    )
+    p_tb.add_argument("--refresh", action="store_true", help="Fetch latest commits into reflect-cpp mirror")
+    p_tb.add_argument("--skip-tests", action="store_true", help="Skip ctest execution")
+    p_tb.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="Continue remaining targets if a target fails or regresses",
+    )
+    p_tb.add_argument("--output-dir", help="Override tracked-bench output directory inside results/")
+    p_tb.add_argument(
+        "--from-results",
+        metavar="PATH",
+        help="Replay publishing and/or queue updates from an existing tracked-bench directory or tracked-bench.json",
+    )
+    p_tb.add_argument(
+        "--publish",
+        action="store_true",
+        help="Publish per-consumer receipt issues/comments (and optional rollup comment) via gh",
+    )
+    p_tb.add_argument(
+        "--issue-repo",
+        default=DEFAULT_ISSUE_REPO,
+        help=f"GitHub repository for tracking issues (default: {DEFAULT_ISSUE_REPO})",
+    )
+    p_tb.add_argument(
+        "--summary-issue",
+        type=int,
+        default=None,
+        help="Optional parent summary issue number (e.g. 34) for posting a cross-consumer rollup comment",
+    )
+    p_tb.add_argument(
+        "--update-queue",
+        action="store_true",
+        help="Update queue/upstream-queue.json verification and queue/pr-header.md platform section",
+    )
+    p_tb.add_argument(
+        "--sync-queue",
+        action="store_true",
+        help="Validate and sync updated queue files to the live GitHub PR (implies --update-queue)",
+    )
+    p_tb.add_argument(
+        "--manifest",
+        default=None,
+        help=f"Path to queue manifest JSON (default: {DEFAULT_MANIFEST_REL.as_posix()})",
+    )
+    tb_git = p_tb.add_mutually_exclusive_group()
+    tb_git.add_argument(
+        "--git-dir",
+        help=f"Git repo path for queue manifest cross-check (default: {DEFAULT_MIRROR_REL.as_posix()} if present)",
+    )
+    tb_git.add_argument(
+        "--no-git",
+        action="store_true",
+        help="Skip git mirror cross-check during queue validation",
+    )
+    p_tb.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview planned builds, GitHub publishing actions, or queue updates without mutating external state",
+    )
+    p_tb.set_defaults(func=cmd_tracked_bench)
 
     return p
 

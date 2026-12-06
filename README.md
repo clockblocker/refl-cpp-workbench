@@ -26,6 +26,7 @@ refl-wb list
 | **`refl-wb quick <candidate>`** | ~1–2 min | Tier 0 A/B (`synthetic`, `reflect-cpp-self`) — correctness, FNV-1a golden hash & quick compile/runtime sanity | `Release`, warm `ccache`, RAM-aware `-j` |
 | **`refl-wb bench <candidate>`** | ~10–15 min | Strictly interleaved `N = 3` (`synthetic` runtime + surgical compiles + C++20 `control_noop` noise floor + `reflect-cpp-bench-json` runtime) | `Release`, `--no-ccache`, `N = 3` medians |
 | **`refl-wb full <candidate>`** *(alias `battle`)* | ~30–60 min | Cold clean A/B across all platform-supported Tier 0–2 OSS consumers (`synthetic`, `reflect-cpp-self`, `reflect-cpp-bench-json`, `sqlgen`, `slang-server`, `fanuc-libs`, `moqx`, `wolf`) | `Release`, `--no-ccache`, `--clean`, RAM-aware `-j` |
+| **`refl-wb tracked-bench [candidate]`** | ~15–60 min | Automated cold clean A/B + optional `N=3` interleaved surgical-TU/runtime runs with full provenance, build-dir cleanup between targets, per-consumer GitHub tracking issues, rollup comment, and `queue/` SSOT update + PR sync | `Release`, `--no-ccache`, `--clean-between-targets`, `--interleaved-runs 3`, local-only unless `--publish` |
 
 ```bash
 # Fast sanity check against a local checkout, upstream PR, or branch
@@ -40,6 +41,16 @@ refl-wb bench --variants A=upstream/main B=pr/789 --compiler clang++
 # Full battle-test across all Tier 0-2 OSS consumers (add --parallel-targets for faster correctness/size sweeps)
 refl-wb full my-branch --compiler clang++ --issue 14
 refl-wb full my-branch --parallel-targets --dry-run
+
+# Automated tracked A/B with per-consumer GitHub receipt issues & queue/PR sync
+refl-wb tracked-bench origin/upstream-queue --dry-run
+refl-wb tracked-bench origin/upstream-queue \
+  --targets synthetic,reflect-cpp-self,sqlgen,fanuc-libs,slang-server \
+  --interleaved-runs 3 --publish --summary-issue 34 --update-queue --sync-queue
+
+# Replay publishing or queue updates from an existing completed run without rebuilding
+refl-wb tracked-bench --from-results results/tracked-bench-<run-id> \
+  --publish --summary-issue 34 --update-queue --sync-queue
 ```
 
 **Supported variant specs** (usable for `--baseline`, `--candidate`, `--variants`, or `--rev`): local directory path, branch/tag/SHA (resolved across both configured `origin` and `upstream` remotes), `upstream/<branch>`, `pr/<N>` / `#<N>` (upstream PR), `fork#<N>`, `owner/repo#<N>`, `owner/repo@<ref>`, or a full GitHub PR / `tree` / `commit` URL.
