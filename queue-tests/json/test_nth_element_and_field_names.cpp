@@ -1,11 +1,9 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
-#include <memory>
 #include <rfl.hpp>
 #include <rfl/internal/cpp20/get_ith_field_from_fake_object.hpp>
 #include <rfl/internal/no_duplicate_field_names.hpp>
-#include <rfl/internal/nth_element.hpp>
 #include <rfl/internal/nth_element_t.hpp>
 #include <rfl/json.hpp>
 #include <string>
@@ -67,12 +65,6 @@ consteval std::size_t sum_nth_element_t_pack(std::index_sequence<_is...>) {
           rfl::internal::nth_element_t<
               static_cast<int>(_is),
               std::integral_constant<std::size_t, _is>...>::value);
-}
-
-template <std::size_t... _is>
-consteval std::size_t sum_nth_element_values(std::index_sequence<_is...>) {
-  return (std::size_t{0} + ... +
-          rfl::internal::nth_element<static_cast<int>(_is)>(_is...));
 }
 
 TEST(json, test_nth_element_t_edge_cases_and_wide_pack) {
@@ -142,76 +134,6 @@ TEST(json, test_nth_element_t_edge_cases_and_wide_pack) {
                 64 * 63 / 2);
 
   SUCCEED();
-}
-
-TEST(json, test_nth_element_value_return_and_wide_pack) {
-  using rfl::internal::nth_element;
-
-  // Duplicate types in constexpr context.
-  static_assert(nth_element<0>(10, 20, 30, 40) == 10);
-  static_assert(nth_element<2>(10, 20, 30, 40) == 30);
-  static_assert(nth_element<3>(10, 20, 30, 40) == 40);
-
-  // Wide pack (N = 64) indexed across all positions at compile time.
-  static_assert(sum_nth_element_values(std::make_index_sequence<64>{}) ==
-                64 * 63 / 2);
-
-  // Returns by decayed value (prvalue), never a potentially dangling reference.
-  int lval = 1;
-  const int clval = 2;
-  int arr[3] = {10, 20, 30};
-
-  static_assert(
-      !std::is_reference_v<decltype(nth_element<0>(std::string("hi"), 2))>);
-  static_assert(
-      std::is_same_v<decltype(nth_element<0>(std::string("hi"), 2)),
-                     std::string>);
-  static_assert(!std::is_reference_v<decltype(nth_element<0>(lval, 2))>);
-  static_assert(std::is_same_v<decltype(nth_element<0>(lval, clval, 3, arr)),
-                               int>);
-  static_assert(std::is_same_v<decltype(nth_element<1>(lval, clval, 3, arr)),
-                               int>);
-  static_assert(std::is_same_v<decltype(nth_element<2>(lval, clval, 3, arr)),
-                               int>);
-  static_assert(std::is_same_v<decltype(nth_element<3>(lval, clval, 3, arr)),
-                               int*>);
-
-  // Safe temporary lifetime extension when binding const auto& to the result.
-  const auto& x = nth_element<0>(std::string("hi"), 2);
-  EXPECT_EQ(x, "hi");
-
-  EXPECT_EQ(nth_element<0>(lval, clval, 3, arr), 1);
-  EXPECT_EQ(nth_element<1>(lval, clval, 3, arr), 2);
-  EXPECT_EQ(nth_element<2>(lval, clval, 3, arr), 3);
-  EXPECT_EQ(nth_element<3>(lval, clval, 3, arr), arr);
-
-  // Move-only rvalue works and only the selected argument is moved/copied;
-  // non-selected move-only lvalues are neither copied nor moved.
-  auto non_selected_move_only = std::make_unique<int>(7);
-  auto moved =
-      nth_element<1>(non_selected_move_only, std::make_unique<int>(99), clval);
-  ASSERT_NE(moved, nullptr);
-  EXPECT_EQ(*moved, 99);
-  ASSERT_NE(non_selected_move_only, nullptr);
-  EXPECT_EQ(*non_selected_move_only, 7);
-
-  // Non-selected copyable lvalues are not copied, and selected lvalues are
-  // copied cleanly without noexcept termination.
-  struct CopyCounter {
-    int* copies;
-    int value;
-    CopyCounter(int* c, int v) : copies(c), value(v) {}
-    CopyCounter(const CopyCounter& o) : copies(o.copies), value(o.value) {
-      ++(*copies);
-    }
-    CopyCounter(CopyCounter&& o) noexcept : copies(o.copies), value(o.value) {}
-  };
-  int copy_count = 0;
-  CopyCounter c0(&copy_count, 10);
-  CopyCounter c1(&copy_count, 20);
-  const auto chosen = nth_element<1>(c0, c1, clval);
-  EXPECT_EQ(chosen.value, 20);
-  EXPECT_EQ(copy_count, 1);
 }
 
 TEST(json, test_get_field_names_wide_rename_flatten_and_empty) {

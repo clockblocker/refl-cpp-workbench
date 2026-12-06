@@ -56,6 +56,12 @@ from .report import (
     _pct,
     _status_badge,
 )
+from .tracked_bench_dashboard import (
+    dashboard_asset_filenames,
+    render_dashboard_html,
+    render_dashboard_svg,
+    render_pr_header_picture_block,
+)
 
 TRACKED_BENCH_SCHEMA_VERSION = 1
 DEFAULT_ISSUE_REPO = "clockblocker/refl-cpp-workbench"
@@ -2407,6 +2413,12 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
         rollup_link = f" — [tracking issue]({summary_pub['issue_url']})"
 
     targeted_lines = _render_pr_header_targeted_table(payload)
+    picture_lines = render_pr_header_picture_block(
+        machine["platform_id"],
+        platform_label=machine["platform_label"],
+        base_sha8=str(prov["base_short_sha"])[:8],
+        cand_sha8=str(prov["candidate_short_sha"])[:8],
+    )
 
     lines = [
         start_marker,
@@ -2417,6 +2429,8 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
             f"Ninja `{tc['ninja']}`, `{tc['build_type']}` (`ccache={tc['ccache']}`)"
             f"{rollup_link}."
         ),
+        "",
+        *picture_lines,
     ]
 
     if targeted_lines:
@@ -2610,14 +2624,39 @@ def upsert_manifest_verification(
     return updated
 
 
+def write_queue_dashboard_assets(queue_dir: Path, payload: dict[str, Any]) -> dict[str, Path]:
+    """Deterministically write HTML + dark/light SVG benchmark dashboards into queue/assets/."""
+    platform_id = str(payload["provenance"]["machine"]["platform_id"])
+    html_name, dark_name, light_name = dashboard_asset_filenames(platform_id)
+    assets_dir = queue_dir / "assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+
+    html_path = assets_dir / html_name
+    dark_path = assets_dir / dark_name
+    light_path = assets_dir / light_name
+
+    html_path.write_text(render_dashboard_html(payload), encoding="utf-8")
+    dark_path.write_text(render_dashboard_svg(payload, theme="dark"), encoding="utf-8")
+    light_path.write_text(render_dashboard_svg(payload, theme="light"), encoding="utf-8")
+    return {"html": html_path, "dark_svg": dark_path, "light_svg": light_path}
+
+
 def write_tracked_bench_artifacts(report_dir: Path, payload: dict[str, Any]) -> Path:
-    """Persist tracked-bench.json, summary.md, and per-consumer receipt-<target>.md files."""
+    """Persist tracked-bench.json, summary.md, per-consumer receipts, and dashboard assets."""
     report_dir.mkdir(parents=True, exist_ok=True)
     json_path = report_dir / "tracked-bench.json"
     json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     summary_md = render_rollup_summary_comment(payload)
     (report_dir / "summary.md").write_text(summary_md, encoding="utf-8")
+
+    (report_dir / "dashboard.html").write_text(render_dashboard_html(payload), encoding="utf-8")
+    (report_dir / "dashboard-dark.svg").write_text(
+        render_dashboard_svg(payload, theme="dark"), encoding="utf-8"
+    )
+    (report_dir / "dashboard-light.svg").write_text(
+        render_dashboard_svg(payload, theme="light"), encoding="utf-8"
+    )
 
     for target_name in payload.get("consumers", {}):
         receipt_md = render_consumer_receipt_comment(payload, target_name)
@@ -3472,7 +3511,10 @@ def update_queue_from_tracked_bench(
 
     header_path.write_text(updated_header, encoding="utf-8")
     save_manifest(mpath, updated_data)
-    print(f"[queue] updated {source_label} verification and {header_path.name} ({platform_id})")
+    asset_paths = write_queue_dashboard_assets(qdir, payload)
+    print(
+        f"[queue] updated {source_label} verification, {header_path.name}, and dashboard assets ({platform_id})"
+    )
 
     synced = False
     if sync_queue:

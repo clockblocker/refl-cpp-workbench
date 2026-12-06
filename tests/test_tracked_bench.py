@@ -462,7 +462,7 @@ class TestTrackedBench(unittest.TestCase):
             self.assertEqual(prov["toolchain"]["ccache"], "off")
             self.assertEqual(prov["toolchain"]["vcpkg"], "off (--no-vcpkg)")
             self.assertEqual(prov["queue"]["pr_number"], 209)
-            self.assertEqual(prov["queue"]["active_items"], 69)
+            self.assertEqual(prov["queue"]["active_items"], 66)
             self.assertIn("GiB RAM", prov["machine"]["summary"])
 
     def test_markdown_receipts_and_history_upsert(self) -> None:
@@ -1694,6 +1694,64 @@ class TestTrackedBench(unittest.TestCase):
             )
             self.assertFalse(ab["has_regression"])
             self.assertEqual(ab["per_test_diff"]["added_passing"], [])
+
+
+    def test_deterministic_dashboard_html_svg_and_pr_header_picture(self) -> None:
+        import xml.etree.ElementTree as ET
+        from workbench.tracked_bench import write_queue_dashboard_assets
+        from workbench.tracked_bench_dashboard import (
+            dashboard_asset_filenames,
+            render_dashboard_html,
+            render_dashboard_svg,
+        )
+
+        payload = _make_sample_payload()
+        html1 = render_dashboard_html(payload)
+        html2 = render_dashboard_html(payload)
+        self.assertEqual(html1, html2)
+        self.assertNotIn("Prior", html1)
+        self.assertIn("compile_stress_wide.cpp", html1)
+        self.assertIn("Cold Clean Builds vs main", html1)
+
+        dark1 = render_dashboard_svg(payload, theme="dark")
+        dark2 = render_dashboard_svg(payload, theme="dark")
+        light1 = render_dashboard_svg(payload, theme="light")
+        self.assertEqual(dark1, dark2)
+        self.assertNotEqual(dark1, light1)
+        self.assertNotIn("Prior", dark1)
+        self.assertNotIn("Prior", light1)
+        ET.fromstring(dark1)
+        ET.fromstring(light1)
+
+        # Graceful rendering without surgical TUs or runtime metrics
+        payload_min = json.loads(json.dumps(payload))
+        for c in payload_min["consumers"].values():
+            c["interleaved"] = None
+        ET.fromstring(render_dashboard_svg(payload_min, theme="dark"))
+        ET.fromstring(render_dashboard_svg(payload_min, theme="light"))
+        self.assertIn("Cold Clean Builds vs main", render_dashboard_html(payload_min))
+
+        # PR header embeds adaptive <picture> block without bare #N
+        header_block = render_pr_header_section(payload)
+        self.assertIn("<picture>", header_block)
+        self.assertIn("tracked-bench-macos-arm64-dark.svg", header_block)
+        self.assertIn("tracked-bench-macos-arm64-light.svg", header_block)
+        self.assertEqual(_find_bare_hash_numbers(header_block), [])
+
+        # Artifacts and queue assets write deterministically
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            write_tracked_bench_artifacts(tdir / "run", payload)
+            self.assertEqual((tdir / "run" / "dashboard.html").read_text(encoding="utf-8"), html1)
+            self.assertEqual((tdir / "run" / "dashboard-dark.svg").read_text(encoding="utf-8"), dark1)
+            self.assertEqual((tdir / "run" / "dashboard-light.svg").read_text(encoding="utf-8"), light1)
+
+            assets = write_queue_dashboard_assets(tdir / "queue", payload)
+            h_name, d_name, l_name = dashboard_asset_filenames("macos-arm64")
+            self.assertEqual(assets["html"].name, h_name)
+            self.assertEqual(assets["dark_svg"].name, d_name)
+            self.assertEqual(assets["light_svg"].name, l_name)
+            self.assertEqual(assets["dark_svg"].read_text(encoding="utf-8"), dark1)
 
 
 if __name__ == "__main__":

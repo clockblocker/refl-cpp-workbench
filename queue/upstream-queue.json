@@ -1484,14 +1484,14 @@
       "branch": "queue/perf-nth-element-and-field-names",
       "commits": [
         {
-          "commit": "ab2b359f",
-          "full_sha": "ab2b359f655bea51694b6862a4ba351647aeedf2"
+          "commit": "b81775b8",
+          "full_sha": "b81775b8b561da0c43c5f197eac095be9249f742"
         }
       ],
-      "title": "perf(internal): O(1) nth_element/nth_element_t, single-bind C++20 get_field_names, and guaranteed O(N log N) no_duplicate_field_names",
+      "title": "perf(internal): O(1) nth_element_t and guaranteed O(N log N) no_duplicate_field_names",
       "status": "Ready",
-      "prod_loc": "+250/-91",
-      "files": 5,
+      "prod_loc": "+124/-47",
+      "files": 2,
       "score": {
         "total": 79,
         "S": 25,
@@ -1521,8 +1521,8 @@
       "branch": "queue/feat-variants-as-one-of",
       "commits": [
         {
-          "commit": "9e432f91",
-          "full_sha": "9e432f91ea338d069fd209144950a92300621e36"
+          "commit": "82afe17c",
+          "full_sha": "82afe17c4a48f1abdbbe3fdd2c7c0bb037b5f6ff"
         }
       ],
       "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
@@ -1553,8 +1553,8 @@
       "branch": "queue/perf-variant-parser-dispatch",
       "commits": [
         {
-          "commit": "4504b742",
-          "full_sha": "4504b7420436da10447a230925cf8782d629fca6"
+          "commit": "4ea8304e",
+          "full_sha": "4ea8304e4fbc420e2e3555cdefebce9d50e69efa"
         }
       ],
       "title": "perf(parsing): short-circuit dispatch and symbol isolation for ParserVariant, ParserRflVariant, and schemaful::VariantReader",
@@ -1583,61 +1583,17 @@
       ]
     },
     {
-      "fork_pr": 249,
-      "branch": "queue/perf-field-name-lookup",
-      "commits": [
-        {
-          "commit": "530480b2",
-          "full_sha": "530480b203efe2e04ed72d15a1f3ebba9909b422"
-        }
-      ],
-      "title": "perf(parsing): add FieldNameLookup cursor-hint and binary-search field dispatch",
-      "status": "Ready",
-      "status_note": "split 5/5 of #118",
-      "prod_loc": "+229/-32",
-      "files": 3,
-      "score": {
-        "total": 72,
-        "note": "split"
-      },
-      "parent": 234,
-      "refs": [
-        {
-          "label": "#537",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/537"
-        },
-        {
-          "label": "#675",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/675"
-        },
-        {
-          "raw": "fork `#118`"
-        },
-        {
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        },
-        {
-          "raw": "Wave 1 A/B"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_field_name_lookup.cpp"
-      ]
-    },
-    {
       "fork_pr": 250,
       "branch": "queue/perf-tagged-and-field-variant-dispatch",
       "commits": [
         {
-          "commit": "1ae4f647",
-          "full_sha": "1ae4f647a3a5d04aa99c224f2bb49f413867b533"
+          "commit": "96e17148",
+          "full_sha": "96e171486696f01f9b763c5991fa08521085d9e9"
         }
       ],
       "title": "perf(parsing): O(log K) lookup and symbol isolation for FieldVariantReader, FieldVariantParser, and ParserTaggedUnion",
       "status": "Ready",
-      "prod_loc": "+537/-265",
+      "prod_loc": "+696/-241",
       "files": 4,
       "score": {
         "total": 76,
@@ -1646,8 +1602,7 @@
         "D": 21,
         "R": 11
       },
-      "parent": 249,
-      "parent_note": "+ `#231`, `#247`",
+      "parent_note": "+ `#231`, `#247` *(absorbs `find_field_index.hpp` from parked `#249`)*",
       "refs": [
         {
           "label": "`refl-cpp-workbench#33`",
@@ -1658,7 +1613,8 @@
         }
       ],
       "test_files": [
-        "queue-tests/json/test_tagged_and_field_variant_dispatch.cpp"
+        "queue-tests/json/test_tagged_and_field_variant_dispatch.cpp",
+        "queue-tests/json/test_field_name_lookup.cpp"
       ]
     },
     {
@@ -1666,14 +1622,14 @@
       "branch": "queue/perf-tuple-reader-and-vector-write",
       "commits": [
         {
-          "commit": "91c1292f",
-          "full_sha": "91c1292fdcebba4d79e2030c0fb77c33cc9645dc"
+          "commit": "bf256dbb",
+          "full_sha": "bf256dbb5e8ac108e8c881b54ac3159957b03c0b"
         }
       ],
-      "title": "perf(parsing): O(1) TupleReader dispatch, strip-name/destructor symbol isolation, stack found_ in ViewReaderWithDefault, and O(1) VectorParser::write size",
+      "title": "perf(parsing): O(1) TupleReader dispatch, destructor symbol isolation, stack found_ in ViewReaderWithDefault, and O(1) VectorParser::write size",
       "status": "Ready",
-      "prod_loc": "+398/-327",
-      "files": 8,
+      "prod_loc": "+319/-191",
+      "files": 6,
       "score": {
         "total": 74,
         "S": 20,
@@ -1681,8 +1637,8 @@
         "D": 20,
         "R": 11
       },
-      "parent": 249,
-      "parent_note": "+ `#228`, `#234`",
+      "parent": 234,
+      "parent_note": "+ `#228` *(omits `ViewReaderWith*StrippedFieldNames` superseded in JSON by `#269`)*",
       "refs": [
         {
           "label": "`refl-cpp-workbench#33`",
@@ -1701,8 +1657,8 @@
       "branch": "queue/fix-schema-unwrap-description-deprecated",
       "commits": [
         {
-          "commit": "081e66c3",
-          "full_sha": "081e66c32b14cfe4c80e21584b5ba0e054560453"
+          "commit": "36781e03",
+          "full_sha": "36781e0368c5f8f01926e6ffd2ec9b37beb0978d"
         }
       ],
       "title": "fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers",
@@ -1729,8 +1685,8 @@
       "branch": "queue/feat-enum-names-trait",
       "commits": [
         {
-          "commit": "603b2cb4",
-          "full_sha": "603b2cb46f6b182c3f7e1ca752986ad5f7c7767a"
+          "commit": "6f95cf64",
+          "full_sha": "6f95cf64b96f3c421dfba5992080e395893fbdc0"
         }
       ],
       "title": "feat(enums): add rfl::EnumNames<E> per-enum wire-name trait (#106)",
@@ -1766,8 +1722,8 @@
       "branch": "json-raw",
       "commits": [
         {
-          "commit": "bf4209d4",
-          "full_sha": "bf4209d43e8e57f609b93026433b0a268c2cd653"
+          "commit": "d3d59000",
+          "full_sha": "d3d5900053cb89e2107f0d0f4ff96533c6faf188"
         }
       ],
       "title": "feat(json): add rfl::json::Raw for passthrough raw JSON values (#368)",
@@ -1794,8 +1750,8 @@
       "branch": "queue/perf-rfl-variant-visit",
       "commits": [
         {
-          "commit": "4e7c74ba",
-          "full_sha": "4e7c74ba9c3a08b20dfa0b3f2922da93d52a688b"
+          "commit": "b056fd48",
+          "full_sha": "b056fd4829c6859f176ab0b62194fc38c9cb7381"
         }
       ],
       "title": "perf(variant): inline switch-based Variant::visit, O(1) get_if/element_index, and O(K) TaggedUnion::operator==",
@@ -1823,50 +1779,12 @@
       ]
     },
     {
-      "fork_pr": 255,
-      "branch": "queue/perf-tuple-cat-and-move-from-tuple",
-      "commits": [
-        {
-          "commit": "b14a7f9e",
-          "full_sha": "b14a7f9e76506b3451dae3ea03ae8e94a3878ecd"
-        }
-      ],
-      "title": "perf(tuple): single-pass O(N) tuple_cat, move_from_tuple fast path, wrap_in_fields, and concat_literals",
-      "status": "Ready",
-      "prod_loc": "+388/-160",
-      "files": 5,
-      "score": {
-        "total": 68,
-        "S": 17,
-        "M": 21,
-        "D": 20,
-        "R": 10
-      },
-      "refs": [
-        {
-          "label": "#795",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
-        },
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-a2b`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_tuple_cat.cpp",
-        "queue-tests/json_c_arrays_and_inheritance/test_c_array_flatten.cpp"
-      ]
-    },
-    {
       "fork_pr": 256,
       "branch": "queue/build-cmake-subproject-ergonomics",
       "commits": [
         {
-          "commit": "41613b34",
-          "full_sha": "41613b341f11caa46eb865dd587897af4eefce6a"
+          "commit": "b9601998",
+          "full_sha": "b96019981014d5e8f0ec84f11134671cdb8de529"
         }
       ],
       "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
@@ -1907,14 +1825,14 @@
       "branch": "queue/perf-schema-object-and-ast",
       "commits": [
         {
-          "commit": "c19e8c84",
-          "full_sha": "c19e8c84c9751c34d433ce0d27af454f99b42863"
+          "commit": "ed9991ce",
+          "full_sha": "ed9991ce6d417b051221c439f56a4626306d43e0"
         }
       ],
-      "title": "perf(schema): eliminate O(N^2) Object::operator[] schema insertions and unnecessary schema AST copies",
+      "title": "perf(schema): add Object::reserve, move-constructing schema::Type, and O(N) schema object insertion",
       "status": "Ready",
-      "prod_loc": "+97/-44",
-      "files": 7,
+      "prod_loc": "+35/-4",
+      "files": 6,
       "score": {
         "total": 88,
         "S": 26,
@@ -1942,8 +1860,8 @@
       "branch": "queue/build-cmake-yyjson-visibility",
       "commits": [
         {
-          "commit": "eec23bfe",
-          "full_sha": "eec23bfe7b85a3dbbfee10a9da298bad460c0112"
+          "commit": "9a19c90a",
+          "full_sha": "9a19c90aa6f992cc573f03c651cf33b9426546a8"
         }
       ],
       "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
@@ -1969,45 +1887,12 @@
       ]
     },
     {
-      "fork_pr": 259,
-      "branch": "queue/perf-define-builders-and-remove-fields",
-      "commits": [
-        {
-          "commit": "1397bebb",
-          "full_sha": "1397bebb345cc9480d2536b7720ae58337de7056"
-        }
-      ],
-      "title": "perf(internal): O(N) remove_fields and balanced define_* type builders",
-      "status": "Ready",
-      "prod_loc": "+515/-148",
-      "files": 6,
-      "score": {
-        "total": 66,
-        "S": 17,
-        "M": 22,
-        "D": 15,
-        "R": 12
-      },
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-a3b-builders`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_define_builders_and_remove_fields.cpp"
-      ]
-    },
-    {
       "fork_pr": 214,
       "branch": "queue/fix-capnp-vectorstring",
       "commits": [
         {
-          "commit": "35d4ba86",
-          "full_sha": "35d4ba863eb93cfa39d3dab127fe19ace3b7971f"
+          "commit": "0ae74be8",
+          "full_sha": "0ae74be87100ada36720a2d2a37dad2d2c2ca8cf"
         }
       ],
       "title": "fix(capnproto): support rfl::Vectorstring in struct fields and unions",
@@ -2040,8 +1925,8 @@
       "branch": "queue/perf-map-reader-emplace-hint",
       "commits": [
         {
-          "commit": "6708afea",
-          "full_sha": "6708afeaf82b856cc9d0f5cd4249b9b849c322b9"
+          "commit": "d369d511",
+          "full_sha": "d369d511fa1bfef6ee667745041769bbe37a2788"
         }
       ],
       "title": "perf(parsing): use emplace_hint(end()) for ordered maps in MapReader",
@@ -2070,8 +1955,8 @@
       "branch": "queue/perf-capnp-fast-dynamic-paths",
       "commits": [
         {
-          "commit": "e7abb802",
-          "full_sha": "e7abb8029158d56e88c40375ea79c1c2b64678a7"
+          "commit": "1c84d805",
+          "full_sha": "1c84d8051412bd9f00386403e3f4de4f5ffd3b56"
         }
       ],
       "title": "perf(capnproto): positional DynamicStruct writes, hoisted map handles, and length-aware Text",
@@ -2105,8 +1990,8 @@
       "branch": "queue/perf-capnp-numeric-list-fast-path",
       "commits": [
         {
-          "commit": "04015933",
-          "full_sha": "04015933172fed94f77434d2ba9d1f670de353db"
+          "commit": "aa0d6b4a",
+          "full_sha": "aa0d6b4a0b81b06102656aa46fd416914340ff8a"
         }
       ],
       "title": "perf(capnproto): typed capnp::List<T> fast path for numeric vectors and arrays",
@@ -2139,8 +2024,8 @@
       "branch": "queue/fix-capnp-reader-exceptions",
       "commits": [
         {
-          "commit": "f9c004d4",
-          "full_sha": "f9c004d406bb26b95b08db78d95bd104daf202d0"
+          "commit": "331c4ff0",
+          "full_sha": "331c4ff01f54b3f8da559f779df795b1101f5819"
         }
       ],
       "title": "fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions",
@@ -2175,8 +2060,8 @@
       "branch": "queue/feat-capnp-options-and-unpacked",
       "commits": [
         {
-          "commit": "e582504a",
-          "full_sha": "e582504a7239891b58d608fa384059022d8bba75"
+          "commit": "49413d00",
+          "full_sha": "49413d00538fb59c6a590a3a018eea0c892f9888"
         }
       ],
       "title": "feat(capnproto): add capnp::ReaderOptions overloads and unpacked flat-array read/write",
@@ -2211,8 +2096,8 @@
       "branch": "fix-msvc-1452-invoke-result",
       "commits": [
         {
-          "commit": "0f1ad5a0",
-          "full_sha": "0f1ad5a0a9a849720f97c620f78436df88ec2410"
+          "commit": "bd8d5ec3",
+          "full_sha": "bd8d5ec34caabf2bf9d2ec409677401067347f2d"
         }
       ],
       "title": "fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805)",
@@ -2256,8 +2141,8 @@
       "branch": "queue/perf-peel-transparent-wrappers",
       "commits": [
         {
-          "commit": "3d33e721",
-          "full_sha": "3d33e7218ccaa35751be14d1d106578c7ebde399"
+          "commit": "f7406108",
+          "full_sha": "f740610886ad021797af292fae551e53364b3202"
         }
       ],
       "title": "perf(parsing): peel transparent metadata wrappers before Parser read, write, and to_schema",
@@ -2293,8 +2178,8 @@
       "branch": "queue/build-test-opt-pch-unity",
       "commits": [
         {
-          "commit": "283ad7d7",
-          "full_sha": "283ad7d754d82c01ecc9ad9fa49593cbea585b08"
+          "commit": "6789701a",
+          "full_sha": "6789701a1b8374e9973c719db5728bf758737d35"
         }
       ],
       "title": "build(tests): respect CMAKE_BUILD_TYPE flags, expand format PCHs, and clean unity builds",
@@ -2325,8 +2210,8 @@
       "branch": "queue/perf-capnp-vector-char-output-stream",
       "commits": [
         {
-          "commit": "26f0bcdc",
-          "full_sha": "26f0bcdc8109db4b54ef0ee4e773b00ea3defde6"
+          "commit": "eee7a172",
+          "full_sha": "eee7a17298b1f7bf6bce5a5cad169b2792a18ba8"
         }
       ],
       "title": "perf(capnproto): pack messages directly into std::vector<char>",
@@ -2358,14 +2243,14 @@
       "branch": "queue/perf-single-nttp-field-names",
       "commits": [
         {
-          "commit": "3fd3183b",
-          "full_sha": "3fd3183b7b78f8d91c584719e4fdaa9822b81448"
+          "commit": "951e2e06",
+          "full_sha": "951e2e06b973e5bae6039d656e4cce443a79d164"
         }
       ],
       "title": "perf(reflection): single-NTTP C++20 field-name extraction and deduplicate field_extractor",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+501/-2883",
+      "prod_loc": "+543/-2871",
       "files": 4,
       "score": {
         "total": 72,
@@ -2374,8 +2259,8 @@
         "D": 18,
         "R": 10
       },
-      "parent": 246,
-      "parent_note": "+ `#126`",
+      "parent": 126,
+      "parent_note": "Decoupled from `#246` *(includes 25-line MSVC `FieldPtrPack` fallback)*",
       "refs": [
         {
           "label": "`refl-cpp-workbench#53`",
@@ -2399,8 +2284,8 @@
       "branch": "queue/perf-outline-io-and-generic-helpers",
       "commits": [
         {
-          "commit": "f5a535c6",
-          "full_sha": "f5a535c6b2b1741667bdcc4967834d9dbe27e52d"
+          "commit": "2ee250fc",
+          "full_sha": "2ee250fc26b9e5885f41420def802bd68da1069f"
         }
       ],
       "title": "perf(io): outline heavy codec, time-point, stream I/O, and generic helpers",
@@ -2441,15 +2326,15 @@
       "branch": "queue/perf-thin-stl-header-diet",
       "commits": [
         {
-          "commit": "f32241c1",
-          "full_sha": "f32241c1864c02a6e5c9e16e818d3c200a4920b9"
+          "commit": "fe979d1d",
+          "full_sha": "fe979d1d2420e89426138dc627dda32b7698edaa"
         }
       ],
       "title": "perf(headers): trim unused and replaceable heavy STL includes from core headers",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+114/-86",
-      "files": 18,
+      "prod_loc": "+117/-85",
+      "files": 17,
       "score": {
         "total": 89,
         "S": 27,
@@ -2457,8 +2342,7 @@
         "D": 21,
         "R": 13
       },
-      "parent": 257,
-      "parent_note": "+ `#240`, `#244`, `#251`",
+      "parent": 244,
       "refs": [
         {
           "label": "`refl-cpp-workbench#54`",
@@ -2482,14 +2366,14 @@
       "branch": "queue/perf-outline-cold-errors-and-schema",
       "commits": [
         {
-          "commit": "29771790",
-          "full_sha": "297717901aeff13f36b13db6c04dd03f9c569640"
+          "commit": "f61b9d6e",
+          "full_sha": "f61b9d6e5ae8bc650a82d4f8e3a9d0592e0a6aba"
         }
       ],
       "title": "perf(parsing): outline cold error formatters and schema wrapper helpers",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+547/-362",
+      "prod_loc": "+540/-349",
       "files": 18,
       "score": {
         "total": 84,
@@ -2524,14 +2408,14 @@
       "branch": "queue/perf-direct-yyjson-schema",
       "commits": [
         {
-          "commit": "dc3fdbee",
-          "full_sha": "dc3fdbee0250044b543629d65e7572cdfae014cc"
+          "commit": "5c0c5b51",
+          "full_sha": "5c0c5b51c496c7b89be752e5dfd6208741d17a28"
         }
       ],
       "title": "perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+710/-365",
+      "prod_loc": "+708/-342",
       "files": 4,
       "score": {
         "total": 83,
@@ -2540,8 +2424,8 @@
         "D": 23,
         "R": 11
       },
-      "parent": 257,
-      "parent_note": "+ `#212`, `#227`, `#241`",
+      "parent": 241,
+      "parent_note": "+ `#212`, `#227` *(decoupled from `#257` after trimming `to_schema.cpp`)*",
       "refs": [
         {
           "label": "`refl-cpp-workbench#52`",
@@ -2565,14 +2449,14 @@
       "branch": "queue/perf-compiled-hybrid-json-engine",
       "commits": [
         {
-          "commit": "347ce8c8",
-          "full_sha": "347ce8c8d370e218c9cd4fc9c8a8804745612f0a"
+          "commit": "adc170aa",
+          "full_sha": "adc170aab3f5209316892ddd9929b5c607d0613a"
         }
       ],
       "title": "perf(parsing): add compiled hybrid JSON VM engine with direct-buffer writer",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+4343/-95",
+      "prod_loc": "+4359/-95",
       "files": 16,
       "score": {
         "total": 67,
@@ -2640,6 +2524,33 @@
   ],
   "follow_ups": [],
   "parked": [
+    {
+      "item": "`ViewReader` `FieldNameLookup` dispatch (`#249`)",
+      "issue": {
+        "label": "`#249`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/249"
+      },
+      "score": 72,
+      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): JSON wide-struct dispatch is superseded by `#269` (`TableVm.cpp`), and `RFL_COLD` fallback contributed to `TelemetryEnvelope` read overhead; reusable `find_field_index.hpp` migrated directly into `#250`."
+    },
+    {
+      "item": "`tuple_cat` / `move_from_tuple` / `wrap_in_fields` / `concat_literals` (`#255`)",
+      "issue": {
+        "label": "`#255`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/255"
+      },
+      "score": 68,
+      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): `concat_literals.hpp` is dead in C++20 post-`#264`, `wrap_in_fields`/`move_from_tuple` are bypassed in JSON by `#269`, and 0 active queue PRs depend on it (`queue-tests/parked/test_tuple_cat.cpp` preserved)."
+    },
+    {
+      "item": "`remove_fields` & balanced `define_*` type builders (`#259`)",
+      "issue": {
+        "label": "`#259`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/259"
+      },
+      "score": 66,
+      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): lowest-scoring `+515/-148` TMP diff in the queue with 0 internal callers for 4/5 builders (`#250` removed `define_literal` from `ParserTaggedUnion`) and 0 queue dependents (`queue-tests/parked/test_define_builders_and_remove_fields.cpp` preserved)."
+    },
     {
       "item": "`rfl::capnproto` `SchemaPlan` + `DirectCodec`",
       "issue": {

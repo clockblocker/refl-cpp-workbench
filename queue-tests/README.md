@@ -1,6 +1,6 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **66 test files (~15.0k LoC)** for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **65 active test files** (+ 2 parked in `parked/`) for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
@@ -44,13 +44,13 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`generic/test_rfl_variant.cpp`](./generic/test_rfl_variant.cpp) | 871 | perf(variant): inline switch-based Variant::visit, O(1) get_if/element_index, and O(K) TaggedUnion::operator== |
 | [`generic/test_string_to_enum.cpp`](./generic/test_string_to_enum.cpp) | 243 | feat(enums): accept std::string_view in rfl::string_to_enum (#565) |
 | [`generic/test_strings.cpp`](./generic/test_strings.cpp) | 107 | perf(strings): fix O(N^2) replace_all and split and empty-needle infinite loops |
-| [`generic/test_tuple_cat.cpp`](./generic/test_tuple_cat.cpp) | 408 | perf(tuple): single-pass O(N) tuple_cat, move_from_tuple fast path, wrap_in_fields, and concat_literals |
+| [`parked/test_tuple_cat.cpp`](./parked/test_tuple_cat.cpp) | 408 | *(parked `#255`)* perf(tuple): single-pass O(N) tuple_cat, move_from_tuple fast path, wrap_in_fields, and concat_literals |
 | [`generic/test_tuple_queue.cpp`](./generic/test_tuple_queue.cpp) | 315 | perf(tuple): replace O(N^2) calculate_positions fold and per-index Tuple lambdas |
 | [`generic/test_validator_formatting.cpp`](./generic/test_validator_formatting.cpp) | 200 | perf(headers): trim <functional>, <sstream>, and unused <map> from thin headers |
 | [`header_only/test_headers_only.cpp`](./header_only/test_headers_only.cpp) | 243 | contract(headers): verify reflectcpp::headers pure header-only linkage without libreflectcpp |
 | [`json/test_all_of_queue.cpp`](./json/test_all_of_queue.cpp) | 72 | fix(parsing): prevent std::terminate() at noexcept validation, map-key, and default boundaries |
 | [`json/test_case_transform_zero_copy.cpp`](./json/test_case_transform_zero_copy.cpp) | 223 | perf(processors): eliminate redundant Tuple round-trip copies in case-transform processors |
-| [`json/test_define_builders_and_remove_fields.cpp`](./json/test_define_builders_and_remove_fields.cpp) | 227 | perf(internal): O(N) remove_fields and balanced define_* type builders |
+| [`parked/test_define_builders_and_remove_fields.cpp`](./parked/test_define_builders_and_remove_fields.cpp) | 227 | *(parked `#259`)* perf(internal): O(N) remove_fields and balanced define_* type builders |
 | [`json/test_enum_names.cpp`](./json/test_enum_names.cpp) | 471 | feat(enums): add rfl::EnumNames<E> per-enum wire-name trait (#106) |
 | [`json/test_error_details_queue.cpp`](./json/test_error_details_queue.cpp) | 48 | fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion |
 | [`json/test_extra_fields_key_collision.cpp`](./json/test_extra_fields_key_collision.cpp) | 81 | fix(parsing): capture input keys matching ExtraFields member name |
@@ -62,6 +62,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_json_flags.cpp`](./json/test_json_flags.cpp) | 137 | feat(json): add first-class rfl::json read and write flag constants |
 | [`json/test_json_io_and_custom_parser_contracts.cpp`](./json/test_json_io_and_custom_parser_contracts.cpp) | 497 | contract(json): opaque yyjson flags, stream/file I/O, custom from_json_obj/Parser, and Raw edge cases |
 | [`json/test_json_schema_one_of.cpp`](./json/test_json_schema_one_of.cpp) | 165 | feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375) |
+| [`json/test_json_vm_engine.cpp`](./json/test_json_vm_engine.cpp) | 738 | perf(parsing): add compiled hybrid JSON VM engine with direct-buffer writer |
 | [`json/test_literal_queue.cpp`](./json/test_literal_queue.cpp) | 320 | perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal |
 | [`json/test_map_reader_hint.cpp`](./json/test_map_reader_hint.cpp) | 312 | perf(parsing): use emplace_hint(end()) for ordered maps in MapReader |
 | [`json/test_named_tuple_parser_isolation.cpp`](./json/test_named_tuple_parser_isolation.cpp) | 75 | perf(schema): fast-path scalar defaults in NamedTupleParser::to_schema |
