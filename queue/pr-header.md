@@ -86,21 +86,39 @@ Measured on **Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64** with
 
 #### Compile stress & header bloat
 
-| Benchmark | Compiler / Scope | Key Results |
-| :--- | :--- | :--- |
-| [`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp) (32–128 fields, `N=3`) | Clang 23.1.6 Release (`-0.97%` drift) | Wall **-43.4%** (11.75 → 6.65 s), peak RSS **-44.8%**, `.o` **-74.8%** (4.44 → 1.12 MB), binary **-77.6%** |
-| [`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp) (32–128 fields, `N=3`) | GCC 13.4.0 Release (`+0.48%` drift) | Wall **-74.3%** (39.93 → 10.25 s), peak RSS **-79.6%** (3,353 → 684 MiB), `.o` **-34.1%** |
-| 64-field wrapped config ([refl-cpp-workbench#45](https://github.com/clockblocker/refl-cpp-workbench/issues/45)) | Clang 23 & GCC 13 (Release / Debug) | `.text` **-51.1%** (Clang) / **-52.4%** (GCC), wall **-22.3% to -36.2%**, Debug `.o` **-10.5 MB** |
-| Thin headers (`clang++ -E`) | `Result`, `comparisons`, `AnyOf`, `OneOf`, `Size` | **-13.8k to -19.0k** fewer preprocessed lines (**-18.6% to -23.1%**) |
+`N=3` interleaved single-TU compiles (`control_noop.cpp` drift `-0.97%` Clang / `+0.48%` GCC):
+
+| Benchmark | Compiler / Mode | Wall A → B (Δ) | Peak RSS A → B (Δ) | `.o` / Code Size A → B (Δ) |
+| :--- | :--- | :--- | :--- | :--- |
+| [`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp) (32–128f) | Clang 23.1.6 Release | 11.75 → 6.65 s (**-43.4%**) | 1,123 → 621 MiB (**-44.8%**) | 4.44 → 1.12 MB (**-74.8%** `.o`, **-77.6%** bin) |
+| [`compile_stress_wide.cpp`](https://github.com/clockblocker/refl-cpp-workbench/blob/main/benchmarks/src/compile_stress_wide.cpp) (32–128f) | GCC 13.4.0 Release | 39.93 → 10.25 s (**-74.3%**) | 3,353 → 684 MiB (**-79.6%**) | 1.42 → 0.93 MB (**-34.1%** `.o`) |
+| 64-field wrapped config ([refl-cpp-workbench#45](https://github.com/clockblocker/refl-cpp-workbench/issues/45)) | Clang 23.1.6 `-O2` | 82.93 → 64.04 s (**-22.8%**) | 592 → 518 MiB (**-12.5%**) | 2.36 → 1.32 MB (**-44.0%** `.o`, **-51.1%** `.text`) |
+| 64-field wrapped config ([refl-cpp-workbench#45](https://github.com/clockblocker/refl-cpp-workbench/issues/45)) | Clang 23.1.6 `-O0 -g` | 32.94 → 21.02 s (**-36.2%**) | 888 → 790 MiB (**-11.0%**) | 112.6 → 102.0 MB (**-9.3%** `.o`, -10.5 MB) |
+| 64-field wrapped config ([refl-cpp-workbench#45](https://github.com/clockblocker/refl-cpp-workbench/issues/45)) | GCC 13.4.0 `-O2` | 16.39 → 12.74 s (**-22.3%**) | 688 → 562 MiB (**-18.3%**) | 1.93 → 1.15 MB (**-40.2%** `.o`, **-52.4%** `.text`) |
+
+- **Thin headers (`clang++ -E`):** **-13.8k to -19.0k** fewer preprocessed lines (**-18.6% to -23.1%**) across `Result.hpp`, `comparisons.hpp`, `AnyOf.hpp`, `OneOf.hpp`, and `Size.hpp`.
 
 #### Runtime & algorithmic speedups
 
-| Area | Config & Source | Key Results |
-| :--- | :--- | :--- |
-| **JSON benchmarks** | GCC 13.4 & Clang 23.1, `N=3` interleaved ([receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165)) | GCC: `Record2` **+26.3%** MB/s (`Record2<true>` **+19.9%**), `Record16` **+22.8%**, `citm_read` **+9.5%**, `BM_licenses` **-8.4%** latency. Clang: `BM_canada_reflect_cpp` **-7.0%** latency (2.75 → 2.56 ms), `citm_read` **+2.4%** (`Record2`/`Record16`/writes at parity) |
-| **Algorithmic scale** | Clang 23.1 `-O3` ([receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165)) | `json::write(rfl::Generic)` depth-100 **66.9x** (`read` **6.0x**), FlexBuffers/CBOR/UBJSON 256-key **10.4x–22.5x**, `strings::replace_all`/`split` **21.7x–22.5x**, `TaggedUnion::operator==` (64 alts) **16.9x** (`read` **2.5x**), `TupleReader` (64f) **8.0x**, `json::to_schema` (128f) **6.3x**, `bson::write` (10k nested) **1.6x** |
-| **Cap'n Proto I/O** | `taskset -c 0`, Clang 23 & GCC 13 `-O3` ([refl-cpp-workbench#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44)) | Packed writes (`N=3`, 6 workloads) **1.40x–1.84x** (Clang) / **1.35x–1.82x** (GCC), `write_unpacked` **1.59x–2.13x** / **1.53x–2.01x**; typed `List<T>` 100k bulk reads **19.0x–34.5x** (`int32_t` **34.5x**, `double` **23.8x** Clang) & `SensorStream` end-to-end **1.30x–1.31x** |
-| **Ordered `MapReader`** | `emplace_hint(end())`, `N=5` ([refl-cpp-workbench#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44)) | Sorted 10k `std::map` JSON reads **3.41x** (Clang) / **2.29x** (GCC); `ServiceManifest` Cap'n Proto reads **1.14x** (Clang) / **1.11x** (GCC) |
+**End-to-end & format runtime (`-O3`, `N=3`–`N=5`):**
+
+| Workload | Clang 23 | GCC 13 | Receipt |
+| :--- | :--- | :--- | :--- |
+| JSON (`Record2` / `Record16` / `citm_read`) | `citm_read` **+2.4%**, `BM_canada` **-7.0%** lat. | **+26.3%** / **+22.8%** / **+9.5%** | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165) |
+| Cap'n Proto packed writes (6 workloads) | **1.40x–1.84x** | **1.35x–1.82x** | [refl-cpp-workbench#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44) |
+| Cap'n Proto `write_unpacked` (vs. packed) | **1.59x–2.13x** | **1.53x–2.01x** | [refl-cpp-workbench#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44) |
+| Cap'n Proto typed `List<T>` (`100k` / `SensorStream`) | **19.0x–34.5x** / **1.30x–1.31x** | **1.30x–1.31x** e2e | [refl-cpp-workbench#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44) |
+| Ordered `MapReader` (10k JSON / Cap'n Proto) | **3.41x** / **1.14x** | **2.29x** / **1.11x** | [refl-cpp-workbench#44](https://github.com/clockblocker/refl-cpp-workbench/issues/44) |
+
+**Algorithmic scale (`Clang 23 -O3`, [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165)):**
+
+| Operation | Scale | Speedup |
+| :--- | :--- | ---: |
+| `json::write` / `read` (`rfl::Generic`) | depth 100 | **66.9x** / **6.0x** |
+| `strings::replace_all` / `split` | large input | **21.7x–22.5x** |
+| FlexBuffers / CBOR / UBJSON lookup | 256 keys | **10.4x–22.5x** |
+| `TaggedUnion::operator==` / `read` | 64 alternatives | **16.9x** / **2.5x** |
+| `TupleReader` / `json::to_schema` / `bson::write` | 64f / 128f / 10k nested | **8.0x** / **6.3x** / **1.6x** |
 
 ### New features & ergonomics
 
