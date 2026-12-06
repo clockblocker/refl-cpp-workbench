@@ -733,8 +733,22 @@ def _clean_target_build_dirs(
 def _fmt_delta_short(val: float | None) -> str:
     if val is None:
         return "n/a"
+    if abs(val) < 0.05:
+        return "0.0%"
     sign = "+" if val >= 0.0 else ""
     return f"{sign}{val:.1f}%"
+
+
+def _fmt_bytes_pair_short(a_bytes: int, b_bytes: int) -> str:
+    """Compact A → B byte size pair sharing one unit (MiB, KiB, or B)."""
+    peak = max(a_bytes, b_bytes)
+    if peak >= 10 * 1024 * 1024:
+        return f"{a_bytes / 1048576.0:.1f} → {b_bytes / 1048576.0:.1f} MiB"
+    if peak >= 1024 * 1024:
+        return f"{a_bytes / 1048576.0:.2f} → {b_bytes / 1048576.0:.2f} MiB"
+    if peak >= 1024:
+        return f"{a_bytes / 1024.0:,.0f} → {b_bytes / 1024.0:,.0f} KiB"
+    return f"{a_bytes} → {b_bytes} B"
 
 
 def _pick_key_binary(consumer: dict[str, Any]) -> tuple[str, int, int, float | None] | None:
@@ -2250,13 +2264,17 @@ def _fmt_delta_bold(val: float | None, *, improve_threshold: float = -2.0) -> st
     return txt
 
 
-def _summarize_pr_header_surgical_and_lib(consumers: dict[str, Any]) -> str | None:
-    """Build a compact 1-line surgical-TU & libreflectcpp highlight footer for pr-header.md."""
-    tu_parts: list[str] = []
+def _render_pr_header_targeted_table(payload: dict[str, Any]) -> list[str]:
+    """Render Table 1 (Targeted reflect-cpp-heavy TUs + libreflectcpp) when surgical TUs exist."""
+    consumers = payload.get("consumers", {})
+    summary_pub = (payload.get("published") or {}).get("summary_issue") or {}
+    tu_rows: list[str] = []
     reps: Any = None
+    any_interleaved = False
     any_non_interleaved = False
+    noise_floor: dict[str, Any] | None = None
 
-    for c in consumers.values():
+    for name, c in consumers.items():
         inter = c.get("interleaved")
         if not isinstance(inter, dict):
             continue
@@ -2266,70 +2284,110 @@ def _summarize_pr_header_surgical_and_lib(consumers: dict[str, Any]) -> str | No
             or (inter.get("meta") or {}).get("non_interleaved")
         )
         cur_reps = (inter.get("meta") or {}).get("repeats") or inter.get("repeats")
+        nf = inter.get("noise_floor")
+        if noise_floor is None and isinstance(nf, dict) and nf.get("noise_floor_pct") is not None:
+            noise_floor = nf
+
+        receipt_link = _consumer_receipt_link(c)
         for entry in inter.get("surgical_tus") or []:
             tu_name = str(entry.get("tu") or "").strip()
             va = (entry.get("variants") or {}).get("A")
             vb = (entry.get("variants") or {}).get("B")
-            if not tu_name or not (isinstance(va, dict) and va.get("ok") and isinstance(vb, dict) and vb.get("ok")):
+            if not tu_name or not (
+                isinstance(va, dict) and va.get("ok") and isinstance(vb, dict) and vb.get("ok")
+            ):
                 continue
-            w = vb.get("wall_delta_vs_first_pct")
-            r = vb.get("rss_delta_vs_first_pct")
-            o = vb.get("object_delta_vs_first_pct")
-            w_sig = w is not None and float(w) <= -5.0
-            o_sig = o is not None and float(o) <= -15.0
-            r_sig = r is not None and float(r) <= -10.0
-            if not (w_sig or (o is not None and float(o) <= -20.0) or r_sig):
-                continue
-            metrics: list[str] = []
-            if w_sig:
-                metrics.append(f"{_fmt_delta_bold(float(w))} wall")
-            if o_sig and r_sig:
-                if abs(float(o)) >= abs(float(r)):
-                    metrics.append(f"{_fmt_delta_bold(float(o))} `.o`")
-                else:
-                    metrics.append(f"{_fmt_delta_bold(float(r))} RSS")
-            elif o_sig:
-                metrics.append(f"{_fmt_delta_bold(float(o))} `.o`")
-            elif r_sig:
-                metrics.append(f"{_fmt_delta_bold(float(r))} RSS")
-            if metrics:
-                tu_parts.append(f"`{tu_name}` {' / '.join(metrics)}")
-                if cur_reps is not None and reps is None:
-                    reps = cur_reps
-                if is_non_inter:
-                    any_non_interleaved = True
+            wall_a = float(va["wall_sec"]["median"])
+            wall_b = float(vb["wall_sec"]["median"])
+            wall_delta = vb.get("wall_delta_vs_first_pct")
+            wall_cell = (
+                f"{wall_a:.2f} → {wall_b:.2f} s ({_fmt_delta_bold(float(wall_delta) if wall_delta is not None else None)})"
+            )
+            rss_delta = vb.get("rss_delta_vs_first_pct")
+            rss_cell = _fmt_delta_bold(float(rss_delta) if rss_delta is not None else None)
+            obj_delta = vb.get("object_delta_vs_first_pct")
+            obj_a = (va.get("object_bytes") or {}).get("median")
+            obj_b = (vb.get("object_bytes") or {}).get("median")
+            obj_delta_txt = _fmt_delta_bold(float(obj_delta) if obj_delta is not None else None)
+            if obj_a and obj_b:
+                obj_cell = f"{obj_delta_txt} ({_fmt_bytes_pair_short(int(obj_a), int(obj_b))})"
+            else:
+                obj_cell = obj_delta_txt
+            tu_rows.append(
+                f"| `{name}` | `{tu_name}` | {wall_cell} | {rss_cell} | {obj_cell} | {receipt_link} |"
+            )
+            if cur_reps is not None and reps is None:
+                reps = cur_reps
+            if is_non_inter:
+                any_non_interleaved = True
+            else:
+                any_interleaved = True
 
-    rfl_vals: list[float] = []
+    if not tu_rows:
+        return []
+
+    rfl_entries: list[tuple[float, int, int]] = []
     for c in consumers.values():
-        bsizes = (c.get("deltas") or {}).get("binary_sizes_pct") or {}
-        if isinstance(bsizes, dict) and bsizes.get("reflectcpp") is not None:
-            rfl_vals.append(float(bsizes["reflectcpp"]))
+        bsizes_pct = (c.get("deltas") or {}).get("binary_sizes_pct") or {}
+        a_bins = (c.get("a") or {}).get("binary_sizes") or {}
+        b_bins = (c.get("b") or {}).get("binary_sizes") or {}
+        if isinstance(bsizes_pct, dict) and bsizes_pct.get("reflectcpp") is not None:
+            rfl_entries.append(
+                (
+                    float(bsizes_pct["reflectcpp"]),
+                    int(a_bins.get("reflectcpp") or 0),
+                    int(b_bins.get("reflectcpp") or 0),
+                )
+            )
 
-    lib_part = ""
-    if rfl_vals:
-        lo, hi = min(rfl_vals), max(rfl_vals)
+    if rfl_entries:
+        lo_entry = min(rfl_entries, key=lambda x: x[0])
+        hi_entry = max(rfl_entries, key=lambda x: x[0])
+        lo, hi = lo_entry[0], hi_entry[0]
+        size_suffix = (
+            f" ({_fmt_bytes_pair_short(lo_entry[1], lo_entry[2])})"
+            if (lo_entry[1] > 0 and lo_entry[2] > 0)
+            else ""
+        )
         if abs(hi - lo) < 0.1:
-            lib_part = f"`libreflectcpp` {_fmt_delta_bold(lo)}"
+            lib_delta = f"{_fmt_delta_bold(lo)}{size_suffix}"
         elif lo < 0.0 and hi < 0.0:
-            lib_part = f"`libreflectcpp` **{_fmt_delta_short(hi)} to {_fmt_delta_short(lo)}**"
+            lib_delta = f"**{_fmt_delta_short(hi)} to {_fmt_delta_short(lo)}**{size_suffix}"
         else:
-            lib_part = f"`libreflectcpp` {_fmt_delta_short(lo)} to {_fmt_delta_short(hi)}"
-
-    chunks: list[str] = []
-    if tu_parts:
-        if any_non_interleaved:
-            tu_label = "Surgical TUs (non-interleaved)"
-        elif reps is not None:
-            tu_label = f"Surgical TUs (`N={reps}` interleaved)"
+            lib_delta = f"{_fmt_delta_short(lo)} to {_fmt_delta_short(hi)}{size_suffix}"
+        if summary_pub.get("comment_url"):
+            lib_receipt = f"[rollup]({summary_pub['comment_url']})"
+        elif summary_pub.get("issue_url"):
+            lib_receipt = f"[issue]({summary_pub['issue_url']})"
         else:
-            tu_label = "Surgical TUs (interleaved)"
-        chunks.append(f"{tu_label}: {', '.join(tu_parts)}")
-    if lib_part:
-        chunks.append(lib_part)
+            lib_receipt = "—"
+        tu_rows.append(
+            f"| `libreflectcpp` | *(shared across consumers)* | — | — | {lib_delta} | {lib_receipt} |"
+        )
 
-    if not chunks:
-        return None
-    return f"*{'; '.join(chunks)}.*"
+    if any_non_interleaved and not any_interleaved:
+        mode_label = "non-interleaved vs reused baseline"
+    elif any_non_interleaved and any_interleaved:
+        mode_label = "mixed interleaved / reused baseline"
+    elif reps is not None:
+        mode_label = f"`N={reps}` interleaved"
+    else:
+        mode_label = "interleaved"
+
+    nf_part = ""
+    if noise_floor is not None:
+        nf_tu = str(noise_floor.get("tu") or "control TU")
+        nf_pct = float(noise_floor["noise_floor_pct"])
+        obj_det = ", 0.00% `.o`" if noise_floor.get("object_deterministic_all") else ""
+        nf_part = f"; `{nf_tu}` noise floor ±{nf_pct:.2f}% wall{obj_det}"
+
+    return [
+        f"**1. Targeted `reflect-cpp`-heavy TUs ({mode_label}{nf_part}):**",
+        "",
+        "| Consumer | Targeted TU / Lib | Wall A → B (Δ) | Peak RSS Δ | `.o` / Archive Δ | Receipt |",
+        "| :--- | :--- | :--- | ---: | :--- | :--- |",
+        *tu_rows,
+    ]
 
 
 def render_pr_header_section(payload: dict[str, Any]) -> str:
@@ -2348,19 +2406,34 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
     elif summary_pub.get("issue_url"):
         rollup_link = f" — [tracking issue]({summary_pub['issue_url']})"
 
+    targeted_lines = _render_pr_header_targeted_table(payload)
+
     lines = [
         start_marker,
         f"#### Real OSS & synthetic builds — {machine['platform_label']} verification (`{prov['base_short_sha']}` → `{prov['candidate_short_sha']}`, {prov['date']})",
         "",
         (
             f"Measured on **{machine['summary']}** with `{tc['compiler']}`, CMake `{_short_cmake_version(tc['cmake'])}`, "
-            f"Ninja `{tc['ninja']}`, `{tc['build_type']}`, cold clean builds (`ccache={tc['ccache']}`)"
-            f"{rollup_link}:"
+            f"Ninja `{tc['ninja']}`, `{tc['build_type']}` (`ccache={tc['ccache']}`)"
+            f"{rollup_link}."
         ),
-        "",
-        "| Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` Δ | Key Binary Δ | Tests | Receipt |",
-        "| :--- | :--- | :--- | ---: | :--- | :--- | :--- |",
     ]
+
+    if targeted_lines:
+        lines.extend(["", *targeted_lines, ""])
+        e2e_heading = f"**2. Whole-project end-to-end impact (cold clean builds, `ccache={tc['ccache']}`):**"
+    else:
+        lines.append("")
+        e2e_heading = f"**Whole-project end-to-end impact (cold clean builds, `ccache={tc['ccache']}`):**"
+
+    lines.extend(
+        [
+            e2e_heading,
+            "",
+            "| Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` A → B (Δ) | Key Binary Δ | Tests | Receipt |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        ]
+    )
     for name, c in consumers.items():
         ra = c["a"]
         rb = c["b"]
@@ -2368,22 +2441,24 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
         build_cell = f"{ra['build_sec']:.1f} → {rb['build_sec']:.1f} s ({_fmt_delta_bold(d.get('build_sec_pct'))})"
         if ra["build_peak_rss_kb"] > 0 and rb["build_peak_rss_kb"] > 0:
             rss_cell = (
-                f"{ra['build_peak_rss_kb'] / 1024.0:.0f} → {rb['build_peak_rss_kb'] / 1024.0:.0f} MiB "
+                f"{ra['build_peak_rss_kb'] / 1024.0:,.0f} → {rb['build_peak_rss_kb'] / 1024.0:,.0f} MiB "
                 f"({_fmt_delta_bold(d.get('peak_rss_pct'))})"
             )
         else:
             rss_cell = "n/a"
-        obj_cell = _fmt_delta_bold(d.get("object_total_bytes_pct"))
+        obj_a = int(ra.get("object_total_bytes") or 0)
+        obj_b = int(rb.get("object_total_bytes") or 0)
+        obj_delta_txt = _fmt_delta_bold(d.get("object_total_bytes_pct"))
+        if obj_a > 0 and obj_b > 0:
+            obj_cell = f"{_fmt_bytes_pair_short(obj_a, obj_b)} ({obj_delta_txt})"
+        else:
+            obj_cell = obj_delta_txt
         kb = _pick_key_binary(c)
         bin_cell = f"`{kb[0]}` {_fmt_delta_bold(kb[3])}" if kb else "n/a"
         lines.append(
             f"| `{name}` | {build_cell} | {rss_cell} | {obj_cell} | {bin_cell} | "
             f"{c['status_b']} | {_consumer_receipt_link(c)} |"
         )
-
-    tu_summary = _summarize_pr_header_surgical_and_lib(consumers)
-    if tu_summary:
-        lines.extend(["", tu_summary])
 
     if reused_names:
         scope = (

@@ -549,16 +549,58 @@ class TestTrackedBench(unittest.TestCase):
         self.assertIn("issuecomment-1001", header_block)
         self.assertIn("issuecomment-2001", header_block)
         self.assertIn("**-24.7%**", header_block)
-        self.assertIn("Surgical TUs (`N=3` interleaved):", header_block)
-        self.assertIn("`compile_stress_wide.cpp` **-43.9%** wall / **-74.8%** `.o`", header_block)
-        self.assertIn("`Config.cpp` **-25.0%** wall / **-58.0%** `.o`", header_block)
-        self.assertIn("`libreflectcpp` **-13.7%**", header_block)
+        # Table 1: Targeted reflect-cpp-heavy TUs + libreflectcpp with noise floor & receipts
+        self.assertIn(
+            "**1. Targeted `reflect-cpp`-heavy TUs (`N=3` interleaved; `control_noop.cpp` noise floor ±1.10% wall, 0.00% `.o`):**",
+            header_block,
+        )
+        self.assertIn(
+            "| Consumer | Targeted TU / Lib | Wall A → B (Δ) | Peak RSS Δ | `.o` / Archive Δ | Receipt |",
+            header_block,
+        )
+        self.assertIn(
+            "| `synthetic` | `compile_stress_wide.cpp` | 9.80 → 5.50 s (**-43.9%**) | **-43.8%** | **-74.8%** (4.01 → 1.01 MiB) |",
+            header_block,
+        )
+        self.assertIn(
+            "| `slang-server` | `Config.cpp` | 8.40 → 6.30 s (**-25.0%**) | **-16.7%** | **-58.0%** (2.38 → 1.00 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/51#issuecomment-1002) |",
+            header_block,
+        )
+        self.assertIn(
+            "| `libreflectcpp` | *(shared across consumers)* | — | — | **-13.7%** (1.05 → 0.91 MiB) | [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-2001) |",
+            header_block,
+        )
+        # Table 2: Pure Whole-project E2E impact with Total .o A → B (Δ) and zero surgical TUs mixed in
+        self.assertIn(
+            "**2. Whole-project end-to-end impact (cold clean builds, `ccache=off`):**",
+            header_block,
+        )
+        self.assertIn(
+            "| Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` A → B (Δ) | Key Binary Δ | Tests | Receipt |",
+            header_block,
+        )
+        e2e_part = header_block.split("**2. Whole-project end-to-end impact", 1)[1]
+        self.assertIn("350.0 → 284.0 MiB (**-18.9%**)", e2e_part)
+        self.assertNotIn("Config.cpp", e2e_part)
+        self.assertNotIn("compile_stress_wide.cpp", e2e_part)
+
+        # Without surgical TUs, Table 1 is omitted and Table 2 uses the unnumbered heading
+        payload_no_tus = json.loads(json.dumps(payload))
+        for c in payload_no_tus["consumers"].values():
+            c["interleaved"] = None
+        header_no_tus = render_pr_header_section(payload_no_tus)
+        self.assertNotIn("Targeted `reflect-cpp`-heavy TUs", header_no_tus)
+        self.assertIn(
+            "**Whole-project end-to-end impact (cold clean builds, `ccache=off`):**",
+            header_no_tus,
+        )
 
         for label, md in (
             ("init_body", init_body),
             ("receipt_synth", receipt_synth),
             ("rollup", rollup),
             ("header_block", header_block),
+            ("header_no_tus", header_no_tus),
         ):
             self.assertEqual(_find_bare_hash_numbers(md), [], f"Bare #N found in {label}")
 
