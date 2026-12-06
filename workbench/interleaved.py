@@ -148,17 +148,29 @@ def format_pct(delta: float | None) -> str:
 
 
 def parse_gnu_time_stats(text: str) -> dict[str, float | int]:
-    """Parse GNU `/usr/bin/time -v` output into peak_rss_kb, user_sec, and sys_sec."""
+    """Parse GNU `/usr/bin/time -v` or macOS BSD `/usr/bin/time -l` output into peak_rss_kb, user_sec, and sys_sec."""
     out: dict[str, float | int] = {"peak_rss_kb": 0, "user_sec": 0.0, "sys_sec": 0.0}
     m_rss = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", text)
     if m_rss:
         out["peak_rss_kb"] = int(m_rss.group(1))
+    else:
+        m_bsd_rss = re.search(r"(\d+)\s+maximum resident set size", text)
+        if m_bsd_rss:
+            out["peak_rss_kb"] = int(m_bsd_rss.group(1)) // 1024
     m_usr = re.search(r"User time \(seconds\):\s*([0-9]+(?:\.[0-9]+)?)", text)
     if m_usr:
         out["user_sec"] = float(m_usr.group(1))
+    else:
+        m_bsd_usr = re.search(r"([0-9]+(?:\.[0-9]+)?)\s+user\b", text)
+        if m_bsd_usr:
+            out["user_sec"] = float(m_bsd_usr.group(1))
     m_sys = re.search(r"System time \(seconds\):\s*([0-9]+(?:\.[0-9]+)?)", text)
     if m_sys:
         out["sys_sec"] = float(m_sys.group(1))
+    else:
+        m_bsd_sys = re.search(r"([0-9]+(?:\.[0-9]+)?)\s+sys\b", text)
+        if m_bsd_sys:
+            out["sys_sec"] = float(m_bsd_sys.group(1))
     return out
 
 
@@ -774,7 +786,11 @@ def _execute_surgical_tu_compile(
             stale.unlink()
 
     cmd = strip_ccache_and_retarget(raw_argv, output_path=obj_path, depfile_path=None)
-    exec_cmd = [tc.gnu_time, "-v", "-o", str(time_stats_path), *cmd] if tc.gnu_time else cmd
+    if tc.gnu_time:
+        time_flag = "-l" if (tc.platform == "macos" and Path(tc.gnu_time).name == "time") else "-v"
+        exec_cmd = [tc.gnu_time, time_flag, "-o", str(time_stats_path), *cmd]
+    else:
+        exec_cmd = cmd
 
     run_env = env.copy()
     run_env["CCACHE_DISABLE"] = "1"

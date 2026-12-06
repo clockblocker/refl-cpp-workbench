@@ -144,9 +144,14 @@ class TargetConfig:
     docker_dir: str | None = None
     cmake_args: list[str] = field(default_factory=list)
     cmake_args_no_vcpkg: list[str] = field(default_factory=list)
+    cmake_args_macos: list[str] = field(default_factory=list)
+    cmake_args_linux: list[str] = field(default_factory=list)
+    cmake_args_windows: list[str] = field(default_factory=list)
     reflect_cpp_install_args: list[str] = field(default_factory=list)
     build_targets: list[str] = field(default_factory=list)
     size_artifacts: list[str] = field(default_factory=list)
+    surgical_tus: list[str] = field(default_factory=list)
+    control_tu: str | None = None
     build_type_overrides: dict[str, str] = field(default_factory=dict)
     use_vcpkg: bool = False
     needs_citm_catalog: bool = False
@@ -162,6 +167,15 @@ class TargetConfig:
     boost_root_cache: str | None = None
     bench_command: list[str] = field(default_factory=list)
     notes: str = ""
+
+    def platform_cmake_args(self, platform: str) -> list[str]:
+        if platform == "macos":
+            return list(self.cmake_args_macos)
+        if platform == "linux":
+            return list(self.cmake_args_linux)
+        if platform == "windows":
+            return list(self.cmake_args_windows)
+        return []
 
     def effective_build_type(self, requested: str) -> str:
         return self.build_type_overrides.get(requested, requested)
@@ -222,9 +236,14 @@ def load_corpus(root: Path, manifest_name: str = "corpus.toml") -> CorpusConfig:
             docker_dir=cfg.get("docker_dir"),
             cmake_args=list(cfg.get("cmake_args", [])),
             cmake_args_no_vcpkg=list(cfg.get("cmake_args_no_vcpkg", [])),
+            cmake_args_macos=list(cfg.get("cmake_args_macos", [])),
+            cmake_args_linux=list(cfg.get("cmake_args_linux", [])),
+            cmake_args_windows=list(cfg.get("cmake_args_windows", [])),
             reflect_cpp_install_args=list(cfg.get("reflect_cpp_install_args", [])),
             build_targets=list(cfg.get("build_targets", [])),
             size_artifacts=list(cfg.get("size_artifacts", [])),
+            surgical_tus=list(cfg.get("surgical_tus", [])),
+            control_tu=cfg.get("control_tu"),
             build_type_overrides=dict(cfg.get("build_type_overrides", {})),
             use_vcpkg=bool(cfg.get("use_vcpkg", False)),
             needs_citm_catalog=bool(cfg.get("needs_citm_catalog", False)),

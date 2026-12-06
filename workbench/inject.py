@@ -8,7 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import TargetConfig
-from .env import Toolchain, find_vcpkg_toolchain
+from .env import (
+    Toolchain,
+    discover_macos_homebrew_include,
+    discover_macos_prefix_paths,
+    find_vcpkg_toolchain,
+)
 from .git_ops import ResolvedVariant, apply_target_patches, prepare_submodule_swap_worktree
 
 
@@ -217,6 +222,31 @@ def _fetchcontent_cache_args(
     return args
 
 
+def _macos_prefix_env(prefixes: list[Path], env: dict[str, str]) -> dict[str, str]:
+    """Build a CMAKE_PREFIX_PATH env override for macOS without clobbering existing entries."""
+    if not prefixes:
+        return {}
+    parts: list[str] = [_cmake_path(p) for p in prefixes]
+    existing = env.get("CMAKE_PREFIX_PATH", "")
+    if existing:
+        for tok in existing.split(":"):
+            tok = tok.strip()
+            if tok and tok not in parts:
+                parts.append(tok)
+    return {"CMAKE_PREFIX_PATH": ":".join(parts)}
+
+
+def _join_cmake_prefix_list(prefixes: list[Path]) -> str:
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for p in prefixes:
+        s = _cmake_path(p)
+        if s not in seen:
+            seen.add(s)
+            ordered.append(s)
+    return ";".join(ordered)
+
+
 def prepare_injection(
     target: TargetConfig,
     base_checkout: Path | None,
@@ -233,9 +263,19 @@ def prepare_injection(
     mode = target.injection
     eff_build_type = target.effective_build_type(build_type)
     vcpkg_args = _vcpkg_toolchain_args(env, target) if (target.use_vcpkg and not no_vcpkg) else []
+    macos_prefixes = (
+        discover_macos_prefix_paths(work_dir, corpus_root=corpus_root, env=env)
+        if tc.platform == "macos"
+        else []
+    )
+    macos_env = _macos_prefix_env(macos_prefixes, env) if tc.platform == "macos" else {}
 
     if mode == "self":
-        return InjectionPlan(source_dir=variant.path, extra_cmake_args=vcpkg_args, extra_env={})
+        return InjectionPlan(
+            source_dir=variant.path,
+            extra_cmake_args=vcpkg_args,
+            extra_env=macos_env,
+        )
 
     assert base_checkout is not None
 
@@ -244,7 +284,7 @@ def prepare_injection(
         return InjectionPlan(
             source_dir=base_checkout,
             extra_cmake_args=[*vcpkg_args, f"-D{var_name}={_cmake_path(variant.path)}"],
-            extra_env={},
+            extra_env=macos_env,
         )
 
     if mode == "fetchcontent":
@@ -260,7 +300,7 @@ def prepare_injection(
                 f"-DFETCHCONTENT_SOURCE_DIR_{target.fetchcontent_name}={_cmake_path(variant.path)}",
                 "-DFETCHCONTENT_UPDATES_DISCONNECTED=ON",
             ],
-            extra_env={},
+            extra_env=macos_env,
         )
 
     if mode == "cpm":
@@ -273,7 +313,7 @@ def prepare_injection(
                 *vcpkg_args,
                 f"-DCPM_{target.cpm_name}_SOURCE={_cmake_path(variant.path)}",
             ],
-            extra_env={},
+            extra_env=macos_env,
         )
 
     if mode == "submodule_swap":
@@ -281,22 +321,40 @@ def prepare_injection(
             target, base_checkout, variant, work_dir, env, corpus_root=corpus_root
         )
         src_dir = wt_dir / target.source_subdir if target.source_subdir else wt_dir
-        return InjectionPlan(source_dir=src_dir, extra_cmake_args=vcpkg_args, extra_env={})
+        return InjectionPlan(source_dir=src_dir, extra_cmake_args=vcpkg_args, extra_env=macos_env)
 
     if mode == "vcpkg_overlay":
         _ensure_target_patches(target, base_checkout, corpus_root, env)
         src_dir = base_checkout / target.source_subdir if target.source_subdir else base_checkout
-        if no_vcpkg:
+        effective_no_vcpkg = no_vcpkg or (
+            tc.platform == "macos" and find_vcpkg_toolchain(env) is None
+        )
+        if effective_no_vcpkg:
             install_prefix = ensure_reflect_cpp_installed(
                 variant, target, tc, work_dir, eff_build_type, jobs, env, clean=clean
             )
+            prefix_list = _join_cmake_prefix_list([install_prefix, *macos_prefixes])
+            extra_args: list[str] = [
+                *target.cmake_args_no_vcpkg,
+                f"-DCMAKE_PREFIX_PATH={prefix_list}",
+            ]
+            if tc.platform == "macos":
+                hb_inc = discover_macos_homebrew_include(env)
+                all_existing = [
+                    *target.cmake_args,
+                    *target.cmake_args_no_vcpkg,
+                    *target.platform_cmake_args(tc.platform),
+                ]
+                has_cxx_flags = any(
+                    a.startswith("-DCMAKE_CXX_FLAGS=") or a.startswith("-DCMAKE_CXX_FLAGS_INIT=")
+                    for a in all_existing
+                )
+                if hb_inc is not None and not has_cxx_flags:
+                    extra_args.append(f"-DCMAKE_CXX_FLAGS=-isystem {_cmake_path(hb_inc)}")
             return InjectionPlan(
                 source_dir=src_dir,
-                extra_cmake_args=[
-                    *target.cmake_args_no_vcpkg,
-                    f"-DCMAKE_PREFIX_PATH={_cmake_path(install_prefix)}",
-                ],
-                extra_env={},
+                extra_cmake_args=extra_args,
+                extra_env=macos_env,
             )
         overlay = generate_vcpkg_overlay_port(variant, work_dir, env=env)
         tc_args = _vcpkg_toolchain_args(env, target)
@@ -306,7 +364,7 @@ def prepare_injection(
                 *tc_args,
                 f"-DVCPKG_OVERLAY_PORTS={_cmake_path(overlay)}",
             ],
-            extra_env={},
+            extra_env=macos_env,
         )
 
     raise ValueError(f"Unsupported injection mode: {mode}")

@@ -43,6 +43,12 @@ size_artifacts = [
   "wb_runtime_golden",
   "reflectcpp",
 ]
+surgical_tus = [
+  "compile_stress_large.cpp",
+  "compile_stress_wide.cpp",
+  "citm_bench.cpp",
+]
+control_tu = "control_noop.cpp"
 needs_citm_catalog = true
 recommended_jobs = 3
 recommended_jobs_by_build_type = { Release = 4 }
@@ -159,6 +165,7 @@ cmake_args = [
   "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
 ]
 size_artifacts = ["slang-server", "server_unittests", "reflectcpp"]
+surgical_tus = ["Config.cpp", "SlangServer.cpp"]
 recommended_jobs = 3
 recommended_jobs_by_build_type = { Release = 4 }
 ram_per_job_gib = 3.5
@@ -189,7 +196,11 @@ cmake_args = [
   "-DREFLECTCPP_YAML=ON",
   "-DREFLECTCPP_JSON=ON",
 ]
+cmake_args_macos = [
+  "-DCMAKE_SHARED_LINKER_FLAGS=-liconv",
+]
 size_artifacts = ["reflectcpp", "rmi", "stream_motion", "fanuc_client", "gpio_config"]
+surgical_tus = ["serialization.cpp"]
 recommended_jobs = 6
 ram_per_job_gib = 1.8
 ram_per_job_gib_by_build_type = { Debug = 3.0 }
@@ -219,6 +230,7 @@ cmake_args = [
   "-DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON",
 ]
 size_artifacts = ["moqx", "moqx_config_test", "reflectcpp"]
+surgical_tus = ["Loader.cpp"]
 recommended_jobs = 3
 recommended_jobs_by_build_type = { Release = 4 }
 ram_per_job_gib = 3.5
@@ -260,6 +272,7 @@ cmake_args = [
 ]
 build_targets = ["wolftests"]
 size_artifacts = ["wolftests", "wolf_runner", "reflectcpp"]
+surgical_tus = ["unix_socket_server.cpp"]
 ctest_enabled = true
 ctest_jobs = 1
 ctest_regex = "^(Serialize to JSON|LocalState load TOML|LocalState pairing information|Docker TOML|Pair APIs|APPs APIs|Profile APIs|Sessions APIs|Session APIs without app_id or client_id|SSE APIs)$"

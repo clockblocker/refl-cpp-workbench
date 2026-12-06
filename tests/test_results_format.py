@@ -11,8 +11,22 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import wb
-from workbench.build import RunResult, resolve_bench_command
-from workbench.env import _parse_windows_set_output, exe_ext, find_vcpkg_toolchain
+from unittest import mock
+
+from workbench.build import RunResult, _parse_max_rss_kb, resolve_bench_command
+from workbench.config import load_corpus
+from workbench.env import (
+    Toolchain,
+    _parse_macos_memory_pressure,
+    _parse_macos_vm_stat,
+    _parse_windows_set_output,
+    check_target_host_compatibility,
+    discover_macos_prefix_paths,
+    exe_ext,
+    find_vcpkg_toolchain,
+)
+from workbench.git_ops import ResolvedVariant
+from workbench.inject import prepare_injection
 from workbench.interleaved import write_interleaved_report
 from workbench.report import (
     GITHUB_COMMENT_MAX_CHARS,
@@ -217,6 +231,122 @@ class TestResultsDirectoryAndFormat(unittest.TestCase):
                 format_issue_post_hint(spaced, "14"),
                 f'gh issue comment 14 --body-file "{spaced}"',
             )
+
+    def test_macos_ram_prefix_discovery_and_injection(self) -> None:
+        # 1. BSD /usr/bin/time -l parsing in build.py
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bsd_stats = root / "bsd_time.txt"
+            bsd_stats.write_text(
+                "        4.12 real         3.50 user         0.40 sys\n"
+                "          1073741824  maximum resident set size\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(_parse_max_rss_kb(bsd_stats), 1048576)
+
+            # 2. macOS vm_stat (including purgeable) and memory_pressure -Q parsing
+            vm_sample = (
+                "Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+                "Pages free:                                    45311.\n"
+                "Pages inactive:                               235893.\n"
+                "Pages speculative:                              9753.\n"
+                "Pages purgeable:                               19880.\n"
+            )
+            vm_gib = _parse_macos_vm_stat(vm_sample, 16.0)
+            self.assertIsNotNone(vm_gib)
+            assert vm_gib is not None
+            self.assertAlmostEqual(vm_gib, (45311 + 235893 + 9753 + 19880) * 16384 / (1024.0**3), places=3)
+
+            mp_sample = (
+                "The system has 17179869184 (1048576 pages with a page size of 16384).\n"
+                "System-wide memory free percentage: 56%\n"
+            )
+            mp_gib = _parse_macos_memory_pressure(mp_sample, 16.0)
+            self.assertAlmostEqual(mp_gib or 0.0, 16.0 * 0.56, places=3)
+
+            # 3. Prefix discovery finds .work/caches/macos-cmake and sibling ../deps/gtest-install
+            ws_root = root / "ws"
+            corpus_root = ws_root / "refl-cpp-workbench"
+            work_dir = corpus_root / ".work"
+            macos_cmake = work_dir / "caches" / "macos-cmake"
+            gtest_install = ws_root / "deps" / "gtest-install"
+            macos_cmake.mkdir(parents=True)
+            gtest_install.mkdir(parents=True)
+
+            prefixes = discover_macos_prefix_paths(work_dir, corpus_root=corpus_root, env={})
+            self.assertIn(macos_cmake.resolve(), prefixes)
+            self.assertIn(gtest_install.resolve(), prefixes)
+
+            # 4. Platform-specific CMake args & compatibility checks
+            corpus = load_corpus(ROOT)
+            self.assertIn("-DCMAKE_SHARED_LINKER_FLAGS=-liconv", corpus.targets["fanuc-libs"].platform_cmake_args("macos"))
+            self.assertEqual(corpus.targets["fanuc-libs"].platform_cmake_args("linux"), [])
+            self.assertIsNotNone(check_target_host_compatibility(corpus.targets["moqx"], "macos", env={}))
+            self.assertIsNone(check_target_host_compatibility(corpus.targets["moqx"], "linux", env={}))
+            with mock.patch("workbench.env.find_vcpkg_toolchain", return_value=None):
+                self.assertIsNotNone(
+                    check_target_host_compatibility(corpus.targets["reflect-cpp-bench-json"], "macos", env={})
+                )
+            self.assertIsNone(check_target_host_compatibility(corpus.targets["sqlgen"], "macos", env={}))
+
+            # 5. sqlgen on macOS without vcpkg auto-switches to pre-installed reflect-cpp + macos prefixes + homebrew include
+            var = ResolvedVariant("A", "main", root / "rfl", "290bdb24b7d6", is_local=True)
+            (root / "rfl").mkdir()
+            sqlgen_src = root / "sqlgen"
+            sqlgen_src.mkdir()
+            fake_install = work_dir / "install" / "A-clangpp-Release"
+            fake_install.mkdir(parents=True)
+            fake_hb_inc = root / "hb_include"
+            fake_hb_inc.mkdir()
+            tc_mac = Toolchain(
+                platform="macos",
+                git="git",
+                cmake="cmake",
+                ctest="ctest",
+                ninja="ninja",
+                ccache=None,
+                sccache=None,
+                cxx="/usr/bin/clang++",
+                cc="/usr/bin/clang",
+            )
+            with (
+                mock.patch("workbench.inject.find_vcpkg_toolchain", return_value=None),
+                mock.patch("workbench.inject.ensure_reflect_cpp_installed", return_value=fake_install),
+                mock.patch("workbench.inject.discover_macos_homebrew_include", return_value=fake_hb_inc),
+            ):
+                plan = prepare_injection(
+                    target=corpus.targets["sqlgen"],
+                    base_checkout=sqlgen_src,
+                    variant=var,
+                    tc=tc_mac,
+                    work_dir=work_dir,
+                    build_type="Release",
+                    jobs=3,
+                    env={},
+                    no_vcpkg=False,
+                    corpus_root=corpus_root,
+                )
+            self.assertIn("-DSQLGEN_USE_VCPKG=OFF", plan.extra_cmake_args)
+            prefix_args = [a for a in plan.extra_cmake_args if a.startswith("-DCMAKE_PREFIX_PATH=")]
+            self.assertEqual(len(prefix_args), 1)
+            self.assertTrue(prefix_args[0].startswith(f"-DCMAKE_PREFIX_PATH={fake_install.as_posix()}"))
+            self.assertIn(macos_cmake.resolve().as_posix(), prefix_args[0])
+            self.assertIn(gtest_install.resolve().as_posix(), prefix_args[0])
+            self.assertIn(f"-DCMAKE_CXX_FLAGS=-isystem {fake_hb_inc.as_posix()}", plan.extra_cmake_args)
+
+            # 6. reflect-cpp-self on macOS receives CMAKE_PREFIX_PATH in extra_env for sibling gtest-install
+            self_plan = prepare_injection(
+                target=corpus.targets["reflect-cpp-self"],
+                base_checkout=None,
+                variant=var,
+                tc=tc_mac,
+                work_dir=work_dir,
+                build_type="Release",
+                jobs=4,
+                env={},
+                corpus_root=corpus_root,
+            )
+            self.assertIn(gtest_install.resolve().as_posix(), self_plan.extra_env.get("CMAKE_PREFIX_PATH", ""))
 
 
 if __name__ == "__main__":

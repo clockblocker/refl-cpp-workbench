@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -61,9 +62,17 @@ def _parse_max_rss_kb(time_stats_path: Path) -> int:
         m = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", text)
         if m:
             return int(m.group(1))
+        # macOS BSD `/usr/bin/time -l` reports maximum resident set size in bytes.
+        m_bsd = re.search(r"(\d+)\s+maximum resident set size", text)
+        if m_bsd:
+            return int(m_bsd.group(1)) // 1024
     except OSError:
         pass
     return 0
+
+
+def _is_bsd_time(time_bin: str) -> bool:
+    return platform.system().lower() == "darwin" and Path(time_bin).name == "time"
 
 
 def _run_logged(
@@ -78,7 +87,8 @@ def _run_logged(
     exec_cmd = cmd
     if gnu_time and time_stats_path is not None:
         time_stats_path.parent.mkdir(parents=True, exist_ok=True)
-        exec_cmd = [gnu_time, "-v", "-o", str(time_stats_path), *cmd]
+        flag = "-l" if _is_bsd_time(gnu_time) else "-v"
+        exec_cmd = [gnu_time, flag, "-o", str(time_stats_path), *cmd]
 
     t0 = time.perf_counter()
     proc = subprocess.run(
@@ -212,6 +222,7 @@ def _collect_artifact_sizes(build_dir: Path, target_names: list[str]) -> dict[st
             f"{name}{ext}",
             f"lib{name}.a",
             f"lib{name}.so",
+            f"lib{name}.dylib",
             f"{name}.lib",
             f"{name}.dll",
         ]
@@ -255,7 +266,7 @@ def _collect_artifact_sizes(build_dir: Path, target_names: list[str]) -> dict[st
                 or "_deps" in rel.parts
             ):
                 continue
-            is_lib = path.suffix in (".a", ".so", ".lib", ".dll")
+            is_lib = path.suffix in (".a", ".so", ".dylib", ".lib", ".dll")
             is_exe = (
                 (ext and path.suffix == ext)
                 or (not ext and path.suffix == "" and os.access(str(path), os.X_OK))
@@ -455,6 +466,7 @@ def run_target_variant(
         run_env["CCACHE_DISABLE"] = "1"
 
     cfg_cmd.extend(target.cmake_args)
+    cfg_cmd.extend(target.platform_cmake_args(tc.platform))
     cfg_cmd.extend(plan.extra_cmake_args)
     if extra_cmake_args:
         cfg_cmd.extend(extra_cmake_args)

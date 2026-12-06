@@ -177,6 +177,15 @@ class TestInterleavedStats(unittest.TestCase):
         self.assertAlmostEqual(float(parsed["user_sec"]), 12.34, places=4)
         self.assertAlmostEqual(float(parsed["sys_sec"]), 0.87, places=4)
 
+        bsd_sample = (
+            "        3.45 real         2.90 user         0.41 sys\n"
+            "          536870912  maximum resident set size\n"
+        )
+        parsed_bsd = parse_gnu_time_stats(bsd_sample)
+        self.assertEqual(parsed_bsd["peak_rss_kb"], 524288)
+        self.assertAlmostEqual(float(parsed_bsd["user_sec"]), 2.90, places=4)
+        self.assertAlmostEqual(float(parsed_bsd["sys_sec"]), 0.41, places=4)
+
     def test_select_compile_entry(self) -> None:
         entries = [
             {"directory": "/b", "file": "/src/api/unix_socket_server.cpp", "output": "a.o", "command": "g++ -c a.cpp"},

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import ReflectCppConfig, TargetConfig
-from .env import find_vcpkg_toolchain
+from .env import find_vcpkg_toolchain, host_platform
 
 
 @dataclass
@@ -473,6 +473,8 @@ def ensure_target_checkout(
     corpus_root: Path,
     work_dir: Path,
     env: dict[str, str],
+    *,
+    no_vcpkg: bool = False,
 ) -> Path | None:
     """Fetch & pin a target's git repository (and required submodules) into .work/repos/<name>."""
     if target.kind == "local":
@@ -507,8 +509,14 @@ def ensure_target_checkout(
     apply_target_patches(target, corpus_root, repo_dir, env)
 
     submodules = list(target.submodules)
-    if "vcpkg" in submodules and find_vcpkg_toolchain(env) is not None:
-        print(f"[git] skipping vcpkg submodule for {target.name} (using system vcpkg)")
+    skip_vcpkg_sub = (
+        no_vcpkg
+        or find_vcpkg_toolchain(env) is not None
+        or (host_platform() == "macos" and target.injection == "vcpkg_overlay")
+    )
+    if "vcpkg" in submodules and skip_vcpkg_sub:
+        reason = "no-vcpkg / macOS fallback" if (no_vcpkg or find_vcpkg_toolchain(env) is None) else "using system vcpkg"
+        print(f"[git] skipping vcpkg submodule for {target.name} ({reason})")
         submodules = [s for s in submodules if s != "vcpkg"]
 
     if submodules:

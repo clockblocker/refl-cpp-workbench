@@ -69,6 +69,31 @@ def _read_linux_meminfo() -> tuple[float | None, float | None]:
     return total_gib, avail_gib
 
 
+def _parse_macos_vm_stat(vm: str, total_gib: float) -> float | None:
+    """Parse macOS `vm_stat` output into reclaimable/available RAM in GiB."""
+    page_m = re.search(r"page size of (\d+) bytes", vm)
+    page_size = int(page_m.group(1)) if page_m else 4096
+    avail_pages = 0
+    for key in ("Pages free", "Pages inactive", "Pages speculative", "Pages purgeable"):
+        m = re.search(rf"{re.escape(key)}:\s+(\d+)\.", vm)
+        if m:
+            avail_pages += int(m.group(1))
+    if avail_pages <= 0:
+        return None
+    return min(total_gib, (avail_pages * page_size) / (1024.0**3))
+
+
+def _parse_macos_memory_pressure(out: str, total_gib: float) -> float | None:
+    """Parse macOS `memory_pressure -Q` free percentage into available RAM in GiB."""
+    m = re.search(r"System-wide memory free percentage:\s*(\d+)%", out)
+    if not m:
+        return None
+    pct = max(0, min(100, int(m.group(1))))
+    if pct <= 0:
+        return None
+    return min(total_gib, total_gib * (pct / 100.0))
+
+
 def _read_macos_mem() -> tuple[float | None, float | None]:
     total_gib: float | None = None
     try:
@@ -76,21 +101,31 @@ def _read_macos_mem() -> tuple[float | None, float | None]:
         total_gib = int(out) / (1024.0**3)
     except Exception:
         return None, None
-    # Best-effort available estimate via vm_stat (free + inactive + speculative pages).
+    # Estimate available headroom from both `vm_stat` (free + inactive + speculative + purgeable)
+    # and `memory_pressure -Q` (kernel-reported free percentage accounting for compressed/file cache),
+    # taking the higher signal so 16 GiB Apple Silicon Macs aren't over-clamped to -j 1.
+    candidates: list[float] = []
     try:
         vm = subprocess.check_output(["vm_stat"], text=True, timeout=5)
-        page_m = re.search(r"page size of (\d+) bytes", vm)
-        page_size = int(page_m.group(1)) if page_m else 4096
-        avail_pages = 0
-        for key in ("Pages free", "Pages inactive", "Pages speculative"):
-            m = re.search(rf"{re.escape(key)}:\s+(\d+)\.", vm)
-            if m:
-                avail_pages += int(m.group(1))
-        if avail_pages > 0:
-            avail_gib = min(total_gib, (avail_pages * page_size) / (1024.0**3))
-            return total_gib, avail_gib
+        vm_avail = _parse_macos_vm_stat(vm, total_gib)
+        if vm_avail is not None:
+            candidates.append(vm_avail)
     except Exception:
         pass
+    try:
+        mp = subprocess.check_output(
+            ["memory_pressure", "-Q"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+        mp_avail = _parse_macos_memory_pressure(mp, total_gib)
+        if mp_avail is not None:
+            candidates.append(mp_avail)
+    except Exception:
+        pass
+    if candidates:
+        return total_gib, min(total_gib, max(candidates))
     return total_gib, total_gib * 0.75
 
 
@@ -613,3 +648,84 @@ def compiler_version(cxx: str | None, env: dict[str, str]) -> str:
     except Exception:
         pass
     return cxx
+
+
+def discover_macos_prefix_paths(
+    work_dir: Path,
+    corpus_root: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> list[Path]:
+    """Return ordered, existing CMake prefix paths useful for macOS consumers (SQLite3, GTest, Homebrew)."""
+    candidates: list[Path] = []
+    raw_env = (env or {}).get("CMAKE_PREFIX_PATH", "")
+    if raw_env:
+        for tok in re.split(r"[:;]", raw_env):
+            tok = tok.strip()
+            if tok:
+                candidates.append(Path(tok))
+
+    candidates.append(work_dir / "caches" / "macos-cmake")
+    candidates.append(Path("/opt/homebrew"))
+    candidates.append(Path("/opt/homebrew/opt/sqlite"))
+    if (Path("/usr/local") / "lib" / "cmake").is_dir():
+        candidates.append(Path("/usr/local"))
+    if corpus_root is not None:
+        candidates.append(corpus_root.resolve().parent / "deps" / "gtest-install")
+    candidates.append(work_dir / "caches" / "gtest-install")
+
+    result: list[Path] = []
+    seen: set[str] = set()
+    for p in candidates:
+        if not p.is_dir():
+            continue
+        key = str(p.resolve())
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(p.resolve())
+    return result
+
+
+def discover_macos_homebrew_include(env: dict[str, str] | None = None) -> Path | None:
+    """Return Homebrew include directory on macOS if installed (e.g. /opt/homebrew/include)."""
+    prefix = (env or {}).get("HOMEBREW_PREFIX")
+    candidates: list[Path] = []
+    if prefix:
+        candidates.append(Path(prefix) / "include")
+    candidates.append(Path("/opt/homebrew/include"))
+    if (Path("/usr/local/Cellar")).is_dir():
+        candidates.append(Path("/usr/local/include"))
+    for p in candidates:
+        if p.is_dir():
+            return p
+    return None
+
+
+def check_target_host_compatibility(
+    target: Any,
+    platform_name: str,
+    env: dict[str, str] | None = None,
+    *,
+    no_vcpkg: bool = False,
+) -> str | None:
+    """Return a skip reason if target is known-incompatible with this host environment, else None."""
+    platforms = getattr(target, "platforms", [])
+    if platforms and platform_name not in platforms:
+        return (
+            f"target '{target.name}' is not configured for platform '{platform_name}' "
+            f"(supported: {', '.join(platforms)})"
+        )
+    if platform_name == "macos":
+        cmake_args = list(getattr(target, "cmake_args", []))
+        if target.name == "moqx" and "-DMOQX_MOXYGEN_PREBUILT=ON" in cmake_args:
+            return (
+                "moqx prebuilt moxygen tarball is Linux-only (unavailable on macOS arm64)"
+            )
+        if target.name == "reflect-cpp-bench-json" and (
+            no_vcpkg or find_vcpkg_toolchain(env) is None
+        ):
+            return (
+                "reflect-cpp-bench-json requires newer RapidJSON via vcpkg "
+                "(Homebrew rapidjson 1.1.0 is incompatible and vcpkg is not installed)"
+            )
+    return None
