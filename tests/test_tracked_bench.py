@@ -581,16 +581,17 @@ class TestTrackedBench(unittest.TestCase):
             "comment_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-2001",
         }
 
-        # 1. Matching existing SHA (3d33e721): appends macOS check alongside existing Linux/Windows checks
+        # 1. Matching existing SHA (3d33e721): appends or updates macOS check in place
+        target_label = "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)"
+        orig_checks = orig_manifest["verification"][0]["checks"]
+        had_existing = any(c.get("label") == target_label for c in orig_checks)
         updated1 = upsert_manifest_verification(orig_manifest, payload)
         grp = updated1["verification"][0]
         self.assertEqual(grp["sha"], "3d33e721")
-        self.assertEqual(len(grp["checks"]), len(orig_manifest["verification"][0]["checks"]) + 1)
-        self.assertEqual(
-            grp["checks"][-1]["label"],
-            "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-        )
-        self.assertIn("issuecomment-1001", grp["checks"][-1]["details"])
+        expected_len = len(orig_checks) if had_existing else len(orig_checks) + 1
+        self.assertEqual(len(grp["checks"]), expected_len)
+        matched_check = next(c for c in grp["checks"] if c.get("label") == target_label)
+        self.assertIn("issuecomment-1001", matched_check["details"])
         self.assertEqual(validate_manifest(updated1, queue_dir=QUEUE_DIR), [])
 
         # Re-applying updates the same macOS check in place (idempotent)
@@ -611,6 +612,8 @@ class TestTrackedBench(unittest.TestCase):
             shutil.copytree(QUEUE_DIR, tmp_queue)
             tmp_manifest = tmp_queue / "upstream-queue.json"
             tmp_header = tmp_queue / "pr-header.md"
+            orig_header_text = tmp_header.read_text(encoding="utf-8")
+            orig_manifest_text = tmp_manifest.read_text(encoding="utf-8")
 
             # Dry-run writes nothing
             dry_res = update_queue_from_tracked_bench(
@@ -622,7 +625,8 @@ class TestTrackedBench(unittest.TestCase):
                 dry_run=True,
             )
             self.assertTrue(dry_res["dry_run"])
-            self.assertNotIn("tracked-bench:macos-arm64:start", tmp_header.read_text(encoding="utf-8"))
+            self.assertEqual(tmp_header.read_text(encoding="utf-8"), orig_header_text)
+            self.assertEqual(tmp_manifest.read_text(encoding="utf-8"), orig_manifest_text)
 
             # Real write updates both files and renders valid PR body & For Agents comment with 0 bare #N
             res = update_queue_from_tracked_bench(
