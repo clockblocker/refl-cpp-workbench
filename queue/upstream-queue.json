@@ -2443,6 +2443,93 @@
         "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON` + Debug + `BUILD_SHARED_LIBS=ON`), `queue-tests` `194/194` static + shared hidden PASS, `REFLECTCPP_JSON=OFF` PASS, GCC 16.2 `to_schema.cpp` 0 warnings, 19/19 byte-for-byte schema oracle parity.",
         "**Maintainer Re-Judge (`#58`):** Split unrelated `Raw` rewrite out (drops `#67`/`#132` deps), added null-data guard on `yyjson_mut_strncpy`, used `yyjson_mut_obj_remove_keyn`, and qualified `rfl::internal::default_if_missing_v<P>`."
       ]
+    },
+    {
+      "fork_pr": 270,
+      "branch": "queue/fix-string-literal-char-pack-fold",
+      "commits": [
+        {
+          "commit": "7715527a",
+          "full_sha": "7715527a4826804d57e6a334dcd9ff8a30df35ec"
+        }
+      ],
+      "title": "fix(reflection): avoid char-pack fold in StringLiteral construction",
+      "status": "Ready",
+      "prod_loc": "+8/-18",
+      "files": 3,
+      "score": {
+        "total": 91,
+        "S": 29,
+        "M": 27,
+        "D": 20,
+        "R": 15
+      },
+      "parent": null,
+      "refs": [],
+      "test_files": [
+        "queue-tests/json/test_string_literal_char_pack_fold.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Compiles >256-char reflected `rfl::Literal` / nested template names under default Clang `-fbracket-depth=256`; standalone modified headers (`get_type_name.hpp`, `remove_namespaces.hpp`) 0 warnings under `-Wall -Wextra -Wextra-semi -Wpedantic -Wshadow -Wconversion -Werror` on both Clang 17 and GCC 16.2; `queue-tests-json` `116/116` PASS."
+      ]
+    },
+    {
+      "fork_pr": 271,
+      "branch": "queue/fix-capnp-enum-name-sanitization",
+      "commits": [
+        {
+          "commit": "6c5d4a97",
+          "full_sha": "6c5d4a975e38fc7f68db9c0b150beddcd6ea749c"
+        }
+      ],
+      "title": "fix(capnproto): sanitize non-identifier Literal names in generated enum schemas",
+      "status": "Ready",
+      "prod_loc": "+67/-2",
+      "files": 1,
+      "score": {
+        "total": 86,
+        "S": 28,
+        "M": 25,
+        "D": 19,
+        "R": 14
+      },
+      "parent": null,
+      "refs": [],
+      "test_files": [
+        "queue-tests/capnproto/test_enum_name_sanitization.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2, Cap'n Proto 1.5.0):** `reflect-cpp-capnproto-tests` `66/66` PASS (`REFLECTCPP_BUILD_SHARED=ON`, `REFLECTCPP_STRICT_WARNINGS=ON`, 0 warnings), `queue-tests-capnproto` `37/37` PASS (including dotted, hyphenated, slashed, digit-leading, empty, and colliding `rfl::Literal` values plus `std::vector<rfl::Bytestring>` round-trips)."
+      ]
+    },
+    {
+      "fork_pr": 272,
+      "branch": "queue/fix-exclude-std-byte-from-enums",
+      "commits": [
+        {
+          "commit": "6143b7c2",
+          "full_sha": "6143b7c2a331aaa1d692da3cc76cd75bfc419460"
+        }
+      ],
+      "title": "fix(enums): exclude std::byte from enum traits and ParserEnum dispatch",
+      "status": "Ready",
+      "prod_loc": "+49/-11",
+      "files": 5,
+      "score": {
+        "total": 85,
+        "S": 26,
+        "M": 26,
+        "D": 19,
+        "R": 14
+      },
+      "parent": null,
+      "refs": [],
+      "test_files": [
+        "queue-tests/json/test_std_byte_not_enum.cpp"
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Verified `!is_scoped_enum<std::byte>`, `!is_flag_enum<std::byte>`, `!enchantum::is_bitflag<std::byte>`, clear `static_assert` on bare `std::byte`, working `rfl::Bytestring` & custom `rfl::Reflector<std::byte>` on both Clang 17 and GCC 16.2; `queue-tests-json` `116/116` PASS; standalone headers 0 strict warnings."
+      ]
     }
   ],
   "merged": [
@@ -2525,7 +2612,7 @@
         "url": "https://github.com/clockblocker/reflect-cpp/pull/262"
       },
       "score": 64,
-      "why": "Reaches 0.76x–1.28x of native `capnpc-c++` (3.3x–60x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (layouts extracted once from `libcapnpc` `capnp::StructSchema` in `DirectPlan.cpp`), and zero `rfl::parsing` edits (`refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives (~1.57k prod LOC across 8 `capnproto/` files)."
+      "why": "Reaches 0.76x–1.28x of native `capnpc-c++` (3.3x–60x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (`DirectPlan.cpp`), stacked metadata wrapper unwrapping, nested inline/standalone unions (`variant<optional<T>, ...>`, `optional<variant<...>>`, `optional<optional<T>>`), byte-blob lists, `std::byte` exclusion, and setup-time struct-vs-schema verification (`1d336faa`, 72/72 tests + UBSan + GCC 16 PASS; `refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives."
     },
     {
       "item": "`rfl::DefaultTag<Discriminator, Tag>`",
@@ -2533,9 +2620,22 @@
       "why": "No upstream issue; `#455` precedent preferred `std::variant<TaggedUnion<...>, Fallback>`; global discriminator collision & `cli`/`env`/`msgpack` contract gaps."
     },
     {
+      "item": "Cap'n Proto 8-bit/16-bit exact integer schema widths",
+      "issue": {
+        "label": "`#273`",
+        "url": "https://github.com/clockblocker/reflect-cpp/issues/273"
+      },
+      "score": 60,
+      "why": "`capnproto::schema::Type` already defines `Int8`/`Int16`/`UInt8`/`UInt16`, but `parsing::schema::Type` widens 8/16-bit ints to `:Int32` (~40-LOC 5-file fix); parked pending upstream sign-off on wire-layout breaking change (default vs opt-in processor)."
+    },
+    {
       "item": "`rfl::Int64AsString`",
+      "issue": {
+        "label": "`#193`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/193"
+      },
       "score": 58,
-      "why": "Design questions: processor-wide vs per-field wrapper, strict bare-number rejection, LP64 vs LLP64 `sizeof(long) >= 8` portability trap, validator schema interaction."
+      "why": "Numeric validator JSON Schema interaction is now resolved (`ccebd34c`, 323/323 JSON tests + GCC 16 PASS: validated 64-bit fields emit `{\"type\":\"string\",\"format\":\"int64\"|\"uint64\"}` while enforcing numeric bounds at runtime); remaining design questions: processor-wide vs per-field wrapper, strict bare-number rejection, and LP64 vs LLP64/WASM32 `sizeof(long) >= 8` portability."
     },
     {
       "item": "`<rfl/json/fast.hpp>` opt-in minimal fast-path JSON header (`rfl::json::fast`)",
@@ -2582,8 +2682,12 @@
     },
     {
       "item": "`rfl::Metadata<T>` + `SchemaName<T>` / `SchemaExtension<T>`",
+      "issue": {
+        "label": "`#202`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/202"
+      },
       "score": "45 / 40",
-      "why": "Three out-of-band specialization traits, silent typo misses, new shared schema IR node (`Annotated`), `ExtraFields` on every JSON schema subtype. *(Standalone `isalnum` UB & Avro/Cap'n Proto unwrap bugfixes extracted into `d240a041`, `8f506eaf`.)*"
+      "why": "Three out-of-band specialization traits, silent typo misses, new shared schema IR node (`Annotated`), `ExtraFields` on every JSON schema subtype, plus open follow-up on opt-in hoisting of named non-struct types (`enum`, `Literal`, `Validator`, `Variant`) into `$defs`. *(Standalone `isalnum` UB & Avro/Cap'n Proto unwrap bugfixes extracted into `d240a041`, `8f506eaf`.)*"
     },
     {
       "item": "`rfl::Alias`",
@@ -2612,6 +2716,18 @@
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "6143b7c2",
+      "note": "68 active + 1 merged (`d1f84224`) = 69 commits on branch; adds `#270`–`#272` over tracked A/B tip `d0f7d3d0`.",
+      "checks": [
+        {
+          "label": "macOS arm64 `queue-tests/` + Cap'n Proto suite + strict headers",
+          "context": "Apple M1, AppleClang 17.0.0 & GCC 16.2 (`6143b7c2`, Release + `REFLECTCPP_BUILD_SHARED=ON`)",
+          "details": "**221/221** `queue-tests/` PASS (`json` 116/116, `capnproto` 37/37, `generic`, `cli`, `c-arrays`, `header-only`), **66/66** `reflect-cpp-capnproto-tests` PASS (`REFLECTCPP_STRICT_WARNINGS=ON`, 0 library warnings), modified standalone headers 0 warnings on Clang 17 & GCC 16.2."
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "d0f7d3d0",

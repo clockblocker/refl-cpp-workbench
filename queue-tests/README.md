@@ -1,6 +1,6 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **65 active test files** (+ 2 parked in `parked/`) for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **67 active test files** (+ 3 parked in `parked/`) for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
@@ -28,6 +28,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`avro/test_description_deprecated_named_type.cpp`](./avro/test_description_deprecated_named_type.cpp) | 67 | fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers |
 | [`bson/test_large_nested_objects.cpp`](./bson/test_large_nested_objects.cpp) | 95 | perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack |
 | [`capnproto/test_description_deprecated_named_type.cpp`](./capnproto/test_description_deprecated_named_type.cpp) | 80 | fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers |
+| [`capnproto/test_enum_name_sanitization.cpp`](./capnproto/test_enum_name_sanitization.cpp) | 82 | fix(capnproto): sanitize non-identifier Literal names in generated enum schemas |
 | [`capnproto/test_error_safety.cpp`](./capnproto/test_error_safety.cpp) | 199 | fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions |
 | [`capnproto/test_fast_dynamic_paths.cpp`](./capnproto/test_fast_dynamic_paths.cpp) | 232 | perf(capnproto): positional DynamicStruct writes, hoisted map handles, and length-aware Text |
 | [`capnproto/test_large_union.cpp`](./capnproto/test_large_union.cpp) | 183 | perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack |
@@ -77,7 +78,9 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_raw.cpp`](./json/test_raw.cpp) | 242 | feat(json): add rfl::json::Raw for passthrough raw JSON values (#368) |
 | [`json/test_schema_emitter_contracts.cpp`](./json/test_schema_emitter_contracts.cpp) | 611 | contract(json-schema): exhaustive schema::Type & ValidationType emitter completeness checks |
 | [`json/test_schema_scale.cpp`](./json/test_schema_scale.cpp) | 380 | perf(schema): eliminate O(N^2) Object::operator[] schema insertions and unnecessary schema AST copies |
+| [`json/test_std_byte_not_enum.cpp`](./json/test_std_byte_not_enum.cpp) | 71 | fix(enums): exclude std::byte from enum traits and ParserEnum dispatch |
 | [`json/test_string_literal.cpp`](./json/test_string_literal.cpp) | 128 | feat(reflection): expose public rfl::StringLiteral header and constexpr helpers |
+| [`json/test_string_literal_char_pack_fold.cpp`](./json/test_string_literal_char_pack_fold.cpp) | 74 | fix(reflection): avoid char-pack fold in StringLiteral construction |
 | [`json/test_struct_lifecycle_and_table_contracts.cpp`](./json/test_struct_lifecycle_and_table_contracts.cpp) | 793 | contract(parsing): strict partial-destruction lifetime, Error::details() paths, 68-field wide struct, and processor matrix |
 | [`json/test_tagged_and_field_variant_dispatch.cpp`](./json/test_tagged_and_field_variant_dispatch.cpp) | 281 | perf(parsing): O(log K) lookup and symbol isolation for FieldVariantReader, FieldVariantParser, and ParserTaggedUnion |
 | [`json/test_transform_enum_names.cpp`](./json/test_transform_enum_names.cpp) | 135 | feat(enums): add rfl::TransformEnumNames processors (#731) |
