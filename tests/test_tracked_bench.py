@@ -651,7 +651,11 @@ class TestTrackedBench(unittest.TestCase):
         expected_len = len(orig_checks) if had_existing else len(orig_checks) + 1
         self.assertEqual(len(grp["checks"]), expected_len)
         matched_check = next(c for c in grp["checks"] if c.get("label") == target_label)
-        self.assertIn("issuecomment-1001", matched_check["details"])
+        self.assertIn("**3/3** consumers PASS, 0 regressions", matched_check["details"])
+        self.assertIn("[rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-2001)", matched_check["details"])
+        self.assertIn("[`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-1001)", matched_check["details"])
+        self.assertNotIn("` build", matched_check["details"])
+        self.assertNotIn("` RSS", matched_check["details"])
         self.assertEqual(validate_manifest(updated1, queue_dir=QUEUE_DIR), [])
 
         # Re-applying updates the same macOS check in place (idempotent)

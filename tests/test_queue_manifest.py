@@ -691,7 +691,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("- **#8**", rendered_fu)
 
         # All 14 parked rows appear under section 4 with clean single-integer scores.
-        parked_section = rendered.split("### 4. Parked")[1].split("### 5. Verification")[0]
+        parked_section = rendered.split("### 4. Parked")[1].split("### 5. CI & Sanitizer Checks")[0]
         parked_rows = [
             ln
             for ln in parked_section.splitlines()
@@ -701,6 +701,38 @@ class TestQueueManifest(unittest.TestCase):
         for p_ln in parked_rows:
             p_cells = [c.strip() for c in re.split(r"(?<!\\)\|", p_ln)[1:-1]]
             self.assertRegex(p_cells[1], r"^\*\*\d+\*\*$", f"Parked score not clean int: {p_cells[1]}")
+
+        # Section 5 renders a compact CI & Sanitizer Checks table + 1-line benchmark pointer.
+        self.assertNotIn("### 5. Verification Receipts", rendered)
+        ci_section = rendered.split("### 5. CI & Sanitizer Checks")[1].split("\n[pr")[0]
+        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34", ci_section)
+        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/44", ci_section)
+        self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/50", ci_section)
+        self.assertIn("**`upstream-queue` @ `3d33e721`**", ci_section)
+        self.assertIn("| Check | Scope | Result |", ci_section)
+        ci_rows = [
+            ln
+            for ln in ci_section.splitlines()
+            if ln.startswith("| **")
+        ]
+        self.assertEqual(len(ci_rows), len(self.manifest["verification"][0]["checks"]))
+        for c_ln in ci_rows:
+            c_cells = [c.strip() for c in re.split(r"(?<!\\)\|", c_ln)[1:-1]]
+            self.assertEqual(len(c_cells), 3, f"Expected 3 columns in CI table row: {c_ln}")
+
+        # Missing `context` renders as em-dash `—` in the Scope column.
+        no_ctx = copy.deepcopy(self.manifest)
+        no_ctx["verification"] = [
+            {
+                "target": "upstream-queue",
+                "sha": "3d33e721",
+                "checks": [
+                    {"label": "Smoke check", "details": "All PASS."},
+                ],
+            }
+        ]
+        rendered_no_ctx = render_agent_comment(no_ctx)
+        self.assertIn("| **Smoke check** | — | All PASS. |", rendered_no_ctx)
 
     def test_no_bare_hash_numbers_in_any_rendered_markdown(self) -> None:
         """Prevent GitHub from auto-linking bare `#N` queue ranks or upstream refs to random fork PRs."""

@@ -2505,7 +2505,7 @@ def upsert_pr_header_block(header_text: str, platform_id: str, block_md: str) ->
 
 
 def _build_verification_check(payload: dict[str, Any]) -> dict[str, str]:
-    """Build a schema-strict verification check dict ({label, context, details}, zero bare #N)."""
+    """Build a compact schema-strict verification check dict ({label, context, details}, zero bare #N)."""
     prov = payload["provenance"]
     machine = prov["machine"]
     tc = prov["toolchain"]
@@ -2513,36 +2513,52 @@ def _build_verification_check(payload: dict[str, Any]) -> dict[str, str]:
     reused_names, _ = _summarize_reused_baselines(consumers)
 
     label = f"Tracked A/B ({machine['platform_label']}, {tc['compiler_short']}, {tc['build_type']})"
+    cpu_brand = str(machine.get("cpu_brand") or "").strip()
+    os_name = str(machine.get("os_name") or "").strip()
+    os_ver = str(machine.get("os_version") or "").strip()
+    if cpu_brand and os_name and os_ver:
+        host_short = f"{cpu_brand}, {os_name} {os_ver}"
+    else:
+        host_short = str(machine.get("summary") or machine.get("platform_label") or "host")
     reuse_note = (
-        f", reused baseline ({len(reused_names)}/{len(consumers)})" if reused_names else ""
+        f", reused base {len(reused_names)}/{len(consumers)}" if reused_names else ""
     )
     context = (
-        f"{prov['date']}, {machine['summary']}, "
-        f"`{prov['base_short_sha'][:8]}` → `{prov['candidate_short_sha'][:8]}`, "
-        f"ccache={tc['ccache']}, jobs={tc['jobs']}{reuse_note}"
+        f"{host_short}, `{prov['base_short_sha'][:8]}` → `{prov['candidate_short_sha'][:8]}`, "
+        f"{prov['date']}{reuse_note}"
     )
 
-    parts: list[str] = []
-    for name, c in payload.get("consumers", {}).items():
-        d = c["deltas"]
-        metrics = [f"`{_fmt_delta_short(d.get('build_sec_pct'))}` build"]
-        if d.get("peak_rss_pct") is not None:
-            metrics.append(f"`{_fmt_delta_short(d['peak_rss_pct'])}` RSS")
-        if d.get("object_total_bytes_pct") is not None:
-            metrics.append(f"`{_fmt_delta_short(d['object_total_bytes_pct'])}` `.o`")
+    total = len(consumers)
+    if total == 0:
+        status_part = "No consumers executed"
+    else:
+        passed = sum(1 for c in consumers.values() if not c.get("has_failure"))
+        regressions = sum(1 for c in consumers.values() if c.get("has_regression"))
+        noun = "consumer" if total == 1 else "consumers"
+        reg_noun = "regression" if regressions == 1 else "regressions"
+        if passed == total:
+            status_part = f"**{passed}/{total}** {noun} PASS, {regressions} {reg_noun}"
+        else:
+            status_part = (
+                f"**{passed}/{total}** {noun} PASS ({total - passed} failed), "
+                f"{regressions} {reg_noun}"
+            )
+
+    consumer_tokens: list[str] = []
+    for name, c in consumers.items():
         pub = c.get("published") or {}
         url = pub.get("comment_url") or pub.get("issue_url")
-        name_tok = f"[`{name}`]({url})" if url else f"`{name}`"
-        parts.append(f"{name_tok} ({c['status_b']}: {', '.join(metrics)})")
+        consumer_tokens.append(f"[`{name}`]({url})" if url else f"`{name}`")
 
-    details = "; ".join(parts) if parts else "No consumers executed."
     summary_pub = (payload.get("published") or {}).get("summary_issue") or {}
     rollup_url = summary_pub.get("comment_url") or summary_pub.get("issue_url")
+    pointers: list[str] = []
     if rollup_url:
-        details += f". Full rollup receipt: [summary comment]({rollup_url})."
-    else:
-        details += "."
+        pointers.append(f"[rollup]({rollup_url})")
+    if consumer_tokens:
+        pointers.append(", ".join(consumer_tokens))
 
+    details = f"{status_part} — {' · '.join(pointers)}" if pointers else status_part
     return {"label": label, "context": context, "details": details}
 
 

@@ -1445,6 +1445,11 @@ def _escape_md_link_label(text: str) -> str:
     )
 
 
+def _escape_md_table_cell(text: str) -> str:
+    """Escape unescaped pipe characters and newlines so a Markdown cell stays on one table row."""
+    return re.sub(r"(?<!\\)\|", r"\\|", text).replace("\r\n", " ").replace("\n", " ").strip()
+
+
 def _pr_commit_url(pr: dict[str, Any], full_sha: str) -> str:
     return f"https://github.com/{pr['repo']}/pull/{pr['number']}/commits/{full_sha}"
 
@@ -1780,18 +1785,41 @@ def render_agent_comment(
             item_cell = f"{item_cell} ({registry.link(issue['label'], issue['url'])})"
         lines.append(f"| {item_cell} | {_format_parked_score(entry['score'])} | {entry['why']} |")
 
-    lines.extend(["", "---", "", "### 5. Verification Receipts", ""])
+    wb_name = DEFAULT_WORKBENCH_REPO.split("/", 1)[1]
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "### 5. CI & Sanitizer Checks",
+            "",
+            (
+                "Full compile-time & runtime benchmark receipts live in the PR description above and "
+                f"[`{wb_name}#34`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/34) "
+                f"([`#44`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/44)–"
+                f"[`#50`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/50))."
+            ),
+        ]
+    )
     for receipt in verification:
         if receipt.get("note"):
-            header = f"- **`{receipt['target']}` (`{receipt['sha']}`, {receipt['note']}):**"
+            header = f"**`{receipt['target']}` @ `{receipt['sha']}`** — {receipt['note']}"
         else:
-            header = f"- **`{receipt['target']}` (`{receipt['sha']}`):**"
-        lines.append(header)
+            header = f"**`{receipt['target']}` @ `{receipt['sha']}`**"
+        lines.extend(
+            [
+                "",
+                header,
+                "",
+                "| Check | Scope | Result |",
+                "| :--- | :--- | :--- |",
+            ]
+        )
         for chk in receipt["checks"]:
-            if chk.get("context"):
-                lines.append(f"  - **{chk['label']}** ({chk['context']}): {chk['details']}")
-            else:
-                lines.append(f"  - **{chk['label']}:** {chk['details']}")
+            check_cell = f"**{_escape_md_table_cell(chk['label'])}**"
+            scope_cell = _escape_md_table_cell(chk["context"]) if chk.get("context") else "—"
+            result_cell = _escape_md_table_cell(chk["details"])
+            lines.append(f"| {check_cell} | {scope_cell} | {result_cell} |")
 
     defs = registry.render_definitions()
     if defs:
