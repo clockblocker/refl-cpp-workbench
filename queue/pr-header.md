@@ -55,6 +55,20 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 *\*`moqx` has 2 intentional test diffs from upstream bugfixes: negative-to-unsigned YAML rejection and `TaggedUnion` `oneOf` / flattened `anyOf` JSON Schema.*
 
+<!-- tracked-bench:macos-arm64:start -->
+#### macOS arm64 verification (`290bdb24b7d6` → `3d33e7218cca`, 2026-12-06)
+
+Measured on **Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64** with `Apple clang version 17.0.0 (clang-1700.0.13.5)`, CMake `4.4.4`, Ninja `1.13.2`, `Release`, cold clean builds (`ccache=off`) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7452525321):
+
+| Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` Δ | Key Binary Δ | Tests | Receipt |
+| :--- | :--- | :--- | ---: | :--- | :--- | :--- |
+| `synthetic` | 12.6 → 10.5 s (-16.7%) | 1006 → 665 MiB (-33.9%) | -54.6% | `wb_compile_stress_wide` -82.8% | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570) |
+| `reflect-cpp-self` | 162.9 → 164.7 s (+1.1%) | 810 → 675 MiB (-16.7%) | -4.5% | `reflect-cpp-json-tests` -4.8% | PASS (608/608) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7452523143) |
+| `sqlgen` | 91.7 → 73.9 s (-19.4%) | 612 → 520 MiB (-15.0%) | -16.4% | `sqlgen-sqlite-tests` -16.2% | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7452523688) |
+| `fanuc-libs` | 29.2 → 25.5 s (-12.4%) | 1204 → 1205 MiB (+0.1%) | -5.0% | `rmi` -6.6% | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7452524215) |
+| `slang-server` | 298.0 → 295.0 s (-1.0%) | 2211 → 1876 MiB (-15.1%) | -6.7% | `slang-server` -5.3% | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7452524817) |
+<!-- tracked-bench:macos-arm64:end -->
+
 ### New features & ergonomics
 
 - **Raw JSON passthrough (`rfl::json::Raw`):** read/emit raw JSON subtrees without `rfl::Generic` trees or double-escaping.

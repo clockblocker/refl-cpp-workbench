@@ -2425,6 +2425,11 @@
         {
           "label": "Unified end-to-end 62-commit A/B (`290bdb24` → `3d33e721`)",
           "details": "Single sequential quiet-host run across all 6 real OSS consumers + `reflect-cpp-self` + `N=3` interleaved Clang 23 & GCC 13 `refl-wb bench` + thin headers: `sqlgen` `-23.6%` build / `-20.6%` `.o`, `cuda-quantum` `-14.2%` build / `-23.8%` YAML `.o`, `slang-server` `-2.4%` build / `-12.8%` RSS (`Config.cpp` `-23.3%` wall / `-58.0%` `.o`), `moqx` `Loader.cpp` `-23.7%` wall / `-21.0%` `.o` / `-18.3%` RSS (`moqx_config_test` `-8.0%`), `wolf` `-4.3%` build / `-5.1%` `wolftests`, `reflect-cpp-self` `-4.0%` build / `-21.8%` RSS, `compile_stress_wide` `-43.4%` wall (Clang 23) / `-74.3%` wall & `-79.6%` RSS (GCC 13), GCC JSON `Record2` `+26.3%` / `Record16` `+22.8%`, Clang `BM_canada` `-7.0%`. Full receipt in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7349710165)."
+        },
+        {
+          "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
+          "context": "2026-12-06, Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64, `290bdb24` → `3d33e721`, ccache=off, jobs=4",
+          "details": "[`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570) (PASS (1/1): `-16.7%` build, `-33.9%` RSS, `-54.6%` `.o`); [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7452523143) (PASS (608/608): `+1.1%` build, `-16.7%` RSS, `-4.5%` `.o`); [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7452523688) (PASS (96/96): `-19.4%` build, `-15.0%` RSS, `-16.4%` `.o`); [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7452524215) (PASS (30/30): `-12.4%` build, `+0.1%` RSS, `-5.0%` `.o`); [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7452524817) (PASS (561/561): `-1.0%` build, `-15.1%` RSS, `-6.7%` `.o`). Full rollup receipt: [summary comment](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7452525321)."
         }
       ]
     },
