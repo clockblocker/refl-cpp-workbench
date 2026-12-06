@@ -1711,7 +1711,8 @@ class TestTrackedBench(unittest.TestCase):
         self.assertEqual(html1, html2)
         self.assertNotIn("Prior", html1)
         self.assertIn("compile_stress_wide.cpp", html1)
-        self.assertIn("Cold Clean Builds vs main", html1)
+        self.assertIn("Cold Clean Builds", html1)
+        self.assertIn("Single-TU Compile", html1)
 
         dark1 = render_dashboard_svg(payload, theme="dark")
         dark2 = render_dashboard_svg(payload, theme="dark")
@@ -1729,7 +1730,7 @@ class TestTrackedBench(unittest.TestCase):
             c["interleaved"] = None
         ET.fromstring(render_dashboard_svg(payload_min, theme="dark"))
         ET.fromstring(render_dashboard_svg(payload_min, theme="light"))
-        self.assertIn("Cold Clean Builds vs main", render_dashboard_html(payload_min))
+        self.assertIn("Cold Clean Builds", render_dashboard_html(payload_min))
 
         # PR header embeds adaptive <picture> block without bare #N
         header_block = render_pr_header_section(payload)
@@ -1752,6 +1753,119 @@ class TestTrackedBench(unittest.TestCase):
             self.assertEqual(assets["dark_svg"].name, d_name)
             self.assertEqual(assets["light_svg"].name, l_name)
             self.assertEqual(assets["dark_svg"].read_text(encoding="utf-8"), dark1)
+
+    def test_swiss_grid_model_rules(self) -> None:
+        from workbench.tracked_bench_dashboard import (
+            extract_dashboard_model,
+            render_dashboard_html,
+            render_dashboard_svg,
+        )
+
+        corpus = load_corpus(ROOT)
+        self.assertIn("test_operations.cpp", corpus.targets["sqlgen"].surgical_tus)
+
+        payload = _make_sample_payload()
+        # Add 2 extra synthetic TUs to verify 1-row synthetic cap prefers compile_stress_wide.cpp
+        synth_tus = payload["consumers"]["synthetic"]["interleaved"]["surgical_tus"]
+        base_tu = json.loads(json.dumps(synth_tus[0]))
+        for extra_name, wall_b in (("compile_stress_large.cpp", 4.1), ("citm_bench.cpp", 1.5)):
+            t = json.loads(json.dumps(base_tu))
+            t["tu"] = extra_name
+            t["variants"]["B"]["wall_sec"]["median"] = wall_b
+            synth_tus.append(t)
+
+        # Add a debug-info confounder consumer (reflect-cpp-self style: .o -95%, binaries -5%)
+        rc_t = corpus.targets["reflect-cpp-self"]
+        rc_a = RunResult(
+            target="reflect-cpp-self",
+            variant="A",
+            rev="290bdb24b7d6",
+            effective_build_type="Release",
+            compiler_slug="clangpp",
+            configure_ok=True,
+            build_ok=True,
+            test_ok=True,
+            build_sec=160.0,
+            build_peak_rss_kb=800 * 1024,
+            tests_passed=608,
+            tests_total=608,
+            object_count=340,
+            object_total_bytes=200_000_000,
+            binary_sizes={
+                "reflectcpp": 1_200_000,
+                "reflect-cpp-json-tests": 10_000_000,
+            },
+        )
+        rc_b = RunResult(
+            target="reflect-cpp-self",
+            variant="B",
+            rev="3d33e7218cca",
+            effective_build_type="Release",
+            compiler_slug="clangpp",
+            configure_ok=True,
+            build_ok=True,
+            test_ok=True,
+            build_sec=80.0,
+            build_peak_rss_kb=350 * 1024,
+            tests_passed=608,
+            tests_total=608,
+            object_count=340,
+            object_total_bytes=8_000_000,
+            binary_sizes={
+                "reflectcpp": 900_000,
+                "reflect-cpp-json-tests": 9_500_000,
+            },
+        )
+        payload["consumers"]["reflect-cpp-self"] = summarize_consumer_ab(rc_t, rc_a, rc_b, jobs=4)
+
+        # Add all 4 JSON runtime metrics including json_read_us
+        payload["consumers"]["synthetic"]["interleaved"]["runtime_benchmarks"] = {
+            "synthetic": {
+                "citm_write_mb_s": {
+                    "A": {"median": 750.0, "n": 3, "min_val": 745.0, "max_val": 755.0, "spread_pct": 0.7},
+                    "B": {"median": 1200.0, "n": 3, "min_val": 1190.0, "max_val": 1210.0, "spread_pct": 0.8, "delta_vs_first_pct": 60.0},
+                },
+                "json_write_us": {
+                    "A": {"median": 2.90, "n": 3, "min_val": 2.88, "max_val": 2.92, "spread_pct": 0.7},
+                    "B": {"median": 2.12, "n": 3, "min_val": 2.10, "max_val": 2.14, "spread_pct": 0.9, "delta_vs_first_pct": -26.9},
+                },
+                "citm_read_mb_s": {
+                    "A": {"median": 2180.0, "n": 3, "min_val": 2170.0, "max_val": 2190.0, "spread_pct": 0.5},
+                    "B": {"median": 2380.0, "n": 3, "min_val": 2370.0, "max_val": 2390.0, "spread_pct": 0.4, "delta_vs_first_pct": 9.2},
+                },
+                "json_read_us": {
+                    "A": {"median": 2.01, "n": 3, "min_val": 2.00, "max_val": 2.02, "spread_pct": 0.5},
+                    "B": {"median": 1.92, "n": 3, "min_val": 1.91, "max_val": 1.93, "spread_pct": 0.5, "delta_vs_first_pct": -4.5},
+                },
+            }
+        }
+
+        m = extract_dashboard_model(payload)
+        synth_rows = [r for r in m.tu_rows if r.is_synthetic]
+        self.assertEqual(len(synth_rows), 1)
+        self.assertEqual(synth_rows[0].tu, "compile_stress_wide.cpp")
+        self.assertFalse(m.tu_rows[0].is_synthetic)  # real consumer comes first
+        self.assertEqual([r.name for r in m.runtime_rows], ["citm_write", "json_write", "citm_read", "json_read"])
+        self.assertTrue(m.has_debug_confounder)
+        rc_row = next(r for r in m.build_rows if r.consumer == "reflect-cpp-self")
+        self.assertTrue(rc_row.debug_info_confounder)
+        # Linked binary sum excludes reflectcpp
+        self.assertEqual(rc_row.bin_a_bytes, 10_000_000)
+        self.assertEqual(rc_row.bin_b_bytes, 9_500_000)
+
+        html_out = render_dashboard_html(payload)
+        svg_out = render_dashboard_svg(payload, theme="dark")
+        for out in (html_out, svg_out):
+            self.assertIn("← worse", out)
+            self.assertIn("better →", out)
+            self.assertNotIn("← slower", out)
+            self.assertNotIn("faster →", out)
+            self.assertIn("json_read", out)
+            self.assertIn("reflect-cpp-self†", out)
+            self.assertNotIn("compile_stress_large.cpp", out)
+            self.assertNotIn("citm_bench.cpp", out)
+            self.assertNotIn("µs ↓", out)
+            self.assertNotIn("MB/s ↑", out)
 
 
 if __name__ == "__main__":

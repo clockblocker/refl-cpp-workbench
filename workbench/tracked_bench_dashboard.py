@@ -1,4 +1,4 @@
-"""Deterministic HTML and dark/light SVG benchmark dashboard generation for tracked-bench."""
+"""Deterministic Unified Swiss Grid HTML and dark/light SVG dashboards for tracked-bench."""
 
 from __future__ import annotations
 
@@ -10,46 +10,64 @@ DEFAULT_WORKBENCH_RAW_BASE = (
     "https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main"
 )
 
-
-@dataclass(frozen=True)
-class DashboardKpi:
-    label: str
-    value: str
-    sub1: str
-    sub2: str
-    positive: bool = True
+_MINUS = "\u2212"  # typographic minus sign
+_SYNTHETIC_CONSUMERS = frozenset({"synthetic", "reflect-cpp-self"})
 
 
 @dataclass(frozen=True)
 class DashboardTuRow:
     consumer: str
     tu: str
+    is_synthetic: bool
     wall_a: float
     wall_b: float
     wall_delta_pct: float
+    rss_a_kb: float | None
+    rss_b_kb: float | None
     rss_delta_pct: float | None
+    obj_a_bytes: int | None
+    obj_b_bytes: int | None
     obj_delta_pct: float | None
 
 
 @dataclass(frozen=True)
 class DashboardBuildRow:
     consumer: str
+    is_synthetic: bool
+    tests_passed: int
+    object_count: int
     wall_a: float
     wall_b: float
     wall_delta_pct: float
+    rss_a_kb: float | None
+    rss_b_kb: float | None
     rss_delta_pct: float | None
+    bin_a_bytes: int | None
+    bin_b_bytes: int | None
+    bin_delta_pct: float | None
     obj_delta_pct: float | None
+    debug_info_confounder: bool
 
 
 @dataclass(frozen=True)
 class DashboardRuntimeRow:
-    title: str
-    val_a: float
-    val_b: float
+    name: str
+    context: str
     unit: str
-    delta_pct: float
     higher_is_better: bool
     decimals: int
+    range_decimals: int
+    val_a: float
+    val_b: float
+    delta_pct: float
+    n_a: int
+    min_a: float
+    max_a: float
+    spread_a_pct: float
+    n_b: int
+    min_b: float
+    max_b: float
+    spread_b_pct: float
 
 
 @dataclass(frozen=True)
@@ -62,16 +80,23 @@ class DashboardModel:
     date: str
     base_sha8: str
     cand_sha8: str
-    cand_label: str
+    active_items: int | None
+    lib_delta_pct: float | None
+    lib_a_bytes: int | None
+    lib_b_bytes: int | None
     pass_count: int
     total_consumers: int
     total_tests: int
-    kpis: tuple[DashboardKpi, ...]
+    wire_matched: int
+    wire_total: int
+    schema_changed: bool
+    schema_checked: bool
     tu_rows: tuple[DashboardTuRow, ...]
     build_rows: tuple[DashboardBuildRow, ...]
     runtime_rows: tuple[DashboardRuntimeRow, ...]
-    footer_left: str
-    footer_right: str
+    has_debug_confounder: bool
+    reused_count: int
+    reps: int | None
 
 
 def dashboard_asset_filenames(platform_id: str) -> tuple[str, str, str]:
@@ -115,47 +140,75 @@ def _fmt_pct(val: float | None, *, decimals: int = 1) -> str:
         return "n/a"
     if abs(val) < (0.05 if decimals == 1 else 0.5):
         return f"0.{'0' * decimals}%" if decimals > 0 else "0%"
-    sign = "+" if val > 0 else ""
-    return f"{sign}{val:.{decimals}f}%"
+    if val < 0:
+        return f"{_MINUS}{abs(val):.{decimals}f}%"
+    return f"+{val:.{decimals}f}%"
 
 
-def _fmt_bytes_pair(a_bytes: int, b_bytes: int) -> str:
-    if max(a_bytes, b_bytes) >= 1024 * 1024:
-        return f"{a_bytes / (1024.0 * 1024.0):.2f} → {b_bytes / (1024.0 * 1024.0):.2f} MiB"
-    return f"{a_bytes / 1024.0:.0f} → {b_bytes / 1024.0:.0f} KiB"
+def _fmt_bytes_pair_compact(a_bytes: int | None, b_bytes: int | None) -> str:
+    """Compact byte pair: G only when BOTH >= 1024 MiB, K when BOTH < 1 MiB, else M."""
+    if not a_bytes or not b_bytes:
+        return "—"
+    mib = 1024.0 * 1024.0
+    gib = 1024.0 * mib
+    if a_bytes >= gib and b_bytes >= gib:
+        return f"{a_bytes / gib:.2f}→{b_bytes / gib:.2f}G"
+    if a_bytes < mib and b_bytes < mib:
+        return f"{a_bytes / 1024.0:.0f}→{b_bytes / 1024.0:.0f}K"
+    a_m = a_bytes / mib
+    b_m = b_bytes / mib
+    if max(a_m, b_m) >= 100.0:
+        return f"{a_m:.0f}→{b_m:.0f}M"
+    if max(a_m, b_m) >= 10.0:
+        return f"{a_m:.1f}→{b_m:.1f}M"
+    return f"{a_m:.2f}→{b_m:.2f}M"
 
 
-def _fmt_rt_val(val: float, unit: str, decimals: int) -> str:
+def _fmt_rss_pair_compact(a_kb: float | None, b_kb: float | None) -> str:
+    """Compact RSS pair from KiB: G only when BOTH >= 1024 MiB, else M."""
+    if not a_kb or not b_kb:
+        return "—"
+    a_m = a_kb / 1024.0
+    b_m = b_kb / 1024.0
+    if a_m >= 1024.0 and b_m >= 1024.0:
+        return f"{a_m / 1024.0:.2f}→{b_m / 1024.0:.2f}G"
+    return f"{a_m:.0f}→{b_m:.0f}M"
+
+
+def _fmt_sec_pair(a_s: float, b_s: float, *, decimals: int = 2) -> str:
+    return f"{a_s:.{decimals}f}→{b_s:.{decimals}f}s"
+
+
+def _fmt_rt_pair(val_a: float, val_b: float, unit: str, decimals: int) -> str:
     if decimals == 0:
-        return f"{val:,.0f} {unit}"
-    return f"{val:,.{decimals}f} {unit}"
+        return f"{val_a:.0f}→{val_b:.0f} {unit}"
+    return f"{val_a:.{decimals}f}→{val_b:.{decimals}f} {unit}"
 
 
-def _extract_runtime_metric(
-    consumers: dict[str, Any], metric_key: str
-) -> tuple[float, float, float] | None:
-    for c in consumers.values():
-        inter = c.get("interleaved")
-        if isinstance(inter, dict):
-            rb = inter.get("runtime_benchmarks") or {}
-            if isinstance(rb, dict):
-                for group in rb.values():
-                    if not isinstance(group, dict):
-                        continue
-                    entry = group.get(metric_key)
-                    if isinstance(entry, dict) and "A" in entry and "B" in entry:
-                        med_a = entry["A"].get("median")
-                        med_b = entry["B"].get("median")
-                        delta = entry["B"].get("delta_vs_first_pct")
-                        if med_a is not None and med_b is not None:
-                            fa, fb = float(med_a), float(med_b)
-                            dp = (
-                                float(delta)
-                                if delta is not None
-                                else (((fb - fa) / fa) * 100.0 if fa else 0.0)
-                            )
-                            return (fa, fb, dp)
-    return None
+def _fmt_rt_range(lo: float, hi: float, decimals: int) -> str:
+    if decimals == 0:
+        return f"{lo:.0f}–{hi:.0f}"
+    return f"{lo:.{decimals}f}–{hi:.{decimals}f}"
+
+
+def _signed_improvement(delta_pct: float, *, higher_is_better: bool = False) -> float:
+    return delta_pct if higher_is_better else -delta_pct
+
+
+def _semantic_state(signed_imp: float, *, threshold: float = 3.0) -> str:
+    if signed_imp >= threshold:
+        return "good"
+    if signed_imp <= -threshold:
+        return "warn"
+    return "flat"
+
+
+_ZERO_PCT = 32.0
+
+
+def _lollipop_x_pct(signed_imp: float) -> float:
+    """Map signed improvement % onto Track 2 [4%, 96%] with 0% anchored at 32%."""
+    return max(4.0, min(96.0, _ZERO_PCT + signed_imp * 0.90))
 
 
 def _short_machine_label(machine: dict[str, Any]) -> str:
@@ -176,8 +229,31 @@ def _short_compiler_display(tc: dict[str, Any]) -> str:
     return raw or "C++"
 
 
+def _extract_runtime_entry(
+    consumers: dict[str, Any], metric_key: str
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    for c in consumers.values():
+        inter = c.get("interleaved")
+        if isinstance(inter, dict):
+            rb = inter.get("runtime_benchmarks") or {}
+            if isinstance(rb, dict):
+                for group in rb.values():
+                    if not isinstance(group, dict):
+                        continue
+                    entry = group.get(metric_key)
+                    if (
+                        isinstance(entry, dict)
+                        and isinstance(entry.get("A"), dict)
+                        and isinstance(entry.get("B"), dict)
+                        and entry["A"].get("median") is not None
+                        and entry["B"].get("median") is not None
+                    ):
+                        return (entry["A"], entry["B"])
+    return None
+
+
 def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
-    """Deterministically extract structured metrics from a tracked-bench payload."""
+    """Deterministically extract structured Swiss Grid metrics from tracked-bench.json."""
     prov = payload["provenance"]
     machine = prov["machine"]
     tc = prov["toolchain"]
@@ -186,33 +262,47 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
     base_sha8 = str(prov.get("base_short_sha") or prov.get("base_sha") or "main")[:8]
     cand_sha8 = str(prov.get("candidate_short_sha") or prov.get("candidate_sha") or "cand")[:8]
     queue_info = prov.get("queue") or {}
-    active_items = queue_info.get("active_items")
-    cand_label = (
-        f"upstream-queue ({cand_sha8}, {active_items} PRs)"
-        if active_items
-        else f"upstream-queue ({cand_sha8})"
-    )
+    active_items_raw = queue_info.get("active_items")
+    active_items = int(active_items_raw) if active_items_raw is not None else None
 
-    # 1. Cold clean build rows
     build_rows: list[DashboardBuildRow] = []
     pass_count = 0
     total_tests = 0
     reused_count = 0
-    golden_mismatches = 0
     rfl_lib_entries: list[tuple[float, int, int]] = []
+    wire_matched = 0
+    wire_total = 0
+    schema_checked = False
+    schema_changed = False
 
     for name, c in consumers.items():
         if not c.get("has_failure") and str(c.get("status_b", "")).startswith("PASS"):
             pass_count += 1
         if c.get("baseline_source") == "reused":
             reused_count += 1
-        golden_mismatches += len(c.get("golden_mismatches") or [])
 
-        rb = c.get("b") or {}
         ra = c.get("a") or {}
-        total_tests += int(rb.get("tests_passed") or 0)
-
+        rb = c.get("b") or {}
         d = c.get("deltas") or {}
+
+        tests_passed = int(rb.get("tests_passed") or 0)
+        total_tests += tests_passed
+        obj_count = int(rb.get("object_count") or 0)
+
+        # Golden wire vs schema hashes
+        ga = ra.get("golden_hashes") or {}
+        gb = rb.get("golden_hashes") or {}
+        if isinstance(ga, dict) and isinstance(gb, dict):
+            for gk in sorted(set(ga) & set(gb)):
+                if gk.startswith("schema_"):
+                    schema_checked = True
+                    if ga[gk] != gb[gk]:
+                        schema_changed = True
+                else:
+                    wire_total += 1
+                    if ga[gk] == gb[gk]:
+                        wire_matched += 1
+
         wa = float(ra.get("build_sec") or 0.0)
         wb = float(rb.get("build_sec") or 0.0)
         w_pct = (
@@ -220,26 +310,60 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
             if d.get("build_sec_pct") is not None
             else (((wb - wa) / wa) * 100.0 if wa > 0 else 0.0)
         )
+        rss_a = float(ra["build_peak_rss_kb"]) if ra.get("build_peak_rss_kb") else None
+        rss_b = float(rb["build_peak_rss_kb"]) if rb.get("build_peak_rss_kb") else None
         rss_pct = float(d["peak_rss_pct"]) if d.get("peak_rss_pct") is not None else None
         obj_pct = (
             float(d["object_total_bytes_pct"])
             if d.get("object_total_bytes_pct") is not None
             else None
         )
+
+        # Sum linked consumer binaries excluding libreflectcpp.a ("reflectcpp")
+        a_bins = ra.get("binary_sizes") or {}
+        b_bins = rb.get("binary_sizes") or {}
+        common_bins = [
+            k
+            for k in sorted(a_bins)
+            if k in b_bins and k != "reflectcpp" and int(a_bins[k] or 0) > 0 and int(b_bins[k] or 0) > 0
+        ]
+        if common_bins:
+            bin_a = sum(int(a_bins[k]) for k in common_bins)
+            bin_b = sum(int(b_bins[k]) for k in common_bins)
+            bin_pct: float | None = ((bin_b - bin_a) / bin_a) * 100.0 if bin_a > 0 else 0.0
+        else:
+            bin_a = None
+            bin_b = None
+            bin_pct = None
+
+        debug_confounder = bool(
+            obj_pct is not None
+            and bin_pct is not None
+            and obj_pct < -80.0
+            and abs(obj_pct - bin_pct) > 40.0
+        )
+
         build_rows.append(
             DashboardBuildRow(
                 consumer=name,
+                is_synthetic=(name in _SYNTHETIC_CONSUMERS),
+                tests_passed=tests_passed,
+                object_count=obj_count,
                 wall_a=wa,
                 wall_b=wb,
                 wall_delta_pct=w_pct,
+                rss_a_kb=rss_a,
+                rss_b_kb=rss_b,
                 rss_delta_pct=rss_pct,
+                bin_a_bytes=bin_a,
+                bin_b_bytes=bin_b,
+                bin_delta_pct=bin_pct,
                 obj_delta_pct=obj_pct,
+                debug_info_confounder=debug_confounder,
             )
         )
 
         bsizes_pct = d.get("binary_sizes_pct") or {}
-        a_bins = ra.get("binary_sizes") or {}
-        b_bins = rb.get("binary_sizes") or {}
         if isinstance(bsizes_pct, dict) and bsizes_pct.get("reflectcpp") is not None:
             rfl_lib_entries.append(
                 (
@@ -249,9 +373,10 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
                 )
             )
 
-    build_rows.sort(key=lambda r: (r.wall_delta_pct, r.consumer))
+    # Sort: real OSS consumers first (fastest speedup first), then synthetic/self
+    build_rows.sort(key=lambda r: (1 if r.is_synthetic else 0, r.wall_delta_pct, r.consumer))
 
-    # 2. Surgical single-TU rows
+    # Surgical single-TU rows
     tu_rows: list[DashboardTuRow] = []
     reps: int | None = None
     for name, c in consumers.items():
@@ -276,175 +401,107 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
                 if vb.get("wall_delta_vs_first_pct") is not None
                 else (((wb - wa) / wa) * 100.0 if wa > 0 else 0.0)
             )
+            ra_rss = (va.get("peak_rss_kb") or {}).get("median")
+            rb_rss = (vb.get("peak_rss_kb") or {}).get("median")
             rd = (
                 float(vb["rss_delta_vs_first_pct"])
                 if vb.get("rss_delta_vs_first_pct") is not None
-                else None
+                else (
+                    (((float(rb_rss) - float(ra_rss)) / float(ra_rss)) * 100.0)
+                    if (ra_rss and rb_rss)
+                    else None
+                )
             )
+            oa = (va.get("object_bytes") or {}).get("median")
+            ob = (vb.get("object_bytes") or {}).get("median")
             od = (
                 float(vb["object_delta_vs_first_pct"])
                 if vb.get("object_delta_vs_first_pct") is not None
-                else None
+                else (
+                    (((float(ob) - float(oa)) / float(oa)) * 100.0)
+                    if (oa and ob)
+                    else None
+                )
             )
             tu_rows.append(
                 DashboardTuRow(
                     consumer=name,
                     tu=tu_name,
+                    is_synthetic=(name in _SYNTHETIC_CONSUMERS),
                     wall_a=wa,
                     wall_b=wb,
                     wall_delta_pct=wd,
+                    rss_a_kb=float(ra_rss) if ra_rss else None,
+                    rss_b_kb=float(rb_rss) if rb_rss else None,
                     rss_delta_pct=rd,
+                    obj_a_bytes=int(oa) if oa else None,
+                    obj_b_bytes=int(ob) if ob else None,
                     obj_delta_pct=od,
                 )
             )
 
-    tu_rows.sort(key=lambda r: (r.wall_delta_pct, r.consumer, r.tu))
+    # Real OSS consumer TUs first, then at most 1 synthetic stress reference
+    # (prefer compile_stress_wide.cpp) so real downstream consumers dominate.
+    real_tus = sorted(
+        (r for r in tu_rows if not r.is_synthetic),
+        key=lambda r: (r.wall_delta_pct, r.consumer, r.tu),
+    )
+    synth_tus = sorted(
+        (r for r in tu_rows if r.is_synthetic),
+        key=lambda r: (0 if r.tu == "compile_stress_wide.cpp" else 1, r.wall_delta_pct, r.consumer, r.tu),
+    )
+    tu_rows = real_tus + synth_tus[:1]
 
-    # 3. Runtime benchmark rows (deterministic priority order)
-    runtime_specs = (
-        ("citm_write_mb_s", "citm_write (MB/s, higher ↑)", "MB/s", True, 0),
-        ("json_write_us", "json_write latency (µs, lower ↓)", "µs", False, 2),
-        ("citm_read_mb_s", "citm_read (MB/s, higher ↑)", "MB/s", True, 0),
+    # All 4 JSON runtime benchmarks (no cherry-picking, no ↑/↓ arrows in context labels)
+    rt_specs = (
+        ("citm_write_mb_s", "citm_write", "throughput · MB/s", "MB/s", True, 0, 0),
+        ("json_write_us", "json_write", "latency · µs", "µs", False, 2, 2),
+        ("citm_read_mb_s", "citm_read", "throughput · MB/s", "MB/s", True, 0, 0),
+        ("json_read_us", "json_read", "latency · µs", "µs", False, 2, 2),
     )
     runtime_rows: list[DashboardRuntimeRow] = []
-    for key, title, unit, higher_is_better, dec in runtime_specs:
-        m = _extract_runtime_metric(consumers, key)
-        if m is not None:
-            runtime_rows.append(
-                DashboardRuntimeRow(
-                    title=title,
-                    val_a=m[0],
-                    val_b=m[1],
-                    unit=unit,
-                    delta_pct=m[2],
-                    higher_is_better=higher_is_better,
-                    decimals=dec,
-                )
-            )
-
-    # 4. Top KPI strip (up to 4 high-signal tiles)
-    kpis: list[DashboardKpi] = []
-    by_consumer = {r.consumer: r for r in build_rows}
-    used_consumers: set[str] = set()
-
-    # Tile 1: reflect-cpp-self build (or best overall cold build)
-    t1 = by_consumer.get("reflect-cpp-self") or (build_rows[0] if build_rows else None)
-    if t1 is not None:
-        used_consumers.add(t1.consumer)
-        sub2_parts: list[str] = []
-        if t1.obj_delta_pct is not None:
-            sub2_parts.append(f".o {_fmt_pct(t1.obj_delta_pct)}")
-        if t1.rss_delta_pct is not None:
-            sub2_parts.append(f"RSS {_fmt_pct(t1.rss_delta_pct, decimals=0)}")
-        kpis.append(
-            DashboardKpi(
-                label=f"{t1.consumer} Build",
-                value=_fmt_pct(t1.wall_delta_pct),
-                sub1=f"{t1.wall_a:.1f} → {t1.wall_b:.1f} s",
-                sub2=" · ".join(sub2_parts) or "cold clean",
-                positive=t1.wall_delta_pct <= 0.0,
+    for key, label, ctx, unit, hib, dec, rdec in rt_specs:
+        pair = _extract_runtime_entry(consumers, key)
+        if pair is None:
+            continue
+        ea, eb = pair
+        fa = float(ea["median"])
+        fb = float(eb["median"])
+        dp = (
+            float(eb["delta_vs_first_pct"])
+            if eb.get("delta_vs_first_pct") is not None
+            else (((fb - fa) / fa) * 100.0 if fa else 0.0)
+        )
+        runtime_rows.append(
+            DashboardRuntimeRow(
+                name=label,
+                context=ctx,
+                unit=unit,
+                higher_is_better=hib,
+                decimals=dec,
+                range_decimals=rdec,
+                val_a=fa,
+                val_b=fb,
+                delta_pct=dp,
+                n_a=int(ea.get("n") or 0),
+                min_a=float(ea.get("min_val") if ea.get("min_val") is not None else fa),
+                max_a=float(ea.get("max_val") if ea.get("max_val") is not None else fa),
+                spread_a_pct=float(ea.get("spread_pct") or 0.0),
+                n_b=int(eb.get("n") or 0),
+                min_b=float(eb.get("min_val") if eb.get("min_val") is not None else fb),
+                max_b=float(eb.get("max_val") if eb.get("max_val") is not None else fb),
+                spread_b_pct=float(eb.get("spread_pct") or 0.0),
             )
         )
 
-    # Tile 2: Best surgical TU (compile_stress_wide.cpp preferred when tied/best)
-    if tu_rows:
-        best_tu = tu_rows[0]
-        sub2_parts = []
-        if best_tu.obj_delta_pct is not None:
-            sub2_parts.append(f".o {_fmt_pct(best_tu.obj_delta_pct)}")
-        if best_tu.rss_delta_pct is not None:
-            sub2_parts.append(f"RSS {_fmt_pct(best_tu.rss_delta_pct, decimals=0)}")
-        kpis.append(
-            DashboardKpi(
-                label=best_tu.tu.removesuffix(".cpp"),
-                value=_fmt_pct(best_tu.wall_delta_pct),
-                sub1=f"{best_tu.wall_a:.2f} → {best_tu.wall_b:.2f} s",
-                sub2=" · ".join(sub2_parts) or best_tu.consumer,
-                positive=best_tu.wall_delta_pct <= 0.0,
-            )
-        )
-
-    # Tile 3: citm_write JSON throughput (or json_write latency)
-    citm_w = _extract_runtime_metric(consumers, "citm_write_mb_s")
-    citm_w_ms = _extract_runtime_metric(consumers, "citm_write_ms")
-    if citm_w is not None:
-        sub2 = (
-            f"{citm_w_ms[0]:.3f} → {citm_w_ms[1]:.3f} ms"
-            if citm_w_ms is not None
-            else "JSON serialize"
-        )
-        kpis.append(
-            DashboardKpi(
-                label="citm_write JSON",
-                value=_fmt_pct(citm_w[2]),
-                sub1=f"{citm_w[0]:,.0f} → {citm_w[1]:,.0f} MB/s",
-                sub2=sub2,
-                positive=citm_w[2] >= 0.0,
-            )
-        )
-    elif runtime_rows:
-        rt0 = runtime_rows[0]
-        kpis.append(
-            DashboardKpi(
-                label=rt0.title.split(" (")[0],
-                value=_fmt_pct(rt0.delta_pct),
-                sub1=f"{_fmt_rt_val(rt0.val_a, rt0.unit, rt0.decimals)} → {_fmt_rt_val(rt0.val_b, rt0.unit, rt0.decimals)}",
-                sub2="JSON runtime",
-                positive=(rt0.delta_pct >= 0.0 if rt0.higher_is_better else rt0.delta_pct <= 0.0),
-            )
-        )
-
-    # Tile 4: Largest real-world OSS consumer (prefer slang-server, else heaviest remaining build)
-    t4 = by_consumer.get("slang-server")
-    if t4 is None:
-        rem = [r for r in build_rows if r.consumer not in used_consumers and r.consumer != "synthetic"]
-        if not rem:
-            rem = [r for r in build_rows if r.consumer not in used_consumers]
-        if rem:
-            t4 = max(rem, key=lambda r: r.wall_a)
-    if t4 is not None:
-        saved_sec = t4.wall_b - t4.wall_a
-        val_str = f"{saved_sec:+.1f} s" if abs(saved_sec) >= 5.0 else _fmt_pct(t4.wall_delta_pct)
-        sub2_parts = []
-        if t4.rss_delta_pct is not None:
-            sub2_parts.append(f"RSS {_fmt_pct(t4.rss_delta_pct)}")
-        if t4.obj_delta_pct is not None:
-            sub2_parts.append(f".o {_fmt_pct(t4.obj_delta_pct)}")
-        kpis.append(
-            DashboardKpi(
-                label=f"{t4.consumer} Build",
-                value=val_str,
-                sub1=f"{t4.wall_a:.1f} → {t4.wall_b:.1f} s",
-                sub2=" · ".join(sub2_parts) or "cold clean",
-                positive=t4.wall_delta_pct <= 0.0,
-            )
-        )
-
-    # 5. Footer strings
-    left_bits: list[str] = []
+    lib_delta_pct: float | None = None
+    lib_a_bytes: int | None = None
+    lib_b_bytes: int | None = None
     if rfl_lib_entries:
         best_lib = min(rfl_lib_entries, key=lambda x: x[0])
-        if best_lib[1] > 0 and best_lib[2] > 0:
-            left_bits.append(
-                f"libreflectcpp.a: {_fmt_bytes_pair(best_lib[1], best_lib[2])} ({_fmt_pct(best_lib[0])})"
-            )
-        else:
-            left_bits.append(f"libreflectcpp.a: {_fmt_pct(best_lib[0])}")
-    if golden_mismatches == 0:
-        left_bits.append("exact golden & schema FNV-1a parity")
-    else:
-        left_bits.append(f"{golden_mismatches} golden mismatch(es)")
-    footer_left = " · ".join(left_bits)
-
-    n_cons = len(consumers)
-    if reused_count == n_cons and n_cons > 0:
-        footer_right = f"Baseline A reused {reused_count}/{n_cons} (non-interleaved timing)"
-    elif reused_count > 0:
-        footer_right = f"Baseline A reused {reused_count}/{n_cons} (mixed timing)"
-    elif reps is not None:
-        footer_right = f"N={reps} interleaved · {prov.get('date', '')}"
-    else:
-        footer_right = str(prov.get("date") or "")
+        lib_delta_pct = best_lib[0]
+        lib_a_bytes = best_lib[1] if best_lib[1] > 0 else None
+        lib_b_bytes = best_lib[2] if best_lib[2] > 0 else None
 
     return DashboardModel(
         platform_id=str(machine.get("platform_id") or "host"),
@@ -455,170 +512,248 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
         date=str(prov.get("date") or ""),
         base_sha8=base_sha8,
         cand_sha8=cand_sha8,
-        cand_label=cand_label,
+        active_items=active_items,
+        lib_delta_pct=lib_delta_pct,
+        lib_a_bytes=lib_a_bytes,
+        lib_b_bytes=lib_b_bytes,
         pass_count=pass_count,
-        total_consumers=n_cons,
+        total_consumers=len(consumers),
         total_tests=total_tests,
-        kpis=tuple(kpis),
+        wire_matched=wire_matched,
+        wire_total=wire_total,
+        schema_changed=schema_changed,
+        schema_checked=schema_checked,
         tu_rows=tuple(tu_rows),
         build_rows=tuple(build_rows),
         runtime_rows=tuple(runtime_rows),
-        footer_left=footer_left,
-        footer_right=footer_right,
+        has_debug_confounder=any(r.debug_info_confounder for r in build_rows),
+        reused_count=reused_count,
+        reps=reps,
     )
 
 
-def _is_rt_good(row: DashboardRuntimeRow) -> bool | None:
-    if abs(row.delta_pct) < 3.0:
-        return None
-    return row.delta_pct > 0.0 if row.higher_is_better else row.delta_pct < 0.0
+def _header_subtitle(m: DashboardModel) -> str:
+    q_part = (
+        f"main vs upstream-queue ({m.active_items} PRs)"
+        if m.active_items
+        else "main vs upstream-queue"
+    )
+    return f"{q_part} · {m.machine_short} · {m.compiler_short} · {m.build_type}"
+
+
+def _header_verify_sub(m: DashboardModel) -> str:
+    bits: list[str] = []
+    if m.total_tests > 0:
+        bits.append(f"{m.total_tests:,} tests")
+    if m.wire_total > 0:
+        bits.append(f"{m.wire_matched}/{m.wire_total} wire")
+    return " · ".join(bits) if bits else m.date
+
+
+def _footer_lines(m: DashboardModel) -> tuple[str, str]:
+    left_bits: list[str] = []
+    if m.reused_count == m.total_consumers and m.total_consumers > 0:
+        left_bits.append(f"Baseline A reused {m.reused_count}/{m.total_consumers} (non-interleaved)")
+    elif m.reused_count > 0:
+        left_bits.append(f"Baseline A reused {m.reused_count}/{m.total_consumers} (mixed)")
+    elif m.reps is not None:
+        left_bits.append(f"N={m.reps} interleaved")
+    if m.schema_checked:
+        left_bits.append(
+            "schema FNV-1a updated" if m.schema_changed else "schema FNV-1a exact"
+        )
+    if m.has_debug_confounder:
+        left_bits.append("† .o drops test -ggdb; Binaries = linked sum")
+    return (" · ".join(left_bits), m.date)
+
+
+def _secondary_cls(delta_pct: float | None, *, higher_is_better: bool = False) -> str:
+    if delta_pct is None:
+        return "dim"
+    imp = _signed_improvement(delta_pct, higher_is_better=higher_is_better)
+    if imp <= -3.0:
+        return "warn"
+    if abs(imp) < 3.0:
+        return "dim"
+    return "neu"
 
 
 def render_dashboard_html(payload: dict[str, Any]) -> str:
-    """Render a deterministic, self-contained 2-series HTML dashboard (no Prior Queue)."""
+    """Render the flat, cardless 5-track Unified Swiss Grid HTML dashboard."""
     m = extract_dashboard_model(payload)
     esc = html.escape
 
-    kpi_cards: list[str] = []
-    for k in m.kpis:
-        val_cls = "kpi-val" if k.positive else "kpi-val warn"
-        kpi_cards.append(
-            "    <div class=\"card kpi\">\n"
-            f"      <div class=\"kpi-label\">{esc(k.label)}</div>\n"
-            f"      <div class=\"{val_cls}\">{esc(k.value)}</div>\n"
-            f"      <div class=\"kpi-sub\">{esc(k.sub1)}</div>\n"
-            f"      <div class=\"kpi-sub\">{esc(k.sub2)}</div>\n"
-            "    </div>"
+    # Header right stats
+    stats_html_parts: list[str] = []
+    if m.lib_delta_pct is not None:
+        lib_cls = _semantic_state(_signed_improvement(m.lib_delta_pct))
+        lib_sub = (
+            f"libreflectcpp.a {_fmt_bytes_pair_compact(m.lib_a_bytes, m.lib_b_bytes)}"
+            if (m.lib_a_bytes and m.lib_b_bytes)
+            else "libreflectcpp.a"
         )
-    kpis_html = ""
-    if kpi_cards:
-        cols = min(4, len(kpi_cards))
-        kpis_html = (
-            f"  <div class=\"kpis\" style=\"grid-template-columns: repeat({cols}, minmax(0, 1fr));\">\n"
-            + "\n".join(kpi_cards)
-            + "\n  </div>\n"
+        stats_html_parts.append(
+            "      <div class=\"hstat\">\n"
+            f"        <div class=\"c-top {lib_cls}\">{esc(_fmt_pct(m.lib_delta_pct))}</div>\n"
+            f"        <div class=\"c-bot\">{esc(lib_sub)}</div>\n"
+            "      </div>"
+        )
+    pass_cls = "good" if (m.pass_count == m.total_consumers and m.total_consumers > 0) else "warn"
+    stats_html_parts.append(
+        "      <div class=\"hstat\">\n"
+        f"        <div class=\"c-top {pass_cls}\">{m.pass_count}/{m.total_consumers} pass</div>\n"
+        f"        <div class=\"c-bot\">{esc(_header_verify_sub(m))}</div>\n"
+        "      </div>"
+    )
+
+    def _lollipop_html(signed_imp: float) -> str:
+        st = _semantic_state(signed_imp)
+        x = _lollipop_x_pct(signed_imp)
+        left = min(_ZERO_PCT, x)
+        w = max(0.0, abs(x - _ZERO_PCT))
+        return (
+            "      <div class=\"axis\">\n"
+            "        <div class=\"axis-zero\"></div>\n"
+            f"        <div class=\"stem {st}\" style=\"left:{left:.2f}%;width:{w:.2f}%\"></div>\n"
+            f"        <div class=\"dot {st}\" style=\"left:{x:.2f}%\"></div>\n"
+            "      </div>"
         )
 
-    tu_html = ""
+    def _metric_cell(top_txt: str, bot_txt: str, cls: str) -> str:
+        return (
+            "      <div class=\"cell\">\n"
+            f"        <div class=\"c-top {cls}\">{esc(top_txt)}</div>\n"
+            f"        <div class=\"c-bot\">{esc(bot_txt)}</div>\n"
+            "      </div>"
+        )
+
+    sections: list[str] = []
+
+    # Section 1: Single-TU Compile
     if m.tu_rows:
-        rows_markup: list[str] = []
-        base_pct = 68.0
+        rows_html: list[str] = []
+        seen_real = any(not r.is_synthetic for r in m.tu_rows)
+        did_split = False
         for r in m.tu_rows:
-            ratio = (r.wall_b / r.wall_a) if r.wall_a > 0 else 1.0
-            b_pct = max(2.0, min(80.0, base_pct * ratio))
-            sub_bits = [r.consumer]
-            if r.obj_delta_pct is not None:
-                sub_bits.append(f".o {_fmt_pct(r.obj_delta_pct)}")
-            badge_cls = "badge" if r.wall_delta_pct <= -2.0 else "badge muted"
-            rows_markup.append(
-                "      <div class=\"tu-row\">\n"
-                f"        <div class=\"tu-name\">{esc(r.tu)}<span>{esc(' · '.join(sub_bits))}</span></div>\n"
-                "        <div class=\"bars\">\n"
-                f"          <div class=\"bar-track\"><div class=\"bar-fill c-base\" style=\"width:{base_pct:.1f}%\"></div>"
-                f"<span class=\"bar-num\">{r.wall_a:.2f} s</span></div>\n"
-                f"          <div class=\"bar-track\"><div class=\"bar-fill c-new\" style=\"width:{b_pct:.1f}%\"></div>"
-                f"<span class=\"bar-num strong\">{r.wall_b:.2f} s</span></div>\n"
-                "        </div>\n"
-                f"        <div class=\"{badge_cls}\">{esc(_fmt_pct(r.wall_delta_pct))}</div>\n"
-                "      </div>"
+            split_cls = ""
+            if seen_real and r.is_synthetic and not did_split:
+                split_cls = " split"
+                did_split = True
+            imp = _signed_improvement(r.wall_delta_pct)
+            p_cls = _semantic_state(imp)
+            rss_cls = _secondary_cls(r.rss_delta_pct)
+            obj_cls = _secondary_cls(r.obj_delta_pct)
+            rows_html.append(
+                f"    <div class=\"row{split_cls}\">\n"
+                "      <div class=\"lbl\">\n"
+                f"        <div class=\"lbl-a\">{esc(r.tu)}</div>\n"
+                f"        <div class=\"lbl-b\">{esc(r.consumer)}</div>\n"
+                "      </div>\n"
+                + _lollipop_html(imp) + "\n"
+                + _metric_cell(_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b), p_cls) + "\n"
+                + _metric_cell(_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), rss_cls) + "\n"
+                + _metric_cell(_fmt_pct(r.obj_delta_pct), _fmt_bytes_pair_compact(r.obj_a_bytes, r.obj_b_bytes), obj_cls) + "\n"
+                "    </div>"
             )
-        tu_html = (
-            "  <div class=\"card\">\n"
-            "    <div class=\"section-head\">\n"
-            "      <div class=\"section-title\">Surgical Single-TU Compile Time (normalized to main = 100%, lower is better)</div>\n"
-            f"      <div class=\"section-note\">{esc(m.machine_short)} · {esc(m.compiler_short)} {esc(m.build_type)}</div>\n"
+        sections.append(
+            "  <section class=\"sec\">\n"
+            "    <div class=\"row th\">\n"
+            "      <div class=\"sec-title\">Single-TU Compile</div>\n"
+            "      <div class=\"th-axis\"><span class=\"ax-l\">← worse</span><span class=\"ax-0\">0%</span><span class=\"ax-r\">better →</span></div>\n"
+            "      <div class=\"th-r\">Wall</div>\n"
+            "      <div class=\"th-r\">Peak RSS</div>\n"
+            "      <div class=\"th-r\">.o Size</div>\n"
             "    </div>\n"
-            "    <div class=\"legend\">\n"
-            f"      <span class=\"legend-item\"><span class=\"swatch c-base\"></span>main ({esc(m.base_sha8)})</span>\n"
-            f"      <span class=\"legend-item\"><span class=\"swatch c-new\"></span>{esc(m.cand_label)}</span>\n"
-            "    </div>\n"
-            "    <div class=\"tu-list\">\n"
-            + "\n".join(rows_markup)
-            + "\n    </div>\n"
-            "  </div>\n"
+            + "\n".join(rows_html)
+            + "\n  </section>"
         )
 
-    # Bottom-left table: Cold Clean Builds vs main
-    build_trs: list[str] = []
-    for r in m.build_rows:
-        w_cls = "pos" if r.wall_delta_pct <= -2.0 else "muted"
-        rss_cls = "pos" if (r.rss_delta_pct is not None and r.rss_delta_pct <= -2.0) else "muted"
-        obj_cls = "pos" if (r.obj_delta_pct is not None and r.obj_delta_pct <= -2.0) else "muted"
-        build_trs.append(
-            "          <tr>\n"
-            f"            <td class=\"name\">{esc(r.consumer)}</td>\n"
-            f"            <td class=\"r {w_cls}\">{esc(_fmt_pct(r.wall_delta_pct))}</td>\n"
-            f"            <td class=\"r {rss_cls}\">{esc(_fmt_pct(r.rss_delta_pct))}</td>\n"
-            f"            <td class=\"r {obj_cls}\">{esc(_fmt_pct(r.obj_delta_pct))}</td>\n"
-            "          </tr>"
+    # Section 2: Cold Clean Builds
+    if m.build_rows:
+        rows_html = []
+        seen_real = any(not r.is_synthetic for r in m.build_rows)
+        did_split = False
+        for r in m.build_rows:
+            split_cls = ""
+            if seen_real and r.is_synthetic and not did_split:
+                split_cls = " split"
+                did_split = True
+            imp = _signed_improvement(r.wall_delta_pct)
+            p_cls = _semantic_state(imp)
+            rss_cls = _secondary_cls(r.rss_delta_pct)
+            bin_cls = _secondary_cls(r.bin_delta_pct)
+            cname = f"{r.consumer}†" if r.debug_info_confounder else r.consumer
+            ctx_bits: list[str] = []
+            if r.tests_passed > 0:
+                ctx_bits.append(f"{r.tests_passed} {'test' if r.tests_passed == 1 else 'tests'}")
+            if r.object_count > 0:
+                ctx_bits.append(f"{r.object_count} .o")
+            ctx_str = " · ".join(ctx_bits) or "cold clean"
+            rows_html.append(
+                f"    <div class=\"row{split_cls}\">\n"
+                "      <div class=\"lbl\">\n"
+                f"        <div class=\"lbl-a\">{esc(cname)}</div>\n"
+                f"        <div class=\"lbl-b\">{esc(ctx_str)}</div>\n"
+                "      </div>\n"
+                + _lollipop_html(imp) + "\n"
+                + _metric_cell(_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b, decimals=1), p_cls) + "\n"
+                + _metric_cell(_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), rss_cls) + "\n"
+                + _metric_cell(_fmt_pct(r.bin_delta_pct), _fmt_bytes_pair_compact(r.bin_a_bytes, r.bin_b_bytes), bin_cls) + "\n"
+                "    </div>"
+            )
+        axis_hdr = (
+            "<span class=\"ax-l\">← worse</span><span class=\"ax-0\">0%</span><span class=\"ax-r\">better →</span>"
+            if not m.tu_rows
+            else "<span class=\"ax-0\">0%</span>"
         )
-    tests_note = (
-        f"{m.pass_count}/{m.total_consumers} PASS · {m.total_tests:,} tests"
-        if m.total_tests > 0
-        else f"{m.pass_count}/{m.total_consumers} PASS"
-    )
-    builds_card = (
-        "    <div class=\"card\">\n"
-        "      <div class=\"section-head\">\n"
-        "        <div class=\"section-title\">Cold Clean Builds vs main</div>\n"
-        f"        <div class=\"section-note\">{esc(tests_note)}</div>\n"
-        "      </div>\n"
-        "      <table class=\"tbl\">\n"
-        "        <thead>\n"
-        "          <tr>\n"
-        "            <th>Consumer</th>\n"
-        "            <th class=\"r\">Wall</th>\n"
-        "            <th class=\"r\">RSS</th>\n"
-        "            <th class=\"r\">.o Size</th>\n"
-        "          </tr>\n"
-        "        </thead>\n"
-        "        <tbody>\n"
-        + "\n".join(build_trs)
-        + "\n        </tbody>\n"
-        "      </table>\n"
-        "    </div>"
-    )
+        sections.append(
+            "  <section class=\"sec\">\n"
+            "    <div class=\"row th\">\n"
+            "      <div class=\"sec-title\">Cold Clean Builds</div>\n"
+            f"      <div class=\"th-axis\">{axis_hdr}</div>\n"
+            "      <div class=\"th-r\">Build Wall</div>\n"
+            "      <div class=\"th-r\">Peak RSS</div>\n"
+            "      <div class=\"th-r\">Binaries</div>\n"
+            "    </div>\n"
+            + "\n".join(rows_html)
+            + "\n  </section>"
+        )
 
-    # Bottom-right card: JSON Runtime Performance (when present)
-    rt_card = ""
+    # Section 3: JSON Runtime (all 4 metrics)
     if m.runtime_rows:
-        rt_items: list[str] = []
+        n_rep = m.runtime_rows[0].n_b or m.reps or 3
+        rows_html = []
         for r in m.runtime_rows:
-            vmax = max(r.val_a, r.val_b, 1e-9)
-            a_pct = max(4.0, (r.val_a / vmax) * 68.0)
-            b_pct = max(4.0, (r.val_b / vmax) * 68.0)
-            good = _is_rt_good(r)
-            d_cls = "pos" if good is True else ("warn" if good is False else "muted")
-            rt_items.append(
-                "        <div class=\"rt-item\">\n"
-                "          <div class=\"rt-head\">\n"
-                f"            <span class=\"rt-title\">{esc(r.title)}</span>\n"
-                f"            <span class=\"rt-delta {d_cls}\">{esc(_fmt_pct(r.delta_pct))}</span>\n"
-                "          </div>\n"
-                "          <div class=\"bars\">\n"
-                f"            <div class=\"bar-track\"><div class=\"bar-fill c-base\" style=\"width:{a_pct:.1f}%\"></div>"
-                f"<span class=\"bar-num\">{esc(_fmt_rt_val(r.val_a, r.unit, r.decimals))}</span></div>\n"
-                f"            <div class=\"bar-track\"><div class=\"bar-fill c-new\" style=\"width:{b_pct:.1f}%\"></div>"
-                f"<span class=\"bar-num strong\">{esc(_fmt_rt_val(r.val_b, r.unit, r.decimals))}</span></div>\n"
-                "          </div>\n"
-                "        </div>"
+            imp = _signed_improvement(r.delta_pct, higher_is_better=r.higher_is_better)
+            p_cls = _semantic_state(imp)
+            sp_a = f"±{r.spread_a_pct:.1f}%"
+            sp_b = f"±{r.spread_b_pct:.1f}%"
+            rows_html.append(
+                "    <div class=\"row\">\n"
+                "      <div class=\"lbl\">\n"
+                f"        <div class=\"lbl-a\">{esc(r.name)}</div>\n"
+                f"        <div class=\"lbl-b\">{esc(r.context)}</div>\n"
+                "      </div>\n"
+                + _lollipop_html(imp) + "\n"
+                + _metric_cell(_fmt_pct(r.delta_pct), _fmt_rt_pair(r.val_a, r.val_b, r.unit, r.decimals), p_cls) + "\n"
+                + _metric_cell(sp_a, _fmt_rt_range(r.min_a, r.max_a, r.range_decimals), "dim") + "\n"
+                + _metric_cell(sp_b, _fmt_rt_range(r.min_b, r.max_b, r.range_decimals), "dim") + "\n"
+                "    </div>"
             )
-        rt_card = (
-            "    <div class=\"card\">\n"
-            "      <div class=\"section-head\">\n"
-            "        <div class=\"section-title\">JSON Runtime Performance</div>\n"
-            f"        <div class=\"section-note\">main vs {esc(m.cand_sha8)}</div>\n"
-            "      </div>\n"
-            "      <div class=\"rt-grid\">\n"
-            + "\n".join(rt_items)
-            + "\n      </div>\n"
-            "    </div>"
+        sections.append(
+            "  <section class=\"sec\">\n"
+            "    <div class=\"row th\">\n"
+            "      <div class=\"sec-title\">JSON Runtime</div>\n"
+            "      <div class=\"th-axis\"><span class=\"ax-0\">0%</span></div>\n"
+            "      <div class=\"th-r\">Median</div>\n"
+            f"      <div class=\"th-r\">Main (N={n_rep})</div>\n"
+            f"      <div class=\"th-r\">Cand (N={n_rep})</div>\n"
+            "    </div>\n"
+            + "\n".join(rows_html)
+            + "\n  </section>"
         )
 
-    if rt_card:
-        bottom_html = f"  <div class=\"two-col\">\n{builds_card}\n\n{rt_card}\n  </div>\n"
-    else:
-        bottom_html = f"{builds_card}\n"
+    foot_l, foot_r = _footer_lines(m)
 
     return f"""<!doctype html>
 <html lang="en">
@@ -628,19 +763,17 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
   :root {{
     --_fg: var(--foreground, #e6edf3);
     --_muted: var(--muted-foreground, #8b949e);
-    --_card: var(--card, #161b22);
-    --_border: var(--border, #30363d);
-    --_accent: var(--chart-2, var(--success, #2dd4bf));
-    --_warn: var(--warning, #f59e0b);
-    --_radius: var(--radius, 10px);
+    --_line: var(--border, #21262d);
+    --_good: var(--success, #3fb950);
+    --_warn: var(--warning, #d29922);
   }}
   @media (prefers-color-scheme: light) {{
     :root {{
       --_fg: var(--foreground, #1f2328);
-      --_muted: var(--muted-foreground, #57606a);
-      --_card: var(--card, #f6f8fa);
-      --_border: var(--border, #d0d7de);
-      --_accent: var(--chart-2, var(--success, #0d9488));
+      --_muted: var(--muted-foreground, #59636e);
+      --_line: var(--border, #d0d7de);
+      --_good: var(--success, #1a7f37);
+      --_warn: var(--warning, #9a6700);
     }}
   }}
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -648,239 +781,204 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
     font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
     color: var(--_fg);
     font-size: 13px;
-    line-height: 1.4;
+    line-height: 1.35;
   }}
   .wrap {{
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
     width: 100%;
-  }}
-  .kpis {{
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-  }}
-  @media (max-width: 560px) {{
-    .kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }}
-  }}
-  .card {{
-    background: var(--_card);
-    border: 1px solid var(--_border);
-    border-radius: var(--_radius);
-    padding: 16px;
-  }}
-  .kpi {{
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 20px;
   }}
-  .kpi-label {{
-    font-size: 11px;
-    color: var(--_muted);
-    font-weight: 500;
-  }}
-  .kpi-val {{
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--_accent);
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-  }}
-  .kpi-val.warn {{ color: var(--_warn); }}
-  .kpi-sub {{
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 10.5px;
-    color: var(--_muted);
-    white-space: nowrap;
-  }}
-  .section-head {{
+  .hdr {{
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
     justify-content: space-between;
-    gap: 6px;
-    margin-bottom: 11px;
+    align-items: flex-end;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--_line);
   }}
-  .section-title {{
-    font-size: 13px;
+  .hdr-title {{
+    font-size: 14.5px;
     font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--_fg);
   }}
-  .section-note {{
-    font-size: 11px;
+  .hdr-rev {{
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 12px;
+    font-weight: 400;
     color: var(--_muted);
-    white-space: nowrap;
+    margin-left: 8px;
   }}
-  .legend {{
+  .hdr-sub {{
+    font-size: 10.5px;
+    color: var(--_muted);
+    margin-top: 3px;
+  }}
+  .hstats {{
     display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-    font-size: 11px;
-    color: var(--_muted);
-    margin-bottom: 12px;
-  }}
-  .legend-item {{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }}
-  .swatch {{
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    display: inline-block;
+    gap: 20px;
     flex-shrink: 0;
   }}
-  .tu-list {{
+  .hstat {{
+    text-align: right;
+  }}
+  .sec {{
     display: flex;
     flex-direction: column;
-    gap: 10px;
   }}
-  .tu-row {{
+  .row {{
     display: grid;
-    grid-template-columns: 168px minmax(0, 1fr) 58px;
+    grid-template-columns: 196px 156px 104px 104px 104px;
+    column-gap: 12px;
     align-items: center;
-    gap: 10px;
+    padding: 7px 0;
+    border-top: 1px solid var(--_line);
   }}
-  @media (max-width: 520px) {{
-    .tu-row {{
-      grid-template-columns: minmax(0, 1fr) 54px;
-      gap: 4px 8px;
-    }}
-    .tu-name {{ grid-column: 1 / -1; }}
+  .row.th {{
+    border-top: none;
+    padding: 0 0 7px 0;
+    align-items: baseline;
   }}
-  .tu-name {{
+  .row.split {{
+    border-top: 1px dashed var(--_line);
+  }}
+  .sec-title {{
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--_fg);
+  }}
+  .th-axis {{
+    position: relative;
+    height: 14px;
+    font-size: 10px;
+    color: var(--_muted);
+    font-variant-numeric: tabular-nums;
+  }}
+  .ax-l {{ position: absolute; right: calc(68% + 16px); top: 0; white-space: nowrap; }}
+  .ax-0 {{ position: absolute; left: 32%; transform: translateX(-50%); top: 0; white-space: nowrap; }}
+  .ax-r {{ position: absolute; right: 0; top: 0; white-space: nowrap; }}
+  .th-r {{
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--_muted);
+    text-align: right;
+    white-space: nowrap;
+  }}
+  .lbl {{
+    min-width: 0;
+  }}
+  .lbl-a {{
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 11.5px;
+    font-size: 12.5px;
+    font-weight: 500;
     color: var(--_fg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }}
-  .tu-name span {{
-    display: block;
-    font-family: var(--font-sans, sans-serif);
-    font-size: 10.5px;
+  .lbl-b {{
+    font-size: 10px;
     color: var(--_muted);
-  }}
-  .bars {{
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }}
-  .bar-track {{
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 11px;
-  }}
-  .bar-fill {{
-    height: 9px;
-    border-radius: 3px;
-    min-width: 4px;
-  }}
-  .bar-num {{
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 10.5px;
-    color: var(--_muted);
+    margin-top: 1.5px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }}
-  .bar-num.strong {{
-    color: var(--_fg);
-    font-weight: 600;
+  .axis {{
+    position: relative;
+    height: 22px;
   }}
-  .badge {{
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 11.5px;
-    font-weight: 700;
+  .axis-zero {{
+    position: absolute;
+    left: 32%;
+    top: -8px;
+    bottom: -8px;
+    width: 1px;
+    background: var(--_line);
+  }}
+  .stem {{
+    position: absolute;
+    top: 50%;
+    height: 1.75px;
+    transform: translateY(-50%);
+    opacity: 0.7;
+    border-radius: 1px;
+  }}
+  .dot {{
+    position: absolute;
+    top: 50%;
+    width: 5.5px;
+    height: 5.5px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }}
+  .stem.good, .dot.good {{ background: var(--_good); }}
+  .stem.warn, .dot.warn {{ background: var(--_warn); }}
+  .stem.flat, .dot.flat {{ background: var(--_muted); }}
+  .cell {{
     text-align: right;
-    color: var(--_accent);
+  }}
+  .c-top {{
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }}
-  .badge.muted {{ color: var(--_muted); }}
-  .two-col {{
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }}
-  @media (max-width: 600px) {{
-    .two-col {{ grid-template-columns: 1fr; }}
-  }}
-  .tbl {{
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 11.5px;
-  }}
-  .tbl th {{
-    text-align: left;
-    font-weight: 600;
-    font-size: 10.5px;
-    color: var(--_muted);
-    padding: 0 4px 8px 0;
-    border-bottom: 1px solid var(--_border);
-  }}
-  .tbl th.r, .tbl td.r {{ text-align: right; padding-right: 0; padding-left: 6px; }}
-  .tbl td {{
-    padding: 8px 4px 8px 0;
-    border-bottom: 1px solid var(--_border);
+  .c-top.good {{ color: var(--_good); }}
+  .c-top.warn {{ color: var(--_warn); }}
+  .c-top.neu  {{ color: var(--_fg); font-weight: 500; }}
+  .c-top.dim, .c-top.flat {{ color: var(--_muted); font-weight: 500; }}
+  .c-bot {{
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    color: var(--_muted);
+    margin-top: 2px;
+    white-space: nowrap;
   }}
-  .tbl tr:last-child td {{ border-bottom: none; padding-bottom: 0; }}
-  .tbl td.name {{
-    font-weight: 600;
-    color: var(--_fg);
-  }}
-  .pos {{ color: var(--_accent); font-weight: 600; }}
-  .warn {{ color: var(--_warn); font-weight: 600; }}
-  .muted {{ color: var(--_muted); }}
-  .rt-grid {{
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }}
-  .rt-item {{
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }}
-  .rt-head {{
+  .foot {{
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 8px;
-  }}
-  .rt-title {{
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--_fg);
-  }}
-  .rt-delta {{
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 11.5px;
-    font-weight: 700;
-  }}
-  .c-base {{ background: var(--_muted); opacity: 0.45; }}
-  .c-new  {{ background: var(--_accent); }}
-  .foot {{
-    font-size: 11px;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--_line);
+    font-size: 10px;
     color: var(--_muted);
-    display: flex;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 2px;
+  }}
+  @media (max-width: 680px) {{
+    .hdr {{ flex-direction: column; align-items: flex-start; }}
+    .hstats {{ width: 100%; justify-content: flex-start; }}
+    .hstat {{ text-align: left; }}
+    .row {{
+      grid-template-columns: minmax(110px, 1.3fr) minmax(70px, 1fr) repeat(3, minmax(64px, 0.85fr));
+      column-gap: 8px;
+    }}
   }}
 </style>
 </head>
 <body>
 <div class="wrap">
-{kpis_html}{tu_html}{bottom_html}  <div class="foot">
-    <span>{esc(m.footer_left)}</span>
-    <span>{esc(m.footer_right)}</span>
-  </div>
+  <header class="hdr">
+    <div>
+      <div class="hdr-title">reflect-cpp Benchmark<span class="hdr-rev">{esc(m.base_sha8)} → {esc(m.cand_sha8)}</span></div>
+      <div class="hdr-sub">{esc(_header_subtitle(m))}</div>
+    </div>
+    <div class="hstats">
+{chr(10).join(stats_html_parts)}
+    </div>
+  </header>
+
+{chr(10).join(sections)}
+
+  <footer class="foot">
+    <span>{esc(foot_l)}</span>
+    <span>{esc(foot_r)}</span>
+  </footer>
 </div>
 </body>
 </html>
@@ -890,31 +988,25 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
 _SVG_THEMES: dict[str, dict[str, str]] = {
     "dark": {
         "bg": "#0d1117",
-        "card": "#161b22",
-        "border": "#30363d",
-        "row_sep": "#21262d",
         "fg": "#e6edf3",
         "muted": "#8b949e",
-        "base_bar": "#484f58",
-        "accent": "#2dd4bf",
-        "warn": "#f59e0b",
+        "line": "#21262d",
+        "good": "#3fb950",
+        "warn": "#d29922",
     },
     "light": {
         "bg": "#ffffff",
-        "card": "#f6f8fa",
-        "border": "#d0d7de",
-        "row_sep": "#e5e9ef",
         "fg": "#1f2328",
-        "muted": "#57606a",
-        "base_bar": "#adb5bd",
-        "accent": "#0d9488",
-        "warn": "#d97706",
+        "muted": "#59636e",
+        "line": "#d0d7de",
+        "good": "#1a7f37",
+        "warn": "#9a6700",
     },
 }
 
 
 def render_dashboard_svg(payload: dict[str, Any], *, theme: str = "dark") -> str:
-    """Render a deterministic, pure-vector SVG dashboard (dark or light) matching the HTML layout."""
+    """Render the flat, cardless 5-track Unified Swiss Grid SVG (dark or light)."""
     if theme not in _SVG_THEMES:
         raise ValueError(f"Unsupported SVG theme {theme!r}; expected 'dark' or 'light'.")
     c = _SVG_THEMES[theme]
@@ -922,262 +1014,265 @@ def render_dashboard_svg(payload: dict[str, Any], *, theme: str = "dark") -> str
     esc = html.escape
 
     width = 728
-    pad = 12
-    inner_w = width - 2 * pad
-    gap = 12
-    y = pad
-    parts: list[str] = []
+    pad_x = 12
+    # Exact 5-track geometry: 192 | 152 | 104 | 104 | 104, gap 12 (total = 704 + 24 = 728)
+    x1 = pad_x  # 12
+    w1 = 192
+    x2 = x1 + w1 + 12  # 216
+    w2 = 152
+    x_zero = x2 + w2 * (_ZERO_PCT / 100.0)  # 264.64
+    x3_r = x2 + w2 + 12 + 104  # 484
+    x4_r = x3_r + 12 + 104  # 600
+    x5_r = x4_r + 12 + 104  # 716 (= width - pad_x)
 
     sans = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
     mono = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
 
-    # 1. KPI strip
-    if m.kpis:
-        n_k = len(m.kpis)
-        k_gap = 10
-        k_w = (inner_w - k_gap * (n_k - 1)) / n_k
-        k_h = 104
-        for idx, k in enumerate(m.kpis):
-            kx = pad + idx * (k_w + k_gap)
-            val_col = c["accent"] if k.positive else c["warn"]
-            parts.append(
-                f'  <rect x="{kx:.1f}" y="{y}" width="{k_w:.1f}" height="{k_h}" rx="10" '
-                f'fill="{c["card"]}" stroke="{c["border"]}" stroke-width="1"/>'
-            )
-            parts.append(
-                f'  <text x="{kx + 16:.1f}" y="{y + 26}" fill="{c["muted"]}" '
-                f'font-family="{sans}" font-size="11" font-weight="500">{esc(k.label)}</text>'
-            )
-            parts.append(
-                f'  <text x="{kx + 16:.1f}" y="{y + 55}" fill="{val_col}" '
-                f'font-family="{mono}" font-size="22" font-weight="700">{esc(k.value)}</text>'
-            )
-            parts.append(
-                f'  <text x="{kx + 16:.1f}" y="{y + 75}" fill="{c["muted"]}" '
-                f'font-family="{mono}" font-size="10.5">{esc(k.sub1)}</text>'
-            )
-            parts.append(
-                f'  <text x="{kx + 16:.1f}" y="{y + 91}" fill="{c["muted"]}" '
-                f'font-family="{mono}" font-size="10.5">{esc(k.sub2)}</text>'
-            )
-        y += k_h + gap
+    parts: list[str] = []
+    y = 14
 
-    # 2. Surgical Single-TU Compile Time card (2-series: main vs upstream-queue)
+    def _col(cls: str) -> str:
+        if cls == "good":
+            return c["good"]
+        if cls == "warn":
+            return c["warn"]
+        if cls in ("dim", "flat"):
+            return c["muted"]
+        return c["fg"]
+
+    def _weight(cls: str) -> str:
+        return "600" if cls in ("good", "warn") else "500"
+
+    # 1. Flat Header
+    parts.append(
+        f'  <text x="{x1}" y="{y + 15}" fill="{c["fg"]}" font-family="{sans}" '
+        f'font-size="14.5" font-weight="600">reflect-cpp Benchmark'
+        f'<tspan dx="8" fill="{c["muted"]}" font-family="{mono}" font-size="12" font-weight="400">'
+        f'{esc(m.base_sha8)} → {esc(m.cand_sha8)}</tspan></text>'
+    )
+    parts.append(
+        f'  <text x="{x1}" y="{y + 32}" fill="{c["muted"]}" font-family="{sans}" '
+        f'font-size="10.5">{esc(_header_subtitle(m))}</text>'
+    )
+
+    # Right header stats (2 quiet stacked 2-line stats)
+    pass_cls = "good" if (m.pass_count == m.total_consumers and m.total_consumers > 0) else "warn"
+    parts.append(
+        f'  <text x="{x5_r}" y="{y + 15}" text-anchor="end" fill="{_col(pass_cls)}" '
+        f'font-family="{mono}" font-size="12.5" font-weight="600">{m.pass_count}/{m.total_consumers} pass</text>'
+    )
+    parts.append(
+        f'  <text x="{x5_r}" y="{y + 31}" text-anchor="end" fill="{c["muted"]}" '
+        f'font-family="{mono}" font-size="10">{esc(_header_verify_sub(m))}</text>'
+    )
+    if m.lib_delta_pct is not None:
+        lib_cls = _semantic_state(_signed_improvement(m.lib_delta_pct))
+        lib_sub = (
+            f"libreflectcpp.a {_fmt_bytes_pair_compact(m.lib_a_bytes, m.lib_b_bytes)}"
+            if (m.lib_a_bytes and m.lib_b_bytes)
+            else "libreflectcpp.a"
+        )
+        x_lib = x5_r - 166
+        parts.append(
+            f'  <text x="{x_lib}" y="{y + 15}" text-anchor="end" fill="{_col(lib_cls)}" '
+            f'font-family="{mono}" font-size="12.5" font-weight="600">{esc(_fmt_pct(m.lib_delta_pct))}</text>'
+        )
+        parts.append(
+            f'  <text x="{x_lib}" y="{y + 31}" text-anchor="end" fill="{c["muted"]}" '
+            f'font-family="{mono}" font-size="10">{esc(lib_sub)}</text>'
+        )
+
+    y += 45
+    parts.append(
+        f'  <line x1="{x1}" y1="{y}" x2="{x5_r}" y2="{y}" stroke="{c["line"]}" stroke-width="1"/>'
+    )
+    y += 22
+
+    row_h = 42
+
+    def _emit_section(
+        title: str,
+        col_headers: tuple[str, str, str],
+        show_axis_arrows: bool,
+        rows: list[tuple[str, str, bool, float, tuple[str, str, str], tuple[str, str, str], tuple[str, str, str]]],
+    ) -> None:
+        nonlocal y
+        # Section header row
+        parts.append(
+            f'  <text x="{x1}" y="{y + 12}" fill="{c["fg"]}" font-family="{sans}" '
+            f'font-size="12" font-weight="600">{esc(title)}</text>'
+        )
+        if show_axis_arrows:
+            parts.append(
+                f'  <text x="{x_zero - 16:.2f}" y="{y + 12}" text-anchor="end" fill="{c["muted"]}" '
+                f'font-family="{sans}" font-size="10">← worse</text>'
+            )
+            parts.append(
+                f'  <text x="{x2 + w2}" y="{y + 12}" text-anchor="end" fill="{c["muted"]}" '
+                f'font-family="{sans}" font-size="10">better →</text>'
+            )
+        parts.append(
+            f'  <text x="{x_zero:.2f}" y="{y + 12}" text-anchor="middle" fill="{c["muted"]}" '
+            f'font-family="{sans}" font-size="10">0%</text>'
+        )
+        parts.append(
+            f'  <text x="{x3_r}" y="{y + 12}" text-anchor="end" fill="{c["muted"]}" '
+            f'font-family="{sans}" font-size="10.5" font-weight="500">{esc(col_headers[0])}</text>'
+        )
+        parts.append(
+            f'  <text x="{x4_r}" y="{y + 12}" text-anchor="end" fill="{c["muted"]}" '
+            f'font-family="{sans}" font-size="10.5" font-weight="500">{esc(col_headers[1])}</text>'
+        )
+        parts.append(
+            f'  <text x="{x5_r}" y="{y + 12}" text-anchor="end" fill="{c["muted"]}" '
+            f'font-family="{sans}" font-size="10.5" font-weight="500">{esc(col_headers[2])}</text>'
+        )
+        y += 20
+
+        spine_y0 = y
+        spine_y1 = y + len(rows) * row_h
+        # Continuous 0% vertical spine spanning seamlessly across all rows in the section
+        parts.append(
+            f'  <line x1="{x_zero:.2f}" y1="{spine_y0}" x2="{x_zero:.2f}" y2="{spine_y1}" '
+            f'stroke="{c["line"]}" stroke-width="1"/>'
+        )
+
+        for lbl_a, lbl_b, is_split, signed_imp, c3, c4, c5 in rows:
+            dash = ' stroke-dasharray="3,3"' if is_split else ""
+            parts.append(
+                f'  <line x1="{x1}" y1="{y}" x2="{x5_r}" y2="{y}" stroke="{c["line"]}" stroke-width="1"{dash}/>'
+            )
+            mid_y = y + row_h / 2.0
+            # Track 1: 2-line left label
+            parts.append(
+                f'  <text x="{x1}" y="{y + 17}" fill="{c["fg"]}" font-family="{mono}" '
+                f'font-size="12.5" font-weight="500">{esc(lbl_a)}</text>'
+            )
+            parts.append(
+                f'  <text x="{x1}" y="{y + 32}" fill="{c["muted"]}" font-family="{sans}" '
+                f'font-size="10">{esc(lbl_b)}</text>'
+            )
+            # Track 2: Diverging stem + solid dot
+            st = _semantic_state(signed_imp)
+            st_col = _col(st)
+            dot_x = x2 + (_lollipop_x_pct(signed_imp) / 100.0) * w2
+            sx1 = min(x_zero, dot_x)
+            sx2 = max(x_zero, dot_x)
+            if sx2 - sx1 > 0.2:
+                parts.append(
+                    f'  <line x1="{sx1:.2f}" y1="{mid_y:.2f}" x2="{sx2:.2f}" y2="{mid_y:.2f}" '
+                    f'stroke="{st_col}" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>'
+                )
+            parts.append(
+                f'  <circle cx="{dot_x:.2f}" cy="{mid_y:.2f}" r="2.75" fill="{st_col}"/>'
+            )
+            # Tracks 3..5: Universal 2-line stacked metric cells
+            for xr, (top_t, bot_t, cls) in ((x3_r, c3), (x4_r, c4), (x5_r, c5)):
+                parts.append(
+                    f'  <text x="{xr}" y="{y + 17}" text-anchor="end" fill="{_col(cls)}" '
+                    f'font-family="{mono}" font-size="12.5" font-weight="{_weight(cls)}">{esc(top_t)}</text>'
+                )
+                parts.append(
+                    f'  <text x="{xr}" y="{y + 32}" text-anchor="end" fill="{c["muted"]}" '
+                    f'font-family="{mono}" font-size="10">{esc(bot_t)}</text>'
+                )
+            y += row_h
+        y += 22
+
+    # Section 1: Single-TU Compile
     if m.tu_rows:
-        row_h = 38
-        tu_card_h = 74 + len(m.tu_rows) * row_h + 10
-        parts.append(
-            f'  <rect x="{pad}" y="{y}" width="{inner_w}" height="{tu_card_h}" rx="10" '
-            f'fill="{c["card"]}" stroke="{c["border"]}" stroke-width="1"/>'
-        )
-        parts.append(
-            f'  <text x="{pad + 16}" y="{y + 28}" fill="{c["fg"]}" '
-            f'font-family="{sans}" font-size="13" font-weight="600">'
-            "Surgical Single-TU Compile Time (normalized to main = 100%, lower is better)</text>"
-        )
-        parts.append(
-            f'  <text x="{width - pad - 16}" y="{y + 28}" text-anchor="end" fill="{c["muted"]}" '
-            f'font-family="{sans}" font-size="11">'
-            f"{esc(m.machine_short)} · {esc(m.compiler_short)} {esc(m.build_type)}</text>"
-        )
-        # Legend (2 items)
-        ly = y + 45
-        lx = pad + 16
-        parts.append(
-            f'  <rect x="{lx}" y="{ly}" width="10" height="10" rx="3" fill="{c["base_bar"]}"/>'
-        )
-        base_lbl = f"main ({m.base_sha8})"
-        parts.append(
-            f'  <text x="{lx + 16}" y="{ly + 9}" fill="{c["muted"]}" '
-            f'font-family="{sans}" font-size="11">{esc(base_lbl)}</text>'
-        )
-        lx2 = lx + 16 + len(base_lbl) * 6.5 + 18
-        parts.append(
-            f'  <rect x="{lx2:.1f}" y="{ly}" width="10" height="10" rx="3" fill="{c["accent"]}"/>'
-        )
-        parts.append(
-            f'  <text x="{lx2 + 16:.1f}" y="{ly + 9}" fill="{c["muted"]}" '
-            f'font-family="{sans}" font-size="11">{esc(m.cand_label)}</text>'
-        )
-
-        bar_x = pad + 190
-        bar_max_w = 334.0
-        ry = y + 76
+        seen_real = any(not r.is_synthetic for r in m.tu_rows)
+        did_split = False
+        sec_rows = []
         for r in m.tu_rows:
-            sub_bits = [r.consumer]
-            if r.obj_delta_pct is not None:
-                sub_bits.append(f".o {_fmt_pct(r.obj_delta_pct)}")
-            parts.append(
-                f'  <text x="{pad + 16}" y="{ry + 10}" fill="{c["fg"]}" '
-                f'font-family="{mono}" font-size="11.5">{esc(r.tu)}</text>'
+            sp = bool(seen_real and r.is_synthetic and not did_split)
+            if sp:
+                did_split = True
+            imp = _signed_improvement(r.wall_delta_pct)
+            sec_rows.append(
+                (
+                    r.tu,
+                    r.consumer,
+                    sp,
+                    imp,
+                    (_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b), _semantic_state(imp)),
+                    (_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), _secondary_cls(r.rss_delta_pct)),
+                    (_fmt_pct(r.obj_delta_pct), _fmt_bytes_pair_compact(r.obj_a_bytes, r.obj_b_bytes), _secondary_cls(r.obj_delta_pct)),
+                )
             )
-            parts.append(
-                f'  <text x="{pad + 16}" y="{ry + 24}" fill="{c["muted"]}" '
-                f'font-family="{sans}" font-size="10.5">{esc(" · ".join(sub_bits))}</text>'
-            )
-            # Base bar (100%)
-            w_base = bar_max_w
-            ratio = (r.wall_b / r.wall_a) if r.wall_a > 0 else 1.0
-            w_cand = max(6.0, min(bar_max_w * 1.15, bar_max_w * ratio))
-            parts.append(
-                f'  <rect x="{bar_x}" y="{ry + 1}" width="{w_base:.1f}" height="9" rx="3" fill="{c["base_bar"]}"/>'
-            )
-            parts.append(
-                f'  <text x="{bar_x + w_base + 7:.1f}" y="{ry + 9}" fill="{c["muted"]}" '
-                f'font-family="{mono}" font-size="10.5">{r.wall_a:.2f} s</text>'
-            )
-            parts.append(
-                f'  <rect x="{bar_x}" y="{ry + 15}" width="{w_cand:.1f}" height="9" rx="3" fill="{c["accent"]}"/>'
-            )
-            parts.append(
-                f'  <text x="{bar_x + w_cand + 7:.1f}" y="{ry + 23}" fill="{c["fg"]}" '
-                f'font-family="{mono}" font-size="10.5" font-weight="600">{r.wall_b:.2f} s</text>'
-            )
-            b_col = c["accent"] if r.wall_delta_pct <= -2.0 else c["muted"]
-            parts.append(
-                f'  <text x="{width - pad - 16}" y="{ry + 17}" text-anchor="end" fill="{b_col}" '
-                f'font-family="{mono}" font-size="11.5" font-weight="700">{esc(_fmt_pct(r.wall_delta_pct))}</text>'
-            )
-            ry += row_h
-        y += tu_card_h + gap
+        _emit_section("Single-TU Compile", ("Wall", "Peak RSS", ".o Size"), True, sec_rows)
 
-    # 3. Bottom two-column section (Cold Clean Builds + JSON Runtime Performance)
-    has_rt = bool(m.runtime_rows)
-    col_w = (inner_w - gap) / 2.0 if has_rt else float(inner_w)
-    left_h = 68 + max(1, len(m.build_rows)) * 31 + 8
-    right_h = (56 + len(m.runtime_rows) * 56 + 6) if has_rt else 0
-    bot_h = max(left_h, right_h)
-
-    # Left card: Cold Clean Builds vs main
-    parts.append(
-        f'  <rect x="{pad}" y="{y}" width="{col_w:.1f}" height="{bot_h}" rx="10" '
-        f'fill="{c["card"]}" stroke="{c["border"]}" stroke-width="1"/>'
-    )
-    parts.append(
-        f'  <text x="{pad + 16}" y="{y + 28}" fill="{c["fg"]}" '
-        f'font-family="{sans}" font-size="13" font-weight="600">Cold Clean Builds vs main</text>'
-    )
-    tests_note = (
-        f"{m.pass_count}/{m.total_consumers} PASS · {m.total_tests:,} tests"
-        if m.total_tests > 0
-        else f"{m.pass_count}/{m.total_consumers} PASS"
-    )
-    parts.append(
-        f'  <text x="{pad + col_w - 16:.1f}" y="{y + 28}" text-anchor="end" fill="{c["muted"]}" '
-        f'font-family="{sans}" font-size="10.5">{esc(tests_note)}</text>'
-    )
-    # Table header
-    ty = y + 52
-    x_name = pad + 16
-    x_obj = pad + col_w - 16
-    x_rss = x_obj - 64
-    x_wall = x_rss - 64
-    parts.append(
-        f'  <text x="{x_name}" y="{ty}" fill="{c["muted"]}" font-family="{sans}" font-size="10.5" font-weight="600">Consumer</text>'
-    )
-    parts.append(
-        f'  <text x="{x_wall:.1f}" y="{ty}" text-anchor="end" fill="{c["muted"]}" font-family="{sans}" font-size="10.5" font-weight="600">Wall</text>'
-    )
-    parts.append(
-        f'  <text x="{x_rss:.1f}" y="{ty}" text-anchor="end" fill="{c["muted"]}" font-family="{sans}" font-size="10.5" font-weight="600">RSS</text>'
-    )
-    parts.append(
-        f'  <text x="{x_obj:.1f}" y="{ty}" text-anchor="end" fill="{c["muted"]}" font-family="{sans}" font-size="10.5" font-weight="600">.o Size</text>'
-    )
-    parts.append(
-        f'  <line x1="{x_name}" y1="{ty + 8}" x2="{x_obj:.1f}" y2="{ty + 8}" stroke="{c["border"]}" stroke-width="1"/>'
-    )
-    ry = ty + 29
-    for idx, r in enumerate(m.build_rows):
-        w_col = c["accent"] if r.wall_delta_pct <= -2.0 else c["muted"]
-        rss_col = c["accent"] if (r.rss_delta_pct is not None and r.rss_delta_pct <= -2.0) else c["muted"]
-        obj_col = c["accent"] if (r.obj_delta_pct is not None and r.obj_delta_pct <= -2.0) else c["muted"]
-        parts.append(
-            f'  <text x="{x_name}" y="{ry}" fill="{c["fg"]}" font-family="{mono}" font-size="11.5" font-weight="600">{esc(r.consumer)}</text>'
-        )
-        parts.append(
-            f'  <text x="{x_wall:.1f}" y="{ry}" text-anchor="end" fill="{w_col}" font-family="{mono}" font-size="11.5" font-weight="600">{esc(_fmt_pct(r.wall_delta_pct))}</text>'
-        )
-        parts.append(
-            f'  <text x="{x_rss:.1f}" y="{ry}" text-anchor="end" fill="{rss_col}" font-family="{mono}" font-size="11.5" font-weight="600">{esc(_fmt_pct(r.rss_delta_pct))}</text>'
-        )
-        parts.append(
-            f'  <text x="{x_obj:.1f}" y="{ry}" text-anchor="end" fill="{obj_col}" font-family="{mono}" font-size="11.5" font-weight="600">{esc(_fmt_pct(r.obj_delta_pct))}</text>'
-        )
-        if idx + 1 < len(m.build_rows):
-            parts.append(
-                f'  <line x1="{x_name}" y1="{ry + 10}" x2="{x_obj:.1f}" y2="{ry + 10}" stroke="{c["row_sep"]}" stroke-width="1"/>'
+    # Section 2: Cold Clean Builds
+    if m.build_rows:
+        seen_real = any(not r.is_synthetic for r in m.build_rows)
+        did_split = False
+        sec_rows = []
+        for r in m.build_rows:
+            sp = bool(seen_real and r.is_synthetic and not did_split)
+            if sp:
+                did_split = True
+            imp = _signed_improvement(r.wall_delta_pct)
+            cname = f"{r.consumer}†" if r.debug_info_confounder else r.consumer
+            ctx_bits: list[str] = []
+            if r.tests_passed > 0:
+                ctx_bits.append(f"{r.tests_passed} {'test' if r.tests_passed == 1 else 'tests'}")
+            if r.object_count > 0:
+                ctx_bits.append(f"{r.object_count} .o")
+            sec_rows.append(
+                (
+                    cname,
+                    " · ".join(ctx_bits) or "cold clean",
+                    sp,
+                    imp,
+                    (_fmt_pct(r.wall_delta_pct), _fmt_sec_pair(r.wall_a, r.wall_b, decimals=1), _semantic_state(imp)),
+                    (_fmt_pct(r.rss_delta_pct), _fmt_rss_pair_compact(r.rss_a_kb, r.rss_b_kb), _secondary_cls(r.rss_delta_pct)),
+                    (_fmt_pct(r.bin_delta_pct), _fmt_bytes_pair_compact(r.bin_a_bytes, r.bin_b_bytes), _secondary_cls(r.bin_delta_pct)),
+                )
             )
-        ry += 31
+        _emit_section("Cold Clean Builds", ("Build Wall", "Peak RSS", "Binaries"), not m.tu_rows, sec_rows)
 
-    # Right card: JSON Runtime Performance
-    if has_rt:
-        rx = pad + col_w + gap
-        parts.append(
-            f'  <rect x="{rx:.1f}" y="{y}" width="{col_w:.1f}" height="{bot_h}" rx="10" '
-            f'fill="{c["card"]}" stroke="{c["border"]}" stroke-width="1"/>'
-        )
-        parts.append(
-            f'  <text x="{rx + 16:.1f}" y="{y + 28}" fill="{c["fg"]}" '
-            f'font-family="{sans}" font-size="13" font-weight="600">JSON Runtime Performance</text>'
-        )
-        parts.append(
-            f'  <text x="{rx + col_w - 16:.1f}" y="{y + 28}" text-anchor="end" fill="{c["muted"]}" '
-            f'font-family="{sans}" font-size="11">main vs {esc(m.cand_sha8)}</text>'
-        )
-        rty = y + 54
-        rt_bar_max = col_w - 134.0
+    # Section 3: JSON Runtime
+    if m.runtime_rows:
+        n_rep = m.runtime_rows[0].n_b or m.reps or 3
+        sec_rows = []
         for r in m.runtime_rows:
-            good = _is_rt_good(r)
-            d_col = c["accent"] if good is True else (c["warn"] if good is False else c["muted"])
-            parts.append(
-                f'  <text x="{rx + 16:.1f}" y="{rty}" fill="{c["fg"]}" '
-                f'font-family="{mono}" font-size="11.5" font-weight="600">{esc(r.title)}</text>'
+            imp = _signed_improvement(r.delta_pct, higher_is_better=r.higher_is_better)
+            sec_rows.append(
+                (
+                    r.name,
+                    r.context,
+                    False,
+                    imp,
+                    (_fmt_pct(r.delta_pct), _fmt_rt_pair(r.val_a, r.val_b, r.unit, r.decimals), _semantic_state(imp)),
+                    (f"±{r.spread_a_pct:.1f}%", _fmt_rt_range(r.min_a, r.max_a, r.range_decimals), "dim"),
+                    (f"±{r.spread_b_pct:.1f}%", _fmt_rt_range(r.min_b, r.max_b, r.range_decimals), "dim"),
+                )
             )
-            parts.append(
-                f'  <text x="{rx + col_w - 16:.1f}" y="{rty}" text-anchor="end" fill="{d_col}" '
-                f'font-family="{mono}" font-size="11.5" font-weight="700">{esc(_fmt_pct(r.delta_pct))}</text>'
-            )
-            vmax = max(r.val_a, r.val_b, 1e-9)
-            wa = max(6.0, (r.val_a / vmax) * rt_bar_max)
-            wb = max(6.0, (r.val_b / vmax) * rt_bar_max)
-            parts.append(
-                f'  <rect x="{rx + 16:.1f}" y="{rty + 8}" width="{wa:.1f}" height="9" rx="3" fill="{c["base_bar"]}"/>'
-            )
-            parts.append(
-                f'  <text x="{rx + 16 + wa + 7:.1f}" y="{rty + 16}" fill="{c["muted"]}" '
-                f'font-family="{mono}" font-size="10.5">{esc(_fmt_rt_val(r.val_a, r.unit, r.decimals))}</text>'
-            )
-            parts.append(
-                f'  <rect x="{rx + 16:.1f}" y="{rty + 22}" width="{wb:.1f}" height="9" rx="3" fill="{c["accent"]}"/>'
-            )
-            parts.append(
-                f'  <text x="{rx + 16 + wb + 7:.1f}" y="{rty + 30}" fill="{c["fg"]}" '
-                f'font-family="{mono}" font-size="10.5" font-weight="600">{esc(_fmt_rt_val(r.val_b, r.unit, r.decimals))}</text>'
-            )
-            rty += 56
+        _emit_section("JSON Runtime", ("Median", f"Main (N={n_rep})", f"Cand (N={n_rep})"), False, sec_rows)
 
-    y += bot_h + 18
-
-    # 4. Footer
+    # Footer
+    y -= 6
     parts.append(
-        f'  <text x="{pad + 2}" y="{y}" fill="{c["muted"]}" '
-        f'font-family="{sans}" font-size="11">{esc(m.footer_left)}</text>'
+        f'  <line x1="{x1}" y1="{y}" x2="{x5_r}" y2="{y}" stroke="{c["line"]}" stroke-width="1"/>'
+    )
+    foot_l, foot_r = _footer_lines(m)
+    y += 18
+    parts.append(
+        f'  <text x="{x1}" y="{y}" fill="{c["muted"]}" font-family="{sans}" font-size="10">{esc(foot_l)}</text>'
     )
     parts.append(
-        f'  <text x="{width - pad - 2}" y="{y}" text-anchor="end" fill="{c["muted"]}" '
-        f'font-family="{sans}" font-size="11">{esc(m.footer_right)}</text>'
+        f'  <text x="{x5_r}" y="{y}" text-anchor="end" fill="{c["muted"]}" font-family="{sans}" font-size="10">{esc(foot_r)}</text>'
     )
-    total_h = y + 10
+    total_h = y + 12
 
     title_txt = (
-        f"Tracked A/B benchmark dashboard ({m.platform_label}: "
+        f"reflect-cpp Benchmark ({m.platform_label}: "
         f"main {m.base_sha8} vs upstream-queue {m.cand_sha8})"
     )
     header = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{total_h}" '
         f'viewBox="0 0 {width} {total_h}" role="img" aria-label="{esc(title_txt, quote=True)}">',
         f"  <title>{esc(title_txt)}</title>",
-        f'  <rect x="0" y="0" width="{width}" height="{total_h}" rx="12" fill="{c["bg"]}"/>',
+        f'  <rect x="0" y="0" width="{width}" height="{total_h}" fill="{c["bg"]}"/>',
     ]
     return "\n".join(header + parts + ["</svg>", ""])

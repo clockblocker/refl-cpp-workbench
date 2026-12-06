@@ -2200,8 +2200,8 @@
         }
       ],
       "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17.0.0 & Homebrew GCC 16.2.0):** All 7 touched suites (`generic`, `json`, `json_c_arrays_and_inheritance`, `cli`, `env`, `xml`, `boost_serialization`) **721/721** PASS across 4 modes — Release default (`UNITY=OFF`), Release `CMAKE_UNITY_BUILD=ON` (`BATCH_SIZE=16` and `BATCH_SIZE=0` single-TU), `CMAKE_BUILD_TYPE=Debug` (`-O0 -g`, `__DWARF` verified), and `CMAKE_DISABLE_PRECOMPILE_HEADERS=ON`; GCC 16.2.0 **41/41** compile units across 5 GCC-buildable suites + `-O2 -Wall -Werror` on `check_size` & `check_native` **0 warnings**; `upstream-queue` `REFLECTCPP_JSON=OFF` (`xml`+`boost_serialization`) **114/114** PASS and `REFLECTCPP_JSON=ON` (`#258` `yyjson.c` isolated outside unity) **147/147** PASS.",
-        "**Paired A/B (`reflect-cpp-self` JSON-5, `-j4`, Release, Apple Clang 17 vs. `290bdb24`):** Default Release wall `176.9 → 129.0 s` (`-27.1%`), CPU `695.5 → 491.4 s` (`-29.3%`), RSS `809 → 576 MiB` (`-28.8%`), `.o` `788 → 46 MiB` (`-94.2%`); with `-DCMAKE_UNITY_BUILD=ON -DCMAKE_UNITY_BUILD_BATCH_SIZE=16` wall `67.7 s` (`-61.7%`), CPU `245.3 s` (`-64.7%`), RSS `709 MiB` (`-12.4%`), `.o` `27 MiB` (`-96.6%`, `340 → 28` objs).",
+        "**Verification (Apple M1 arm64, Apple Clang 17.0.0 & Homebrew GCC 16.2.0):** All 7 touched suites (`generic`, `json`, `json_c_arrays_and_inheritance`, `cli`, `env`, `xml`, `boost_serialization`) **721/721** PASS across 4 modes \u2014 Release default (`UNITY=OFF`), Release `CMAKE_UNITY_BUILD=ON` (`BATCH_SIZE=16` and `BATCH_SIZE=0` single-TU), `CMAKE_BUILD_TYPE=Debug` (`-O0 -g`, `__DWARF` verified), and `CMAKE_DISABLE_PRECOMPILE_HEADERS=ON`; GCC 16.2.0 **41/41** compile units across 5 GCC-buildable suites + `-O2 -Wall -Werror` on `check_size` & `check_native` **0 warnings**; `upstream-queue` `REFLECTCPP_JSON=OFF` (`xml`+`boost_serialization`) **114/114** PASS and `REFLECTCPP_JSON=ON` (`#258` `yyjson.c` isolated outside unity) **147/147** PASS.",
+        "**Paired A/B (`reflect-cpp-self` JSON-5, `-j4`, Release, Apple Clang 17 vs. `290bdb24`):** Default Release wall `176.9 \u2192 129.0 s` (`-27.1%`), CPU `695.5 \u2192 491.4 s` (`-29.3%`), RSS `809 \u2192 576 MiB` (`-28.8%`), `.o` `788 \u2192 46 MiB` (`-94.2%`); with `-DCMAKE_UNITY_BUILD=ON -DCMAKE_UNITY_BUILD_BATCH_SIZE=16` wall `67.7 s` (`-61.7%`), CPU `245.3 s` (`-64.7%`), RSS `709 MiB` (`-12.4%`), `.o` `27 MiB` (`-96.6%`, `340 \u2192 28` objs).",
         "**Maintainer review & upstream prep:** Passed 3 adversarial review cycles against `maintainer-review-guide.md` (dropped all 5 bespoke `REFLECTCPP_TEST_*` options in favor of standard CMake, dropped `write_and_read.hpp` from PCHs, fixed both `check_bitset.hpp` GCC `-O2` paths, reverted 13 unbuilt format suites). Applies with 0 conflicts to `origin/main` (`aaa991b5`) and `fork/upstream-queue` (`3d33e721`); all 12 `.github/workflows/` `cmake -S` jobs already pass `-DCMAKE_BUILD_TYPE=Release`. Optional: land after `#258` when using `-DCMAKE_UNITY_BUILD=ON` with extra formats (isolates `src/yyjson.c` from unity batches); remaining 13 format suites are a CI-verified follow-up."
       ]
     },
@@ -2326,14 +2326,14 @@
       "branch": "queue/perf-thin-stl-header-diet",
       "commits": [
         {
-          "commit": "fe979d1d",
-          "full_sha": "fe979d1d2420e89426138dc627dda32b7698edaa"
+          "commit": "88f62963",
+          "full_sha": "88f629633ff5f979de8c4c79ab472dc40b9362da"
         }
       ],
       "title": "perf(headers): trim unused and replaceable heavy STL includes from core headers",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+117/-85",
+      "prod_loc": "+116/-84",
       "files": 17,
       "score": {
         "total": 89,
@@ -2366,14 +2366,14 @@
       "branch": "queue/perf-outline-cold-errors-and-schema",
       "commits": [
         {
-          "commit": "f61b9d6e",
-          "full_sha": "f61b9d6e5ae8bc650a82d4f8e3a9d0592e0a6aba"
+          "commit": "217dfe57",
+          "full_sha": "217dfe5748eecdd5caf822df49794c4d1b2001fa"
         }
       ],
       "title": "perf(parsing): outline cold error formatters and schema wrapper helpers",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+540/-349",
+      "prod_loc": "+538/-348",
       "files": 18,
       "score": {
         "total": 84,
@@ -2408,8 +2408,8 @@
       "branch": "queue/perf-direct-yyjson-schema",
       "commits": [
         {
-          "commit": "5c0c5b51",
-          "full_sha": "5c0c5b51c496c7b89be752e5dfd6208741d17a28"
+          "commit": "d0f7d3d0",
+          "full_sha": "d0f7d3d0d55e78e78d49b8e185e0b4cd2a1a100b"
         }
       ],
       "title": "perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp",
@@ -2449,14 +2449,14 @@
       "branch": "queue/perf-compiled-hybrid-json-engine",
       "commits": [
         {
-          "commit": "adc170aa",
-          "full_sha": "adc170aab3f5209316892ddd9929b5c607d0613a"
+          "commit": "c36b498d",
+          "full_sha": "c36b498dd8c7df8b084c814fd0624fd7c6d7d1b0"
         }
       ],
       "title": "perf(parsing): add compiled hybrid JSON VM engine with direct-buffer writer",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+4359/-95",
+      "prod_loc": "+4954/-95",
       "files": 16,
       "score": {
         "total": 67,
@@ -2558,7 +2558,7 @@
         "url": "https://github.com/clockblocker/reflect-cpp/pull/262"
       },
       "score": 64,
-      "why": "Reaches 0.76x–1.28x of native `capnpc-c++` (3.3x–60x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (layouts extracted once from `libcapnpc` `capnp::StructSchema` in `DirectPlan.cpp`), and zero `rfl::parsing` edits (`refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives (~1.57k prod LOC across 8 `capnproto/` files)."
+      "why": "Reaches 0.76x\u20131.28x of native `capnpc-c++` (3.3x\u201360x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (layouts extracted once from `libcapnpc` `capnp::StructSchema` in `DirectPlan.cpp`), and zero `rfl::parsing` edits (`refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives (~1.57k prod LOC across 8 `capnproto/` files)."
     },
     {
       "item": "`rfl::DefaultTag<Discriminator, Tag>`",
@@ -2577,7 +2577,7 @@
         "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/57"
       },
       "score": 55,
-      "why": "Cuts `<rfl/json.hpp>` from 371 to 15 local headers (-96%, 0 third-party headers) and reaches 6.16x faster `Wide128` compile over `#269`'s shared compiled VM with zero duplicate codec, but introduces a parallel restricted JSON API (`rfl::json::fast` — no enums, validators, `Rename`/`Flatten`, processors, or custom `Parser` visibility) better suited for a v2 modularization RFC."
+      "why": "Cuts `<rfl/json.hpp>` from 371 to 15 local headers (-96%, 0 third-party headers) and reaches 6.16x faster `Wide128` compile over `#269`'s shared compiled VM with zero duplicate codec, but introduces a parallel restricted JSON API (`rfl::json::fast` \u2014 no enums, validators, `Rename`/`Flatten`, processors, or custom `Parser` visibility) better suited for a v2 modularization RFC."
     },
     {
       "item": "`rfl::NoDuplicateKeys`",
@@ -2652,8 +2652,8 @@
       "checks": [
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `347ce8c8`, 2026-12-06, reused base 5/5",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7457744893) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7457742730), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7457743252), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7457743843), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7457744374)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `347ce8c8`, 2026-12-06, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7457744893) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7457742730), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7457743252), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7457743843), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7457744374)"
         },
         {
           "label": "macOS arm64 `queue-tests/` + sanitizers + visibility",
@@ -2675,7 +2675,7 @@
         {
           "label": "Windows `queue-tests/` + CMake + 4 OSS consumers",
           "context": "Ninja MSVC & `clang-cl`, CMake 3.22 / 4.4",
-          "details": "**231/231** PASS each, install/B1–B5 PASS, `sqlgen` **96/96**, `cppcheck` PASS, `ccache` **297/297**, `slang-server` **557/563** (baseline parity)."
+          "details": "**231/231** PASS each, install/B1\u2013B5 PASS, `sqlgen` **96/96**, `cppcheck` PASS, `ccache` **297/297**, `slang-server` **557/563** (baseline parity)."
         },
         {
           "label": "Linux `queue-tests/` (12 formats) & header checks",
@@ -2694,8 +2694,8 @@
         },
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `3d33e721`, 2026-12-06",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7452525321) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7452523143), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7452523688), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7452524215), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7452524817)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `3d33e721`, 2026-12-06",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7452525321) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7452523143), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7452523688), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7452524215), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7452524817)"
         }
       ]
     }

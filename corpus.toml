@@ -140,6 +140,7 @@ reflect_cpp_install_args = [
   "-DREFLECTCPP_INSTALL=ON",
 ]
 size_artifacts = ["sqlgen", "sqlgen-sqlite-tests"]
+surgical_tus = ["test_operations.cpp"]
 recommended_jobs = 6
 ram_per_job_gib = 2.0
 ram_per_job_gib_by_build_type = { Debug = 3.5 }
