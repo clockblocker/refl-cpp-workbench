@@ -122,7 +122,7 @@ class TestQueueManifest(unittest.TestCase):
 
     def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
         self.assertEqual(self.manifest["pr"]["number"], 209)
-        self.assertEqual(len(self.manifest["items"]), 61)
+        self.assertEqual(len(self.manifest["items"]), 62)
         self.assertEqual(len(self.manifest["merged"]), 1)
         self.assertEqual(item_primary_commit(self.manifest["merged"][0])[0], "d1f84224")
         self.assertEqual(len(self.manifest["parked"]), 14)

@@ -2287,6 +2287,38 @@
         "**Benchmarks (`refl-cpp-workbench#45`, `N=3` interleaved):** `moqx` `Loader.cpp` `-23.2%` `.o` / `-12.7%` wall / `-11.0%` RSS (`-6.8%` full build); `slang-server` `Config.cpp` `-20.7%` `.o` / `-17.5%` `.text` / `-16.5%` wall / `-53.1%` wrapper symbols; 64-field wrapped stress `-44.0%` `.o` & `-51.1%` `.text` (Clang 23), `-52.4%` `.text` (GCC 13), `-36.2%` wall & `-10.5 MB` `.o` (Clang 23 Debug).",
         "**Portability:** Uses `RFL_PEEL_ALWAYS_INLINE` (`inline` on MSVC, `RFL_ALWAYS_INLINE` on GCC/Clang) to prevent MSVC `/W4 /WX` `C4714`, suppresses discarded-branch `C4100`, guards `schema_meta_count > 0` (no `std::array<..., 0>` / `C4127`), and uses `constexpr` + `static constexpr` `.rodata` for older Clang compatibility."
       ]
+    },
+    {
+      "fork_pr": 261,
+      "branch": "queue/build-test-opt-pch-unity",
+      "commits": [
+        {
+          "commit": "283ad7d7",
+          "full_sha": "283ad7d754d82c01ecc9ad9fa49593cbea585b08"
+        }
+      ],
+      "title": "build(tests): respect CMAKE_BUILD_TYPE flags, expand format PCHs, and clean unity builds",
+      "status": "Ready",
+      "prod_loc": "+57/-17",
+      "files": 13,
+      "files_note": "tests/CMake only",
+      "score": {
+        "total": 69,
+        "S": 27,
+        "M": 18,
+        "D": 12,
+        "R": 12
+      },
+      "refs": [
+        {
+          "raw": "0 prod LoC (7 verified test suites)"
+        }
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17.0.0 & Homebrew GCC 16.2.0):** All 7 touched suites (`generic`, `json`, `json_c_arrays_and_inheritance`, `cli`, `env`, `xml`, `boost_serialization`) **721/721** PASS across 4 modes — Release default (`UNITY=OFF`), Release `CMAKE_UNITY_BUILD=ON` (`BATCH_SIZE=16` and `BATCH_SIZE=0` single-TU), `CMAKE_BUILD_TYPE=Debug` (`-O0 -g`, `__DWARF` verified), and `CMAKE_DISABLE_PRECOMPILE_HEADERS=ON`; GCC 16.2.0 **41/41** compile units across 5 GCC-buildable suites + `-O2 -Wall -Werror` on `check_size` & `check_native` **0 warnings**; `upstream-queue` `REFLECTCPP_JSON=OFF` (`xml`+`boost_serialization`) **114/114** PASS and `REFLECTCPP_JSON=ON` (`#258` `yyjson.c` isolated outside unity) **147/147** PASS.",
+        "**Paired A/B (`reflect-cpp-self` JSON-5, `-j4`, Release, Apple Clang 17 vs. `290bdb24`):** Default Release wall `176.9 → 129.0 s` (`-27.1%`), CPU `695.5 → 491.4 s` (`-29.3%`), RSS `809 → 576 MiB` (`-28.8%`), `.o` `788 → 46 MiB` (`-94.2%`); with `-DCMAKE_UNITY_BUILD=ON -DCMAKE_UNITY_BUILD_BATCH_SIZE=16` wall `67.7 s` (`-61.7%`), CPU `245.3 s` (`-64.7%`), RSS `709 MiB` (`-12.4%`), `.o` `27 MiB` (`-96.6%`, `340 → 28` objs).",
+        "**Maintainer review & upstream prep:** Passed 3 adversarial review cycles against `maintainer-review-guide.md` (dropped all 5 bespoke `REFLECTCPP_TEST_*` options in favor of standard CMake, dropped `write_and_read.hpp` from PCHs, fixed both `check_bitset.hpp` GCC `-O2` paths, reverted 13 unbuilt format suites). Applies with 0 conflicts to `origin/main` (`aaa991b5`) and `fork/upstream-queue` (`3d33e721`); all 12 `.github/workflows/` `cmake -S` jobs already pass `-DCMAKE_BUILD_TYPE=Release`. Optional: land after `#258` when using `-DCMAKE_UNITY_BUILD=ON` with extra formats (isolates `src/yyjson.c` from unity batches); remaining 13 format suites are a CI-verified follow-up."
+      ]
     }
   ],
   "merged": [

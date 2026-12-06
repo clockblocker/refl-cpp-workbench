@@ -462,7 +462,7 @@ class TestTrackedBench(unittest.TestCase):
             self.assertEqual(prov["toolchain"]["ccache"], "off")
             self.assertEqual(prov["toolchain"]["vcpkg"], "off (--no-vcpkg)")
             self.assertEqual(prov["queue"]["pr_number"], 209)
-            self.assertEqual(prov["queue"]["active_items"], 61)
+            self.assertEqual(prov["queue"]["active_items"], 62)
             self.assertIn("GiB RAM", prov["machine"]["summary"])
 
     def test_markdown_receipts_and_history_upsert(self) -> None:
