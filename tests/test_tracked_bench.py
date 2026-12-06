@@ -629,7 +629,8 @@ class TestTrackedBench(unittest.TestCase):
 
     def test_queue_manifest_verification_update_and_full_schema_validation(self) -> None:
         orig_manifest = load_manifest(MANIFEST_PATH)
-        payload = _make_sample_payload(cand_sha="3d33e7218cca1111111111111111111111111111")
+        latest_sha = orig_manifest["verification"][0]["sha"]
+        payload = _make_sample_payload(cand_sha=latest_sha.ljust(40, "1"))
         payload["consumers"]["sqlgen"]["published"] = {
             "issue_number": 50,
             "issue_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/50",
@@ -641,13 +642,13 @@ class TestTrackedBench(unittest.TestCase):
             "comment_url": "https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-2001",
         }
 
-        # 1. Matching existing SHA (3d33e721): appends or updates macOS check in place
+        # 1. Matching existing SHA: appends or updates macOS check in place
         target_label = "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)"
         orig_checks = orig_manifest["verification"][0]["checks"]
         had_existing = any(c.get("label") == target_label for c in orig_checks)
         updated1 = upsert_manifest_verification(orig_manifest, payload)
         grp = updated1["verification"][0]
-        self.assertEqual(grp["sha"], "3d33e721")
+        self.assertEqual(grp["sha"], latest_sha)
         expected_len = len(orig_checks) if had_existing else len(orig_checks) + 1
         self.assertEqual(len(grp["checks"]), expected_len)
         matched_check = next(c for c in grp["checks"] if c.get("label") == target_label)

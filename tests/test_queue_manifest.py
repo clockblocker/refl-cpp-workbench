@@ -712,14 +712,15 @@ class TestQueueManifest(unittest.TestCase):
         self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/34", ci_section)
         self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/44", ci_section)
         self.assertIn("https://github.com/clockblocker/refl-cpp-workbench/issues/50", ci_section)
-        self.assertIn("**`upstream-queue` @ `3d33e721`**", ci_section)
+        self.assertIn(f"**`upstream-queue` @ `{self.manifest['verification'][0]['sha']}`**", ci_section)
         self.assertIn("| Check | Scope | Result |", ci_section)
         ci_rows = [
             ln
             for ln in ci_section.splitlines()
             if ln.startswith("| **")
         ]
-        self.assertEqual(len(ci_rows), len(self.manifest["verification"][0]["checks"]))
+        expected_ci_rows = sum(len(v["checks"]) for v in self.manifest["verification"])
+        self.assertEqual(len(ci_rows), expected_ci_rows)
         for c_ln in ci_rows:
             c_cells = [c.strip() for c in re.split(r"(?<!\\)\|", c_ln)[1:-1]]
             self.assertEqual(len(c_cells), 3, f"Expected 3 columns in CI table row: {c_ln}")
