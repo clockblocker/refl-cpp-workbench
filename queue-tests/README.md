@@ -62,7 +62,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_json_flags.cpp`](./json/test_json_flags.cpp) | 137 | feat(json): add first-class rfl::json read and write flag constants |
 | [`json/test_json_io_and_custom_parser_contracts.cpp`](./json/test_json_io_and_custom_parser_contracts.cpp) | 497 | contract(json): opaque yyjson flags, stream/file I/O, custom from_json_obj/Parser, and Raw edge cases |
 | [`json/test_json_schema_one_of.cpp`](./json/test_json_schema_one_of.cpp) | 165 | feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375) |
-| [`json/test_json_vm_engine.cpp`](./json/test_json_vm_engine.cpp) | 738 | perf(parsing): add compiled hybrid JSON VM engine with direct-buffer writer |
+| [`parked/test_json_vm_engine.cpp`](./parked/test_json_vm_engine.cpp) | 738 | *(parked RFC `#269`)* perf(parsing): add compiled hybrid JSON VM engine with direct-buffer writer |
 | [`json/test_literal_queue.cpp`](./json/test_literal_queue.cpp) | 320 | perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal |
 | [`json/test_map_reader_hint.cpp`](./json/test_map_reader_hint.cpp) | 312 | perf(parsing): use emplace_hint(end()) for ordered maps in MapReader |
 | [`json/test_named_tuple_parser_isolation.cpp`](./json/test_named_tuple_parser_isolation.cpp) | 75 | perf(schema): fast-path scalar defaults in NamedTupleParser::to_schema |

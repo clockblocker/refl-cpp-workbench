@@ -2443,48 +2443,6 @@
         "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON` + Debug + `BUILD_SHARED_LIBS=ON`), `queue-tests` `194/194` static + shared hidden PASS, `REFLECTCPP_JSON=OFF` PASS, GCC 16.2 `to_schema.cpp` 0 warnings, 19/19 byte-for-byte schema oracle parity.",
         "**Maintainer Re-Judge (`#58`):** Split unrelated `Raw` rewrite out (drops `#67`/`#132` deps), added null-data guard on `yyjson_mut_strncpy`, used `yyjson_mut_obj_remove_keyn`, and qualified `rfl::internal::default_if_missing_v<P>`."
       ]
-    },
-    {
-      "fork_pr": 269,
-      "branch": "queue/perf-compiled-hybrid-json-engine",
-      "commits": [
-        {
-          "commit": "c36b498d",
-          "full_sha": "c36b498dd8c7df8b084c814fd0624fd7c6d7d1b0"
-        }
-      ],
-      "title": "perf(parsing): add compiled hybrid JSON VM engine with direct-buffer writer",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+4954/-95",
-      "files": 16,
-      "score": {
-        "total": 67,
-        "S": 11,
-        "M": 23,
-        "D": 24,
-        "R": 9
-      },
-      "parent": 264,
-      "parent_note": "+ `#260` (transitively `#234`, `#228`, `#257`, `#126`); textual hunks with `#67`, `#220`",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#55`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/55"
-        },
-        {
-          "label": "`refl-cpp-workbench#51`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_json_vm_engine.cpp",
-        "queue-tests/json/test_struct_lifecycle_and_table_contracts.cpp"
-      ],
-      "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Combined tip `347ce8c8` `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`, `69.61 s` wall vs `176.9 s` `main` = `-60.7%`!), `queue-tests` `203/203` static + `203/203` shared `-fvisibility=hidden` PASS (exact 7 `RFL_API` VM symbols), Clang 17 Debug UBSan + `leaks --atExit` `203/203` PASS (`0` UB, `0` leaked bytes), GCC 16.2 ASan+UBSan `175/175` PASS, `REFLECTCPP_JSON=OFF` PASS, simulated `YYJSON_VERSION_HEX=0x000900` `-Werror` PASS.",
-        "**Maintainer Re-Judge (`#58`):** Passed 9/9 adversarial re-check (`67/100`, 0 Blockers) after dropping non-JSON `TableStructParser`/`TableDrivers` & `extern template` (Conan shared-lib safe), deduplicating `TableVm.cpp` (`3,439 -> 1,868` lines), fixing `ExtraFields` 0-key & exception cleanup, `ReadDefault` `NestedStruct` isolation (`#786`), user-defined aggregate `~Sub()`, `const` `ReadDefault` & peeled wrapper implicit-lifetime guards, `yyjson < 0.10.0` guard, `VmFastBuf` `size_t` overflow guards, `std::size_t` key lengths, and 8 KiB stack pool."
-      ]
     }
   ],
   "merged": [
@@ -2531,7 +2489,7 @@
         "url": "https://github.com/clockblocker/reflect-cpp/pull/249"
       },
       "score": 72,
-      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): JSON wide-struct dispatch is superseded by `#269` (`TableVm.cpp`), and `RFL_COLD` fallback contributed to `TelemetryEnvelope` read overhead; reusable `find_field_index.hpp` migrated directly into `#250`."
+      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): `RFL_COLD` fallback caused a +11.1% `TelemetryEnvelope` JSON read regression (`3d33e721` -> eliminated once dropped); reusable `find_field_index.hpp` migrated directly into `#250`."
     },
     {
       "item": "`tuple_cat` / `move_from_tuple` / `wrap_in_fields` / `concat_literals` (`#255`)",
@@ -2540,7 +2498,16 @@
         "url": "https://github.com/clockblocker/reflect-cpp/pull/255"
       },
       "score": 68,
-      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): `concat_literals.hpp` is dead in C++20 post-`#264`, `wrap_in_fields`/`move_from_tuple` are bypassed in JSON by `#269`, and 0 active queue PRs depend on it (`queue-tests/parked/test_tuple_cat.cpp` preserved)."
+      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): `concat_literals.hpp` is dead in C++20 post-`#264` and 0 active queue PRs depend on it (`queue-tests/parked/test_tuple_cat.cpp` preserved)."
+    },
+    {
+      "item": "Compiled hybrid JSON VM engine + direct-buffer `VmFastBuf` writer (`#269`)",
+      "issue": {
+        "label": "`#269`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/269"
+      },
+      "score": 67,
+      "why": "Delivers the largest JSON runtime & wide-struct compile wins (`citm_write` +62.4%, `json_write` -26.4%, `citm_read` +10.2%, `json_read` -3.3%, `compile_stress_wide.cpp` -70.7% / -96.9% `.o`, `serialization.cpp` -45.1%, `5/5` consumers / `1,296` tests PASS; `refl-cpp-workbench#55`, `#34` receipt `c36b498d`), but adds a `+4,954/-95` parallel JSON VM engine (`TableVm.cpp` + `JsonVmStructParser.hpp`); parked on its own RFC fork PR (`queue/perf-compiled-hybrid-json-engine`, `queue-tests/parked/test_json_vm_engine.cpp`) so `upstream-queue` stays lean (`~+5.2k` net LoC across 65 conflict-free PRs) and `#269` pitches its full benchmark story directly to maintainers."
     },
     {
       "item": "`remove_fields` & balanced `define_*` type builders (`#259`)",
@@ -2645,6 +2612,18 @@
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "d0f7d3d0",
+      "note": "Tracked A/B verification on 2026-12-06 (Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64)",
+      "checks": [
+        {
+          "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `d0f7d3d0`, 2026-12-06, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459562992) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459559912), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7459560465), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7459561080), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7459561643), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459562371)"
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "c36b498d",

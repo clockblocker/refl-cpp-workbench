@@ -122,10 +122,10 @@ class TestQueueManifest(unittest.TestCase):
 
     def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
         self.assertEqual(self.manifest["pr"]["number"], 209)
-        self.assertEqual(len(self.manifest["items"]), 66)
+        self.assertEqual(len(self.manifest["items"]), 65)
         self.assertEqual(len(self.manifest["merged"]), 1)
         self.assertEqual(item_primary_commit(self.manifest["merged"][0])[0], "d1f84224")
-        self.assertEqual(len(self.manifest["parked"]), 19)
+        self.assertEqual(len(self.manifest["parked"]), 20)
         self.assertEqual(len(self.manifest["follow_ups"]), 0)
         self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
         self.assertEqual(validate_manifest(self.manifest, queue_dir=QUEUE_DIR), [])
@@ -694,14 +694,14 @@ class TestQueueManifest(unittest.TestCase):
         self.assertIn(f"- **Rank 8** ([#{rank8_pr}]", rendered_fu)
         self.assertNotIn("- **#8**", rendered_fu)
 
-        # All 19 parked rows appear under section 4 with clean single-integer scores.
+        # All 20 parked rows appear under section 4 with clean single-integer scores.
         parked_section = rendered.split("### 4. Parked")[1].split("### 5. CI & Sanitizer Checks")[0]
         parked_rows = [
             ln
             for ln in parked_section.splitlines()
             if ln.startswith("| ") and not ln.startswith("| Item |") and not ln.startswith("| :---")
         ]
-        self.assertEqual(len(parked_rows), 19)
+        self.assertEqual(len(parked_rows), 20)
         for p_ln in parked_rows:
             p_cells = [c.strip() for c in re.split(r"(?<!\\)\|", p_ln)[1:-1]]
             self.assertRegex(p_cells[1], r"^\*\*\d+\*\*$", f"Parked score not clean int: {p_cells[1]}")
