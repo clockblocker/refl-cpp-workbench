@@ -2240,6 +2240,98 @@ def render_rollup_summary_comment(payload: dict[str, Any]) -> str:
     return _truncate_github_comment("\n".join(lines) + "\n")
 
 
+def _fmt_delta_bold(val: float | None, *, improve_threshold: float = -2.0) -> str:
+    """Format a percentage delta, bolding clear improvements (default <= -2.0%)."""
+    if val is None:
+        return "n/a"
+    txt = _fmt_delta_short(val)
+    if val <= improve_threshold:
+        return f"**{txt}**"
+    return txt
+
+
+def _summarize_pr_header_surgical_and_lib(consumers: dict[str, Any]) -> str | None:
+    """Build a compact 1-line surgical-TU & libreflectcpp highlight footer for pr-header.md."""
+    tu_parts: list[str] = []
+    reps: Any = None
+    any_non_interleaved = False
+
+    for c in consumers.values():
+        inter = c.get("interleaved")
+        if not isinstance(inter, dict):
+            continue
+        is_non_inter = bool(
+            c.get("baseline_source") == "reused"
+            or inter.get("non_interleaved")
+            or (inter.get("meta") or {}).get("non_interleaved")
+        )
+        cur_reps = (inter.get("meta") or {}).get("repeats") or inter.get("repeats")
+        for entry in inter.get("surgical_tus") or []:
+            tu_name = str(entry.get("tu") or "").strip()
+            va = (entry.get("variants") or {}).get("A")
+            vb = (entry.get("variants") or {}).get("B")
+            if not tu_name or not (isinstance(va, dict) and va.get("ok") and isinstance(vb, dict) and vb.get("ok")):
+                continue
+            w = vb.get("wall_delta_vs_first_pct")
+            r = vb.get("rss_delta_vs_first_pct")
+            o = vb.get("object_delta_vs_first_pct")
+            w_sig = w is not None and float(w) <= -5.0
+            o_sig = o is not None and float(o) <= -15.0
+            r_sig = r is not None and float(r) <= -10.0
+            if not (w_sig or (o is not None and float(o) <= -20.0) or r_sig):
+                continue
+            metrics: list[str] = []
+            if w_sig:
+                metrics.append(f"{_fmt_delta_bold(float(w))} wall")
+            if o_sig and r_sig:
+                if abs(float(o)) >= abs(float(r)):
+                    metrics.append(f"{_fmt_delta_bold(float(o))} `.o`")
+                else:
+                    metrics.append(f"{_fmt_delta_bold(float(r))} RSS")
+            elif o_sig:
+                metrics.append(f"{_fmt_delta_bold(float(o))} `.o`")
+            elif r_sig:
+                metrics.append(f"{_fmt_delta_bold(float(r))} RSS")
+            if metrics:
+                tu_parts.append(f"`{tu_name}` {' / '.join(metrics)}")
+                if cur_reps is not None and reps is None:
+                    reps = cur_reps
+                if is_non_inter:
+                    any_non_interleaved = True
+
+    rfl_vals: list[float] = []
+    for c in consumers.values():
+        bsizes = (c.get("deltas") or {}).get("binary_sizes_pct") or {}
+        if isinstance(bsizes, dict) and bsizes.get("reflectcpp") is not None:
+            rfl_vals.append(float(bsizes["reflectcpp"]))
+
+    lib_part = ""
+    if rfl_vals:
+        lo, hi = min(rfl_vals), max(rfl_vals)
+        if abs(hi - lo) < 0.1:
+            lib_part = f"`libreflectcpp` {_fmt_delta_bold(lo)}"
+        elif lo < 0.0 and hi < 0.0:
+            lib_part = f"`libreflectcpp` **{_fmt_delta_short(hi)} to {_fmt_delta_short(lo)}**"
+        else:
+            lib_part = f"`libreflectcpp` {_fmt_delta_short(lo)} to {_fmt_delta_short(hi)}"
+
+    chunks: list[str] = []
+    if tu_parts:
+        if any_non_interleaved:
+            tu_label = "Surgical TUs (non-interleaved)"
+        elif reps is not None:
+            tu_label = f"Surgical TUs (`N={reps}` interleaved)"
+        else:
+            tu_label = "Surgical TUs (interleaved)"
+        chunks.append(f"{tu_label}: {', '.join(tu_parts)}")
+    if lib_part:
+        chunks.append(lib_part)
+
+    if not chunks:
+        return None
+    return f"*{'; '.join(chunks)}.*"
+
+
 def render_pr_header_section(payload: dict[str, Any]) -> str:
     """Render the delimited platform verification block for queue/pr-header.md (zero bare #N)."""
     prov = payload["provenance"]
@@ -2258,7 +2350,7 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
 
     lines = [
         start_marker,
-        f"#### {machine['platform_label']} verification (`{prov['base_short_sha']}` → `{prov['candidate_short_sha']}`, {prov['date']})",
+        f"#### Real OSS & synthetic builds — {machine['platform_label']} verification (`{prov['base_short_sha']}` → `{prov['candidate_short_sha']}`, {prov['date']})",
         "",
         (
             f"Measured on **{machine['summary']}** with `{tc['compiler']}`, CMake `{_short_cmake_version(tc['cmake'])}`, "
@@ -2273,21 +2365,25 @@ def render_pr_header_section(payload: dict[str, Any]) -> str:
         ra = c["a"]
         rb = c["b"]
         d = c["deltas"]
-        build_cell = f"{ra['build_sec']:.1f} → {rb['build_sec']:.1f} s ({_fmt_delta_short(d.get('build_sec_pct'))})"
+        build_cell = f"{ra['build_sec']:.1f} → {rb['build_sec']:.1f} s ({_fmt_delta_bold(d.get('build_sec_pct'))})"
         if ra["build_peak_rss_kb"] > 0 and rb["build_peak_rss_kb"] > 0:
             rss_cell = (
                 f"{ra['build_peak_rss_kb'] / 1024.0:.0f} → {rb['build_peak_rss_kb'] / 1024.0:.0f} MiB "
-                f"({_fmt_delta_short(d.get('peak_rss_pct'))})"
+                f"({_fmt_delta_bold(d.get('peak_rss_pct'))})"
             )
         else:
             rss_cell = "n/a"
-        obj_cell = _fmt_delta_short(d.get("object_total_bytes_pct"))
+        obj_cell = _fmt_delta_bold(d.get("object_total_bytes_pct"))
         kb = _pick_key_binary(c)
-        bin_cell = f"`{kb[0]}` {_fmt_delta_short(kb[3])}" if kb else "n/a"
+        bin_cell = f"`{kb[0]}` {_fmt_delta_bold(kb[3])}" if kb else "n/a"
         lines.append(
             f"| `{name}` | {build_cell} | {rss_cell} | {obj_cell} | {bin_cell} | "
             f"{c['status_b']} | {_consumer_receipt_link(c)} |"
         )
+
+    tu_summary = _summarize_pr_header_surgical_and_lib(consumers)
+    if tu_summary:
+        lines.extend(["", tu_summary])
 
     if reused_names:
         scope = (

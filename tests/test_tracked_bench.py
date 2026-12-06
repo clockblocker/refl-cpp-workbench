@@ -548,6 +548,11 @@ class TestTrackedBench(unittest.TestCase):
         self.assertIn("Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64", header_block)
         self.assertIn("issuecomment-1001", header_block)
         self.assertIn("issuecomment-2001", header_block)
+        self.assertIn("**-24.7%**", header_block)
+        self.assertIn("Surgical TUs (`N=3` interleaved):", header_block)
+        self.assertIn("`compile_stress_wide.cpp` **-43.9%** wall / **-74.8%** `.o`", header_block)
+        self.assertIn("`Config.cpp` **-25.0%** wall / **-58.0%** `.o`", header_block)
+        self.assertIn("`libreflectcpp` **-13.7%**", header_block)
 
         for label, md in (
             ("init_body", init_body),
