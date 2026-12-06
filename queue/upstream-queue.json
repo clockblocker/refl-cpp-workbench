@@ -2364,6 +2364,15 @@
       "why": "No upstream issue; `#455` precedent preferred `std::variant<TaggedUnion<...>, Fallback>`; global discriminator collision & `cli`/`env`/`msgpack` contract gaps."
     },
     {
+      "item": "`rfl::capnproto` `ConstexprLayout` + `DirectCodec`",
+      "issue": {
+        "label": "`#262`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/262"
+      },
+      "score": 59,
+      "why": "Reaches 0.84x–1.23x of native `capnpc-c++` (5x–62x over `upstream-queue`) with zero public API changes and zero `rfl::parsing` edits (`refl-cpp-workbench#37` Cut 3), but relies on Cap'n Proto `capnp::_::` generated-code wire primitives and a `constexpr` `HoleSet` layout mirror (~1.9k prod LOC across 6 `capnproto/` headers) requiring upstream maintainer sign-off."
+    },
+    {
       "item": "`rfl::Int64AsString`",
       "score": 58,
       "why": "Design questions: processor-wide vs per-field wrapper, strict bare-number rejection, LP64 vs LLP64 `sizeof(long) >= 8` portability trap, validator schema interaction."

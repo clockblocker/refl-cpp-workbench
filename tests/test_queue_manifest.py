@@ -125,7 +125,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertEqual(len(self.manifest["items"]), 62)
         self.assertEqual(len(self.manifest["merged"]), 1)
         self.assertEqual(item_primary_commit(self.manifest["merged"][0])[0], "d1f84224")
-        self.assertEqual(len(self.manifest["parked"]), 14)
+        self.assertEqual(len(self.manifest["parked"]), 15)
         self.assertEqual(len(self.manifest["follow_ups"]), 0)
         self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
         self.assertEqual(validate_manifest(self.manifest, queue_dir=QUEUE_DIR), [])
@@ -255,11 +255,14 @@ class TestQueueManifest(unittest.TestCase):
         )
         r_idx = next(i for i, r in enumerate(ref_item["refs"]) if "url" in r)
         ref_item["refs"][r_idx]["url"] = "not-a-url"
-        bad["parked"][7]["issue"]["url"] = "https://github.com/has space"
+        parked_idx = next(
+            i for i, p in enumerate(bad["parked"]) if isinstance(p.get("issue"), dict)
+        )
+        bad["parked"][parked_idx]["issue"]["url"] = "https://github.com/has space"
         errs = validate_manifest(bad)
         self.assertTrue(any("corpus_issue_url" in e for e in errs), errs)
         self.assertTrue(any(f"items[{ref_idx}].refs[{r_idx}].url" in e for e in errs), errs)
-        self.assertTrue(any("parked[7].issue.url" in e for e in errs), errs)
+        self.assertTrue(any(f"parked[{parked_idx}].issue.url" in e for e in errs), errs)
 
     def test_negative_short_and_full_sha_mismatch(self) -> None:
         bad = copy.deepcopy(self.manifest)
@@ -690,14 +693,14 @@ class TestQueueManifest(unittest.TestCase):
         self.assertIn(f"- **Rank 8** ([#{rank8_pr}]", rendered_fu)
         self.assertNotIn("- **#8**", rendered_fu)
 
-        # All 14 parked rows appear under section 4 with clean single-integer scores.
+        # All 15 parked rows appear under section 4 with clean single-integer scores.
         parked_section = rendered.split("### 4. Parked")[1].split("### 5. CI & Sanitizer Checks")[0]
         parked_rows = [
             ln
             for ln in parked_section.splitlines()
             if ln.startswith("| ") and not ln.startswith("| Item |") and not ln.startswith("| :---")
         ]
-        self.assertEqual(len(parked_rows), 14)
+        self.assertEqual(len(parked_rows), 15)
         for p_ln in parked_rows:
             p_cells = [c.strip() for c in re.split(r"(?<!\\)\|", p_ln)[1:-1]]
             self.assertRegex(p_cells[1], r"^\*\*\d+\*\*$", f"Parked score not clean int: {p_cells[1]}")
