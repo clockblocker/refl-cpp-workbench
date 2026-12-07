@@ -6,12 +6,12 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 <!-- tracked-bench:macos-arm64:start -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=d0f7d3d0-2bf46cd4">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg?v=d0f7d3d0-2bf46cd4">
-  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue d0f7d3d0)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=d0f7d3d0-2bf46cd4" width="728">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=2a0ec2e7-35e38fa4">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg?v=2a0ec2e7-35e38fa4">
+  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue 2a0ec2e7)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=2a0ec2e7-35e38fa4" width="728">
 </picture>
 
-*Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `290bdb24` → `d0f7d3d0` (2026-12-06) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459562992) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+*Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `290bdb24` → `2a0ec2e7` (2026-12-07) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7493672166) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:macos-arm64:end -->
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
