@@ -597,7 +597,7 @@ def build_repro_command(
 
 def _is_informational_golden_key(key: str) -> bool:
     leaf = key.rsplit(".", 1)[-1]
-    return leaf in INFORMATIONAL_GOLDEN_KEYS
+    return leaf in INFORMATIONAL_GOLDEN_KEYS or leaf.startswith("schema_")
 
 
 def _format_ref_with_sha(ref: str, short_sha: str, full_sha: str) -> str:
@@ -2399,28 +2399,53 @@ def _render_pr_header_targeted_table(payload: dict[str, Any]) -> list[str]:
 
 
 def _render_pr_header_runtime_table(payload: dict[str, Any]) -> list[str]:
-    """Render compact JSON runtime table (medians + N=3 ranges) when runtime metrics exist."""
+    """Render compact real-consumer and JSON runtime tables when runtime metrics exist."""
     model = extract_dashboard_model(payload)
-    if not model.runtime_rows:
+    if not model.runtime_rows and not model.consumer_runtime_rows:
         return []
 
-    rows: list[str] = []
-    for r in model.runtime_rows:
-        fmt_a = f"{r.val_a:.{r.decimals}f}"
-        fmt_b = f"{r.val_b:.{r.decimals}f}"
-        delta = _fmt_delta_bold(r.delta_pct) if abs(r.delta_pct) >= 3.0 else _fmt_delta_short(r.delta_pct)
-        rng_a = f"±{r.spread_a_pct:.1f}% ({r.min_a:.{r.range_decimals}f}–{r.max_a:.{r.range_decimals}f})"
-        rng_b = f"±{r.spread_b_pct:.1f}% ({r.min_b:.{r.range_decimals}f}–{r.max_b:.{r.range_decimals}f})"
-        rows.append(
-            f"| `{r.name}` | {r.context} | {fmt_a} → {fmt_b} {r.unit} ({delta}) | {rng_a} | {rng_b} |"
-        )
-    return [
-        "**3. JSON runtime (`N=3` medians):**",
-        "",
-        "| Metric | Kind | Median A → B (Δ) | Main (`N=3`) | Candidate (`N=3`) |",
-        "| :--- | :--- | :--- | :--- | :--- |",
-        *rows,
-    ]
+    def _emit_table(
+        heading_prefix: str, rows_data: tuple[Any, ...]
+    ) -> list[str]:
+        n_rep = rows_data[0].n_b or model.reps or 3
+        rows: list[str] = []
+        for r in rows_data:
+            fmt_a = f"{r.val_a:.{r.decimals}f}"
+            fmt_b = f"{r.val_b:.{r.decimals}f}"
+            delta = (
+                _fmt_delta_bold(r.delta_pct)
+                if abs(r.delta_pct) >= 3.0
+                else _fmt_delta_short(r.delta_pct)
+            )
+            rng_a = (
+                f"±{r.spread_a_pct:.1f}% "
+                f"({r.min_a:.{r.range_decimals}f}–{r.max_a:.{r.range_decimals}f})"
+            )
+            rng_b = (
+                f"±{r.spread_b_pct:.1f}% "
+                f"({r.min_b:.{r.range_decimals}f}–{r.max_b:.{r.range_decimals}f})"
+            )
+            rows.append(
+                f"| `{r.name}` | {r.context} | {fmt_a} → {fmt_b} {r.unit} ({delta}) | {rng_a} | {rng_b} |"
+            )
+        return [
+            f"**{heading_prefix} (`N={n_rep}` medians):**",
+            "",
+            f"| Metric | Kind | Median A → B (Δ) | Main (`N={n_rep}`) | Candidate (`N={n_rep}`) |",
+            "| :--- | :--- | :--- | :--- | :--- |",
+            *rows,
+        ]
+
+    out: list[str] = []
+    sec_num = 3
+    if model.consumer_runtime_rows:
+        out.extend(_emit_table(f"{sec_num}. Real consumer runtime", model.consumer_runtime_rows))
+        sec_num += 1
+    if model.runtime_rows:
+        if out:
+            out.append("")
+        out.extend(_emit_table(f"{sec_num}. JSON runtime", model.runtime_rows))
+    return out
 
 
 def render_pr_header_visual_section(payload: dict[str, Any]) -> str:

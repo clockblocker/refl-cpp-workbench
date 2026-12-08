@@ -143,13 +143,30 @@ Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 
 | `synthetic` | 14.7 → 7.0 s (**-52.5%**) | 1,123 → 346 MiB (**-69.2%**) | 8.06 → 3.21 MiB (**-60.2%**) | `wb_compile_stress_wide` **-82.3%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7500175839) |
 | `reflect-cpp-self` | 93.2 → 37.9 s (**-59.3%**) | 467 → 325 MiB (**-30.5%**) | 509.4 → 45.5 MiB (**-91.1%**) | `reflect-cpp-json-tests` **-95.0%** | PASS (608/609) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7500176768) |
 | `reflect-cpp-bench-json` | 9.5 → 5.9 s (**-37.3%**) | 467 → 390 MiB (**-16.5%**) | 3.19 → 2.53 MiB (**-20.6%**) | `reflect_cpp_bench_json` **-14.5%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7500177968) |
+| `consumer-runtime` | 27.8 → 19.2 s (**-30.9%**) | 1,193 → 855 MiB (**-28.3%**) | 12.9 → 10.0 MiB (**-22.6%**) | `wb_consumer_runtime` **-21.9%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7506071834) |
 | `sqlgen` | 64.2 → 48.2 s (**-24.9%**) | 416 → 378 MiB (**-9.0%**) | 330.1 → 258.9 MiB (**-21.6%**) | `sqlgen-sqlite-tests` **-15.3%** | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7500178846) |
 | `slang-server` | 310.4 → 286.0 s (**-7.9%**) | 2,262 → 1,691 MiB (**-25.2%**) | 70.3 → 67.5 MiB (**-3.9%**) | `slang-server` **-6.7%** | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7500179795) |
 | `fanuc-libs` | 16.5 → 16.2 s (-1.7%) | 542 → 425 MiB (**-21.7%**) | 11.0 → 10.3 MiB (**-6.5%**) | `rmi` **-20.5%** | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7500180714) |
 | `moqx` | 234.3 → 235.9 s (+0.7%) | 1,324 → 1,323 MiB (0.0%) | 83.6 → 81.9 MiB (**-2.0%**) | `moqx` **-3.2%** | TEST_FAIL (218/220) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7500182021) |
 | `wolf` | 101.7 → 97.5 s (**-4.1%**) | 1,453 → 1,307 MiB (**-10.0%**) | 48.1 → 46.5 MiB (**-3.3%**) | `wolftests` **-7.7%** | PASS (10/10) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7500183187) |
 
-**3. JSON runtime (`N=3` medians):**
+**3. Real consumer runtime (`N=5` medians):**
+
+| Metric | Kind | Median A → B (Δ) | Main (`N=5`) | Candidate (`N=5`) |
+| :--- | :--- | :--- | :--- | :--- |
+| `slang_config_schema` | slang-server · JSON schema · µs | 42.6 → 10.3 µs (**-75.7%**) | ±18.8% (42.4–50.4) | ±8.9% (10.3–11.2) |
+| `moqx_json_schema` | moqx · JSON schema · µs | 441 → 120 µs (**-72.8%**) | ±20.2% (427–517) | ±6.7% (119–127) |
+| `slang_config_read` | slang-server · JSON read · µs | 10.69 → 2.91 µs (**-72.8%**) | ±7.3% (10.47–11.25) | ±5.3% (2.84–3.00) |
+| `slang_lsp_read` | slang-server · JSON read · µs | 111.0 → 87.0 µs (**-21.6%**) | ±43.1% (84.4–132.2) | ±2.3% (86.0–88.0) |
+| `fanuc_rmi_read` | fanuc_libs · JSON read · µs | 1.49 → 1.46 µs (-2.6%) | ±5.9% (1.48–1.57) | ±15.2% (1.43–1.65) |
+| `wolf_toml_read` | wolf · TOML read · µs | 258 → 252 µs (-2.3%) | ±8.6% (254–277) | ±1.6% (249–253) |
+| `moqx_yaml_read` | moqx · YAML read · µs | 409 → 400 µs (-2.2%) | ±4.0% (399–415) | ±17.1% (395–463) |
+| `fanuc_gpio_yaml` | fanuc_libs · YAML read · µs | 86.8 → 86.8 µs (0.0%) | ±5.5% (86.5–91.3) | ±25.1% (83.9–105.7) |
+| `slang_lsp_write` | slang-server · JSON write · µs | 68.4 → 68.9 µs (+0.8%) | ±4.8% (67.6–70.9) | ±3.3% (67.0–69.3) |
+| `wolf_toml_write` | wolf · TOML write · µs | 78.1 → 81.3 µs (+4.2%) | ±36.9% (64.5–93.3) | ±12.9% (80.7–91.2) |
+| `fanuc_rmi_write` | fanuc_libs · JSON write · µs | 1.54 → 1.63 µs (+6.4%) | ±6.6% (1.53–1.63) | ±6.8% (1.57–1.68) |
+
+**4. JSON runtime (`N=3` medians):**
 
 | Metric | Kind | Median A → B (Δ) | Main (`N=3`) | Candidate (`N=3`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -157,4 +174,11 @@ Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 
 | `json_write` | latency · µs | 2.40 → 2.37 µs (-1.4%) | ±2.3% (2.37–2.42) | ±3.1% (2.36–2.44) |
 | `citm_read` | throughput · MB/s | 1851 → 1945 MB/s (+5.1%) | ±2.5% (1828–1875) | ±0.3% (1941–1947) |
 | `json_read` | latency · µs | 2.44 → 2.45 µs (+0.5%) | ±3.3% (2.37–2.45) | ±2.4% (2.45–2.50) |
+| `BM_canada` | official · latency · ms | 2.75 → 2.63 ms (**-4.5%**) | ±0.4% (2.74–2.75) | ±0.2% (2.63–2.63) |
+| `BM_licenses` | official · latency · µs | 85.2 → 85.2 µs (0.0%) | ±0.6% (85.2–85.7) | ±1.2% (85.0–86.0) |
+| `BM_person_read` | official · latency · ns | 394 → 387 ns (-1.8%) | ±1.5% (393–399) | ±1.2% (385–390) |
+| `Record2 (strict)` | official · throughput · MB/s | 1075 → 1112 MB/s (+3.5%) | ±2.2% (1053–1077) | ±0.5% (1110–1116) |
+| `Record2 (flex)` | official · throughput · MB/s | 1093 → 1098 MB/s (+0.5%) | ±0.6% (1089–1095) | ±1.8% (1084–1104) |
+| `Record16 (strict)` | official · throughput · MB/s | 489 → 499 MB/s (+2.1%) | ±1.7% (481–489) | ±1.7% (496–504) |
+| `Record16 (flex)` | official · throughput · MB/s | 491 → 496 MB/s (+1.0%) | ±3.5% (478–495) | ±2.8% (491–505) |
 <!-- tracked-bench:linux-x86_64:end -->

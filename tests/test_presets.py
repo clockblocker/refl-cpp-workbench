@@ -34,6 +34,7 @@ class TestPresetsAndTargetScopedTUs(unittest.TestCase):
             "synthetic",
             "reflect-cpp-self",
             "reflect-cpp-bench-json",
+            "consumer-runtime",
             "sqlgen",
             "slang-server",
             "fanuc-libs",
@@ -62,7 +63,14 @@ class TestPresetsAndTargetScopedTUs(unittest.TestCase):
         full_names = [t.name for t in resolve_preset_targets(PRESETS["full"], corpus, "windows")]
         self.assertEqual(
             full_names,
-            ["synthetic", "reflect-cpp-self", "reflect-cpp-bench-json", "sqlgen", "slang-server"],
+            [
+                "synthetic",
+                "reflect-cpp-self",
+                "reflect-cpp-bench-json",
+                "consumer-runtime",
+                "sqlgen",
+                "slang-server",
+            ],
         )
         for linux_only in ("fanuc-libs", "moqx", "wolf"):
             self.assertNotIn(linux_only, full_names)

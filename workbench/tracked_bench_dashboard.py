@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,7 +13,9 @@ DEFAULT_WORKBENCH_RAW_BASE = (
 )
 
 _MINUS = "\u2212"  # typographic minus sign
-_SYNTHETIC_CONSUMERS = frozenset({"synthetic", "reflect-cpp-self"})
+_SYNTHETIC_CONSUMERS = frozenset(
+    {"synthetic", "reflect-cpp-self", "reflect-cpp-bench-json", "consumer-runtime"}
+)
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,7 @@ class DashboardRuntimeRow:
     min_b: float
     max_b: float
     spread_b_pct: float
+    split_before: bool = False
 
 
 @dataclass(frozen=True)
@@ -98,6 +102,7 @@ class DashboardModel:
     has_debug_confounder: bool
     reused_count: int
     reps: int | None
+    consumer_runtime_rows: tuple[DashboardRuntimeRow, ...] = ()
 
 
 def dashboard_asset_filenames(platform_id: str) -> tuple[str, str, str]:
@@ -227,7 +232,9 @@ def _lollipop_x_pct(signed_imp: float) -> float:
 def _short_machine_label(machine: dict[str, Any]) -> str:
     cpu = str(machine.get("cpu_brand") or "").strip()
     if cpu:
-        return cpu
+        cpu = re.sub(r"\s+\d+-Core\s+Processor$", "", cpu)
+        cpu = re.sub(r"\s+Processor$", "", cpu)
+        return cpu.strip()
     return str(machine.get("platform_label") or machine.get("platform_id") or "Host")
 
 
@@ -263,6 +270,84 @@ def _extract_runtime_entry(
                     ):
                         return (entry["A"], entry["B"])
     return None
+
+
+def _build_runtime_rows(
+    consumers: dict[str, Any],
+    specs: tuple[tuple[str, str, str, str, bool, int, int, float], ...],
+    *,
+    split_first: bool = False,
+    sort_by_improvement: bool = False,
+) -> list[DashboardRuntimeRow]:
+    rows: list[DashboardRuntimeRow] = []
+    for key, label, ctx, unit, hib, dec, rdec, scale in specs:
+        pair = _extract_runtime_entry(consumers, key)
+        if pair is None:
+            continue
+        ea, eb = pair
+        fa = float(ea["median"]) * scale
+        fb = float(eb["median"]) * scale
+        dp = (
+            float(eb["delta_vs_first_pct"])
+            if eb.get("delta_vs_first_pct") is not None
+            else (((fb - fa) / fa) * 100.0 if fa else 0.0)
+        )
+        min_a = float(ea["min_val"]) * scale if ea.get("min_val") is not None else fa
+        max_a = float(ea["max_val"]) * scale if ea.get("max_val") is not None else fa
+        min_b = float(eb["min_val"]) * scale if eb.get("min_val") is not None else fb
+        max_b = float(eb["max_val"]) * scale if eb.get("max_val") is not None else fb
+        rows.append(
+            DashboardRuntimeRow(
+                name=label,
+                context=ctx,
+                unit=unit,
+                higher_is_better=hib,
+                decimals=dec,
+                range_decimals=rdec,
+                val_a=fa,
+                val_b=fb,
+                delta_pct=dp,
+                n_a=int(ea.get("n") or 0),
+                min_a=min_a,
+                max_a=max_a,
+                spread_a_pct=float(ea.get("spread_pct") or 0.0),
+                n_b=int(eb.get("n") or 0),
+                min_b=min_b,
+                max_b=max_b,
+                spread_b_pct=float(eb.get("spread_pct") or 0.0),
+                split_before=False,
+            )
+        )
+    if sort_by_improvement:
+        rows.sort(
+            key=lambda r: (
+                -_signed_improvement(r.delta_pct, higher_is_better=r.higher_is_better),
+                r.name,
+            )
+        )
+    if split_first and rows:
+        first = rows[0]
+        rows[0] = DashboardRuntimeRow(
+            name=first.name,
+            context=first.context,
+            unit=first.unit,
+            higher_is_better=first.higher_is_better,
+            decimals=first.decimals,
+            range_decimals=first.range_decimals,
+            val_a=first.val_a,
+            val_b=first.val_b,
+            delta_pct=first.delta_pct,
+            n_a=first.n_a,
+            min_a=first.min_a,
+            max_a=first.max_a,
+            spread_a_pct=first.spread_a_pct,
+            n_b=first.n_b,
+            min_b=first.min_b,
+            max_b=first.max_b,
+            spread_b_pct=first.spread_b_pct,
+            split_before=True,
+        )
+    return rows
 
 
 def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
@@ -465,47 +550,45 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
     )
     tu_rows = real_tus + synth_tus[:1]
 
-    # All 4 JSON runtime benchmarks (no cherry-picking, no ↑/↓ arrows in context labels)
-    rt_specs = (
-        ("citm_write_mb_s", "citm_write", "throughput · MB/s", "MB/s", True, 0, 0),
-        ("json_write_us", "json_write", "latency · µs", "µs", False, 2, 2),
-        ("citm_read_mb_s", "citm_read", "throughput · MB/s", "MB/s", True, 0, 0),
-        ("json_read_us", "json_read", "latency · µs", "µs", False, 2, 2),
+    # All synthetic JSON + all official reflect-cpp-bench-json benchmarks (zero cherry-picking)
+    synth_rt_specs = (
+        ("citm_write_mb_s", "citm_write", "throughput · MB/s", "MB/s", True, 0, 0, 1.0),
+        ("json_write_us", "json_write", "latency · µs", "µs", False, 2, 2, 1.0),
+        ("citm_read_mb_s", "citm_read", "throughput · MB/s", "MB/s", True, 0, 0, 1.0),
+        ("json_read_us", "json_read", "latency · µs", "µs", False, 2, 2, 1.0),
     )
-    runtime_rows: list[DashboardRuntimeRow] = []
-    for key, label, ctx, unit, hib, dec, rdec in rt_specs:
-        pair = _extract_runtime_entry(consumers, key)
-        if pair is None:
-            continue
-        ea, eb = pair
-        fa = float(ea["median"])
-        fb = float(eb["median"])
-        dp = (
-            float(eb["delta_vs_first_pct"])
-            if eb.get("delta_vs_first_pct") is not None
-            else (((fb - fa) / fa) * 100.0 if fa else 0.0)
-        )
-        runtime_rows.append(
-            DashboardRuntimeRow(
-                name=label,
-                context=ctx,
-                unit=unit,
-                higher_is_better=hib,
-                decimals=dec,
-                range_decimals=rdec,
-                val_a=fa,
-                val_b=fb,
-                delta_pct=dp,
-                n_a=int(ea.get("n") or 0),
-                min_a=float(ea.get("min_val") if ea.get("min_val") is not None else fa),
-                max_a=float(ea.get("max_val") if ea.get("max_val") is not None else fa),
-                spread_a_pct=float(ea.get("spread_pct") or 0.0),
-                n_b=int(eb.get("n") or 0),
-                min_b=float(eb.get("min_val") if eb.get("min_val") is not None else fb),
-                max_b=float(eb.get("max_val") if eb.get("max_val") is not None else fb),
-                spread_b_pct=float(eb.get("spread_pct") or 0.0),
-            )
-        )
+    official_rt_specs = (
+        ("BM_canada_reflect_cpp.real_time_ns", "BM_canada", "official · latency · ms", "ms", False, 2, 2, 1e-6),
+        ("BM_licenses_reflect_cpp.real_time_ns", "BM_licenses", "official · latency · µs", "µs", False, 1, 1, 1e-3),
+        ("BM_person_read_reflect_cpp.real_time_ns", "BM_person_read", "official · latency · ns", "ns", False, 0, 0, 1.0),
+        ("BM_parser_inlining_json<Record2, true>/100000.MB_s", "Record2 (strict)", "official · throughput · MB/s", "MB/s", True, 0, 0, 1.0),
+        ("BM_parser_inlining_json<Record2>/100000.MB_s", "Record2 (flex)", "official · throughput · MB/s", "MB/s", True, 0, 0, 1.0),
+        ("BM_parser_inlining_json<Record16, true>/100000.MB_s", "Record16 (strict)", "official · throughput · MB/s", "MB/s", True, 0, 0, 1.0),
+        ("BM_parser_inlining_json<Record16>/100000.MB_s", "Record16 (flex)", "official · throughput · MB/s", "MB/s", True, 0, 0, 1.0),
+    )
+    synth_runtime_rows = _build_runtime_rows(consumers, synth_rt_specs)
+    official_runtime_rows = _build_runtime_rows(
+        consumers, official_rt_specs, split_first=bool(synth_runtime_rows)
+    )
+    runtime_rows = synth_runtime_rows + official_runtime_rows
+
+    # All 11 real OSS consumer runtime workloads (verbatim schemas + committed data; zero cherry-picking)
+    consumer_rt_specs = (
+        ("slang_config_schema_us", "slang_config_schema", "slang-server · JSON schema · µs", "µs", False, 1, 1, 1.0),
+        ("moqx_json_schema_us", "moqx_json_schema", "moqx · JSON schema · µs", "µs", False, 0, 0, 1.0),
+        ("slang_config_json_read_us", "slang_config_read", "slang-server · JSON read · µs", "µs", False, 2, 2, 1.0),
+        ("slang_lsp_json_read_us", "slang_lsp_read", "slang-server · JSON read · µs", "µs", False, 1, 1, 1.0),
+        ("slang_lsp_json_write_us", "slang_lsp_write", "slang-server · JSON write · µs", "µs", False, 1, 1, 1.0),
+        ("fanuc_rmi_json_read_us", "fanuc_rmi_read", "fanuc_libs · JSON read · µs", "µs", False, 2, 2, 1.0),
+        ("fanuc_rmi_json_write_us", "fanuc_rmi_write", "fanuc_libs · JSON write · µs", "µs", False, 2, 2, 1.0),
+        ("fanuc_gpio_yaml_read_us", "fanuc_gpio_yaml", "fanuc_libs · YAML read · µs", "µs", False, 1, 1, 1.0),
+        ("moqx_yaml_read_us", "moqx_yaml_read", "moqx · YAML read · µs", "µs", False, 0, 0, 1.0),
+        ("wolf_toml_read_us", "wolf_toml_read", "wolf · TOML read · µs", "µs", False, 0, 0, 1.0),
+        ("wolf_toml_write_us", "wolf_toml_write", "wolf · TOML write · µs", "µs", False, 1, 1, 1.0),
+    )
+    consumer_runtime_rows = _build_runtime_rows(
+        consumers, consumer_rt_specs, sort_by_improvement=True
+    )
 
     lib_delta_pct: float | None = None
     lib_a_bytes: int | None = None
@@ -542,14 +625,15 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
         has_debug_confounder=any(r.debug_info_confounder for r in build_rows),
         reused_count=reused_count,
         reps=reps,
+        consumer_runtime_rows=tuple(consumer_runtime_rows),
     )
 
 
 def _header_subtitle(m: DashboardModel) -> str:
     q_part = (
-        f"main vs upstream-queue ({m.active_items} PRs)"
+        f"upstream-queue ({m.active_items} PRs)"
         if m.active_items
-        else "main vs upstream-queue"
+        else "upstream-queue"
     )
     return f"{q_part} · {m.machine_short} · {m.compiler_short} · {m.build_type}"
 
@@ -732,17 +816,21 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
             + "\n  </section>"
         )
 
-    # Section 3: JSON Runtime (all 4 metrics)
-    if m.runtime_rows:
-        n_rep = m.runtime_rows[0].n_b or m.reps or 3
-        rows_html = []
-        for r in m.runtime_rows:
+    def _emit_runtime_section_html(
+        title: str, rows: tuple[DashboardRuntimeRow, ...]
+    ) -> None:
+        if not rows:
+            return
+        n_rep = rows[0].n_b or m.reps or 3
+        rows_html: list[str] = []
+        for r in rows:
+            split_cls = " split" if r.split_before else ""
             imp = _signed_improvement(r.delta_pct, higher_is_better=r.higher_is_better)
             p_cls = _semantic_state(imp)
             sp_a = f"±{r.spread_a_pct:.1f}%"
             sp_b = f"±{r.spread_b_pct:.1f}%"
             rows_html.append(
-                "    <div class=\"row\">\n"
+                f"    <div class=\"row{split_cls}\">\n"
                 "      <div class=\"lbl\">\n"
                 f"        <div class=\"lbl-a\">{esc(r.name)}</div>\n"
                 f"        <div class=\"lbl-b\">{esc(r.context)}</div>\n"
@@ -756,7 +844,7 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
         sections.append(
             "  <section class=\"sec\">\n"
             "    <div class=\"row th\">\n"
-            "      <div class=\"sec-title\">JSON Runtime</div>\n"
+            f"      <div class=\"sec-title\">{esc(title)}</div>\n"
             "      <div class=\"th-axis\"><span class=\"ax-0\">0%</span></div>\n"
             "      <div class=\"th-r\">Median</div>\n"
             f"      <div class=\"th-r\">Main (N={n_rep})</div>\n"
@@ -765,6 +853,12 @@ def render_dashboard_html(payload: dict[str, Any]) -> str:
             + "\n".join(rows_html)
             + "\n  </section>"
         )
+
+    # Section 3: Real Consumer Runtime (verbatim OSS consumer schemas + committed data)
+    _emit_runtime_section_html("Real Consumer Runtime", m.consumer_runtime_rows)
+
+    # Section 4: JSON Runtime (synthetic + official reflect-cpp-bench-json)
+    _emit_runtime_section_html("JSON Runtime", m.runtime_rows)
 
     foot_l, foot_r = _footer_lines(m)
 
@@ -1085,7 +1179,7 @@ def render_dashboard_svg(payload: dict[str, Any], *, theme: str = "dark") -> str
             if (m.lib_a_bytes and m.lib_b_bytes)
             else "libreflectcpp.a"
         )
-        x_lib = x5_r - 166
+        x_lib = x5_r - 150
         parts.append(
             f'  <text x="{x_lib}" y="{y + 15}" text-anchor="end" fill="{_col(lib_cls)}" '
             f'font-family="{mono}" font-size="12.5" font-weight="600">{esc(_fmt_pct(m.lib_delta_pct))}</text>'
@@ -1244,24 +1338,33 @@ def render_dashboard_svg(payload: dict[str, Any], *, theme: str = "dark") -> str
             )
         _emit_section("Single-TU Compile", ("Wall", "Peak RSS", ".o Size"), not m.build_rows, sec_rows)
 
-    # Section 3: JSON Runtime
-    if m.runtime_rows:
-        n_rep = m.runtime_rows[0].n_b or m.reps or 3
+    def _emit_runtime_section_svg(
+        title: str, rows: tuple[DashboardRuntimeRow, ...]
+    ) -> None:
+        if not rows:
+            return
+        n_rep = rows[0].n_b or m.reps or 3
         sec_rows = []
-        for r in m.runtime_rows:
+        for r in rows:
             imp = _signed_improvement(r.delta_pct, higher_is_better=r.higher_is_better)
             sec_rows.append(
                 (
                     r.name,
                     r.context,
-                    False,
+                    r.split_before,
                     imp,
                     (_fmt_pct(r.delta_pct), _fmt_rt_pair(r.val_a, r.val_b, r.unit, r.decimals), _semantic_state(imp)),
                     (f"±{r.spread_a_pct:.1f}%", _fmt_rt_range(r.min_a, r.max_a, r.range_decimals), "dim"),
                     (f"±{r.spread_b_pct:.1f}%", _fmt_rt_range(r.min_b, r.max_b, r.range_decimals), "dim"),
                 )
             )
-        _emit_section("JSON Runtime", ("Median", f"Main (N={n_rep})", f"Cand (N={n_rep})"), False, sec_rows)
+        _emit_section(title, ("Median", f"Main (N={n_rep})", f"Cand (N={n_rep})"), False, sec_rows)
+
+    # Section 3: Real Consumer Runtime (verbatim OSS consumer schemas + committed data)
+    _emit_runtime_section_svg("Real Consumer Runtime", m.consumer_runtime_rows)
+
+    # Section 4: JSON Runtime (synthetic + official reflect-cpp-bench-json)
+    _emit_runtime_section_svg("JSON Runtime", m.runtime_rows)
 
     # Footer
     y -= 6

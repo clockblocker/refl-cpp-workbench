@@ -1890,6 +1890,101 @@ class TestTrackedBench(unittest.TestCase):
             self.assertLess(out.index("Cold Clean Builds"), out.index("Single-TU Compile"))
             self.assertLess(out.index("Single-TU Compile"), out.index("JSON Runtime"))
 
+    def test_swiss_grid_official_json_and_consumer_runtime_sections(self) -> None:
+        from workbench.tracked_bench import _is_informational_golden_key
+        from workbench.tracked_bench_dashboard import (
+            extract_dashboard_model,
+            render_dashboard_html,
+            render_dashboard_svg,
+        )
+
+        # Informational schema golden keys include consumer-specific schema_* hashes
+        self.assertTrue(_is_informational_golden_key("consumer-runtime.schema_moqx_fnv1a"))
+        self.assertTrue(_is_informational_golden_key("synthetic.schema_fnv1a"))
+        self.assertFalse(_is_informational_golden_key("consumer-runtime.moqx_yaml_fnv1a"))
+
+        payload = _make_sample_payload()
+        payload["consumers"]["synthetic"]["interleaved"]["runtime_benchmarks"] = {
+            "synthetic": {
+                "citm_write_mb_s": {
+                    "A": {"median": 1052.0, "n": 3, "min_val": 1047.0, "max_val": 1052.0, "spread_pct": 0.5},
+                    "B": {"median": 1063.0, "n": 3, "min_val": 1059.0, "max_val": 1074.0, "spread_pct": 1.5, "delta_vs_first_pct": 1.05},
+                },
+            }
+        }
+        payload["consumers"]["reflect-cpp-bench-json"] = {
+            "status_b": "PASS (1/1)",
+            "has_failure": False,
+            "a": {"build_sec": 30.0, "tests_passed": 1, "object_count": 20, "golden_hashes": {}},
+            "b": {"build_sec": 24.0, "tests_passed": 1, "object_count": 20, "golden_hashes": {}},
+            "deltas": {"build_sec_pct": -20.0},
+            "interleaved": {
+                "meta": {"repeats": 3},
+                "surgical_tus": [],
+                "runtime_benchmarks": {
+                    "reflect-cpp-bench-json": {
+                        "BM_canada_reflect_cpp.real_time_ns": {
+                            "A": {"median": 2_750_000.0, "n": 3, "min_val": 2_740_000.0, "max_val": 2_760_000.0, "spread_pct": 0.7},
+                            "B": {"median": 2_625_000.0, "n": 3, "min_val": 2_615_000.0, "max_val": 2_635_000.0, "spread_pct": 0.8, "delta_vs_first_pct": -4.55},
+                        },
+                        "BM_parser_inlining_json<Record2, true>/100000.MB_s": {
+                            "A": {"median": 1075.0, "n": 3, "min_val": 1070.0, "max_val": 1080.0, "spread_pct": 0.9},
+                            "B": {"median": 1112.0, "n": 3, "min_val": 1108.0, "max_val": 1116.0, "spread_pct": 0.7, "delta_vs_first_pct": 3.44},
+                        },
+                    }
+                },
+            },
+        }
+        payload["consumers"]["consumer-runtime"] = {
+            "status_b": "PASS (1/1)",
+            "has_failure": False,
+            "a": {"build_sec": 27.8, "tests_passed": 1, "object_count": 11, "golden_hashes": {"moqx_yaml_fnv1a": "abc", "schema_moqx_fnv1a": "111"}},
+            "b": {"build_sec": 19.2, "tests_passed": 1, "object_count": 11, "golden_hashes": {"moqx_yaml_fnv1a": "abc", "schema_moqx_fnv1a": "222"}},
+            "deltas": {"build_sec_pct": -30.9},
+            "interleaved": {
+                "meta": {"repeats": 5},
+                "surgical_tus": [],
+                "runtime_benchmarks": {
+                    "consumer-runtime": {
+                        "slang_config_schema_us": {
+                            "A": {"median": 42.6, "n": 5, "min_val": 42.0, "max_val": 43.0, "spread_pct": 2.3},
+                            "B": {"median": 10.3, "n": 5, "min_val": 10.2, "max_val": 10.5, "spread_pct": 2.9, "delta_vs_first_pct": -75.8},
+                        },
+                        "fanuc_rmi_json_write_us": {
+                            "A": {"median": 1.54, "n": 5, "min_val": 1.50, "max_val": 1.58, "spread_pct": 5.2},
+                            "B": {"median": 1.63, "n": 5, "min_val": 1.60, "max_val": 1.66, "spread_pct": 3.7, "delta_vs_first_pct": 5.8},
+                        },
+                    }
+                },
+            },
+        }
+
+        m = extract_dashboard_model(payload)
+        self.assertEqual([r.name for r in m.runtime_rows], ["citm_write", "BM_canada", "Record2 (strict)"])
+        self.assertFalse(m.runtime_rows[0].split_before)
+        self.assertTrue(m.runtime_rows[1].split_before)  # dashed divider before official rows
+        self.assertAlmostEqual(m.runtime_rows[1].val_a, 2.75, places=2)  # ns scaled to ms
+        self.assertEqual([r.name for r in m.consumer_runtime_rows], ["slang_config_schema", "fanuc_rmi_write"])
+        self.assertTrue(m.schema_checked)
+        self.assertTrue(m.schema_changed)
+        # Harness/benchmark targets sit below the dashed divider in Cold Clean Builds
+        for bname in ("reflect-cpp-bench-json", "consumer-runtime"):
+            row = next(r for r in m.build_rows if r.consumer == bname)
+            self.assertTrue(row.is_synthetic)
+
+        html_out = render_dashboard_html(payload)
+        svg_out = render_dashboard_svg(payload, theme="dark")
+        for out in (html_out, svg_out):
+            self.assertIn("Real Consumer Runtime", out)
+            self.assertIn("slang_config_schema", out)
+            self.assertIn("fanuc_rmi_write", out)
+            self.assertIn("BM_canada", out)
+            self.assertIn("Record2 (strict)", out)
+            self.assertIn("Main (N=5)", out)
+            self.assertIn("Main (N=3)", out)
+            self.assertLess(out.index("Single-TU Compile"), out.index("Real Consumer Runtime"))
+            self.assertLess(out.index("Real Consumer Runtime"), out.index("JSON Runtime"))
+
 
 if __name__ == "__main__":
     unittest.main()

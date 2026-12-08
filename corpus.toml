@@ -111,6 +111,29 @@ bench_command = [
 notes = "Upstream reflect-cpp/benchmarks/json (canada, licenses, person) + parser_inlining_json via /opt/vcpkg (4 JSON bench ports)."
 
 # ---------------------------------------------------------------------------
+# Tier 1: Real OSS consumer schemas & committed data runtime suite
+# ---------------------------------------------------------------------------
+[targets.consumer-runtime]
+tier = 1
+kind = "local"
+source_dir = "targets/consumer-runtime"
+platforms = ["linux", "macos", "windows"]
+injection = "direct_subdir"
+cmake_source_var = "WORKBENCH_REFLECTCPP_DIR"
+cmake_args = [
+  "-DCMAKE_CXX_STANDARD=20",
+]
+build_targets = ["wb_consumer_runtime"]
+size_artifacts = ["wb_consumer_runtime", "reflectcpp"]
+recommended_jobs = 6
+ram_per_job_gib = 1.5
+ram_per_job_gib_by_build_type = { Debug = 2.5 }
+est_duration_sec = 45
+ctest_enabled = true
+bench_command = ["{build_dir}/wb_consumer_runtime{exe_ext}", "--bench"]
+notes = "Verbatim production schemas and committed real data files from pinned OSS consumers (moqx YAML + schema, slang-server LSP JSON + Config schema, fanuc-libs RMI JSON + GPIO YAML, wolf TOML)."
+
+# ---------------------------------------------------------------------------
 # Tier 1: Fast cross-platform real OSS consumers
 # ---------------------------------------------------------------------------
 [targets.sqlgen]

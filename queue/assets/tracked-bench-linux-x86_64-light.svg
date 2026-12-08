@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="728" height="1029" viewBox="0 0 728 1029" role="img" aria-label="reflect-cpp Benchmark (Linux x86_64: main 290bdb24 vs upstream-queue b1e5d46d)">
+<svg xmlns="http://www.w3.org/2000/svg" width="728" height="1869" viewBox="0 0 728 1869" role="img" aria-label="reflect-cpp Benchmark (Linux x86_64: main 290bdb24 vs upstream-queue b1e5d46d)">
   <title>reflect-cpp Benchmark (Linux x86_64: main 290bdb24 vs upstream-queue b1e5d46d)</title>
-  <rect x="0" y="0" width="728" height="1029" fill="#ffffff"/>
+  <rect x="0" y="0" width="728" height="1869" fill="#ffffff"/>
   <text x="12" y="29" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="600">reflect-cpp Benchmark<tspan dx="8" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="400">290bdb24 → b1e5d46d</tspan></text>
-  <text x="12" y="46" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">main vs upstream-queue (99 PRs) · AMD Ryzen 5 5600X 6-Core Processor · Clang 23 · Release</text>
-  <text x="716" y="29" text-anchor="end" fill="#9a6700" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">7/8 pass</text>
-  <text x="716" y="45" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1,525 tests · 3/3 wire</text>
-  <text x="550" y="29" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−34.0%</text>
-  <text x="550" y="45" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">libreflectcpp.a 1.50→0.99M</text>
+  <text x="12" y="46" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">upstream-queue (99 PRs) · AMD Ryzen 5 5600X · Clang 23 · Release</text>
+  <text x="716" y="29" text-anchor="end" fill="#9a6700" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">8/9 pass</text>
+  <text x="716" y="45" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1,526 tests · 8/8 wire</text>
+  <text x="566" y="29" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−34.0%</text>
+  <text x="566" y="45" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">libreflectcpp.a 1.50→0.99M</text>
   <line x1="12" y1="59" x2="716" y2="59" stroke="#d0d7de" stroke-width="1"/>
   <text x="12" y="93" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">Cold Clean Builds</text>
   <text x="248.64" y="93" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">← worse</text>
@@ -15,229 +15,442 @@
   <text x="484" y="93" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Build Wall</text>
   <text x="600" y="93" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Peak RSS</text>
   <text x="716" y="93" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Binaries</text>
-  <line x1="264.64" y1="101" x2="264.64" y2="437" stroke="#d0d7de" stroke-width="1"/>
+  <line x1="264.64" y1="101" x2="264.64" y2="479" stroke="#d0d7de" stroke-width="1"/>
   <line x1="12" y1="101" x2="716" y2="101" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="118" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">reflect-cpp-bench-json</text>
-  <text x="12" y="133" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">1 test · 8 .o</text>
-  <line x1="264.64" y1="122.00" x2="315.67" y2="122.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="315.67" cy="122.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="118" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−37.3%</text>
-  <text x="484" y="133" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">9.5→5.9s</text>
-  <text x="600" y="118" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−16.5%</text>
-  <text x="600" y="133" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">467→390M</text>
-  <text x="716" y="118" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−14.5%</text>
-  <text x="716" y="133" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.52→2.15M</text>
+  <text x="12" y="118" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">sqlgen</text>
+  <text x="12" y="133" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">96 tests · 98 .o</text>
+  <line x1="264.64" y1="122.00" x2="298.74" y2="122.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="298.74" cy="122.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="118" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−24.9%</text>
+  <text x="484" y="133" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">64.2→48.2s</text>
+  <text x="600" y="118" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−9.0%</text>
+  <text x="600" y="133" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">416→378M</text>
+  <text x="716" y="118" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−15.3%</text>
+  <text x="716" y="133" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">147→124M</text>
   <line x1="12" y1="143" x2="716" y2="143" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="160" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">sqlgen</text>
-  <text x="12" y="175" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">96 tests · 98 .o</text>
-  <line x1="264.64" y1="164.00" x2="298.74" y2="164.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="298.74" cy="164.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="160" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−24.9%</text>
-  <text x="484" y="175" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">64.2→48.2s</text>
-  <text x="600" y="160" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−9.0%</text>
-  <text x="600" y="175" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">416→378M</text>
-  <text x="716" y="160" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−15.3%</text>
-  <text x="716" y="175" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">147→124M</text>
+  <text x="12" y="160" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">slang-server</text>
+  <text x="12" y="175" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">561 tests · 371 .o</text>
+  <line x1="264.64" y1="164.00" x2="275.41" y2="164.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="275.41" cy="164.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="160" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−7.9%</text>
+  <text x="484" y="175" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">310.4→286.0s</text>
+  <text x="600" y="160" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−25.2%</text>
+  <text x="600" y="175" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.21→1.65G</text>
+  <text x="716" y="160" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−5.7%</text>
+  <text x="716" y="175" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">35.9→33.8M</text>
   <line x1="12" y1="185" x2="716" y2="185" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="202" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">slang-server</text>
-  <text x="12" y="217" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">561 tests · 371 .o</text>
-  <line x1="264.64" y1="206.00" x2="275.41" y2="206.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="275.41" cy="206.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="202" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−7.9%</text>
-  <text x="484" y="217" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">310.4→286.0s</text>
-  <text x="600" y="202" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−25.2%</text>
-  <text x="600" y="217" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.21→1.65G</text>
-  <text x="716" y="202" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−5.7%</text>
-  <text x="716" y="217" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">35.9→33.8M</text>
+  <text x="12" y="202" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">wolf</text>
+  <text x="12" y="217" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">10 tests · 308 .o</text>
+  <line x1="264.64" y1="206.00" x2="270.31" y2="206.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="270.31" cy="206.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="202" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−4.1%</text>
+  <text x="484" y="217" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">101.7→97.5s</text>
+  <text x="600" y="202" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−10.0%</text>
+  <text x="600" y="217" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.42→1.28G</text>
+  <text x="716" y="202" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−4.9%</text>
+  <text x="716" y="217" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">38.2→36.3M</text>
   <line x1="12" y1="227" x2="716" y2="227" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="244" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">wolf</text>
-  <text x="12" y="259" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">10 tests · 308 .o</text>
-  <line x1="264.64" y1="248.00" x2="270.31" y2="248.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="270.31" cy="248.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="244" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−4.1%</text>
-  <text x="484" y="259" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">101.7→97.5s</text>
-  <text x="600" y="244" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−10.0%</text>
-  <text x="600" y="259" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.42→1.28G</text>
-  <text x="716" y="244" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−4.9%</text>
-  <text x="716" y="259" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">38.2→36.3M</text>
+  <text x="12" y="244" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">fanuc-libs</text>
+  <text x="12" y="259" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">30 tests · 66 .o</text>
+  <line x1="264.64" y1="248.00" x2="266.95" y2="248.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="266.95" cy="248.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="244" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−1.7%</text>
+  <text x="484" y="259" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">16.5→16.2s</text>
+  <text x="600" y="244" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−21.7%</text>
+  <text x="600" y="259" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">542→425M</text>
+  <text x="716" y="244" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−10.5%</text>
+  <text x="716" y="259" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">3.33→2.98M</text>
   <line x1="12" y1="269" x2="716" y2="269" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="286" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">fanuc-libs</text>
-  <text x="12" y="301" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">30 tests · 66 .o</text>
-  <line x1="264.64" y1="290.00" x2="266.95" y2="290.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="266.95" cy="290.00" r="2.75" fill="#59636e"/>
-  <text x="484" y="286" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−1.7%</text>
-  <text x="484" y="301" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">16.5→16.2s</text>
-  <text x="600" y="286" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−21.7%</text>
-  <text x="600" y="301" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">542→425M</text>
-  <text x="716" y="286" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−10.5%</text>
-  <text x="716" y="301" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">3.33→2.98M</text>
-  <line x1="12" y1="311" x2="716" y2="311" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="328" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">moqx</text>
-  <text x="12" y="343" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">218 tests · 203 .o</text>
-  <line x1="263.71" y1="332.00" x2="264.64" y2="332.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="263.71" cy="332.00" r="2.75" fill="#59636e"/>
-  <text x="484" y="328" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+0.7%</text>
-  <text x="484" y="343" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">234.3→235.9s</text>
-  <text x="600" y="328" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">0.0%</text>
-  <text x="600" y="343" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.29→1.29G</text>
-  <text x="716" y="328" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−4.9%</text>
-  <text x="716" y="343" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">36.3→34.6M</text>
-  <line x1="12" y1="353" x2="716" y2="353" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3,3"/>
-  <text x="12" y="370" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">reflect-cpp-self</text>
-  <text x="12" y="385" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">608 tests · 340 .o</text>
-  <line x1="264.64" y1="374.00" x2="345.82" y2="374.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="345.82" cy="374.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="370" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−59.3%</text>
-  <text x="484" y="385" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">93.2→37.9s</text>
-  <text x="600" y="370" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−30.5%</text>
-  <text x="600" y="385" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">467→325M</text>
-  <text x="716" y="370" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−94.7%</text>
-  <text x="716" y="385" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">197→10M</text>
+  <text x="12" y="286" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">moqx</text>
+  <text x="12" y="301" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">218 tests · 203 .o</text>
+  <line x1="263.71" y1="290.00" x2="264.64" y2="290.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="263.71" cy="290.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="286" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+0.7%</text>
+  <text x="484" y="301" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">234.3→235.9s</text>
+  <text x="600" y="286" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">0.0%</text>
+  <text x="600" y="301" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.29→1.29G</text>
+  <text x="716" y="286" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−4.9%</text>
+  <text x="716" y="301" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">36.3→34.6M</text>
+  <line x1="12" y1="311" x2="716" y2="311" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="12" y="328" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">reflect-cpp-self</text>
+  <text x="12" y="343" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">608 tests · 340 .o</text>
+  <line x1="264.64" y1="332.00" x2="345.82" y2="332.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="345.82" cy="332.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="328" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−59.3%</text>
+  <text x="484" y="343" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">93.2→37.9s</text>
+  <text x="600" y="328" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−30.5%</text>
+  <text x="600" y="343" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">467→325M</text>
+  <text x="716" y="328" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−94.7%</text>
+  <text x="716" y="343" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">197→10M</text>
+  <line x1="12" y1="353" x2="716" y2="353" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="370" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">synthetic</text>
+  <text x="12" y="385" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">1 test · 9 .o</text>
+  <line x1="264.64" y1="374.00" x2="336.48" y2="374.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="336.48" cy="374.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="370" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−52.5%</text>
+  <text x="484" y="385" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">14.7→7.0s</text>
+  <text x="600" y="370" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−69.2%</text>
+  <text x="600" y="385" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1123→346M</text>
+  <text x="716" y="370" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−68.5%</text>
+  <text x="716" y="385" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">12.1→3.8M</text>
   <line x1="12" y1="395" x2="716" y2="395" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="412" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">synthetic</text>
-  <text x="12" y="427" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">1 test · 9 .o</text>
-  <line x1="264.64" y1="416.00" x2="336.48" y2="416.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="336.48" cy="416.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="412" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−52.5%</text>
-  <text x="484" y="427" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">14.7→7.0s</text>
-  <text x="600" y="412" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−69.2%</text>
-  <text x="600" y="427" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1123→346M</text>
-  <text x="716" y="412" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−68.5%</text>
-  <text x="716" y="427" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">12.1→3.8M</text>
-  <text x="12" y="471" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">Single-TU Compile</text>
-  <text x="264.64" y="471" text-anchor="middle" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">0%</text>
-  <text x="484" y="471" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Wall</text>
-  <text x="600" y="471" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Peak RSS</text>
-  <text x="716" y="471" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">.o Size</text>
-  <line x1="264.64" y1="479" x2="264.64" y2="773" stroke="#d0d7de" stroke-width="1"/>
-  <line x1="12" y1="479" x2="716" y2="479" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="496" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">serialization.cpp</text>
-  <text x="12" y="511" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">fanuc-libs</text>
-  <line x1="264.64" y1="500.00" x2="320.73" y2="500.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="320.73" cy="500.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="496" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−41.0%</text>
-  <text x="484" y="511" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">4.98→2.94s</text>
-  <text x="600" y="496" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−37.2%</text>
-  <text x="600" y="511" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">542→341M</text>
-  <text x="716" y="496" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−19.1%</text>
-  <text x="716" y="511" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">311→252K</text>
+  <text x="12" y="412" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">reflect-cpp-bench-json</text>
+  <text x="12" y="427" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">1 test · 8 .o</text>
+  <line x1="264.64" y1="416.00" x2="315.67" y2="416.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="315.67" cy="416.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="412" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−37.3%</text>
+  <text x="484" y="427" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">9.5→5.9s</text>
+  <text x="600" y="412" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−16.5%</text>
+  <text x="600" y="427" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">467→390M</text>
+  <text x="716" y="412" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−14.5%</text>
+  <text x="716" y="427" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.52→2.15M</text>
+  <line x1="12" y1="437" x2="716" y2="437" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="454" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">consumer-runtime</text>
+  <text x="12" y="469" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">1 test · 40 .o</text>
+  <line x1="264.64" y1="458.00" x2="306.95" y2="458.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="306.95" cy="458.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="454" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−30.9%</text>
+  <text x="484" y="469" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">27.8→19.2s</text>
+  <text x="600" y="454" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−28.3%</text>
+  <text x="600" y="469" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1193→855M</text>
+  <text x="716" y="454" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−21.9%</text>
+  <text x="716" y="469" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">6.83→5.34M</text>
+  <text x="12" y="513" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">Single-TU Compile</text>
+  <text x="264.64" y="513" text-anchor="middle" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">0%</text>
+  <text x="484" y="513" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Wall</text>
+  <text x="600" y="513" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Peak RSS</text>
+  <text x="716" y="513" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">.o Size</text>
+  <line x1="264.64" y1="521" x2="264.64" y2="815" stroke="#d0d7de" stroke-width="1"/>
   <line x1="12" y1="521" x2="716" y2="521" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="538" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Loader.cpp</text>
-  <text x="12" y="553" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">moqx</text>
-  <line x1="264.64" y1="542.00" x2="310.44" y2="542.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="310.44" cy="542.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="538" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−33.5%</text>
-  <text x="484" y="553" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">19.61→13.05s</text>
-  <text x="600" y="538" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−34.1%</text>
-  <text x="600" y="553" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1023→674M</text>
-  <text x="716" y="538" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−20.5%</text>
-  <text x="716" y="553" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">6.19→4.92M</text>
+  <text x="12" y="538" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">serialization.cpp</text>
+  <text x="12" y="553" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">fanuc-libs</text>
+  <line x1="264.64" y1="542.00" x2="320.73" y2="542.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="320.73" cy="542.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="538" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−41.0%</text>
+  <text x="484" y="553" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">4.98→2.94s</text>
+  <text x="600" y="538" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−37.2%</text>
+  <text x="600" y="553" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">542→341M</text>
+  <text x="716" y="538" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−19.1%</text>
+  <text x="716" y="553" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">311→252K</text>
   <line x1="12" y1="563" x2="716" y2="563" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="580" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">test_operations.cpp</text>
-  <text x="12" y="595" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">sqlgen</text>
-  <line x1="264.64" y1="584.00" x2="302.51" y2="584.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="302.51" cy="584.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="580" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−27.7%</text>
-  <text x="484" y="595" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">4.14→2.99s</text>
-  <text x="600" y="580" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−22.4%</text>
-  <text x="600" y="595" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">381→296M</text>
-  <text x="716" y="580" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−19.3%</text>
-  <text x="716" y="595" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">6.31→5.09M</text>
+  <text x="12" y="580" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Loader.cpp</text>
+  <text x="12" y="595" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">moqx</text>
+  <line x1="264.64" y1="584.00" x2="310.44" y2="584.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="310.44" cy="584.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="580" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−33.5%</text>
+  <text x="484" y="595" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">19.61→13.05s</text>
+  <text x="600" y="580" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−34.1%</text>
+  <text x="600" y="595" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1023→674M</text>
+  <text x="716" y="580" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−20.5%</text>
+  <text x="716" y="595" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">6.19→4.92M</text>
   <line x1="12" y1="605" x2="716" y2="605" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="622" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Config.cpp</text>
-  <text x="12" y="637" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">slang-server</text>
-  <line x1="264.64" y1="626.00" x2="300.37" y2="626.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="300.37" cy="626.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="622" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−26.1%</text>
-  <text x="484" y="637" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">3.49→2.58s</text>
-  <text x="600" y="622" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−20.1%</text>
-  <text x="600" y="637" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">359→287M</text>
-  <text x="716" y="622" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−54.3%</text>
-  <text x="716" y="637" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.83→0.84M</text>
+  <text x="12" y="622" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">test_operations.cpp</text>
+  <text x="12" y="637" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">sqlgen</text>
+  <line x1="264.64" y1="626.00" x2="302.51" y2="626.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="302.51" cy="626.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="622" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−27.7%</text>
+  <text x="484" y="637" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">4.14→2.99s</text>
+  <text x="600" y="622" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−22.4%</text>
+  <text x="600" y="637" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">381→296M</text>
+  <text x="716" y="622" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−19.3%</text>
+  <text x="716" y="637" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">6.31→5.09M</text>
   <line x1="12" y1="647" x2="716" y2="647" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="664" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">SlangServer.cpp</text>
+  <text x="12" y="664" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Config.cpp</text>
   <text x="12" y="679" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">slang-server</text>
-  <line x1="264.64" y1="668.00" x2="291.95" y2="668.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="291.95" cy="668.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="664" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−20.0%</text>
-  <text x="484" y="679" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">32.52→26.03s</text>
-  <text x="600" y="664" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−25.2%</text>
-  <text x="600" y="679" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.21→1.65G</text>
-  <text x="716" y="664" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−0.1%</text>
-  <text x="716" y="679" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">3.99→3.98M</text>
+  <line x1="264.64" y1="668.00" x2="300.37" y2="668.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="300.37" cy="668.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="664" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−26.1%</text>
+  <text x="484" y="679" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">3.49→2.58s</text>
+  <text x="600" y="664" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−20.1%</text>
+  <text x="600" y="679" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">359→287M</text>
+  <text x="716" y="664" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−54.3%</text>
+  <text x="716" y="679" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.83→0.84M</text>
   <line x1="12" y1="689" x2="716" y2="689" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="706" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">unix_socket_server.cpp</text>
-  <text x="12" y="721" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">wolf</text>
-  <line x1="264.64" y1="710.00" x2="278.48" y2="710.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="278.48" cy="710.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="706" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−10.1%</text>
-  <text x="484" y="721" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">13.97→12.56s</text>
-  <text x="600" y="706" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−8.4%</text>
-  <text x="600" y="721" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.18→1.08G</text>
-  <text x="716" y="706" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−24.4%</text>
-  <text x="716" y="721" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.18→1.65M</text>
-  <line x1="12" y1="731" x2="716" y2="731" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3,3"/>
-  <text x="12" y="748" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">compile_stress_wide.cpp</text>
-  <text x="12" y="763" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">synthetic</text>
-  <line x1="264.64" y1="752.00" x2="361.29" y2="752.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="361.29" cy="752.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="748" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−70.6%</text>
-  <text x="484" y="763" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">11.51→3.38s</text>
-  <text x="600" y="748" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−69.2%</text>
-  <text x="600" y="763" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1123→346M</text>
-  <text x="716" y="748" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−80.9%</text>
-  <text x="716" y="763" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">4.23→0.81M</text>
-  <text x="12" y="807" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">JSON Runtime</text>
-  <text x="264.64" y="807" text-anchor="middle" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">0%</text>
-  <text x="484" y="807" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Median</text>
-  <text x="600" y="807" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Main (N=3)</text>
-  <text x="716" y="807" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Cand (N=3)</text>
-  <line x1="264.64" y1="815" x2="264.64" y2="983" stroke="#d0d7de" stroke-width="1"/>
-  <line x1="12" y1="815" x2="716" y2="815" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="832" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">citm_write</text>
-  <text x="12" y="847" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">throughput · MB/s</text>
-  <line x1="264.64" y1="836.00" x2="266.11" y2="836.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="266.11" cy="836.00" r="2.75" fill="#59636e"/>
-  <text x="484" y="832" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+1.1%</text>
-  <text x="484" y="847" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1052→1063 MB/s</text>
-  <text x="600" y="832" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.5%</text>
-  <text x="600" y="847" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1047–1052</text>
-  <text x="716" y="832" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.5%</text>
-  <text x="716" y="847" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1059–1074</text>
+  <text x="12" y="706" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">SlangServer.cpp</text>
+  <text x="12" y="721" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">slang-server</text>
+  <line x1="264.64" y1="710.00" x2="291.95" y2="710.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="291.95" cy="710.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="706" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−20.0%</text>
+  <text x="484" y="721" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">32.52→26.03s</text>
+  <text x="600" y="706" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−25.2%</text>
+  <text x="600" y="721" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.21→1.65G</text>
+  <text x="716" y="706" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−0.1%</text>
+  <text x="716" y="721" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">3.99→3.98M</text>
+  <line x1="12" y1="731" x2="716" y2="731" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="748" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">unix_socket_server.cpp</text>
+  <text x="12" y="763" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">wolf</text>
+  <line x1="264.64" y1="752.00" x2="278.48" y2="752.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="278.48" cy="752.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="748" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−10.1%</text>
+  <text x="484" y="763" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">13.97→12.56s</text>
+  <text x="600" y="748" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−8.4%</text>
+  <text x="600" y="763" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.18→1.08G</text>
+  <text x="716" y="748" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−24.4%</text>
+  <text x="716" y="763" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.18→1.65M</text>
+  <line x1="12" y1="773" x2="716" y2="773" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="12" y="790" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">compile_stress_wide.cpp</text>
+  <text x="12" y="805" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">synthetic</text>
+  <line x1="264.64" y1="794.00" x2="361.29" y2="794.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="361.29" cy="794.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="790" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−70.6%</text>
+  <text x="484" y="805" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">11.51→3.38s</text>
+  <text x="600" y="790" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−69.2%</text>
+  <text x="600" y="805" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1123→346M</text>
+  <text x="716" y="790" text-anchor="end" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−80.9%</text>
+  <text x="716" y="805" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">4.23→0.81M</text>
+  <text x="12" y="849" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">Real Consumer Runtime</text>
+  <text x="264.64" y="849" text-anchor="middle" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">0%</text>
+  <text x="484" y="849" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Median</text>
+  <text x="600" y="849" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Main (N=5)</text>
+  <text x="716" y="849" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Cand (N=5)</text>
+  <line x1="264.64" y1="857" x2="264.64" y2="1319" stroke="#d0d7de" stroke-width="1"/>
   <line x1="12" y1="857" x2="716" y2="857" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="874" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">json_write</text>
-  <text x="12" y="889" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">latency · µs</text>
-  <line x1="264.64" y1="878.00" x2="266.54" y2="878.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="266.54" cy="878.00" r="2.75" fill="#59636e"/>
-  <text x="484" y="874" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−1.4%</text>
-  <text x="484" y="889" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.40→2.37 µs</text>
-  <text x="600" y="874" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.3%</text>
-  <text x="600" y="889" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.37–2.42</text>
-  <text x="716" y="874" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±3.1%</text>
-  <text x="716" y="889" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.36–2.44</text>
+  <text x="12" y="874" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">slang_config_schema</text>
+  <text x="12" y="889" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">slang-server · JSON schema · µs</text>
+  <line x1="264.64" y1="878.00" x2="361.92" y2="878.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="361.92" cy="878.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="874" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−75.7%</text>
+  <text x="484" y="889" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">42.6→10.3 µs</text>
+  <text x="600" y="874" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±18.8%</text>
+  <text x="600" y="889" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">42.4–50.4</text>
+  <text x="716" y="874" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±8.9%</text>
+  <text x="716" y="889" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">10.3–11.2</text>
   <line x1="12" y1="899" x2="716" y2="899" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="916" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">citm_read</text>
-  <text x="12" y="931" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">throughput · MB/s</text>
-  <line x1="264.64" y1="920.00" x2="271.63" y2="920.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="271.63" cy="920.00" r="2.75" fill="#1a7f37"/>
-  <text x="484" y="916" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">+5.1%</text>
-  <text x="484" y="931" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1851→1945 MB/s</text>
-  <text x="600" y="916" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.5%</text>
-  <text x="600" y="931" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1828–1875</text>
-  <text x="716" y="916" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.3%</text>
-  <text x="716" y="931" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1941–1947</text>
+  <text x="12" y="916" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">moqx_json_schema</text>
+  <text x="12" y="931" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">moqx · JSON schema · µs</text>
+  <line x1="264.64" y1="920.00" x2="361.92" y2="920.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="361.92" cy="920.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="916" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−72.8%</text>
+  <text x="484" y="931" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">441→120 µs</text>
+  <text x="600" y="916" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±20.2%</text>
+  <text x="600" y="931" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">427–517</text>
+  <text x="716" y="916" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±6.7%</text>
+  <text x="716" y="931" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">119–127</text>
   <line x1="12" y1="941" x2="716" y2="941" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="958" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">json_read</text>
-  <text x="12" y="973" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">latency · µs</text>
-  <line x1="264.02" y1="962.00" x2="264.64" y2="962.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
-  <circle cx="264.02" cy="962.00" r="2.75" fill="#59636e"/>
-  <text x="484" y="958" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+0.5%</text>
-  <text x="484" y="973" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.44→2.45 µs</text>
-  <text x="600" y="958" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±3.3%</text>
-  <text x="600" y="973" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.37–2.45</text>
-  <text x="716" y="958" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.4%</text>
-  <text x="716" y="973" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.45–2.50</text>
-  <line x1="12" y1="999" x2="716" y2="999" stroke="#d0d7de" stroke-width="1"/>
-  <text x="12" y="1017" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">N=3 interleaved · schema FNV-1a updated</text>
-  <text x="716" y="1017" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">2026-12-08</text>
+  <text x="12" y="958" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">slang_config_read</text>
+  <text x="12" y="973" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">slang-server · JSON read · µs</text>
+  <line x1="264.64" y1="962.00" x2="361.92" y2="962.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="361.92" cy="962.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="958" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−72.8%</text>
+  <text x="484" y="973" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">10.69→2.91 µs</text>
+  <text x="600" y="958" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±7.3%</text>
+  <text x="600" y="973" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">10.47–11.25</text>
+  <text x="716" y="958" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±5.3%</text>
+  <text x="716" y="973" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.84–3.00</text>
+  <line x1="12" y1="983" x2="716" y2="983" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1000" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">slang_lsp_read</text>
+  <text x="12" y="1015" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">slang-server · JSON read · µs</text>
+  <line x1="264.64" y1="1004.00" x2="294.19" y2="1004.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="294.19" cy="1004.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="1000" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−21.6%</text>
+  <text x="484" y="1015" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">111.0→87.0 µs</text>
+  <text x="600" y="1000" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±43.1%</text>
+  <text x="600" y="1015" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">84.4–132.2</text>
+  <text x="716" y="1000" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.3%</text>
+  <text x="716" y="1015" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">86.0–88.0</text>
+  <line x1="12" y1="1025" x2="716" y2="1025" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1042" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">fanuc_rmi_read</text>
+  <text x="12" y="1057" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">fanuc_libs · JSON read · µs</text>
+  <line x1="264.64" y1="1046.00" x2="268.26" y2="1046.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="268.26" cy="1046.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1042" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−2.6%</text>
+  <text x="484" y="1057" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.49→1.46 µs</text>
+  <text x="600" y="1042" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±5.9%</text>
+  <text x="600" y="1057" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.48–1.57</text>
+  <text x="716" y="1042" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±15.2%</text>
+  <text x="716" y="1057" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.43–1.65</text>
+  <line x1="12" y1="1067" x2="716" y2="1067" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1084" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">wolf_toml_read</text>
+  <text x="12" y="1099" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">wolf · TOML read · µs</text>
+  <line x1="264.64" y1="1088.00" x2="267.75" y2="1088.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="267.75" cy="1088.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1084" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−2.3%</text>
+  <text x="484" y="1099" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">258→252 µs</text>
+  <text x="600" y="1084" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±8.6%</text>
+  <text x="600" y="1099" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">254–277</text>
+  <text x="716" y="1084" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.6%</text>
+  <text x="716" y="1099" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">249–253</text>
+  <line x1="12" y1="1109" x2="716" y2="1109" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1126" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">moqx_yaml_read</text>
+  <text x="12" y="1141" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">moqx · YAML read · µs</text>
+  <line x1="264.64" y1="1130.00" x2="267.61" y2="1130.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="267.61" cy="1130.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1126" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−2.2%</text>
+  <text x="484" y="1141" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">409→400 µs</text>
+  <text x="600" y="1126" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±4.0%</text>
+  <text x="600" y="1141" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">399–415</text>
+  <text x="716" y="1126" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±17.1%</text>
+  <text x="716" y="1141" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">395–463</text>
+  <line x1="12" y1="1151" x2="716" y2="1151" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1168" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">fanuc_gpio_yaml</text>
+  <text x="12" y="1183" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">fanuc_libs · YAML read · µs</text>
+  <circle cx="264.60" cy="1172.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1168" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">0.0%</text>
+  <text x="484" y="1183" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">86.8→86.8 µs</text>
+  <text x="600" y="1168" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±5.5%</text>
+  <text x="600" y="1183" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">86.5–91.3</text>
+  <text x="716" y="1168" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±25.1%</text>
+  <text x="716" y="1183" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">83.9–105.7</text>
+  <line x1="12" y1="1193" x2="716" y2="1193" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1210" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">slang_lsp_write</text>
+  <text x="12" y="1225" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">slang-server · JSON write · µs</text>
+  <line x1="263.60" y1="1214.00" x2="264.64" y2="1214.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="263.60" cy="1214.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1210" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+0.8%</text>
+  <text x="484" y="1225" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">68.4→68.9 µs</text>
+  <text x="600" y="1210" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±4.8%</text>
+  <text x="600" y="1225" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">67.6–70.9</text>
+  <text x="716" y="1210" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±3.3%</text>
+  <text x="716" y="1225" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">67.0–69.3</text>
+  <line x1="12" y1="1235" x2="716" y2="1235" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1252" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">wolf_toml_write</text>
+  <text x="12" y="1267" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">wolf · TOML write · µs</text>
+  <line x1="258.96" y1="1256.00" x2="264.64" y2="1256.00" stroke="#9a6700" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="258.96" cy="1256.00" r="2.75" fill="#9a6700"/>
+  <text x="484" y="1252" text-anchor="end" fill="#9a6700" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">+4.2%</text>
+  <text x="484" y="1267" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">78.1→81.3 µs</text>
+  <text x="600" y="1252" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±36.9%</text>
+  <text x="600" y="1267" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">64.5–93.3</text>
+  <text x="716" y="1252" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±12.9%</text>
+  <text x="716" y="1267" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">80.7–91.2</text>
+  <line x1="12" y1="1277" x2="716" y2="1277" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1294" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">fanuc_rmi_write</text>
+  <text x="12" y="1309" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">fanuc_libs · JSON write · µs</text>
+  <line x1="255.85" y1="1298.00" x2="264.64" y2="1298.00" stroke="#9a6700" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="255.85" cy="1298.00" r="2.75" fill="#9a6700"/>
+  <text x="484" y="1294" text-anchor="end" fill="#9a6700" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">+6.4%</text>
+  <text x="484" y="1309" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.54→1.63 µs</text>
+  <text x="600" y="1294" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±6.6%</text>
+  <text x="600" y="1309" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.53–1.63</text>
+  <text x="716" y="1294" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±6.8%</text>
+  <text x="716" y="1309" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1.57–1.68</text>
+  <text x="12" y="1353" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">JSON Runtime</text>
+  <text x="264.64" y="1353" text-anchor="middle" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">0%</text>
+  <text x="484" y="1353" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Median</text>
+  <text x="600" y="1353" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Main (N=3)</text>
+  <text x="716" y="1353" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Cand (N=3)</text>
+  <line x1="264.64" y1="1361" x2="264.64" y2="1823" stroke="#d0d7de" stroke-width="1"/>
+  <line x1="12" y1="1361" x2="716" y2="1361" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1378" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">citm_write</text>
+  <text x="12" y="1393" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">throughput · MB/s</text>
+  <line x1="264.64" y1="1382.00" x2="266.11" y2="1382.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="266.11" cy="1382.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1378" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+1.1%</text>
+  <text x="484" y="1393" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1052→1063 MB/s</text>
+  <text x="600" y="1378" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.5%</text>
+  <text x="600" y="1393" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1047–1052</text>
+  <text x="716" y="1378" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.5%</text>
+  <text x="716" y="1393" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1059–1074</text>
+  <line x1="12" y1="1403" x2="716" y2="1403" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1420" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">json_write</text>
+  <text x="12" y="1435" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">latency · µs</text>
+  <line x1="264.64" y1="1424.00" x2="266.54" y2="1424.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="266.54" cy="1424.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1420" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−1.4%</text>
+  <text x="484" y="1435" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.40→2.37 µs</text>
+  <text x="600" y="1420" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.3%</text>
+  <text x="600" y="1435" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.37–2.42</text>
+  <text x="716" y="1420" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±3.1%</text>
+  <text x="716" y="1435" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.36–2.44</text>
+  <line x1="12" y1="1445" x2="716" y2="1445" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1462" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">citm_read</text>
+  <text x="12" y="1477" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">throughput · MB/s</text>
+  <line x1="264.64" y1="1466.00" x2="271.63" y2="1466.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="271.63" cy="1466.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="1462" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">+5.1%</text>
+  <text x="484" y="1477" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1851→1945 MB/s</text>
+  <text x="600" y="1462" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.5%</text>
+  <text x="600" y="1477" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1828–1875</text>
+  <text x="716" y="1462" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.3%</text>
+  <text x="716" y="1477" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1941–1947</text>
+  <line x1="12" y1="1487" x2="716" y2="1487" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1504" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">json_read</text>
+  <text x="12" y="1519" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">latency · µs</text>
+  <line x1="264.02" y1="1508.00" x2="264.64" y2="1508.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="264.02" cy="1508.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1504" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+0.5%</text>
+  <text x="484" y="1519" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.44→2.45 µs</text>
+  <text x="600" y="1504" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±3.3%</text>
+  <text x="600" y="1519" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.37–2.45</text>
+  <text x="716" y="1504" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.4%</text>
+  <text x="716" y="1519" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.45–2.50</text>
+  <line x1="12" y1="1529" x2="716" y2="1529" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="12" y="1546" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">BM_canada</text>
+  <text x="12" y="1561" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">official · latency · ms</text>
+  <line x1="264.64" y1="1550.00" x2="270.84" y2="1550.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="270.84" cy="1550.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="1546" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−4.5%</text>
+  <text x="484" y="1561" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.75→2.63 ms</text>
+  <text x="600" y="1546" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.4%</text>
+  <text x="600" y="1561" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.74–2.75</text>
+  <text x="716" y="1546" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.2%</text>
+  <text x="716" y="1561" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">2.63–2.63</text>
+  <line x1="12" y1="1571" x2="716" y2="1571" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1588" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">BM_licenses</text>
+  <text x="12" y="1603" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">official · latency · µs</text>
+  <circle cx="264.58" cy="1592.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1588" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">0.0%</text>
+  <text x="484" y="1603" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">85.2→85.2 µs</text>
+  <text x="600" y="1588" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.6%</text>
+  <text x="600" y="1603" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">85.2–85.7</text>
+  <text x="716" y="1588" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.2%</text>
+  <text x="716" y="1603" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">85.0–86.0</text>
+  <line x1="12" y1="1613" x2="716" y2="1613" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1630" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">BM_person_read</text>
+  <text x="12" y="1645" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">official · latency · ns</text>
+  <line x1="264.64" y1="1634.00" x2="267.08" y2="1634.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="267.08" cy="1634.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1630" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">−1.8%</text>
+  <text x="484" y="1645" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">394→387 ns</text>
+  <text x="600" y="1630" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.5%</text>
+  <text x="600" y="1645" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">393–399</text>
+  <text x="716" y="1630" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.2%</text>
+  <text x="716" y="1645" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">385–390</text>
+  <line x1="12" y1="1655" x2="716" y2="1655" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1672" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Record2 (strict)</text>
+  <text x="12" y="1687" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">official · throughput · MB/s</text>
+  <line x1="264.64" y1="1676.00" x2="269.39" y2="1676.00" stroke="#1a7f37" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="269.39" cy="1676.00" r="2.75" fill="#1a7f37"/>
+  <text x="484" y="1672" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">+3.5%</text>
+  <text x="484" y="1687" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1075→1112 MB/s</text>
+  <text x="600" y="1672" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.2%</text>
+  <text x="600" y="1687" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1053–1077</text>
+  <text x="716" y="1672" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.5%</text>
+  <text x="716" y="1687" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1110–1116</text>
+  <line x1="12" y1="1697" x2="716" y2="1697" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1714" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Record2 (flex)</text>
+  <text x="12" y="1729" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">official · throughput · MB/s</text>
+  <line x1="264.64" y1="1718.00" x2="265.29" y2="1718.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="265.29" cy="1718.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1714" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+0.5%</text>
+  <text x="484" y="1729" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1093→1098 MB/s</text>
+  <text x="600" y="1714" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±0.6%</text>
+  <text x="600" y="1729" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1089–1095</text>
+  <text x="716" y="1714" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.8%</text>
+  <text x="716" y="1729" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1084–1104</text>
+  <line x1="12" y1="1739" x2="716" y2="1739" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1756" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Record16 (strict)</text>
+  <text x="12" y="1771" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">official · throughput · MB/s</text>
+  <line x1="264.64" y1="1760.00" x2="267.49" y2="1760.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="267.49" cy="1760.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1756" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+2.1%</text>
+  <text x="484" y="1771" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">489→499 MB/s</text>
+  <text x="600" y="1756" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.7%</text>
+  <text x="600" y="1771" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">481–489</text>
+  <text x="716" y="1756" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±1.7%</text>
+  <text x="716" y="1771" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">496–504</text>
+  <line x1="12" y1="1781" x2="716" y2="1781" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1798" fill="#1f2328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">Record16 (flex)</text>
+  <text x="12" y="1813" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">official · throughput · MB/s</text>
+  <line x1="264.64" y1="1802.00" x2="266.01" y2="1802.00" stroke="#59636e" stroke-width="1.75" stroke-opacity="0.7" stroke-linecap="round"/>
+  <circle cx="266.01" cy="1802.00" r="2.75" fill="#59636e"/>
+  <text x="484" y="1798" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">+1.0%</text>
+  <text x="484" y="1813" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">491→496 MB/s</text>
+  <text x="600" y="1798" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±3.5%</text>
+  <text x="600" y="1813" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">478–495</text>
+  <text x="716" y="1798" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="500">±2.8%</text>
+  <text x="716" y="1813" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">491–505</text>
+  <line x1="12" y1="1839" x2="716" y2="1839" stroke="#d0d7de" stroke-width="1"/>
+  <text x="12" y="1857" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">N=3 interleaved · schema FNV-1a updated</text>
+  <text x="716" y="1857" text-anchor="end" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">2026-12-08</text>
 </svg>
