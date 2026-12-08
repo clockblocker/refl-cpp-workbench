@@ -2533,6 +2533,11 @@
           "label": "Standalone branch isolation, `#320` ASan/UBSan/shared-lib & `#311` Boost E2E",
           "context": "35/35 adapted, unchained, split, and child branches compiled & tested directly on their own declared parent (`main` or 1-hop parent)",
           "details": "**35/35** branches PASS 100% standalone (zero hidden cross-PR deps); `#320` standalone passes **ASan+UBSan+LSan** (0 findings) and CMake `REFLECTCPP_BUILD_SHARED=ON` (`-fvisibility=hidden`, 0 warnings); `#311` passes end-to-end `rfl::boost_serialization::write`/`read`; `#272` `ArrowTypes.hpp` `is_scoped_enum.hpp` include verified."
+        },
+        {
+          "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` → `08215143`, 2026-12-08",
+          "details": "**8/9** consumers PASS (1 failed), 1 regression — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7515951859) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7515940091), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7515941684), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7515943057), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7515944426), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7515945710), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7515947068), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7515948361), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7515949515), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7515950628)"
         }
       ]
     },

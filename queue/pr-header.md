@@ -5,16 +5,6 @@ Single-branch queue of **small, single-concern, self-tested PRs** for [`munich-d
 - **64 crisp PRs on `upstream/main` (`aaa991b5`):** **58 standalone PRs** directly on `main` + **6 minimal 1-hop children** (max DAG depth `1`, `0` base-drift, `-80.3%` diff churn vs. the pre-tighten 100-PR branch preserved on `archive/upstream-queue-100pr-pre-tighten` at `5bf0c600`).
 - **Parked Phase-2 / RFC proposals:** Large TMP refactors (`#250`, `#251`, `#274`, `#313`–`#316`), speculative public APIs (`#23`, `#67`, `#236`–`#241`, `#261`), CMake packaging changes (`#253`, `#254`, `#256`), and full JSON engine prototypes (`#269`, `#321`) are parked as Draft PRs so this queue stays laser-focused on low-friction upstream merges.
 
-<!-- tracked-bench:macos-arm64:start -->
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=dc8fa1e0-c9fa875f">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg?v=dc8fa1e0-c9fa875f">
-  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue dc8fa1e0)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=dc8fa1e0-c9fa875f" width="728">
-</picture>
-
-*Historical 100-PR tracked A/B receipt (`290bdb24` → `dc8fa1e0`, Apple M1 macOS 27.2.1 `AppleClang 17.0.0`, Release, 2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7506680308) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
-<!-- tracked-bench:macos-arm64:end -->
-
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
 > **Self-tested PRs:** Every active PR in this queue includes its own focused unit test file(s) directly under `tests/<format>/` (auto-discovered via `GLOB_RECURSE`, zero `CMakeLists.txt` conflicts) so upstream CI exercises each PR out of the box. Tests for parked RFCs remain in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests).
@@ -41,10 +31,10 @@ Single-branch queue of **small, single-concern, self-tested PRs** for [`munich-d
 
 <!-- tracked-bench:linux-x86_64:start -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=b1e5d46d-82955981">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=b1e5d46d-82955981">
-  <img alt="Tracked A/B benchmark summary (Linux x86_64: main 290bdb24 vs upstream-queue b1e5d46d)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=b1e5d46d-82955981" width="728">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=08215143-71171cd4">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=08215143-71171cd4">
+  <img alt="Tracked A/B benchmark summary (Linux x86_64: main aaa991b5 vs upstream-queue 08215143)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=08215143-71171cd4" width="728">
 </picture>
 
-*Historical 100-PR tracked A/B receipt (`290bdb24` → `b1e5d46d`, Ryzen 5 5600X Linux `Clang 23.1.6`, Release, 2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7500184016) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+*AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64 · `Clang 23.1.6`, `Release` (`ccache=off`) · `aaa991b5` → `08215143` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7515951859) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:linux-x86_64:end -->
