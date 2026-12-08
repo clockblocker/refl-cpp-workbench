@@ -2305,6 +2305,121 @@
       "test_files": [
         "queue-tests/json/test_schema_type_out_of_line_ctors.cpp"
       ]
+    },
+    {
+      "fork_pr": 291,
+      "branch": "queue/perf-always-inline-struct-policy",
+      "commits": [
+        {
+          "commit": "0263b9ba",
+          "full_sha": "0263b9ba2f956366db1971d3bc4fe04fb7172d02"
+        }
+      ],
+      "title": "perf(parsing): gate NamedTupleParser forced inlining to small structs (<= 4 fields)",
+      "status": "Ready",
+      "prod_loc": "+68/-16",
+      "files": 1,
+      "score": {
+        "total": 87,
+        "S": 27,
+        "M": 27,
+        "D": 21,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "`#276`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/276"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_named_tuple_inline_policy.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `87/100 ACCEPT` (0 P0, 0 P1; standalone on `main`, `+68/-16` in 1 file).",
+        "**Measured (`refl-cpp-workbench#62`):** Policy B7 of 7 empirically tested. `compile_stress_large.cpp` Clang `-O2`: wall/CPU `-28.9%`, LLVM backend `-40.9%`, `.o` `-34.2%`, `.text` `-38.8%`; GCC `-O2`: CPU `-11.7%`, `.o` `-27.0%`; `moqx/Loader.cpp`: `-8.5%` CPU; 0 runtime regressions on Clang & GCC."
+      ]
+    },
+    {
+      "fork_pr": 267,
+      "branch": "queue/perf-outline-cold-errors-and-schema",
+      "commits": [
+        {
+          "commit": "9dacc245",
+          "full_sha": "9dacc24540d455e601d587ff74b3add150e8d3a4"
+        }
+      ],
+      "title": "perf(parsing): outline cold error formatters and schema wrapper helpers",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+466/-217",
+      "files": 17,
+      "score": {
+        "total": 84,
+        "S": 22,
+        "M": 27,
+        "D": 22,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#54`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/54"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/header_only/test_headers_only.cpp",
+        "queue-tests/json/test_struct_lifecycle_and_table_contracts.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer Re-Judge (`#58`):** Standalone on `main`; all newly outlined symbols marked `RFL_COLD RFL_API`, `Error.hpp` & `Literal.hpp` untouched (header-only preserved), `<sstream>` dropped from 9 core parsing headers, zero runtime regression."
+      ]
+    },
+    {
+      "fork_pr": 268,
+      "branch": "queue/perf-direct-yyjson-schema",
+      "commits": [
+        {
+          "commit": "a9b6dc20",
+          "full_sha": "a9b6dc20a4ff509c07222d2d192b06fda2fceb63"
+        }
+      ],
+      "title": "perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+693/-328",
+      "files": 4,
+      "score": {
+        "total": 83,
+        "S": 22,
+        "M": 27,
+        "D": 23,
+        "R": 11
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#52`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/52"
+        },
+        {
+          "label": "`refl-cpp-workbench#51`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_schema_emitter_contracts.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer Re-Judge (`#58`):** Standalone on `main` (and integrates `#212` `oneOf` + `#227` flattened `anyOf` on `upstream-queue`); shrinks `libreflectcpp.a` by `-40%` to `-45%`, speeds up `to_schema.cpp` compile `-90%` and runtime `-37%` to `-75%`, and decouples `JSONSchema.hpp`/`Variant.hpp` from `<rfl/json.hpp>`."
+      ]
     }
   ],
   "merged": [
@@ -2554,6 +2669,18 @@
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "a9b6dc20",
+      "note": "Tracked A/B verification on 2026-12-08 (Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64)",
+      "checks": [
+        {
+          "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
+          "context": "Apple M1, macOS 27.2.1, `aaa991b5` → `a9b6dc20`, 2026-12-08",
+          "details": "**6/6** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7529548184) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7529537073), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7529538718), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7529540583), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7529542231), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7529544228), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7529546198)"
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "7270d004",

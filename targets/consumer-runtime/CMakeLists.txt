@@ -146,8 +146,25 @@ if(WB_HAS_MOQX)
 endif()
 
 if(WB_HAS_SLANG)
+    set(WB_SLANG_INC_DIRS
+        "${CMAKE_CURRENT_LIST_DIR}/src"
+        "${CMAKE_CURRENT_LIST_DIR}/stubs"
+        "${SLANG_DIR}/include"
+        "${SLANG_DIR}/include/lsp"
+    )
+    find_package(fmt CONFIG QUIET)
+    if(TARGET fmt::fmt-header-only)
+        target_link_libraries(wb_consumer_runtime PRIVATE fmt::fmt-header-only)
+    elseif(TARGET fmt::fmt)
+        target_link_libraries(wb_consumer_runtime PRIVATE fmt::fmt)
+    else()
+        find_path(WB_FMT_INCLUDE_DIR fmt/format.h HINTS /opt/homebrew/include /usr/local/include)
+        if(WB_FMT_INCLUDE_DIR)
+            list(APPEND WB_SLANG_INC_DIRS "${WB_FMT_INCLUDE_DIR}")
+        endif()
+    endif()
     set_source_files_properties(src/bench_slang.cpp PROPERTIES
-        INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/src;${CMAKE_CURRENT_LIST_DIR}/stubs;${SLANG_DIR}/include;${SLANG_DIR}/include/lsp"
+        INCLUDE_DIRECTORIES "${WB_SLANG_INC_DIRS}"
     )
 endif()
 

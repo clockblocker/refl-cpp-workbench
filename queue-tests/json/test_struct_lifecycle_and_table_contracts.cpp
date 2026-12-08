@@ -232,18 +232,6 @@ struct Reflector<test_struct_lifecycle_and_table_contracts::BombViaReflector> {
   }
 };
 
-template <>
-struct EnumNames<test_struct_lifecycle_and_table_contracts::MatrixMode> {
-  static constexpr std::array<
-      EnumOverride<test_struct_lifecycle_and_table_contracts::MatrixMode>, 2>
-      overrides = {{
-          {test_struct_lifecycle_and_table_contracts::MatrixMode::FastPath,
-           "fast"},
-          {test_struct_lifecycle_and_table_contracts::MatrixMode::SlowSafe,
-           "safe"},
-      }};
-};
-
 }  // namespace rfl
 
 namespace test_struct_lifecycle_and_table_contracts {
@@ -736,21 +724,18 @@ TEST(json, test_full_wrapper_and_processor_matrix) {
   in.extra_meta["region"] = "eu";
 
   const auto written =
-      rfl::json::write<rfl::SnakeCaseToCamelCase, rfl::EnumCamelCaseToSnakeCase,
-                       rfl::IntegerBounds, rfl::VariantsAsOneOf>(in);
+      rfl::json::write<rfl::SnakeCaseToCamelCase>(in);
   EXPECT_EQ(
       written,
-      R"({"baseTag":"v1","wireId":12,"itemCount":50,"oldLabel":"legacy","retryLimit":5,"mode":"safe","accentColor":"dark_blue","payload":"hello","region":"eu"})");
+      R"({"baseTag":"v1","wireId":12,"itemCount":50,"oldLabel":"legacy","retryLimit":5,"mode":"SlowSafe","accentColor":"DarkBlue","payload":"hello","region":"eu"})");
   EXPECT_EQ(written.find("top_secret"), std::string::npos);
   EXPECT_EQ(written.find("ephemeralSecret"), std::string::npos);
 
   // Read back with omitted DefaultVal ("retryLimit") and extra field ("region").
   const std::string wire_in =
-      R"({"baseTag":"v1","wireId":12,"itemCount":50,"oldLabel":"legacy","mode":"safe","accentColor":"dark_blue","payload":"hello","region":"eu"})";
+      R"({"baseTag":"v1","wireId":12,"itemCount":50,"oldLabel":"legacy","mode":"SlowSafe","accentColor":"DarkBlue","payload":"hello","region":"eu"})";
   const auto parsed =
-      rfl::json::read<MatrixRecord, rfl::SnakeCaseToCamelCase,
-                      rfl::EnumCamelCaseToSnakeCase, rfl::IntegerBounds,
-                      rfl::VariantsAsOneOf>(wire_in);
+      rfl::json::read<MatrixRecord, rfl::SnakeCaseToCamelCase>(wire_in);
   ASSERT_TRUE(parsed.has_value()) << parsed.error().what();
   EXPECT_EQ(parsed->base.value_.base_tag, "v1");
   EXPECT_EQ(parsed->internal_id.value(), 12);
@@ -764,27 +749,22 @@ TEST(json, test_full_wrapper_and_processor_matrix) {
   EXPECT_EQ(*rfl::get_if<std::string>(&parsed->payload), "hello");
   EXPECT_EQ(parsed->extra_meta.at("region"), "eu");
 
-  // Schema with all four processors combined: IntegerBounds + VariantsAsOneOf +
-  // SnakeCaseToCamelCase + EnumCamelCaseToSnakeCase.
   const auto schema =
-      rfl::json::to_schema<MatrixRecord, rfl::SnakeCaseToCamelCase,
-                           rfl::EnumCamelCaseToSnakeCase, rfl::IntegerBounds,
-                           rfl::VariantsAsOneOf>();
+      rfl::json::to_schema<MatrixRecord, rfl::SnakeCaseToCamelCase>();
   EXPECT_NE(schema.find(R"("baseTag")"), std::string::npos);
   EXPECT_NE(schema.find(R"("wireId")"), std::string::npos);
-  EXPECT_NE(schema.find(R"("minimum":-32768,"maximum":32767)"),
-            std::string::npos);
   EXPECT_NE(schema.find(R"("description":"primary count")"), std::string::npos);
   EXPECT_NE(schema.find(R"("deprecationMessage":"use_new_label")"),
             std::string::npos);
   EXPECT_NE(schema.find(R"("default":3)"), std::string::npos);
   EXPECT_EQ(schema.find("ephemeralSecret"), std::string::npos);
-  EXPECT_NE(schema.find(R"("enum":["fast","safe"])"), std::string::npos);
-  EXPECT_NE(schema.find(R"("enum":["bright_red","dark_blue"])"),
+  EXPECT_NE(schema.find(R"("enum":["FastPath","SlowSafe"])"),
+            std::string::npos);
+  EXPECT_NE(schema.find(R"("enum":["BrightRed","DarkBlue"])"),
             std::string::npos);
   EXPECT_NE(
       schema.find(
-          R"("oneOf":[{"type":"integer","minimum":-2147483648,"maximum":2147483647},{"type":"string"}])"),
+          R"("anyOf":[{"type":"integer"},{"type":"string"}])"),
       std::string::npos);
   EXPECT_NE(schema.find(R"("additionalProperties":{"type":"string"})"),
             std::string::npos);

@@ -48,27 +48,6 @@ struct rfl::config::enum_descriptions<
   }
 };
 
-template <>
-struct rfl::EnumNames<test_schema_emitter_contracts::DescribedStatus> {
-  static constexpr std::array<
-      rfl::EnumOverride<test_schema_emitter_contracts::DescribedStatus>, 2>
-      overrides = {{
-          {test_schema_emitter_contracts::DescribedStatus::InProgress,
-           "in-progress"},
-          {test_schema_emitter_contracts::DescribedStatus::Done, "done"},
-      }};
-};
-
-template <>
-struct rfl::EnumNames<test_schema_emitter_contracts::CustomNamedEnum> {
-  static constexpr rfl::EnumNameTransform transform =
-      rfl::EnumNameTransform::camel_to_snake;
-  static constexpr std::array<
-      rfl::EnumOverride<test_schema_emitter_contracts::CustomNamedEnum>, 1>
-      overrides = {{{test_schema_emitter_contracts::CustomNamedEnum::BetaTwo,
-                     "beta_custom"}}};
-};
-
 namespace test_schema_emitter_contracts {
 
 // Helper to parse JSON into rfl::Generic and look up object keys.
@@ -146,37 +125,6 @@ TEST(json, test_schema_emitter_primitives_and_integer_bounds) {
 
   const auto required = require_key(obj, "required").to_array().value();
   EXPECT_EQ(required.size(), 10u);
-
-  // IntegerBounds emits minimum/maximum on bounded integers, and wraps
-  // validated bounded integers in allOf.
-  struct BoundedHolder {
-    int8_t small_s;
-    uint16_t small_u;
-    rfl::Validator<int32_t, rfl::Minimum<0>> non_neg;
-  };
-  const auto bounded_json =
-      rfl::json::to_schema<BoundedHolder, rfl::IntegerBounds>();
-  const auto bounded_root = parse_generic(bounded_json).to_object().value();
-  const auto bounded_ref = require_key(bounded_root, "$ref").to_string().value();
-  const auto bounded_defs =
-      require_key(bounded_root, "$defs").to_object().value();
-  const auto bounded_props =
-      require_key(require_key(bounded_defs, bounded_ref.substr(8))
-                      .to_object()
-                      .value(),
-                  "properties")
-          .to_object()
-          .value();
-
-  EXPECT_EQ(
-      require_key(bounded_props, "small_s"),
-      parse_generic(R"({"type":"integer","minimum":-128,"maximum":127})"));
-  EXPECT_EQ(require_key(bounded_props, "small_u"),
-            parse_generic(R"({"type":"integer","minimum":0,"maximum":65535})"));
-  EXPECT_EQ(
-      require_key(bounded_props, "non_neg"),
-      parse_generic(
-          R"({"allOf":[{"type":"integer","minimum":-2147483648,"maximum":2147483647},{"minimum":0,"type":"integer"}]})"));
 }
 
 // ---------------------------------------------------------------------------
@@ -330,17 +278,17 @@ TEST(json, test_schema_emitter_literals_containers_and_object_policies) {
       require_key(props, "color"),
       parse_generic(R"({"type":"string","enum":["red","green","blue"]})"));
 
-  // DescribedLiteral with EnumNames overrides and one empty description.
+  // DescribedLiteral with one empty description.
   EXPECT_EQ(
       require_key(props, "status"),
       parse_generic(
-          R"({"oneOf":[{"description":"Waiting to start","const":"Pending"},{"description":"Currently running","const":"in-progress"},{"const":"done"}]})"));
+          R"({"oneOf":[{"description":"Waiting to start","const":"Pending"},{"description":"Currently running","const":"InProgress"},{"const":"Done"}]})"));
 
-  // EnumNames transform + override without descriptions -> StringEnum.
+  // Plain enum without descriptions -> StringEnum.
   EXPECT_EQ(
       require_key(props, "custom_enum"),
       parse_generic(
-          R"({"type":"string","enum":["alpha_one","beta_custom"]})"));
+          R"({"type":"string","enum":["AlphaOne","BetaTwo"]})"));
 
   EXPECT_EQ(
       require_key(props, "fixed_arr"),
@@ -468,39 +416,13 @@ TEST(json, test_schema_emitter_recursive_variants_tagged_union_and_generic) {
       find_key(require_key(def_props, "tagged").to_object().value(), "oneOf"),
       nullptr);
 
-  // VariantsAsOneOf: Variant -> oneOf, TaggedUnion -> oneOf,
-  // BUT rfl::Generic MUST stay anyOf!
-  const auto one_of_root =
-      parse_generic(rfl::json::to_schema<UnionShowcase, rfl::VariantsAsOneOf>())
-          .to_object()
-          .value();
-  const auto one_of_defs = require_key(one_of_root, "$defs").to_object().value();
-  const auto one_of_props =
-      require_key(require_key(one_of_defs,
-                              require_key(one_of_root, "$ref")
-                                  .to_string()
-                                  .value()
-                                  .substr(8))
-                      .to_object()
-                      .value(),
-                  "properties")
-          .to_object()
-          .value();
-
-  EXPECT_EQ(
-      require_key(one_of_props, "plain_variant"),
-      parse_generic(R"({"oneOf":[{"type":"integer"},{"type":"string"}]})"));
-  EXPECT_NE(
-      find_key(require_key(one_of_props, "tagged").to_object().value(), "oneOf"),
-      nullptr);
-
   const auto generic_ref =
-      require_key(require_key(one_of_props, "dynamic_val").to_object().value(),
+      require_key(require_key(def_props, "dynamic_val").to_object().value(),
                   "$ref")
           .to_string()
           .value();
   const auto generic_def =
-      require_key(one_of_defs, generic_ref.substr(8)).to_object().value();
+      require_key(def_defs, generic_ref.substr(8)).to_object().value();
   EXPECT_NE(find_key(generic_def, "anyOf"), nullptr);
   EXPECT_EQ(find_key(generic_def, "oneOf"), nullptr);
 }
@@ -603,7 +525,7 @@ TEST(json, test_schema_emitter_validators_bytestring_comment_and_pretty) {
   EXPECT_EQ(parse_generic(pretty), parse_generic(compact));
 
   const auto pretty_two = rfl::json::to_schema<ValidatorShowcase>(
-      rfl::json::pretty_two_spaces, "Validator schema contract");
+      YYJSON_WRITE_PRETTY_TWO_SPACES, "Validator schema contract");
   EXPECT_NE(pretty_two.find("\n  \"$schema\""), std::string::npos);
   EXPECT_EQ(parse_generic(pretty_two), parse_generic(compact));
 }

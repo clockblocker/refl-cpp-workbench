@@ -1,6 +1,6 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **59 active test files** (+ 55 parked in `parked/`) for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **62 active test files** (+ 52 parked in `parked/`) for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
@@ -65,16 +65,19 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_invoke_result_decltype.cpp`](./json/test_invoke_result_decltype.cpp) | 191 | `#210` fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805) |
 | [`json/test_map_reader_hint.cpp`](./json/test_map_reader_hint.cpp) | 312 | `#215` perf(parsing): use emplace_hint(end()) for ordered maps in MapReader |
 | [`json/test_marker_processors_and_add_struct_name.cpp`](./json/test_marker_processors_and_add_struct_name.cpp) | 49 | `#308` perf(processors): eliminate marker Processor NamedTuple copies and construct AddStructName directly |
+| [`json/test_named_tuple_inline_policy.cpp`](./json/test_named_tuple_inline_policy.cpp) | 199 | `#291` perf(parsing): gate NamedTupleParser forced inlining to small structs (<= 4 fields) |
 | [`json/test_nth_element_and_field_names.cpp`](./json/test_nth_element_and_field_names.cpp) | 270 | `#246` perf(internal): O(1) nth_element_t and guaranteed O(N log N) no_duplicate_field_names |
 | [`json/test_num_fields.cpp`](./json/test_num_fields.cpp) | 106 | `#233` perf(internal): use O(log N) exponential + binary search in cpp20::num_fields |
 | [`json/test_numeric_map_keys_and_fail_fast.cpp`](./json/test_numeric_map_keys_and_fail_fast.cpp) | 47 | `#305` perf(parsing): zero-allocation numeric map keys and FailFast support in MapReader/MapParser |
 | [`json/test_one_of_queue.cpp`](./json/test_one_of_queue.cpp) | 41 | `#211` fix(validation): fix rfl::OneOf broken .and_then().or_else() composition |
 | [`json/test_optional_variant_schema.cpp`](./json/test_optional_variant_schema.cpp) | 51 | `#227` fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic |
+| [`json/test_schema_emitter_contracts.cpp`](./json/test_schema_emitter_contracts.cpp) | 533 | `#268` perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp |
 | [`json/test_schema_scale.cpp`](./json/test_schema_scale.cpp) | 382 | `#257` perf(schema): add Object::reserve, move-constructing schema::Type, and O(N) schema object insertion |
 | [`json/test_schema_type_out_of_line_ctors.cpp`](./json/test_schema_type_out_of_line_ctors.cpp) | 35 | `#307` perf(schema): outline all 25 schema::Type Variant constructors into libreflectcpp |
 | [`json/test_signed_bitflag_enums.cpp`](./json/test_signed_bitflag_enums.cpp) | 161 | `#287` fix(enums): use unsigned bit arithmetic for signed bitflag enums |
 | [`json/test_std_byte_not_enum.cpp`](./json/test_std_byte_not_enum.cpp) | 71 | `#272` fix(enums): exclude std::byte from enum traits and ParserEnum dispatch |
 | [`json/test_string_literal_char_pack_fold.cpp`](./json/test_string_literal_char_pack_fold.cpp) | 74 | `#270` fix(reflection): avoid char-pack fold in StringLiteral construction |
+| [`json/test_struct_lifecycle_and_table_contracts.cpp`](./json/test_struct_lifecycle_and_table_contracts.cpp) | 773 | `#267` perf(parsing): outline cold error formatters and schema wrapper helpers |
 | [`json/test_vector_reader_reserve_and_hint.cpp`](./json/test_vector_reader_reserve_and_hint.cpp) | 69 | `#304` perf(parsing): enable reserve() for hash containers in VectorReader and emplace_hint in VectorReader/TypedMapReader |
 | [`json_c_arrays_and_inheritance/test_c_array_has_default_val.cpp`](./json_c_arrays_and_inheritance/test_c_array_has_default_val.cpp) | 33 | active queue regression coverage |
 | [`ubjson/test_object_lookup.cpp`](./ubjson/test_object_lookup.cpp) | 73 | `#331` perf(ubjson): O(log M) object key lookup with is_object guard |
