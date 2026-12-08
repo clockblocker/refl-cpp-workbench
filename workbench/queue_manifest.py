@@ -3564,7 +3564,7 @@ def fetch_queue_status(
     *,
     pr_numbers: list[int] | None = None,
     cache_ttl: str | None = "60s",
-    batch_size: int = 30,
+    batch_size: int = 10,
 ) -> dict[str, Any]:
     """Cross-check live GitHub status of queued fork PRs and upstream PRs via batched `bgh get`."""
     if not find_bgh():
