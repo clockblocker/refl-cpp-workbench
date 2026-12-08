@@ -2534,6 +2534,11 @@
           "label": "Linux core/JSON/Generic/CLI/Env (`REFLECTCPP_STRICT_WARNINGS=ON`, Clang 23 & GCC 13.4)",
           "context": "Ubuntu 22.04 x86_64, Clang 23.1.6 & GCC 13.4.0 (`aaa991b5` -> `69693858`)",
           "details": "**705/705** tests PASS on Clang 23 (0 warnings, `-Werror`) and **705/705** tests PASS on GCC 13.4 (0 warnings, `-Werror`; 1 locale skipped); standalone `#333` verified on Clang 23 & GCC 13.4."
+        },
+        {
+          "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` → `69693858`, 2026-12-08, reused base 8/9",
+          "details": "**8/9** consumers PASS (1 failed), 1 regression — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7517757090) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7517742552), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7517744171), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7517745782), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7517747331), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7517749303), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7517750891), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7517752487), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7517753903), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7517755599)"
         }
       ]
     },

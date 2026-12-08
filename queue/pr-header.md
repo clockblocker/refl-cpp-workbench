@@ -31,10 +31,10 @@ Single-branch queue of **small, single-concern, self-tested PRs** for [`munich-d
 
 <!-- tracked-bench:linux-x86_64:start -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=08215143-71171cd4">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=08215143-71171cd4">
-  <img alt="Tracked A/B benchmark summary (Linux x86_64: main aaa991b5 vs upstream-queue 08215143)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=08215143-71171cd4" width="728">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=69693858-7cb9d598">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=69693858-7cb9d598">
+  <img alt="Tracked A/B benchmark summary (Linux x86_64: main aaa991b5 vs upstream-queue 69693858)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=69693858-7cb9d598" width="728">
 </picture>
 
-*AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64 · `Clang 23.1.6`, `Release` (`ccache=off`) · `aaa991b5` → `08215143` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7515951859) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+*AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64 · `Clang 23.1.6`, `Release` (`ccache=off`) · `aaa991b5` → `69693858` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7517757090) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:linux-x86_64:end -->
