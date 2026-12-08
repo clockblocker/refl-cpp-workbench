@@ -3786,6 +3786,41 @@
         "**Maintainer-Judge:** `74/100 ACCEPT` (0 P0, 0 P1; `src/rfl/yaml/Reader.cpp` ONLY — zero header/ABI changes; critical YAML alias-cycle identity audit PASSED using `e.node->is(_node)` across all 7 ASan+UBSan cycle/diamond/spill-unwind scenarios).",
         "**Measured (`refl-cpp-workbench#62`):** `stem_300x300` **1.51x**, `d300` **1.27x**, `d128` **1.10x**, `d64` **1.04x**, `d8` **1.02x** (zero regressions, zero unbounded `thread_local` leak)."
       ]
+    },
+    {
+      "fork_pr": 320,
+      "branch": "queue/perf-direct-json-writer",
+      "commits": [
+        {
+          "commit": "5bf0c600",
+          "full_sha": "5bf0c6005bd2b8498c38728f7dc08d0f82c0af7f"
+        }
+      ],
+      "title": "perf(json): bypass yyjson_mut_doc with direct-to-buffer compact JSON writer",
+      "status": "Ready",
+      "prod_loc": "+985/-168",
+      "files": 4,
+      "score": {
+        "total": 82,
+        "S": 21,
+        "M": 24,
+        "D": 24,
+        "R": 13
+      },
+      "parent": 265,
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#67`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/67"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_direct_json_writer.cpp"
+      ],
+      "agent_notes": [
+        "**Scope & Audit:** 4 files strictly inside `rfl/json/` (`DirectJsonBuf.hpp`, `Writer.hpp`, `write.hpp`, `Writer.cpp`); zero `rfl::parsing` or public API changes; `YYJSON_VERSION_HEX >= 0x000A00` guarded; `RFL_API` shared-lib verified; 0 warnings on Clang 23 & GCC 13.4 (`REFLECTCPP_STRICT_WARNINGS=ON`), `608/608` CTest + `178/178` `queue-tests-json` PASS, ASan+UBSan+LSan 0 findings, standalone `CHECK_HEADERS` PASS on Clang & GCC.",
+        "**Measured (`refl-cpp-workbench#67`, 25-round core-0 interleaved A/B, 19/19 FNV-1a parity):** **1.382x** geomean write speedup across 9 official & OSS consumer workloads vs `upstream-queue` (**1.066x** faster than hand-written zero-copy raw `yyjson`, winning 6/9: `person` **2.12x**, `fanuc_rmi` **1.83x**, `slang_lsp` **1.61x**, `licenses` **1.57x**, `citm` **1.31x**, `telemetry` **1.23x**, `record16` **1.09x**, `record2` **1.09x**, `canada` **0.98x**; `+1.4%` `.o`)."
+      ]
     }
   ],
   "merged": [
@@ -3826,13 +3861,13 @@
   "follow_ups": [],
   "parked": [
     {
-      "item": "Compiled hybrid JSON VM engine + direct-buffer `VmFastBuf` writer (`#269`)",
+      "item": "Compiled hybrid JSON VM engine (`#269`) & streaming limit-test (`#321`)",
       "issue": {
         "label": "`#269`",
         "url": "https://github.com/clockblocker/reflect-cpp/pull/269"
       },
       "score": 67,
-      "why": "Delivers the largest JSON runtime & wide-struct compile wins (`citm_write` +62.4%, `json_write` -26.4%, `citm_read` +10.2%, `json_read` -3.3%, `compile_stress_wide.cpp` -70.7% / -96.9% `.o`, `serialization.cpp` -45.1%, `5/5` consumers / `1,296` tests PASS; `refl-cpp-workbench#55`, `#34` receipt `c36b498d`), but adds a `+4,954/-95` parallel JSON VM engine (`TableVm.cpp` + `JsonVmStructParser.hpp`); parked on its own RFC fork PR (`queue/perf-compiled-hybrid-json-engine`, `queue-tests/parked/test_json_vm_engine.cpp`) so `upstream-queue` stays lean (`~+5.2k` net LoC across 65 conflict-free PRs) and `#269` pitches its full benchmark story directly to maintainers."
+      "why": "Standalone direct-to-buffer compact JSON writer (`#320`) was extracted and promoted to `upstream-queue` (`1.38x` write geomean vs `upstream-queue`, `1.07x` faster than raw `yyjson`, 4 files in `rfl/json/`). Full hybrid descriptor VM (`#269`, `-26.3%` `.o`) and unified streaming reader limit-test (`#321`, `1.032x` All-19 geomean vs raw `yyjson`, `2.93x` on 23 MB `Record16`, `refl-cpp-workbench#67`) remain parked as discuss RFCs pending v2 engine scoping (`queue-tests/parked/test_json_vm_engine.cpp`)."
     },
     {
       "item": "`remove_fields` & balanced `define_*` type builders (`#259`)",

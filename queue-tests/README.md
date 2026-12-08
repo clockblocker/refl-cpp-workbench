@@ -1,6 +1,6 @@
 # Upstream Queue External Test Suite (`queue-tests/`)
 
-Standalone GoogleTest / CTest suite holding the **93 active test files** (+ 4 parked in `parked/`) for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
+Standalone GoogleTest / CTest suite holding the **94 active test files** (+ 4 parked in `parked/`) for [`clockblocker/reflect-cpp`](https://github.com/clockblocker/reflect-cpp) `upstream-queue` PRs.
 
 Keeping exhaustive regression, edge-case, and scale tests here keeps `upstream-queue` diffs focused on production library code (while `upstream-queue` retains only the minimal upstream-CI compatibility updates to existing tests). When an upstream maintainer requests focused tests for an individual PR, copy or link the relevant file from this directory.
 
@@ -62,6 +62,7 @@ cmake -S queue-tests -B build-queue-tests -G Ninja \
 | [`json/test_all_of_queue.cpp`](./json/test_all_of_queue.cpp) | 72 | fix(parsing): prevent std::terminate() at noexcept validation, map-key, and default boundaries |
 | [`json/test_case_transform_zero_copy.cpp`](./json/test_case_transform_zero_copy.cpp) | 223 | perf(processors): eliminate redundant Tuple round-trip copies in case-transform processors |
 | [`json/test_containers_and_zero_copy.cpp`](./json/test_containers_and_zero_copy.cpp) | 429 | perf(parsing): enable reserve() for hash containers in VectorReader and emplace_hint in VectorReader/TypedMapReader; perf(parsing): zero-allocation numeric map keys and FailFast support in MapReader/MapParser; perf(parsing): zero-copy expected/forward_list/generic writes and reserve in wrap_error |
+| [`json/test_direct_json_writer.cpp`](./json/test_direct_json_writer.cpp) | 204 | perf(json): bypass yyjson_mut_doc with direct-to-buffer compact JSON writer |
 | [`json/test_enum_literal_bypass_and_lookup.cpp`](./json/test_enum_literal_bypass_and_lookup.cpp) | 265 | perf(enums): bypass Literal round-trip, add O(log E) lookup, and remove quadratic dedup and bitflag allocations |
 | [`json/test_enum_names.cpp`](./json/test_enum_names.cpp) | 471 | feat(enums): add rfl::EnumNames<E> per-enum wire-name trait (#106) |
 | [`json/test_error_details_queue.cpp`](./json/test_error_details_queue.cpp) | 48 | fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion |
