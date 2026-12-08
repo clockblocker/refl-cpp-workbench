@@ -1,8 +1,9 @@
 # Upstream PR Queue (`upstream-queue`)
 
-Single-branch queue of **self-contained, reviewable PRs** for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp), drip-fed **1–2 PRs at a time** onto `upstream/main` in easiest-first, dependency-safe order. The queue shrinks as PRs merge upstream and grows as standalone fixes are added.
+Single-branch queue of **small, single-concern, self-tested PRs** for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp), drip-fed **1–2 PRs at a time** onto `upstream/main` in easiest-first, dependency-safe order.
 
-Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot) (stacked on `upstream-queue`); standalone bugfixes found there drop into this queue. Landable CMake onboarding PRs live here; dev-only `vcpkg` submodule removal stays parked on `discuss/ssot`.
+- **64 crisp PRs on `upstream/main` (`aaa991b5`):** **58 standalone PRs** directly on `main` + **6 minimal 1-hop children** (max DAG depth `1`, `0` base-drift, `-80.3%` diff churn vs. the pre-tighten 100-PR branch preserved on `archive/upstream-queue-100pr-pre-tighten` at `5bf0c600`).
+- **Parked Phase-2 / RFC proposals:** Large TMP refactors (`#250`, `#251`, `#274`, `#313`–`#316`), speculative public APIs (`#23`, `#67`, `#236`–`#241`, `#261`), CMake packaging changes (`#253`, `#254`, `#256`), and full JSON engine prototypes (`#269`, `#321`) are parked as Draft PRs so this queue stays laser-focused on low-friction upstream merges.
 
 <!-- tracked-bench:macos-arm64:start -->
 <picture>
@@ -11,12 +12,12 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
   <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue dc8fa1e0)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=dc8fa1e0-c9fa875f" width="728">
 </picture>
 
-*Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `290bdb24` → `dc8fa1e0` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7506680308) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+*Historical 100-PR tracked A/B receipt (`290bdb24` → `dc8fa1e0`, Apple M1 macOS 27.2.1 `AppleClang 17.0.0`, Release, 2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7506680308) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:macos-arm64:end -->
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
-> **Production-focused diff:** The 94 standalone queue test files (~21.0k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
+> **Self-tested PRs:** Every active PR in this queue includes its own focused unit test file(s) directly under `tests/<format>/` (auto-discovered via `GLOB_RECURSE`, zero `CMakeLists.txt` conflicts) so upstream CI exercises each PR out of the box. Tests for parked RFCs remain in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests).
 >
 > **Code-generated — do not edit this PR description or its generated comments via GitHub UI, `gh`, or `bgh`.** Edit [`queue/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue) in [`refl-cpp-workbench`](https://github.com/clockblocker/refl-cpp-workbench) and run `refl-wb queue sync` (or `python3 wb.py queue sync`).
 >
@@ -26,13 +27,17 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ## Highlights
 
-### Performance & cross-platform verification
+### Correctness, safety & compiler hygiene
 
-- **Compile time & binary size (`b1e5d46d` Linux x86_64 Clang 23, `dc8fa1e0` macOS arm64, Windows MSVC/`clang-cl`):** OSS single-TU compiles drop **-10.1% to -43.4%** wall (`fanuc-libs` `-43.4%`, `moqx` `-33.5%`, `sqlgen` `-27.7%`, `slang-server` `-26.1%`, `wolf` `-10.1%`), **-8.4% to -39.8%** RSS, and **-15.0% to -62.7%** `.o`; `compile_stress_wide` drops **-70.5%** wall / **-69.2%** RSS / **-87.4%** `.o`; `reflect-cpp-self` drops **-59.3%** build (**-95.3%** `.o`), and `libreflectcpp.a` shrinks **-30.9% to -34.8%**.
-- **Real consumer & JSON runtime:**
-  - **Direct compact JSON writer (`#320`, 4 files strictly inside `rfl/json/`):** **1.38x geomean** faster across 9 official & OSS consumer writes vs `upstream-queue` (**1.07x faster** than hand-written zero-copy raw `yyjson`, winning 6/9: `person` **2.12x**, `fanuc-libs` **1.83x**, `slang-server` LSP **1.61x**, `licenses` **1.57x**, `citm` **1.31x**; `+1.4%` `.o`, 19/19 byte-for-byte parity — [`#67`](https://github.com/clockblocker/refl-cpp-workbench/issues/67)).
-  - **Schemas & reads (`consumer-runtime`, `N=5`):** `slang-server` Config schema **-75.7%** (4.1x), `moqx` JSON schema **-72.8%** (3.7x), `slang-server` Config JSON read **-72.8%** (3.7x), `slang-server` LSP JSON read **-21.6%**; JSON benches gain **+5.1%** `citm_read`, **-4.5%** `BM_canada`, and **+2.1%–+3.5%** strict `Record2`/`Record16` (isolated algorithmic-cliff sweeps in [`#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62); hybrid JSON VM + streaming reader parked as RFCs [`#269`](https://github.com/clockblocker/reflect-cpp/pull/269) / [`#321`](https://github.com/clockblocker/reflect-cpp/pull/321)).
-- **Full tables & receipts:** Collapsed in **For Agents** below; tracked in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34) ([`#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)–[`#50`](https://github.com/clockblocker/refl-cpp-workbench/issues/50), [`#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)–[`#67`](https://github.com/clockblocker/refl-cpp-workbench/issues/67)).
+- **Open upstream PRs (5, fresh on `aaa991b5`):** MSVC 14.52 `decltype` fix (`#806`, 176/176 CI), public-header `-Wall -Wextra -Wsign-conversion -Wextra-semi` cleanup (`#803`), XML array/indent fix (`#800`), YAML recursive-alias guard (`#801`), and zero-alloc `std::string_view` `string_to_enum` (`#802`).
+- **High-severity bugfixes ready to drip-feed:** `rfl::to_named_tuple` lvalue move bug (`#289`), `rfl::Object` moved-from cursor reset (`#310`), `rfl::OneOf` validation composition (`#211`), JSON `uint64` signed-wrap guard (`#132`), `std::byte` enum exclusion (`#272` with `ArrowTypes.hpp` header fix), signed bitflag MSB UB (`#287`), BSON UB & leak fixes (`#288`), Cap'n Proto `kj::Exception` -> `rfl::Error` safety (`#224`) + enum sanitization (`#271`) + `Vectorstring` (`#214`), YAML integer bounds (`#217`) + non-scalar keys (`#219`), `noexcept` terminate boundaries (`#220`), `ExtraFields` key collisions (`#221`), MSVC `STL4038`/`getenv_s`/64-bit enum fixes (`#213`, `#218`, `#226`), and swapped `ptr_*_tuple_t.hpp` header guards (`#323`).
+
+### Runtime & compile-time speedups (small, surgical PRs)
+
+- **Direct compact JSON writer (`#320`, 4 files, standalone on `main`):** **1.38× geomean** faster across 9 official & OSS consumer writes vs. `upstream-queue` (**1.07× faster** than hand-written zero-copy raw `yyjson`, winning 6/9: `person` **2.12×**, `fanuc-libs` **1.83×**, `slang-server` LSP **1.61×**, `licenses` **1.57×**, `citm` **1.31×**; `+1.4%` `.o`, 19/19 FNV-1a byte-for-byte parity — [`#67`](https://github.com/clockblocker/refl-cpp-workbench/issues/67)).
+- **Surgical format & container wins (1 problem per PR):** O(D) `bson::Writer` deque stack (`#245`, **15.8×**), O(1) Cap'n Proto union `which()` (`#328`, **2.05×**), O(log M) FlexBuffers/CBOR/UBJSON key lookups (`#329` **21.8×**, `#330` **9.4×**, `#331` **9.5×**), `cli::Reader` `lower_bound` (`#332`, **1.38×**), XML lazy run-index (`#312`), Boost.Serialization `VectorOutputStreamBuf` (`#311`, **2.58×**), FlexBuffers single-buffer write (`#327`), Cap'n Proto numeric-list fast path (`#216`) + `VectorCharOutputStream` (`#263`), zero-alloc `Hex`/`Oct` parsing (`#303`), `MapReader`/`VectorReader` reserve + `emplace_hint` + `from_chars` (`#215`, `#304`, `#305`), `rfl::Generic` zero-copy moves (`#232`), `NamedTuple` rvalue moves (`#325`, **3.58×**), and `rfl::Object` transparent `string_view` lookups (`#310`).
+- **Low-blast-radius compile-time hygiene:** Thin STL header diets (`#135`, `#266`, `#302`, `#326`), `num_fields` binary search (`#233`), `nth_element_t` / `field_names_t` (`#246`), `apply_to_fields` (`#126`, `#294`), `Tuple` positions/lambdas (`#229`), marker processors (`#308`), leaf-scalar processor dedup (`#290`), and `schema::Type` reserve + out-of-line move/variant constructors (`#257`, `#307`).
+- **JSON Schema & packaging:** `oneOf` for `rfl::TaggedUnion` (`#212`), flattened `anyOf` for optional variants (`#227`), Avro/Cap'n Proto `Description`/`Deprecated` unwrapping (`#252`), and `THIRD_PARTY_NOTICES.md` (`#225`).
 
 <!-- tracked-bench:linux-x86_64:start -->
 <picture>
@@ -41,21 +46,5 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
   <img alt="Tracked A/B benchmark summary (Linux x86_64: main 290bdb24 vs upstream-queue b1e5d46d)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=b1e5d46d-82955981" width="728">
 </picture>
 
-*AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64 · `Clang 23.1.6`, `Release` (`ccache=off`) · `290bdb24` → `b1e5d46d` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7500184016) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+*Historical 100-PR tracked A/B receipt (`290bdb24` → `b1e5d46d`, Ryzen 5 5600X Linux `Clang 23.1.6`, Release, 2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7500184016) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:linux-x86_64:end -->
-
-### New features & ergonomics
-
-- **Raw JSON passthrough (`rfl::json::Raw`):** read/emit raw JSON subtrees without `rfl::Generic` trees or double-escaping.
-- **CLI help generation (`rfl::cli::usage`):** generate `--help` text directly from any `rfl::cli::read` struct.
-- **Enum wire-name control:** opt-in casing processors (`rfl::TransformEnumNames`), per-enum overrides (`rfl::EnumNames<E>`), and zero-allocation `std::string_view` in `rfl::string_to_enum`.
-- **Public reflection primitives:** thin headers for `rfl::type_name<T>` and `rfl::StringLiteral` (with `+` and `Literal::name_view()`), avoiding `rfl::internal::`.
-- **First-class JSON flags:** version-guarded `rfl::json::read_*` / `write_*` constants replacing `YYJSON_*` macros.
-- **Cleaner JSON Schema:** `oneOf` for `rfl::TaggedUnion`, flattened `anyOf` for optional variants, plus `rfl::IntegerBounds` and `rfl::VariantsAsOneOf`.
-- **Cap'n Proto `ReaderOptions` & unpacked I/O:** configurable traversal/nesting limits across all `rfl::capnproto::read` overloads (with `kj::Exception` → `rfl::Error` safety) plus zero-pack `write_unpacked` / `read_unpacked`.
-
-### CMake & packaging
-
-- **Drop-in subprojects:** CMake 3.20 floor, target-scoped C++20/23/26 and `SYSTEM` includes, isolated warnings/linters/install/CPack under `FetchContent`/`add_subdirectory`.
-- **Clean symbol boundaries:** hides bundled `yyjson` in static builds (`0` leaked `yyjson_*`), supports external `yyjson`, exports `reflectcpp::headers`, ships `THIRD_PARTY_NOTICES.md`.
-- **Strict-warning & Windows clean:** 0 warnings under `-Wall -Wextra -Werror -Wsign-conversion -Wextra-semi`, plus MSVC `STL4038`/`C4996`/`C4714`/`C3539` fixes across MSVC, `clang-cl`, 9 formats, and 4 Windows consumers.

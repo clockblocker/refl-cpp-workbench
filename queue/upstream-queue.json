@@ -78,2026 +78,12 @@
   },
   "items": [
     {
-      "fork_pr": 211,
-      "branch": "queue/fix-one-of-composition",
-      "commits": [
-        {
-          "commit": "91de7aa3",
-          "full_sha": "91de7aa3f6b1bd93090e89f6d4b9cfb84337143e"
-        }
-      ],
-      "title": "fix(validation): fix rfl::OneOf broken .and_then().or_else() composition",
-      "status": "Ready",
-      "status_note": "extracted",
-      "prod_loc": "+12/-21",
-      "files": 1,
-      "score": {
-        "total": 95,
-        "note": "est."
-      },
-      "refs": [
-        {
-          "raw": "Extracted from `discuss/ssot`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_one_of_queue.cpp"
-      ]
-    },
-    {
-      "fork_pr": 132,
-      "branch": "fix-json-uint64-signed-overflow",
-      "commits": [
-        {
-          "commit": "22481331",
-          "full_sha": "22481331e59b4b774e530cbafd28d400c787dcc4"
-        }
-      ],
-      "title": "fix(json): reject uint64 > INT64_MAX instead of silently wrapping into signed integers",
-      "status": "Ready",
-      "prod_loc": "+12/-4",
-      "files": 1,
-      "score": {
-        "total": 93,
-        "S": 29,
-        "M": 29,
-        "D": 20,
-        "R": 15
-      },
-      "refs": [
-        {
-          "label": "#746",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/746"
-        },
-        {
-          "label": "#617",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/617"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_integers_queue.cpp"
-      ]
-    },
-    {
-      "fork_pr": 212,
-      "branch": "queue/json-schema-tagged-union-one-of",
-      "commits": [
-        {
-          "commit": "f5331b0c",
-          "full_sha": "f5331b0c8f1d775b7c64aa9897b68b444d7bb962"
-        }
-      ],
-      "title": "feat(json-schema): emit oneOf for rfl::TaggedUnion in JSON Schema (#375)",
-      "status": "Ready",
-      "prod_loc": "+19/-5",
-      "files": 3,
-      "score": {
-        "total": 92,
-        "S": 29,
-        "M": 29,
-        "D": 22,
-        "R": 12
-      },
-      "refs": [
-        {
-          "label": "#375",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/375"
-        }
-      ]
-    },
-    {
-      "fork_pr": 55,
-      "branch": "fix-public-header-warnings",
-      "commits": [
-        {
-          "commit": "b5306ad1",
-          "full_sha": "b5306ad1e5fa1400d87fedb583284227a492b0f1"
-        }
-      ],
-      "title": "fix(headers): eliminate -Wextra, -Wextra-semi, -Wsign-conversion, and -Wunused-parameter warnings",
-      "status": "Open upstream",
-      "upstream_pr": 803,
-      "prod_loc": "+22/-18",
-      "files": 14,
-      "score": {
-        "total": 92,
-        "S": 29,
-        "M": 25,
-        "D": 23,
-        "R": 15
-      },
-      "refs": [
-        {
-          "raw": "PR `#803`"
-        },
-        {
-          "label": "#582",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/582"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#140`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
-          "suffix": " *(partial)*"
-        }
-      ]
-    },
-    {
-      "fork_pr": 213,
-      "branch": "queue/fix-msvc-stl4038-expected",
-      "commits": [
-        {
-          "commit": "238a7912",
-          "full_sha": "238a7912736ade502dd527138e094e174b1c0bb7"
-        }
-      ],
-      "title": "fix(parsing): gate <expected> include behind <version> feature test to avoid MSVC STL4038",
-      "status": "Ready",
-      "prod_loc": "+3/-1",
-      "files": 1,
-      "score": {
-        "total": 92,
-        "S": 29,
-        "M": 28,
-        "D": 21,
-        "R": 14
-      },
-      "refs": [
-        {
-          "label": "#716",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/716"
-        },
-        {
-          "label": "#570",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/570"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#140`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
-          "suffix": " *(partial)*"
-        },
-        {
-          "raw": "MSVC 19.44 `/std:c++20`"
-        }
-      ]
-    },
-    {
-      "fork_pr": 76,
-      "branch": "enum-string-view",
-      "commits": [
-        {
-          "commit": "a41fc8c9",
-          "full_sha": "a41fc8c9f8998cfac6771342522c5bcff2b2b8e6"
-        }
-      ],
-      "title": "feat(enums): accept std::string_view in rfl::string_to_enum (#565)",
-      "status": "Open upstream",
-      "upstream_pr": 802,
-      "prod_loc": "+49/-20",
-      "files": 4,
-      "score": {
-        "total": 92,
-        "S": 29,
-        "M": 28,
-        "D": 23,
-        "R": 12
-      },
-      "refs": [
-        {
-          "raw": "PR `#802`"
-        },
-        {
-          "prefix": "closes ",
-          "label": "#565",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/565"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#150`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/150"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_string_to_enum.cpp"
-      ]
-    },
-    {
-      "fork_pr": 135,
-      "branch": "trim-thin-header-includes",
-      "commits": [
-        {
-          "commit": "d6bfb77e",
-          "full_sha": "d6bfb77e84cfde242a59b55b4a25daf155f44c89"
-        }
-      ],
-      "title": "perf(headers): trim <functional>, <sstream>, and unused <map> from thin headers",
-      "status": "Ready",
-      "prod_loc": "+79/-49",
-      "files": 6,
-      "score": {
-        "total": 92,
-        "S": 28,
-        "M": 29,
-        "D": 22,
-        "R": 13
-      },
-      "refs": [
-        {
-          "label": "#641",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
-        },
-        {
-          "label": "#519",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/519"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_validator_formatting.cpp"
-      ]
-    },
-    {
-      "fork_pr": 72,
-      "branch": "yaml-recursive-alias-guard",
-      "commits": [
-        {
-          "commit": "3b7d217c",
-          "full_sha": "3b7d217c3a2e66cd97bb0ef7e802f6061fb42e41"
-        }
-      ],
-      "title": "fix(yaml): guard rfl::yaml::Reader against recursive aliases and out-of-bounds literal marks",
-      "status": "Open upstream",
-      "upstream_pr": 801,
-      "prod_loc": "+79/-2",
-      "files": 3,
-      "score": {
-        "total": 91,
-        "S": 29,
-        "M": 28,
-        "D": 22,
-        "R": 12
-      },
-      "refs": [
-        {
-          "raw": "PR `#801`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/yaml/test_recursive_alias.cpp"
-      ]
-    },
-    {
-      "fork_pr": 217,
-      "branch": "queue/fix-yaml-integer-bounds",
-      "commits": [
-        {
-          "commit": "f74d86d4",
-          "full_sha": "f74d86d4688802c46244b6aaf7bdbd39f2eb4ac7"
-        }
-      ],
-      "title": "fix(yaml): reject negative-to-unsigned wraparound, narrow integer overflow, and uint64_t write wraparound",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+64/-18",
-      "files": 2,
-      "score": {
-        "total": 91,
-        "S": 29,
-        "M": 28,
-        "D": 23,
-        "R": 11,
-        "note": "~93 post"
-      },
-      "parent_note": "after `#72`",
-      "refs": [
-        {
-          "label": "#682",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/682",
-          "sep": "/"
-        },
-        {
-          "label": "#746",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/746"
-        },
-        {
-          "label": "#615",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/615",
-          "sep": "/"
-        },
-        {
-          "label": "#617",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/617"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#161`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/161"
-        }
-      ],
-      "test_files": [
-        "queue-tests/yaml/test_integers.cpp"
-      ]
-    },
-    {
-      "fork_pr": 71,
-      "branch": "fix-xml-array-and-indent",
-      "commits": [
-        {
-          "commit": "70628955",
-          "full_sha": "706289559ab5c0a32e312d9ff31ec05570d6b56f"
-        }
-      ],
-      "title": "fix(xml): fix get_field_from_array index increment and write() indent forwarding",
-      "status": "Open upstream",
-      "upstream_pr": 800,
-      "prod_loc": "+3/-3",
-      "files": 2,
-      "score": {
-        "total": 89,
-        "S": 30,
-        "M": 29,
-        "D": 15,
-        "R": 15
-      },
-      "refs": [
-        {
-          "raw": "PR `#800`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/xml/test_array_and_indent_fix.cpp"
-      ]
-    },
-    {
-      "fork_pr": 218,
-      "branch": "queue/fix-msvc-env-getenv-s",
-      "commits": [
-        {
-          "commit": "cfefaa89",
-          "full_sha": "cfefaa89b8880a48239d83f7d98e6a077ec81a96"
-        }
-      ],
-      "title": "fix(env): use getenv_s and _dupenv_s under _MSC_VER in rfl::env::Reader",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+32/-5",
-      "files": 1,
-      "score": {
-        "total": 89,
-        "S": 29,
-        "M": 28,
-        "D": 18,
-        "R": 14
-      },
-      "refs": [
-        {
-          "prefix": "fork ",
-          "label": "`#140`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
-          "suffix": " *(partial)*"
-        },
-        {
-          "label": "#694",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/694"
-        },
-        {
-          "raw": "`clang-cl 19.1.5` & MSVC 19.44"
-        }
-      ]
-    },
-    {
-      "fork_pr": 219,
-      "branch": "queue/fix-yaml-non-scalar-keys",
-      "commits": [
-        {
-          "commit": "6fc44d73",
-          "full_sha": "6fc44d739a3c6326c4959d45a24702171aa740de"
-        }
-      ],
-      "title": "fix(yaml): return error on non-scalar mapping keys instead of silently skipping",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+11/-4",
-      "files": 1,
-      "score": {
-        "total": 88,
-        "S": 29,
-        "M": 24,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 72,
-      "refs": [
-        {
-          "prefix": "fork ",
-          "label": "`#160`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/160",
-          "suffix": " *(non-scalar fix)*"
-        }
-      ],
-      "test_files": [
-        "queue-tests/yaml/test_non_scalar_keys.cpp"
-      ]
-    },
-    {
-      "fork_pr": 220,
-      "branch": "queue/fix-noexcept-terminate-boundaries",
-      "commits": [
-        {
-          "commit": "610ead4c",
-          "full_sha": "610ead4c6dc1701f30a13e9cbbce44b781aed561"
-        }
-      ],
-      "title": "fix(parsing): prevent std::terminate() at noexcept validation, map-key, and default boundaries",
-      "status": "Ready",
-      "status_note": "extracted",
-      "prod_loc": "+70/-21",
-      "files": 7,
-      "score": {
-        "total": 88,
-        "note": "est."
-      },
-      "refs": [
-        {
-          "raw": "Extracted from `discuss/ssot`",
-          "sep": "; "
-        },
-        {
-          "label": "#674",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/674"
-        },
-        {
-          "raw": "`#776`"
-        },
-        {
-          "raw": "`#778`"
-        },
-        {
-          "raw": "`#779`"
-        },
-        {
-          "raw": "`#782`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_all_of_queue.cpp"
-      ]
-    },
-    {
-      "fork_pr": 221,
-      "branch": "queue/fix-extra-fields-key-collision",
-      "commits": [
-        {
-          "commit": "03c10308",
-          "full_sha": "03c10308e46c73a987d2ac5a9749b4aee283f878"
-        }
-      ],
-      "title": "fix(parsing): capture input keys matching ExtraFields member name",
-      "status": "Ready",
-      "status_note": "split 1/5 of #118",
-      "prod_loc": "+13/-0",
-      "files": 2,
-      "score": {
-        "total": 88,
-        "note": "split"
-      },
-      "refs": [
-        {
-          "raw": "Split 1/5 of `#118` parser-symbol-isolation"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_extra_fields_key_collision.cpp"
-      ]
-    },
-    {
-      "fork_pr": 222,
-      "branch": "queue/perf-strings-replace-split",
-      "commits": [
-        {
-          "commit": "0b18dfcf",
-          "full_sha": "0b18dfcfd6d19743e12a1925cfb32a720ef64adc"
-        }
-      ],
-      "title": "perf(strings): fix O(N^2) replace_all and split and empty-needle infinite loops",
-      "status": "Ready",
-      "prod_loc": "+41/-17",
-      "files": 1,
-      "score": {
-        "total": 88,
-        "S": 30,
-        "M": 27,
-        "D": 16,
-        "R": 15
-      },
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-c4`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_strings.cpp"
-      ]
-    },
-    {
-      "fork_pr": 225,
-      "branch": "queue/docs-third-party-notices",
-      "commits": [
-        {
-          "commit": "b702de72",
-          "full_sha": "b702de7229331334ae9c8580b1c8eeba37d6d70c"
-        }
-      ],
-      "title": "docs(licensing): add THIRD_PARTY_NOTICES for vendored dependencies",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+324/-0",
-      "files": 2,
-      "files_note": "docs",
-      "score": {
-        "total": 87,
-        "S": 28,
-        "M": 25,
-        "D": 22,
-        "R": 12
-      },
-      "refs": [
-        {
-          "prefix": "fork ",
-          "label": "`#144`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/144"
-        }
-      ]
-    },
-    {
-      "fork_pr": 226,
-      "branch": "queue/fix-enchantum-msvc-64bit-enum",
-      "commits": [
-        {
-          "commit": "f4c96d75",
-          "full_sha": "f4c96d758590d73acc001115280cf5f84429c6cd"
-        }
-      ],
-      "title": "fix(enums): backport enchantum MSVC 64-bit enum cast suffix fix",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+3/-2",
-      "files": 1,
-      "score": {
-        "total": 86,
-        "S": 30,
-        "M": 22,
-        "D": 22,
-        "R": 12
-      },
-      "parent_note": "before `#235`, `#253`",
-      "refs": [
-        {
-          "label": "`ZXShady/enchantum@66acc35f`",
-          "url": "https://github.com/ZXShady/enchantum/commit/66acc35f"
-        },
-        {
-          "label": "#441",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/441"
-        },
-        {
-          "label": "#519",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/519"
-        },
-        {
-          "label": "#669",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/669"
-        },
-        {
-          "label": "#762",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/762"
-        },
-        {
-          "label": "#463",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/463"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_enum_queue.cpp"
-      ]
-    },
-    {
-      "fork_pr": 227,
-      "branch": "queue/fix-json-schema-flatten-anyof",
-      "commits": [
-        {
-          "commit": "9f4bf6cf",
-          "full_sha": "9f4bf6cf23a5e8645f6971b9dc1519b6b9ef705b"
-        }
-      ],
-      "title": "fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+23/-2",
-      "files": 1,
-      "score": {
-        "total": 86,
-        "S": 29,
-        "M": 24,
-        "D": 21,
-        "R": 12
-      },
-      "refs": [
-        {
-          "prefix": "fork ",
-          "label": "`#180`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/180",
-          "suffix": " *(partial)*"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_optional_variant_schema.cpp"
-      ]
-    },
-    {
-      "fork_pr": 23,
-      "branch": "cli-usage-help-text",
-      "commits": [
-        {
-          "commit": "72cf64a3",
-          "full_sha": "72cf64a3ecbe6032744d186c66a3c26f14598f07"
-        }
-      ],
-      "title": "feat(cli): add rfl::cli::usage to generate usage and help text (#692)",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+452/-0",
-      "files": 2,
-      "score": {
-        "total": 86,
-        "S": 28,
-        "M": 28,
-        "D": 19,
-        "R": 11
-      },
-      "refs": [
-        {
-          "prefix": "Closes ",
-          "label": "#692",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/692"
-        },
-        {
-          "raw": "Refs `#347`",
-          "sep": "; "
-        },
-        {
-          "raw": "builds on `#790`/`#798`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/cli/test_usage.cpp",
-        "queue-tests/cli/test_usage_options.cpp"
-      ]
-    },
-    {
-      "fork_pr": 80,
-      "branch": "json-flags",
-      "commits": [
-        {
-          "commit": "9d2c2762",
-          "full_sha": "9d2c2762e1106c1ae58a9c02aafd33bc7b6d6f58"
-        }
-      ],
-      "title": "feat(json): add first-class rfl::json read and write flag constants",
-      "status": "Ready",
-      "prod_loc": "+88/-2",
-      "files": 2,
-      "score": {
-        "total": 85,
-        "S": 29,
-        "M": 23,
-        "D": 22,
-        "R": 11
-      },
-      "refs": [
-        {
-          "label": "#63",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/63"
-        },
-        {
-          "label": "#404",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/404",
-          "sep": "/"
-        },
-        {
-          "label": "#425",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/425"
-        },
-        {
-          "label": "#651",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/651"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#169`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/169"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_json_flags.cpp"
-      ]
-    },
-    {
-      "fork_pr": 228,
-      "branch": "queue/perf-named-tuple-parser-isolation",
-      "commits": [
-        {
-          "commit": "4e17f7a5",
-          "full_sha": "4e17f7a5ce2012adfbe38d1e023bb976ae655562"
-        }
-      ],
-      "title": "perf(parsing): isolate per-field helpers in NamedTupleParser, destructors, and flatten",
-      "status": "Ready",
-      "status_note": "split 2/5 of #118",
-      "prod_loc": "+303/-227",
-      "files": 3,
-      "score": {
-        "total": 85,
-        "note": "split"
-      },
-      "refs": [
-        {
-          "label": "#795",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
-        },
-        {
-          "label": "#799",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
-        },
-        {
-          "raw": "fork `#118`"
-        },
-        {
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        },
-        {
-          "raw": "Wave 1 A/B"
-        }
-      ]
-    },
-    {
-      "fork_pr": 229,
-      "branch": "queue/perf-tuple-positions-and-lambdas",
-      "commits": [
-        {
-          "commit": "6f8dd02b",
-          "full_sha": "6f8dd02b6b617d9b41fa49277c6162efc33ce681"
-        }
-      ],
-      "title": "perf(tuple): replace O(N^2) calculate_positions fold and per-index Tuple lambdas",
-      "status": "Ready",
-      "prod_loc": "+167/-111",
-      "files": 2,
-      "score": {
-        "total": 85,
-        "S": 26,
-        "M": 26,
-        "D": 21,
-        "R": 12
-      },
-      "refs": [
-        {
-          "label": "#795",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
-        },
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-a2a`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_tuple_queue.cpp"
-      ]
-    },
-    {
-      "fork_pr": 126,
-      "branch": "perf-apply-to-fields-has-default-val",
-      "commits": [
-        {
-          "commit": "52a67d5e",
-          "full_sha": "52a67d5ed7e2f5fa5f531db8e8443b5e2936a53f"
-        }
-      ],
-      "title": "perf(internal): add apply_to_fields and avoid NamedTuple in HasDefaultVal",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+89/-21",
-      "files": 4,
-      "score": {
-        "total": 84,
-        "S": 28,
-        "M": 28,
-        "D": 15,
-        "R": 13
-      },
-      "refs": [
-        {
-          "label": "#799",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
-        },
-        {
-          "label": "#641",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_has_default_val.cpp",
-        "queue-tests/json_c_arrays_and_inheritance/test_c_array_has_default_val.cpp"
-      ]
-    },
-    {
-      "fork_pr": 231,
-      "branch": "queue/fix-error-details-variant-paths",
-      "commits": [
-        {
-          "commit": "d83aefd3",
-          "full_sha": "d83aefd3d83e59b3abfaa90ddce622da19451212"
-        }
-      ],
-      "title": "fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion",
-      "status": "Ready",
-      "status_note": "extracted",
-      "prod_loc": "+13/-5",
-      "files": 2,
-      "score": {
-        "total": 84,
-        "note": "est."
-      },
-      "refs": [
-        {
-          "prefix": "Follow-up to ",
-          "label": "#766",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/766",
-          "sep": "; "
-        },
-        {
-          "raw": "extracted from `discuss/ssot`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_error_details_queue.cpp"
-      ]
-    },
-    {
-      "fork_pr": 232,
-      "branch": "queue/perf-generic-zero-copy",
-      "commits": [
-        {
-          "commit": "dde4888a",
-          "full_sha": "dde4888a75dc21f8e9ba80b5b275e6242c13160a"
-        }
-      ],
-      "title": "perf(generic): eliminate O(N*D) subtree deep copies in Generic construction, write, and is_empty",
-      "status": "Ready",
-      "prod_loc": "+202/-6",
-      "files": 7,
-      "score": {
-        "total": 84,
-        "S": 24,
-        "M": 27,
-        "D": 21,
-        "R": 12
-      },
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-c2a`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_generic_zero_copy.cpp",
-        "queue-tests/yaml/test_generic_deep.cpp"
-      ]
-    },
-    {
-      "fork_pr": 233,
-      "branch": "queue/perf-num-fields-binary-search",
-      "commits": [
-        {
-          "commit": "5ef60c9f",
-          "full_sha": "5ef60c9ff7b302161e44e53aa10937437de53ddc"
-        }
-      ],
-      "title": "perf(internal): use O(log N) exponential + binary search in cpp20::num_fields",
-      "status": "Ready",
-      "prod_loc": "+49/-4",
-      "files": 1,
-      "score": {
-        "total": 83,
-        "S": 28,
-        "M": 26,
-        "D": 16,
-        "R": 13
-      },
-      "refs": [
-        {
-          "label": "#799",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_num_fields.cpp"
-      ]
-    },
-    {
-      "fork_pr": 234,
-      "branch": "queue/perf-view-reader-isolation",
-      "commits": [
-        {
-          "commit": "654cb38c",
-          "full_sha": "654cb38cab2556706efa52c43a452a72e8d02a62"
-        }
-      ],
-      "title": "perf(parsing): isolate per-field helpers in ViewReader and ViewReaderWithDefault",
-      "status": "Ready",
-      "status_note": "split 3/5 of #118",
-      "prod_loc": "+468/-209",
-      "files": 2,
-      "score": {
-        "total": 83,
-        "note": "split"
-      },
-      "parent": 221,
-      "refs": [
-        {
-          "label": "#795",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
-        },
-        {
-          "label": "#582",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/582"
-        },
-        {
-          "label": "#799",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
-        },
-        {
-          "raw": "fork `#118`"
-        },
-        {
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        }
-      ]
-    },
-    {
-      "fork_pr": 235,
-      "branch": "queue/feat-transform-enum-names",
-      "commits": [
-        {
-          "commit": "1ec92e47",
-          "full_sha": "1ec92e4706659ed3501b2dc1b2d0fe817d08e65d"
-        }
-      ],
-      "title": "feat(enums): add rfl::TransformEnumNames processors (#731)",
-      "status": "Ready",
-      "status_note": "split 1/2 of #123",
-      "prod_loc": "+427/-42",
-      "files": 7,
-      "score": {
-        "total": 83,
-        "note": "split"
-      },
-      "parent": 76,
-      "refs": [
-        {
-          "label": "#731",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/731"
-        },
-        {
-          "raw": "`#588`"
-        },
-        {
-          "raw": "fork `#123`"
-        },
-        {
-          "label": "`#148`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/148"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_transform_enum_names.cpp"
-      ]
-    },
-    {
-      "fork_pr": 236,
-      "branch": "queue/feat-public-type-name",
-      "commits": [
-        {
-          "commit": "fe20f8db",
-          "full_sha": "fe20f8dbb41aa4604976bb1a6fe42e1c75781f73"
-        }
-      ],
-      "title": "feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T>",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+28/-0",
-      "files": 2,
-      "score": {
-        "total": 82,
-        "S": 28,
-        "M": 21,
-        "D": 23,
-        "R": 10
-      },
-      "parent_note": "parent merged upstream (`#804`)",
-      "refs": [
-        {
-          "label": "#451",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/451"
-        },
-        {
-          "label": "#465",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/465"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#145`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/145"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_type_name.cpp"
-      ]
-    },
-    {
-      "fork_pr": 237,
-      "branch": "queue/perf-schema-scalar-defaults",
-      "commits": [
-        {
-          "commit": "5f4def4a",
-          "full_sha": "5f4def4a17bb2809a130f96f3eccee5925e58a6f"
-        }
-      ],
-      "title": "perf(schema): fast-path scalar defaults in NamedTupleParser::to_schema",
-      "status": "Ready",
-      "status_note": "split 4/5 of #118",
-      "prod_loc": "+39/-1",
-      "files": 1,
-      "score": {
-        "total": 82,
-        "note": "split"
-      },
-      "parent": 228,
-      "refs": [
-        {
-          "label": "#641",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
-        },
-        {
-          "raw": "fork `#118`"
-        },
-        {
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_named_tuple_parser_isolation.cpp"
-      ]
-    },
-    {
-      "fork_pr": 238,
-      "branch": "queue/perf-cli-reader-and-usage",
-      "commits": [
-        {
-          "commit": "027fc702",
-          "full_sha": "027fc7020faaa86e37cab77a88648da3f778c5de"
-        }
-      ],
-      "title": "perf(cli): lower_bound prefix skipping in cli::Reader, O(F) usage positionals, and O(F) option/usage symbols",
-      "status": "Ready",
-      "prod_loc": "+197/-121",
-      "files": 3,
-      "score": {
-        "total": 82,
-        "S": 25,
-        "M": 26,
-        "D": 18,
-        "R": 13
-      },
-      "parent": 23,
-      "refs": [
-        {
-          "label": "#692",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/692"
-        },
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-c5d`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/cli/test_nested_prefixes_and_scale.cpp"
-      ]
-    },
-    {
-      "fork_pr": 239,
-      "branch": "queue/perf-named-tuple-traits",
-      "commits": [
-        {
-          "commit": "f09c67e5",
-          "full_sha": "f09c67e5b8c00e0dc5feb5fc8d972659bd479e1e"
-        }
-      ],
-      "title": "perf(named-tuple): O(1)-instantiation find_index, non-recursive find_extra_fields, and fold-based struct traits",
-      "status": "Ready",
-      "prod_loc": "+218/-141",
-      "files": 6,
-      "score": {
-        "total": 82,
-        "S": 26,
-        "M": 25,
-        "D": 21,
-        "R": 10
-      },
-      "parent": 126,
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-a3a`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_named_tuple_traits.cpp",
-        "queue-tests/json_c_arrays_and_inheritance/test_c_array_and_inheritance_traits.cpp"
-      ]
-    },
-    {
-      "fork_pr": 240,
-      "branch": "queue/perf-case-transform-zero-copy",
-      "commits": [
-        {
-          "commit": "439ae364",
-          "full_sha": "439ae364e78f692352af4f5a8d57a8efc3027687"
-        }
-      ],
-      "title": "perf(processors): eliminate redundant Tuple round-trip copies in case-transform processors",
-      "status": "Ready",
-      "prod_loc": "+137/-124",
-      "files": 7,
-      "score": {
-        "total": 85,
-        "S": 24,
-        "M": 26,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 239,
-      "parent_note": "textual hunk",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-a3b-case`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_case_transform_zero_copy.cpp"
-      ]
-    },
-    {
-      "fork_pr": 241,
-      "branch": "queue/feat-json-schema-integer-bounds",
-      "commits": [
-        {
-          "commit": "64a2659d",
-          "full_sha": "64a2659dd59f777145e698d05a89b72982ba7a5c"
-        }
-      ],
-      "title": "feat(json-schema): add rfl::IntegerBounds opt-in processor (#683)",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+127/-4",
-      "files": 9,
-      "score": {
-        "total": 80,
-        "S": 23,
-        "M": 24,
-        "D": 22,
-        "R": 11
-      },
-      "refs": [
-        {
-          "prefix": "Closes ",
-          "label": "#683",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/683"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#180`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/180",
-          "suffix": " *(partial)*"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_integer_bounds_schema.cpp"
-      ]
-    },
-    {
-      "fork_pr": 242,
-      "branch": "queue/fix-schema-isalnum-ub",
-      "commits": [
-        {
-          "commit": "d29d3b0b",
-          "full_sha": "d29d3b0b0d05d5219157f7ed448cedaa50606304"
-        }
-      ],
-      "title": "fix(schema): cast char to unsigned char for std::isalnum and add missing includes in make_type_name.hpp",
-      "status": "Ready",
-      "status_note": "extracted",
-      "prod_loc": "+4/-1",
-      "files": 1,
-      "score": {
-        "total": 80,
-        "note": "est."
-      },
-      "refs": [
-        {
-          "raw": "Extracted from `discuss/ssot`"
-        }
-      ]
-    },
-    {
-      "fork_pr": 243,
-      "branch": "queue/feat-public-string-literal",
-      "commits": [
-        {
-          "commit": "5657a7ad",
-          "full_sha": "5657a7ad816bfc110d87022b43cde87a5e06f932"
-        }
-      ],
-      "title": "feat(reflection): expose public rfl::StringLiteral header and constexpr helpers",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+100/-59",
-      "files": 4,
-      "files_note": ", net `+41`",
-      "score": {
-        "total": 80,
-        "S": 26,
-        "M": 23,
-        "D": 23,
-        "R": 8
-      },
-      "refs": [
-        {
-          "label": "#451",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/451"
-        },
-        {
-          "label": "#465",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/465"
-        },
-        {
-          "label": "#688",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/688"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#174`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/174"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_string_literal.cpp"
-      ]
-    },
-    {
-      "fork_pr": 244,
-      "branch": "queue/perf-literal-lookup",
-      "commits": [
-        {
-          "commit": "46af4bdb",
-          "full_sha": "46af4bdb41608f6887dc90b01e4972deccdcb104"
-        }
-      ],
-      "title": "perf(literal): O(1) name lookup, O(log N) string lookup, and O(1)-instantiation contains_any/all in rfl::Literal",
-      "status": "Ready",
-      "prod_loc": "+444/-159",
-      "files": 3,
-      "score": {
-        "total": 82,
-        "S": 26,
-        "M": 24,
-        "D": 21,
-        "R": 11
-      },
-      "parent": 243,
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-b2`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_literal_queue.cpp"
-      ]
-    },
-    {
-      "fork_pr": 245,
-      "branch": "queue/perf-format-lookups-and-bson-stack",
-      "commits": [
-        {
-          "commit": "c4e1757b",
-          "full_sha": "c4e1757b3055d6f6810fdfdfe4c4f2ebbaf1334c"
-        }
-      ],
-      "title": "perf(formats): O(1) Cap'n Proto union discriminant, O(log M) flexbuf/cbor/ubjson object lookup, and O(D) BSON Writer stack",
-      "status": "Ready",
-      "prod_loc": "+47/-29",
-      "files": 6,
-      "score": {
-        "total": 79,
-        "S": 24,
-        "M": 23,
-        "D": 19,
-        "R": 13
-      },
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-c5e`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/bson/test_large_nested_objects.cpp",
-        "queue-tests/capnproto/test_large_union.cpp",
-        "queue-tests/cbor/test_object_lookup.cpp",
-        "queue-tests/flexbuffers/test_object_lookup.cpp",
-        "queue-tests/ubjson/test_object_lookup.cpp"
-      ]
-    },
-    {
-      "fork_pr": 246,
-      "branch": "queue/perf-nth-element-and-field-names",
-      "commits": [
-        {
-          "commit": "b81775b8",
-          "full_sha": "b81775b8b561da0c43c5f197eac095be9249f742"
-        }
-      ],
-      "title": "perf(internal): O(1) nth_element_t and guaranteed O(N log N) no_duplicate_field_names",
-      "status": "Ready",
-      "prod_loc": "+124/-47",
-      "files": 2,
-      "score": {
-        "total": 79,
-        "S": 25,
-        "M": 23,
-        "D": 21,
-        "R": 10
-      },
-      "refs": [
-        {
-          "label": "#799",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
-        },
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-a1`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_nth_element_and_field_names.cpp"
-      ]
-    },
-    {
-      "fork_pr": 247,
-      "branch": "queue/feat-variants-as-one-of",
-      "commits": [
-        {
-          "commit": "82afe17c",
-          "full_sha": "82afe17c4a48f1abdbbe3fdd2c7c0bb037b5f6ff"
-        }
-      ],
-      "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+121/-6",
-      "files": 8,
-      "score": {
-        "total": 74,
-        "S": 28,
-        "M": 14,
-        "D": 22,
-        "R": 10
-      },
-      "parent": 212,
-      "refs": [
-        {
-          "label": "#375",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/375"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_json_schema_one_of.cpp"
-      ]
-    },
-    {
-      "fork_pr": 248,
-      "branch": "queue/perf-variant-parser-dispatch",
-      "commits": [
-        {
-          "commit": "4ea8304e",
-          "full_sha": "4ea8304e4fbc420e2e3555cdefebce9d50e69efa"
-        }
-      ],
-      "title": "perf(parsing): short-circuit dispatch and symbol isolation for ParserVariant, ParserRflVariant, and schemaful::VariantReader",
-      "status": "Ready",
-      "prod_loc": "+293/-196",
-      "files": 4,
-      "score": {
-        "total": 78,
-        "S": 23,
-        "M": 24,
-        "D": 20,
-        "R": 11
-      },
-      "parent": 247,
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-b3b-variant`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_variant_parser_dispatch.cpp"
-      ]
-    },
-    {
-      "fork_pr": 250,
-      "branch": "queue/perf-tagged-and-field-variant-dispatch",
-      "commits": [
-        {
-          "commit": "96e17148",
-          "full_sha": "96e171486696f01f9b763c5991fa08521085d9e9"
-        }
-      ],
-      "title": "perf(parsing): O(log K) lookup and symbol isolation for FieldVariantReader, FieldVariantParser, and ParserTaggedUnion",
-      "status": "Ready",
-      "prod_loc": "+696/-241",
-      "files": 4,
-      "score": {
-        "total": 76,
-        "S": 19,
-        "M": 25,
-        "D": 21,
-        "R": 11
-      },
-      "parent_note": "+ `#231`, `#247` *(absorbs `find_field_index.hpp` from parked `#249`)*",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-b3b-tagged`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_tagged_and_field_variant_dispatch.cpp",
-        "queue-tests/json/test_field_name_lookup.cpp"
-      ]
-    },
-    {
-      "fork_pr": 251,
-      "branch": "queue/perf-tuple-reader-and-vector-write",
-      "commits": [
-        {
-          "commit": "bf256dbb",
-          "full_sha": "bf256dbb5e8ac108e8c881b54ac3159957b03c0b"
-        }
-      ],
-      "title": "perf(parsing): O(1) TupleReader dispatch, destructor symbol isolation, stack found_ in ViewReaderWithDefault, and O(1) VectorParser::write size",
-      "status": "Ready",
-      "prod_loc": "+319/-191",
-      "files": 6,
-      "score": {
-        "total": 74,
-        "S": 20,
-        "M": 23,
-        "D": 20,
-        "R": 11
-      },
-      "parent": 234,
-      "parent_note": "+ `#228`",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-b3a`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_parsing_dispatch_and_isolation.cpp"
-      ]
-    },
-    {
-      "fork_pr": 252,
-      "branch": "queue/fix-schema-unwrap-description-deprecated",
-      "commits": [
-        {
-          "commit": "36781e03",
-          "full_sha": "36781e0368c5f8f01926e6ffd2ec9b37beb0978d"
-        }
-      ],
-      "title": "fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers",
-      "status": "Ready",
-      "status_note": "extracted",
-      "prod_loc": "+31/-12",
-      "files": 3,
-      "score": {
-        "total": 72,
-        "note": "est."
-      },
-      "refs": [
-        {
-          "raw": "Extracted from `discuss/ssot`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/avro/test_description_deprecated_named_type.cpp",
-        "queue-tests/capnproto/test_description_deprecated_named_type.cpp"
-      ]
-    },
-    {
-      "fork_pr": 253,
-      "branch": "queue/feat-enum-names-trait",
-      "commits": [
-        {
-          "commit": "6f95cf64",
-          "full_sha": "6f95cf64b96f3c421dfba5992080e395893fbdc0"
-        }
-      ],
-      "title": "feat(enums): add rfl::EnumNames<E> per-enum wire-name trait (#106)",
-      "status": "Ready",
-      "status_note": "split 2/2 of #123",
-      "prod_loc": "+183/-12",
-      "files": 3,
-      "score": {
-        "total": 71,
-        "note": "split"
-      },
-      "parent": 235,
-      "parent_note": "+ `#226` MSVC",
-      "refs": [
-        {
-          "label": "#106",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/106"
-        },
-        {
-          "raw": "fork `#123`"
-        },
-        {
-          "label": "`#148`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/148"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_enum_names.cpp"
-      ]
-    },
-    {
-      "fork_pr": 67,
-      "branch": "json-raw",
-      "commits": [
-        {
-          "commit": "d3d59000",
-          "full_sha": "d3d5900053cb89e2107f0d0f4ff96533c6faf188"
-        }
-      ],
-      "title": "feat(json): add rfl::json::Raw for passthrough raw JSON values (#368)",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+328/-0",
-      "files": 6,
-      "score": {
-        "total": 71,
-        "note": "post-polish"
-      },
-      "refs": [
-        {
-          "label": "#368",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/368"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_raw.cpp"
-      ]
-    },
-    {
-      "fork_pr": 254,
-      "branch": "queue/perf-rfl-variant-visit",
-      "commits": [
-        {
-          "commit": "b056fd48",
-          "full_sha": "b056fd4829c6859f176ab0b62194fc38c9cb7381"
-        }
-      ],
-      "title": "perf(variant): inline switch-based Variant::visit, O(1) get_if/element_index, and O(K) TaggedUnion::operator==",
-      "status": "Ready",
-      "prod_loc": "+567/-394",
-      "files": 6,
-      "score": {
-        "total": 69,
-        "S": 18,
-        "M": 21,
-        "D": 20,
-        "R": 10
-      },
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-b1`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_rfl_variant.cpp"
-      ]
-    },
-    {
-      "fork_pr": 256,
-      "branch": "queue/build-cmake-subproject-ergonomics",
-      "commits": [
-        {
-          "commit": "b9601998",
-          "full_sha": "b96019981014d5e8f0ec84f11134671cdb8de529"
-        }
-      ],
-      "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+461/-154",
-      "files": 7,
-      "score": {
-        "total": "67+",
-        "note": "post-polish"
-      },
-      "refs": [
-        {
-          "prefix": "fork ",
-          "label": "`#140`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/140"
-        },
-        {
-          "label": "`#142`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/142"
-        },
-        {
-          "label": "`#156`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/156"
-        },
-        {
-          "label": "`#157`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/157"
-        },
-        {
-          "label": "`refl-cpp-workbench#23`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/23"
-        }
-      ]
-    },
-    {
-      "fork_pr": 257,
-      "branch": "queue/perf-schema-object-and-ast",
-      "commits": [
-        {
-          "commit": "ed9991ce",
-          "full_sha": "ed9991ce6d417b051221c439f56a4626306d43e0"
-        }
-      ],
-      "title": "perf(schema): add Object::reserve, move-constructing schema::Type, and O(N) schema object insertion",
-      "status": "Ready",
-      "prod_loc": "+35/-4",
-      "files": 6,
-      "score": {
-        "total": 88,
-        "S": 26,
-        "M": 27,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 256,
-      "parent_note": "+ `#212`, `#227`, `#228`, `#241`",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#33`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
-        },
-        {
-          "raw": "`perf/algo-c1`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_schema_scale.cpp"
-      ]
-    },
-    {
-      "fork_pr": 258,
-      "branch": "queue/build-cmake-yyjson-visibility",
-      "commits": [
-        {
-          "commit": "9a19c90a",
-          "full_sha": "9a19c90aa6f992cc573f03c651cf33b9426546a8"
-        }
-      ],
-      "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+135/-19",
-      "files": 2,
-      "score": {
-        "total": "69+",
-        "note": "post-polish"
-      },
-      "parent": 256,
-      "refs": [
-        {
-          "prefix": "fork ",
-          "label": "`#140`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/140"
-        },
-        {
-          "label": "`#141`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/141"
-        }
-      ]
-    },
-    {
-      "fork_pr": 214,
-      "branch": "queue/fix-capnp-vectorstring",
-      "commits": [
-        {
-          "commit": "0ae74be8",
-          "full_sha": "0ae74be87100ada36720a2d2a37dad2d2c2ca8cf"
-        }
-      ],
-      "title": "fix(capnproto): support rfl::Vectorstring in struct fields and unions",
-      "status": "Ready",
-      "prod_loc": "+6/-2",
-      "files": 1,
-      "score": {
-        "total": 92,
-        "S": 30,
-        "M": 29,
-        "D": 18,
-        "R": 15
-      },
-      "refs": [
-        {
-          "label": "#466",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/466"
-        },
-        {
-          "label": "`refl-cpp-workbench#44`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
-        }
-      ],
-      "test_files": [
-        "queue-tests/capnproto/test_vectorstring.cpp"
-      ]
-    },
-    {
-      "fork_pr": 215,
-      "branch": "queue/perf-map-reader-emplace-hint",
-      "commits": [
-        {
-          "commit": "d369d511",
-          "full_sha": "d369d511fa1bfef6ee667745041769bbe37a2788"
-        }
-      ],
-      "title": "perf(parsing): use emplace_hint(end()) for ordered maps in MapReader",
-      "status": "Ready",
-      "prod_loc": "+9/-1",
-      "files": 1,
-      "score": {
-        "total": 92,
-        "S": 29,
-        "M": 27,
-        "D": 22,
-        "R": 14
-      },
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#44`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_map_reader_hint.cpp"
-      ]
-    },
-    {
-      "fork_pr": 223,
-      "branch": "queue/perf-capnp-fast-dynamic-paths",
-      "commits": [
-        {
-          "commit": "1c84d805",
-          "full_sha": "1c84d8051412bd9f00386403e3f4de4f5ffd3b56"
-        }
-      ],
-      "title": "perf(capnproto): positional DynamicStruct writes, hoisted map handles, and length-aware Text",
-      "status": "Ready",
-      "prod_loc": "+252/-179",
-      "files": 3,
-      "score": {
-        "total": 88,
-        "S": 25,
-        "M": 27,
-        "D": 23,
-        "R": 13
-      },
-      "parent": 214,
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#44`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
-        },
-        {
-          "label": "`refl-cpp-workbench#37`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
-        }
-      ],
-      "test_files": [
-        "queue-tests/capnproto/test_fast_dynamic_paths.cpp"
-      ]
-    },
-    {
-      "fork_pr": 216,
-      "branch": "queue/perf-capnp-numeric-list-fast-path",
-      "commits": [
-        {
-          "commit": "aa0d6b4a",
-          "full_sha": "aa0d6b4a0b81b06102656aa46fd416914340ff8a"
-        }
-      ],
-      "title": "perf(capnproto): typed capnp::List<T> fast path for numeric vectors and arrays",
-      "status": "Ready",
-      "prod_loc": "+187/-0",
-      "files": 2,
-      "score": {
-        "total": 92,
-        "S": 27,
-        "M": 27,
-        "D": 25,
-        "R": 13
-      },
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#44`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
-        },
-        {
-          "label": "`refl-cpp-workbench#37`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
-        }
-      ],
-      "test_files": [
-        "queue-tests/capnproto/test_numeric_list_fast_path.cpp"
-      ]
-    },
-    {
-      "fork_pr": 224,
-      "branch": "queue/fix-capnp-reader-exceptions",
-      "commits": [
-        {
-          "commit": "331c4ff0",
-          "full_sha": "331c4ff01f54b3f8da559f779df795b1101f5819"
-        }
-      ],
-      "title": "fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions",
-      "status": "Ready",
-      "prod_loc": "+123/-51",
-      "files": 2,
-      "score": {
-        "total": 93,
-        "S": 27,
-        "M": 29,
-        "D": 23,
-        "R": 14
-      },
-      "parent": 223,
-      "parent_note": "textual hunk",
-      "refs": [
-        {
-          "label": "#674",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/674"
-        },
-        {
-          "label": "`refl-cpp-workbench#44`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
-        }
-      ],
-      "test_files": [
-        "queue-tests/capnproto/test_error_safety.cpp"
-      ]
-    },
-    {
-      "fork_pr": 230,
-      "branch": "queue/feat-capnp-options-and-unpacked",
-      "commits": [
-        {
-          "commit": "49413d00",
-          "full_sha": "49413d00538fb59c6a590a3a018eea0c892f9888"
-        }
-      ],
-      "title": "feat(capnproto): add capnp::ReaderOptions overloads and unpacked flat-array read/write",
-      "status": "Ready",
-      "prod_loc": "+171/-42",
-      "files": 2,
-      "files_note": "+ 1 doc",
-      "score": {
-        "total": 85,
-        "S": 26,
-        "M": 25,
-        "D": 22,
-        "R": 12
-      },
-      "parent": 224,
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#44`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
-        },
-        {
-          "label": "`refl-cpp-workbench#37`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
-        }
-      ],
-      "test_files": [
-        "queue-tests/capnproto/test_unpacked_and_options.cpp"
-      ]
-    },
-    {
       "fork_pr": 210,
       "branch": "fix-msvc-1452-invoke-result",
       "commits": [
         {
-          "commit": "bd8d5ec3",
-          "full_sha": "bd8d5ec34caabf2bf9d2ec409677401067347f2d"
+          "commit": "a52dbc16",
+          "full_sha": "a52dbc16d75465d95f686486325cf0a0ee998e89"
         }
       ],
       "title": "fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805)",
@@ -2137,188 +123,1285 @@
       ]
     },
     {
-      "fork_pr": 260,
-      "branch": "queue/perf-peel-transparent-wrappers",
+      "fork_pr": 55,
+      "branch": "fix-public-header-warnings",
       "commits": [
         {
-          "commit": "f7406108",
-          "full_sha": "f740610886ad021797af292fae551e53364b3202"
+          "commit": "5e30283e",
+          "full_sha": "5e30283e5e47bb94e0e0cdbf2caa82e97982edb7"
         }
       ],
-      "title": "perf(parsing): peel transparent metadata wrappers before Parser read, write, and to_schema",
-      "status": "Ready",
-      "prod_loc": "+495/-26",
-      "files": 4,
+      "title": "fix(headers): eliminate -Wextra, -Wextra-semi, -Wsign-conversion, and -Wunused-parameter warnings",
+      "status": "Open upstream",
+      "upstream_pr": 803,
+      "prod_loc": "+22/-18",
+      "files": 14,
       "score": {
-        "total": 82,
-        "S": 21,
+        "total": 92,
+        "S": 29,
         "M": 25,
-        "D": 24,
-        "R": 12
-      },
-      "parent": 234,
-      "parent_note": "+ `#228`, `#257`",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#45`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/45"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_peel_transparent_wrappers.cpp"
-      ],
-      "agent_notes": [
-        "**Verification:** `CHECK_HEADERS` `24/24` PASS (`-Wall -Wextra -Wextra-semi -Wsign-conversion -Wpedantic -Werror`, Clang 23 & GCC 13 across C++20/23 & C-arrays); `queue-tests/` `234/234` PASS across all 12 formats on Clang 23 & GCC 13; ASan+UBSan `5/5` PASS (`0` errors/leaks); upstream CI `673/673` PASS (Clang 23 JSON+YAML, `0` warnings).",
-        "**Benchmarks (`refl-cpp-workbench#45`, `N=3` interleaved):** `moqx` `Loader.cpp` `-23.2%` `.o` / `-12.7%` wall / `-11.0%` RSS (`-6.8%` full build); `slang-server` `Config.cpp` `-20.7%` `.o` / `-17.5%` `.text` / `-16.5%` wall / `-53.1%` wrapper symbols; 64-field wrapped stress `-44.0%` `.o` & `-51.1%` `.text` (Clang 23), `-52.4%` `.text` (GCC 13), `-36.2%` wall & `-10.5 MB` `.o` (Clang 23 Debug).",
-        "**Portability:** Uses `RFL_PEEL_ALWAYS_INLINE` (`inline` on MSVC, `RFL_ALWAYS_INLINE` on GCC/Clang) to prevent MSVC `/W4 /WX` `C4714`, suppresses discarded-branch `C4100`, guards `schema_meta_count > 0` (no `std::array<..., 0>` / `C4127`), and uses `constexpr` + `static constexpr` `.rodata` for older Clang compatibility."
-      ]
-    },
-    {
-      "fork_pr": 261,
-      "branch": "queue/build-test-opt-pch-unity",
-      "commits": [
-        {
-          "commit": "6789701a",
-          "full_sha": "6789701a1b8374e9973c719db5728bf758737d35"
-        }
-      ],
-      "title": "build(tests): respect CMAKE_BUILD_TYPE flags, expand format PCHs, and clean unity builds",
-      "status": "Ready",
-      "prod_loc": "+57/-17",
-      "files": 13,
-      "files_note": "tests/CMake only",
-      "score": {
-        "total": 69,
-        "S": 27,
-        "M": 18,
-        "D": 12,
-        "R": 12
+        "D": 23,
+        "R": 15
       },
       "refs": [
         {
-          "raw": "0 prod LoC (7 verified test suites)"
+          "raw": "PR `#803`"
+        },
+        {
+          "label": "#582",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/582"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
+          "suffix": " *(partial)*"
         }
-      ],
-      "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17.0.0 & Homebrew GCC 16.2.0):** All 7 touched suites (`generic`, `json`, `json_c_arrays_and_inheritance`, `cli`, `env`, `xml`, `boost_serialization`) **721/721** PASS across 4 modes — Release default (`UNITY=OFF`), Release `CMAKE_UNITY_BUILD=ON` (`BATCH_SIZE=16` and `BATCH_SIZE=0` single-TU), `CMAKE_BUILD_TYPE=Debug` (`-O0 -g`, `__DWARF` verified), and `CMAKE_DISABLE_PRECOMPILE_HEADERS=ON`; GCC 16.2.0 **41/41** compile units across 5 GCC-buildable suites + `-O2 -Wall -Werror` on `check_size` & `check_native` **0 warnings**; `upstream-queue` `REFLECTCPP_JSON=OFF` (`xml`+`boost_serialization`) **114/114** PASS and `REFLECTCPP_JSON=ON` (`#258` `yyjson.c` isolated outside unity) **147/147** PASS.",
-        "**Paired A/B (`reflect-cpp-self` JSON-5, `-j4`, Release, Apple Clang 17 vs. `290bdb24`):** Default Release wall `176.9 → 129.0 s` (`-27.1%`), CPU `695.5 → 491.4 s` (`-29.3%`), RSS `809 → 576 MiB` (`-28.8%`), `.o` `788 → 46 MiB` (`-94.2%`); with `-DCMAKE_UNITY_BUILD=ON -DCMAKE_UNITY_BUILD_BATCH_SIZE=16` wall `67.7 s` (`-61.7%`), CPU `245.3 s` (`-64.7%`), RSS `709 MiB` (`-12.4%`), `.o` `27 MiB` (`-96.6%`, `340 → 28` objs).",
-        "**Maintainer review & upstream prep:** Passed 3 adversarial review cycles against `maintainer-review-guide.md` (dropped all 5 bespoke `REFLECTCPP_TEST_*` options in favor of standard CMake, dropped `write_and_read.hpp` from PCHs, fixed both `check_bitset.hpp` GCC `-O2` paths, reverted 13 unbuilt format suites). Applies with 0 conflicts to `origin/main` (`aaa991b5`) and `fork/upstream-queue` (`3d33e721`); all 12 `.github/workflows/` `cmake -S` jobs already pass `-DCMAKE_BUILD_TYPE=Release`. Optional: land after `#258` when using `-DCMAKE_UNITY_BUILD=ON` with extra formats (isolates `src/yyjson.c` from unity batches); remaining 13 format suites are a CI-verified follow-up."
       ]
     },
     {
-      "fork_pr": 263,
-      "branch": "queue/perf-capnp-vector-char-output-stream",
+      "fork_pr": 71,
+      "branch": "fix-xml-array-and-indent",
       "commits": [
         {
-          "commit": "eee7a172",
-          "full_sha": "eee7a17298b1f7bf6bce5a5cad169b2792a18ba8"
+          "commit": "f0acae62",
+          "full_sha": "f0acae621ad70a0abed01ec2c3a6b464014be388"
         }
       ],
-      "title": "perf(capnproto): pack messages directly into std::vector<char>",
-      "status": "Ready",
-      "prod_loc": "+147/-11",
-      "files": 3,
+      "title": "fix(xml): fix get_field_from_array index increment and write() indent forwarding",
+      "status": "Open upstream",
+      "upstream_pr": 800,
+      "prod_loc": "+3/-3",
+      "files": 2,
       "score": {
         "total": 89,
-        "S": 27,
-        "M": 27,
+        "S": 30,
+        "M": 29,
+        "D": 15,
+        "R": 15
+      },
+      "refs": [
+        {
+          "raw": "PR `#800`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/xml/test_array_and_indent_fix.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 72,
+      "branch": "yaml-recursive-alias-guard",
+      "commits": [
+        {
+          "commit": "ba6a3c4a",
+          "full_sha": "ba6a3c4a98b39cc5620b686a96b3a752cb42d22f"
+        }
+      ],
+      "title": "fix(yaml): guard rfl::yaml::Reader against recursive aliases and out-of-bounds literal marks",
+      "status": "Open upstream",
+      "upstream_pr": 801,
+      "prod_loc": "+79/-2",
+      "files": 3,
+      "score": {
+        "total": 91,
+        "S": 29,
+        "M": 28,
+        "D": 22,
+        "R": 12
+      },
+      "refs": [
+        {
+          "raw": "PR `#801`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/yaml/test_recursive_alias.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 76,
+      "branch": "enum-string-view",
+      "commits": [
+        {
+          "commit": "6e06f575",
+          "full_sha": "6e06f575ecb87692c9540bbae59153f287fd0f4d"
+        }
+      ],
+      "title": "feat(enums): accept std::string_view in rfl::string_to_enum (#565)",
+      "status": "Open upstream",
+      "upstream_pr": 802,
+      "prod_loc": "+49/-20",
+      "files": 4,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 28,
+        "D": 23,
+        "R": 12
+      },
+      "refs": [
+        {
+          "raw": "PR `#802`"
+        },
+        {
+          "prefix": "closes ",
+          "label": "#565",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/565"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#150`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/150"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_string_to_enum.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 211,
+      "branch": "queue/fix-one-of-composition",
+      "commits": [
+        {
+          "commit": "a3fcb8b8",
+          "full_sha": "a3fcb8b8d7309f56b1ad773ad6ba4f6de8d03356"
+        }
+      ],
+      "title": "fix(validation): fix rfl::OneOf broken .and_then().or_else() composition",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+12/-21",
+      "files": 1,
+      "score": {
+        "total": 95,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_one_of_queue.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 132,
+      "branch": "fix-json-uint64-signed-overflow",
+      "commits": [
+        {
+          "commit": "cfd87a74",
+          "full_sha": "cfd87a748bfa2ddfba763e8989e3d21d44dc127e"
+        }
+      ],
+      "title": "fix(json): reject uint64 > INT64_MAX instead of silently wrapping into signed integers",
+      "status": "Ready",
+      "prod_loc": "+12/-4",
+      "files": 1,
+      "score": {
+        "total": 93,
+        "S": 29,
+        "M": 29,
+        "D": 20,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "#746",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/746"
+        },
+        {
+          "label": "#617",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/617"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_integers_queue.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 213,
+      "branch": "queue/fix-msvc-stl4038-expected",
+      "commits": [
+        {
+          "commit": "60a9fed0",
+          "full_sha": "60a9fed0b3fa37c31ad740879325380507d63923"
+        }
+      ],
+      "title": "fix(parsing): gate <expected> include behind <version> feature test to avoid MSVC STL4038",
+      "status": "Ready",
+      "prod_loc": "+3/-1",
+      "files": 1,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 28,
         "D": 21,
         "R": 14
       },
-      "parent": 230,
       "refs": [
+        {
+          "label": "#716",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/716"
+        },
+        {
+          "label": "#570",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/570"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
+          "suffix": " *(partial)*"
+        },
+        {
+          "raw": "MSVC 19.44 `/std:c++20`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_expected.cpp`, `tests/json/test_expected.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 214,
+      "branch": "queue/fix-capnp-vectorstring",
+      "commits": [
+        {
+          "commit": "fd65c02d",
+          "full_sha": "fd65c02ddd19bbd32332d479936965b9bafe820c"
+        }
+      ],
+      "title": "fix(capnproto): support rfl::Vectorstring in struct fields and unions",
+      "status": "Ready",
+      "prod_loc": "+6/-2",
+      "files": 1,
+      "score": {
+        "total": 92,
+        "S": 30,
+        "M": 29,
+        "D": 18,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "#466",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/466"
+        },
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/capnproto/test_vectorstring.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 217,
+      "branch": "queue/fix-yaml-integer-bounds",
+      "commits": [
+        {
+          "commit": "1f3bdf90",
+          "full_sha": "1f3bdf905feb1688097b42607f305cc7076c6fe4"
+        }
+      ],
+      "title": "fix(yaml): reject negative-to-unsigned wraparound, narrow integer overflow, and uint64_t write wraparound",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+64/-18",
+      "files": 2,
+      "score": {
+        "total": 91,
+        "S": 29,
+        "M": 28,
+        "D": 23,
+        "R": 11,
+        "note": "~93 post"
+      },
+      "refs": [
+        {
+          "label": "#682",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/682",
+          "sep": "/"
+        },
+        {
+          "label": "#746",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/746"
+        },
+        {
+          "label": "#615",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/615",
+          "sep": "/"
+        },
+        {
+          "label": "#617",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/617"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#161`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/161"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/yaml/test_integers.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 218,
+      "branch": "queue/fix-msvc-env-getenv-s",
+      "commits": [
+        {
+          "commit": "adb7a016",
+          "full_sha": "adb7a016e243a78673d85ef3b27d9557c758e406"
+        }
+      ],
+      "title": "fix(env): use getenv_s and _dupenv_s under _MSC_VER in rfl::env::Reader",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+32/-5",
+      "files": 1,
+      "score": {
+        "total": 89,
+        "S": 29,
+        "M": 28,
+        "D": 18,
+        "R": 14
+      },
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
+          "suffix": " *(partial)*"
+        },
+        {
+          "label": "#694",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/694"
+        },
+        {
+          "raw": "`clang-cl 19.1.5` & MSVC 19.44"
+        }
+      ]
+    },
+    {
+      "fork_pr": 220,
+      "branch": "queue/fix-noexcept-terminate-boundaries",
+      "commits": [
+        {
+          "commit": "f862ca5c",
+          "full_sha": "f862ca5cd41f1338afb3f0b298c6c930db2b0427"
+        }
+      ],
+      "title": "fix(parsing): prevent std::terminate() at noexcept validation, map-key, and default boundaries",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+70/-21",
+      "files": 7,
+      "score": {
+        "total": 88,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`",
+          "sep": "; "
+        },
+        {
+          "label": "#674",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/674"
+        },
+        {
+          "raw": "`#776`"
+        },
+        {
+          "raw": "`#778`"
+        },
+        {
+          "raw": "`#779`"
+        },
+        {
+          "raw": "`#782`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_all_of_queue.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 221,
+      "branch": "queue/fix-extra-fields-key-collision",
+      "commits": [
+        {
+          "commit": "da92bbd8",
+          "full_sha": "da92bbd8bcf4f9067ab715c4502f28e8988e3d65"
+        }
+      ],
+      "title": "fix(parsing): capture input keys matching ExtraFields member name",
+      "status": "Ready",
+      "status_note": "split 1/5 of #118",
+      "prod_loc": "+13/-0",
+      "files": 2,
+      "score": {
+        "total": 88,
+        "note": "split"
+      },
+      "refs": [
+        {
+          "raw": "Split 1/5 of `#118` parser-symbol-isolation"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_extra_fields_key_collision.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 222,
+      "branch": "queue/perf-strings-replace-split",
+      "commits": [
+        {
+          "commit": "abd87ce6",
+          "full_sha": "abd87ce6331f03a36ac49ca2b4958b1541bbd241"
+        }
+      ],
+      "title": "perf(strings): fix O(N^2) replace_all and split and empty-needle infinite loops",
+      "status": "Ready",
+      "prod_loc": "+41/-17",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 30,
+        "M": 27,
+        "D": 16,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c4`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_strings.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 226,
+      "branch": "queue/fix-enchantum-msvc-64bit-enum",
+      "commits": [
+        {
+          "commit": "2c3e8382",
+          "full_sha": "2c3e83820f0e7fbab4e2848f93417a29c185789c"
+        }
+      ],
+      "title": "fix(enums): backport enchantum MSVC 64-bit enum cast suffix fix",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+3/-2",
+      "files": 1,
+      "score": {
+        "total": 86,
+        "S": 30,
+        "M": 22,
+        "D": 22,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "`ZXShady/enchantum@66acc35f`",
+          "url": "https://github.com/ZXShady/enchantum/commit/66acc35f"
+        },
+        {
+          "label": "#441",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/441"
+        },
+        {
+          "label": "#519",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/519"
+        },
+        {
+          "label": "#669",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/669"
+        },
+        {
+          "label": "#762",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/762"
+        },
+        {
+          "label": "#463",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/463"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_enum_queue.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 231,
+      "branch": "queue/fix-error-details-variant-paths",
+      "commits": [
+        {
+          "commit": "0b1fda61",
+          "full_sha": "0b1fda616f7febe2081c8cc0a514f2542d281e08"
+        }
+      ],
+      "title": "fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+13/-5",
+      "files": 2,
+      "score": {
+        "total": 84,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "prefix": "Follow-up to ",
+          "label": "#766",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/766",
+          "sep": "; "
+        },
+        {
+          "raw": "extracted from `discuss/ssot`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_error_details_queue.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 242,
+      "branch": "queue/fix-schema-isalnum-ub",
+      "commits": [
+        {
+          "commit": "f0628eef",
+          "full_sha": "f0628eefedfe48e273fbc2a6eb26eea55c229c3a"
+        }
+      ],
+      "title": "fix(schema): cast char to unsigned char for std::isalnum and add missing includes in make_type_name.hpp",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+4/-1",
+      "files": 1,
+      "score": {
+        "total": 80,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`"
+        }
+      ]
+    },
+    {
+      "fork_pr": 252,
+      "branch": "queue/fix-schema-unwrap-description-deprecated",
+      "commits": [
+        {
+          "commit": "fefbae7b",
+          "full_sha": "fefbae7b5c2b0b179914c40b0efe55a033dfbbfe"
+        }
+      ],
+      "title": "fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers",
+      "status": "Ready",
+      "status_note": "extracted",
+      "prod_loc": "+31/-12",
+      "files": 3,
+      "score": {
+        "total": 72,
+        "note": "est."
+      },
+      "refs": [
+        {
+          "raw": "Extracted from `discuss/ssot`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/avro/test_description_deprecated_named_type.cpp`, `tests/capnproto/test_description_deprecated_named_type.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 270,
+      "branch": "queue/fix-string-literal-char-pack-fold",
+      "commits": [
+        {
+          "commit": "1ebd766e",
+          "full_sha": "1ebd766e8f628e309cc2b447314dae46520dcb0b"
+        }
+      ],
+      "title": "fix(reflection): avoid char-pack fold in StringLiteral construction",
+      "status": "Ready",
+      "prod_loc": "+8/-18",
+      "files": 3,
+      "score": {
+        "total": 91,
+        "S": 29,
+        "M": 27,
+        "D": 20,
+        "R": 15
+      },
+      "refs": [],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Compiles >256-char reflected `rfl::Literal` / nested template names under default Clang `-fbracket-depth=256`; standalone modified headers (`get_type_name.hpp`, `remove_namespaces.hpp`) 0 warnings under `-Wall -Wextra -Wextra-semi -Wpedantic -Wshadow -Wconversion -Werror` on both Clang 17 and GCC 16.2; `queue-tests-json` `116/116` PASS.",
+        "**Bundled unit tests:** `tests/json/test_string_literal_char_pack_fold.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 271,
+      "branch": "queue/fix-capnp-enum-name-sanitization",
+      "commits": [
+        {
+          "commit": "176ea307",
+          "full_sha": "176ea3079a40d2849e11c11d735b8bc83c858e60"
+        }
+      ],
+      "title": "fix(capnproto): sanitize non-identifier Literal names in generated enum schemas",
+      "status": "Ready",
+      "prod_loc": "+67/-2",
+      "files": 1,
+      "score": {
+        "total": 86,
+        "S": 28,
+        "M": 25,
+        "D": 19,
+        "R": 14
+      },
+      "refs": [],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2, Cap'n Proto 1.5.0):** `reflect-cpp-capnproto-tests` `66/66` PASS (`REFLECTCPP_BUILD_SHARED=ON`, `REFLECTCPP_STRICT_WARNINGS=ON`, 0 warnings), `queue-tests-capnproto` `37/37` PASS (including dotted, hyphenated, slashed, digit-leading, empty, and colliding `rfl::Literal` values plus `std::vector<rfl::Bytestring>` round-trips).",
+        "**Bundled unit tests:** `tests/capnproto/test_enum_name_sanitization.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 288,
+      "branch": "queue/fix-bson-reader-ub-and-writer-leak",
+      "commits": [
+        {
+          "commit": "be1597e3",
+          "full_sha": "be1597e3cebde4368ea7fc5525643f194b51b2c6"
+        }
+      ],
+      "title": "fix(bson): fix Reader stack-use-after-return UB and Writer array builder leak",
+      "status": "Ready",
+      "prod_loc": "+135/-26",
+      "files": 4,
+      "score": {
+        "total": 91,
+        "S": 27,
+        "M": 28,
+        "D": 24,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "`#282`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
+        }
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `91/100 ACCEPT` (0 P0; verified `libbson2.a` disassembly directly — shallow `bson_value_t` points into `iter->raw` with 0 leaks/dangling pointers, `bson_array_builder_destroy` safe on static child builders).",
+        "**Verification (`refl-cpp-workbench#62`):** Reproduced live ASan stack-use-after-return crash on `2a0ec2e7`; `44/44` upstream BSON tests + `354/354` `queue-tests` PASS under ASan+LSan+UBSan (`detect_stack_use_after_return=1:detect_leaks=1`).",
+        "**Bundled unit tests:** `tests/bson/test_bson_reader_and_writer_safety.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 212,
+      "branch": "queue/json-schema-tagged-union-one-of",
+      "commits": [
+        {
+          "commit": "c6e7a70f",
+          "full_sha": "c6e7a70f2508e7b0b5bb8b994c98165b8603e215"
+        }
+      ],
+      "title": "feat(json-schema): emit oneOf for rfl::TaggedUnion in JSON Schema (#375)",
+      "status": "Ready",
+      "prod_loc": "+29/-5",
+      "files": 4,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 29,
+        "D": 22,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "#375",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/375"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_default_val_without_default_construction.cpp`, `tests/json/test_json_schema.cpp`, `tests/json/test_json_schema2.cpp`, `tests/json/test_json_schema3.cpp`, `tests/json/test_json_schema4.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 215,
+      "branch": "queue/perf-map-reader-emplace-hint",
+      "commits": [
+        {
+          "commit": "ac74e16c",
+          "full_sha": "ac74e16c36d6b198456ea759a4983cf4eabe7f86"
+        }
+      ],
+      "title": "perf(parsing): use emplace_hint(end()) for ordered maps in MapReader",
+      "status": "Ready",
+      "prod_loc": "+9/-1",
+      "files": 1,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 27,
+        "D": 22,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_map_reader_hint.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 135,
+      "branch": "trim-thin-header-includes",
+      "commits": [
+        {
+          "commit": "e489bf59",
+          "full_sha": "e489bf59b33b066ac4453e097bfe0c460ee7312f"
+        }
+      ],
+      "title": "perf(headers): trim <functional>, <sstream>, and unused <map> from thin headers",
+      "status": "Ready",
+      "prod_loc": "+79/-49",
+      "files": 6,
+      "score": {
+        "total": 92,
+        "S": 28,
+        "M": 29,
+        "D": 22,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "#641",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
+        },
+        {
+          "label": "#519",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/519"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_validator_formatting.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 233,
+      "branch": "queue/perf-num-fields-binary-search",
+      "commits": [
+        {
+          "commit": "5e0833fc",
+          "full_sha": "5e0833fc3ce460d4324e97e184f5ba9be96b0eb4"
+        }
+      ],
+      "title": "perf(internal): use O(log N) exponential + binary search in cpp20::num_fields",
+      "status": "Ready",
+      "prod_loc": "+49/-4",
+      "files": 1,
+      "score": {
+        "total": 83,
+        "S": 28,
+        "M": 26,
+        "D": 16,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_num_fields.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 126,
+      "branch": "perf-apply-to-fields-has-default-val",
+      "commits": [
+        {
+          "commit": "75998faa",
+          "full_sha": "75998faaeff1c81ce173179f7cf2cdd3eed4f7c5"
+        }
+      ],
+      "title": "perf(internal): add apply_to_fields and avoid NamedTuple in HasDefaultVal",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+93/-25",
+      "files": 5,
+      "score": {
+        "total": 84,
+        "S": 28,
+        "M": 28,
+        "D": 15,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "label": "#641",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/641"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#185`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
+          "suffix": " *(partial)*"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_has_default_val.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 246,
+      "branch": "queue/perf-nth-element-and-field-names",
+      "commits": [
+        {
+          "commit": "f4bdc7c6",
+          "full_sha": "f4bdc7c6034ec390afd8011371eecd842a467092"
+        }
+      ],
+      "title": "perf(internal): O(1) nth_element_t and guaranteed O(N log N) no_duplicate_field_names",
+      "status": "Ready",
+      "prod_loc": "+124/-47",
+      "files": 2,
+      "score": {
+        "total": 79,
+        "S": 25,
+        "M": 23,
+        "D": 21,
+        "R": 10
+      },
+      "refs": [
+        {
+          "label": "#799",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
+        },
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a1`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_nth_element_and_field_names.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 229,
+      "branch": "queue/perf-tuple-positions-and-lambdas",
+      "commits": [
+        {
+          "commit": "5f7800d7",
+          "full_sha": "5f7800d741a4c75b39820b635b77ed8da5abd7d6"
+        }
+      ],
+      "title": "perf(tuple): replace O(N^2) calculate_positions fold and per-index Tuple lambdas",
+      "status": "Ready",
+      "prod_loc": "+167/-111",
+      "files": 2,
+      "score": {
+        "total": 85,
+        "S": 26,
+        "M": 26,
+        "D": 21,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "#795",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
+        },
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-a2a`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_tuple_queue.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 232,
+      "branch": "queue/perf-generic-zero-copy",
+      "commits": [
+        {
+          "commit": "de28e27c",
+          "full_sha": "de28e27c4b25bdb84ff82fb5bd2d3669eae5c60b"
+        }
+      ],
+      "title": "perf(generic): eliminate O(N*D) subtree deep copies in Generic construction, write, and is_empty",
+      "status": "Ready",
+      "prod_loc": "+202/-6",
+      "files": 7,
+      "score": {
+        "total": 84,
+        "S": 24,
+        "M": 27,
+        "D": 21,
+        "R": 12
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c2a`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_generic_zero_copy.cpp`, `tests/yaml/test_generic_deep.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 216,
+      "branch": "queue/perf-capnp-numeric-list-fast-path",
+      "commits": [
+        {
+          "commit": "99c81444",
+          "full_sha": "99c8144466b1be37b14409c3753f43464cef4429"
+        }
+      ],
+      "title": "perf(capnproto): typed capnp::List<T> fast path for numeric vectors and arrays",
+      "status": "Ready",
+      "prod_loc": "+187/-0",
+      "files": 2,
+      "score": {
+        "total": 92,
+        "S": 27,
+        "M": 27,
+        "D": 25,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        },
         {
           "label": "`refl-cpp-workbench#37`",
           "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
         }
       ],
       "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-capnproto-tests` `66/66` PASS (0 warnings) on Clang 17 (`STRICT_WARNINGS=ON`), UBSan (`-fsanitize=undefined -fno-sanitize-recover=all`), `REFLECTCPP_BUILD_SHARED=ON` (`RFL_API` verified), GCC 16.2 (`STRICT_WARNINGS=ON`), and standalone strict header/TU checks (`-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Woverloaded-virtual -Werror`).",
-        "**Benchmark (`wb_capnproto_bench`, Apple Clang Release, `N=3` interleaved):** Isolated packing step (`packed - unpacked`) `-28.2%` to `-30.1%` on `small`/`medium` and `-9.7%` to `-24.1%` on `large` (`-0.8%` to `-4.0%` end-to-end on `DynamicStruct`); also trims `<capnp/serialize-packed.h>` and `<kj/io.h>` from `include/rfl/capnproto/write.hpp`.",
-        "**Upstream prep:** Stacks directly on `#230` (`queue/feat-capnp-options-and-unpacked`). Pure public `kj::BufferedOutputStream` API with overflow-safe growth and `std::less`+`std::memmove` alias handling."
+        "**Bundled unit tests:** `tests/capnproto/test_numeric_list_fast_path.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
-      "fork_pr": 264,
-      "branch": "queue/perf-single-nttp-field-names",
+      "fork_pr": 312,
+      "branch": "queue/perf-xml-lazy-run-index-and-writer-ref",
       "commits": [
         {
-          "commit": "951e2e06",
-          "full_sha": "951e2e06b973e5bae6039d656e4cce443a79d164"
+          "commit": "1f0bb35a",
+          "full_sha": "1f0bb35a4c2c1dd0b2447472178f800d3dcc6506"
         }
       ],
-      "title": "perf(reflection): single-NTTP C++20 field-name extraction and deduplicate field_extractor",
+      "title": "perf(xml): lazy run-index sibling grouping in xml::Reader and avoid string copies in xml::Writer",
       "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+543/-2871",
-      "files": 4,
+      "prod_loc": "+306/-24",
+      "files": 2,
       "score": {
-        "total": 72,
-        "S": 24,
-        "M": 20,
-        "D": 18,
-        "R": 10
-      },
-      "parent": 126,
-      "parent_note": "Decoupled from `#246` *(includes 25-line MSVC `FieldPtrPack` fallback)*",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#53`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/53"
-        },
-        {
-          "label": "`refl-cpp-workbench#51`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_nth_element_and_field_names.cpp"
-      ],
-      "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`), `queue-tests` `194/194` PASS, standalone headers `390/390` PASS, and Clang 17 / GCC 16.2 torture tests (operator-local structs, operator-member-fn-ptr NTTPs, weird `StringLiteral` NTTPs, deleted `operator&`, `Rename<\"\">`, `Flatten`, C-arrays) PASS with 0 warnings and 0 `.rodata` signature leaks.",
-        "**Maintainer Re-Judge (`#58`):** Hardened `extract_member_ident` (`sep == 0` -> `{}`), strict ASCII+UTF-8 identifier validation, `static consteval` on `FieldNameCache::compute()`, removed zero-caller `get_*_views`/`RawFieldNameCache`, scalar-pointer `select_msvc_field_ptr` on MSVC fallback, and `{maximum}` interpolation in `scripts/bind_to_tuple.py`."
-      ]
-    },
-    {
-      "fork_pr": 265,
-      "branch": "queue/perf-outline-io-and-generic-helpers",
-      "commits": [
-        {
-          "commit": "2ee250fc",
-          "full_sha": "2ee250fc26b9e5885f41420def802bd68da1069f"
-        }
-      ],
-      "title": "perf(io): outline heavy codec, time-point, stream I/O, and generic helpers",
-      "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+768/-432",
-      "files": 22,
-      "score": {
-        "total": 79,
-        "S": 20,
-        "M": 26,
-        "D": 21,
+        "total": 84,
+        "S": 23,
+        "M": 25,
+        "D": 24,
         "R": 12
       },
-      "parent": 67,
-      "parent_note": "+ `#55`, `#220`, `#232`, `#235`",
       "refs": [
         {
-          "label": "`refl-cpp-workbench#54`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/54"
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
         },
         {
-          "label": "`refl-cpp-workbench#51`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+          "label": "`refl-cpp-workbench#36`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
         }
       ],
-      "test_files": [
-        "queue-tests/json/test_json_io_and_custom_parser_contracts.cpp",
-        "queue-tests/header_only/test_headers_only.cpp"
+      "agent_notes": [
+        "**Maintainer-Judge:** `84/100 ACCEPT` (0 P0; passed ALL differential BASE-vs-CAND checks including duplicate scalars under `NoExtraFields`/`ExtraFields`, interleaved arrays, `variant<vector, scalar>`, CDATA/comments/PIs, `to_basic_type`; Round 2 strengthened `NoExtraFields` test structs & error-text assertions).",
+        "**Measured (`refl-cpp-workbench#62`):** `map_1x1k` **327.4x** (`12,044 -> 36.8 us`), `map_50x20` **46.6x**, `multi_vec` **2.11x**, `flat_map` **1.30x**, `small_500` **1.06x**, `med16` **1.03x**, `write_200` **1.05x** (0 regressions; eliminates all Wave 1 `#36` C5b regressions).",
+        "**Bundled unit tests:** `tests/xml/test_xml_reader_v2_and_writer.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 225,
+      "branch": "queue/docs-third-party-notices",
+      "commits": [
+        {
+          "commit": "5bf19bae",
+          "full_sha": "5bf19baeb5f8731a034d05a274ac0cbb00d311d9"
+        }
+      ],
+      "title": "docs(licensing): add THIRD_PARTY_NOTICES for vendored dependencies",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+324/-0",
+      "files": 2,
+      "files_note": "docs",
+      "score": {
+        "total": 87,
+        "S": 28,
+        "M": 25,
+        "D": 22,
+        "R": 12
+      },
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#144`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/144"
+        }
+      ]
+    },
+    {
+      "fork_pr": 304,
+      "branch": "queue/perf-container-reserve-and-emplace-hint",
+      "commits": [
+        {
+          "commit": "2c3e70c8",
+          "full_sha": "2c3e70c87defdfdcf8ddba12c893bf924d57e2d5"
+        }
+      ],
+      "title": "perf(parsing): enable reserve() for hash containers in VectorReader and emplace_hint in VectorReader/TypedMapReader",
+      "status": "Ready",
+      "prod_loc": "+18/-4",
+      "files": 2,
+      "score": {
+        "total": 90,
+        "S": 30,
+        "M": 27,
+        "D": 19,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
       ],
       "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`), `queue-tests` `194/194` static + `194/194` shared `-fvisibility=hidden` PASS (`header-only` `4/4`), standalone headers `392/392` Clang + `149/149` GCC PASS, generic-lambda `save_string`/`save_bytes` PASS on both.",
-        "**Maintainer Re-Judge (`#58`):** Split cleanly out of monolithic PR-C; leaves `Hex.hpp`, `Oct.hpp`, `Timestamp.hpp`, `Error.hpp`, `Literal.hpp`, and `save_*` untouched; uses `namespace rfl::json::internal`, `yyjson_write_err err{};` + null guard, Windows `<clocale>`/`<locale>`/`std::strftime`, and `RFL_API` on all 13 newly outlined symbols."
+        "**Maintainer-Judge:** Split cleanly from PR 6b per full-queue audit (`+18/-4`, 2 files, standalone on `origin/main`, mirrors `#215`).",
+        "**Measured (`refl-cpp-workbench#62`):** `std::set<int>` sorted read **1.65x** (`66.52 -> 40.24 us`); `std::unordered_set<int>` read **1.10x** (`39.51 -> 35.76 us`).",
+        "**Bundled unit tests:** `tests/json/test_vector_reader_reserve_and_hint.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 303,
+      "branch": "queue/perf-hex-oct-zero-alloc-parsing",
+      "commits": [
+        {
+          "commit": "95011663",
+          "full_sha": "950116634130f884409e573ecc4b80983232718b"
+        }
+      ],
+      "title": "perf(wrappers): replace <sstream> in Hex and Oct with zero-allocation bit-shift helpers",
+      "status": "Ready",
+      "prod_loc": "+239/-23",
+      "files": 2,
+      "score": {
+        "total": 85,
+        "S": 27,
+        "M": 24,
+        "D": 21,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from header diet per full-queue audit; Round 2 fixed both P1s (exact saturation on overflow + two's-complement round-trip + `Hex<bool>`/`Oct<bool>` nonzero flag avoiding 32-bit shift overflow).",
+        "**Measured (`refl-cpp-workbench#62`):** pp-lines `-41.6%` (`Hex.hpp`) / `-41.7%` (`Oct.hpp`); `Hex<u64>` str+parse **7.31x** faster (`276.2 -> 37.8 us`).",
+        "**Bundled unit tests:** `tests/json/test_hex_oct_zero_alloc.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 272,
+      "branch": "queue/fix-exclude-std-byte-from-enums",
+      "commits": [
+        {
+          "commit": "94abf609",
+          "full_sha": "94abf60982c96fe1dea2e0640890ad249a208fae"
+        }
+      ],
+      "title": "fix(enums): exclude std::byte from enum traits and ParserEnum dispatch",
+      "status": "Ready",
+      "prod_loc": "+50/-11",
+      "files": 5,
+      "score": {
+        "total": 85,
+        "S": 26,
+        "M": 26,
+        "D": 19,
+        "R": 14
+      },
+      "refs": [],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Verified `!is_scoped_enum<std::byte>`, `!is_flag_enum<std::byte>`, `!enchantum::is_bitflag<std::byte>`, clear `static_assert` on bare `std::byte`, working `rfl::Bytestring` & custom `rfl::Reflector<std::byte>` on both Clang 17 and GCC 16.2; `queue-tests-json` `116/116` PASS; standalone headers 0 strict warnings.",
+        "**Bundled unit tests:** `tests/json/test_std_byte_not_enum.cpp` (auto-discovered via `GLOB_RECURSE`).",
+        "**CI fix:** Includes `internal/enums/is_scoped_enum.hpp` directly in `include/rfl/parsing/tabular/ArrowTypes.hpp` (fixes standalone `CHECK_HEADERS`)."
+      ]
+    },
+    {
+      "fork_pr": 257,
+      "branch": "queue/perf-schema-object-and-ast",
+      "commits": [
+        {
+          "commit": "068f76de",
+          "full_sha": "068f76de720463780c870c43c8c3cfdbcd0174c2"
+        }
+      ],
+      "title": "perf(schema): add Object::reserve, move-constructing schema::Type, and O(N) schema object insertion",
+      "status": "Ready",
+      "prod_loc": "+59/-3",
+      "files": 5,
+      "score": {
+        "total": 88,
+        "S": 26,
+        "M": 27,
+        "D": 22,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c1`"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/json/test_schema_scale.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 308,
+      "branch": "queue/perf-marker-processors-and-add-struct-name",
+      "commits": [
+        {
+          "commit": "63cab583",
+          "full_sha": "63cab583a3061aa5ffc1176338925d6d5d9da92a"
+        }
+      ],
+      "title": "perf(processors): eliminate marker Processor NamedTuple copies and construct AddStructName directly",
+      "status": "Ready",
+      "prod_loc": "+137/-39",
+      "files": 13,
+      "score": {
+        "total": 85,
+        "S": 24,
+        "M": 26,
+        "D": 22,
+        "R": 13
+      },
+      "refs": [
+        {
+          "label": "`#283`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from `schema::Type` & validators per Judge/audit (`85/100 ACCEPT`; all `AddStructName` + `Flatten`/`ExtraFields`/`Rename`/`Empty` checks passed).",
+        "**Measured (`refl-cpp-workbench#62`):** `4xMarkers + AddStructName (N=64)` `-O0 -g`: wall `-11.9%`, `.o` `-33.3%` (`-1.36 MiB`), syms `-23.7%` (`-435`), `.debug_str` `-38.2%` (`-715.4 KiB`).",
+        "**Bundled unit tests:** `tests/json/test_marker_processors_and_add_struct_name.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 302,
+      "branch": "queue/perf-residual-header-diet-and-concept-cache",
+      "commits": [
+        {
+          "commit": "61e44355",
+          "full_sha": "61e44355358c5dca3ef5371e7ec8489ae89cbe7d"
+        }
+      ],
+      "title": "perf(headers): trim residual dead includes and cache IsReader/IsWriter base concepts",
+      "status": "Ready",
+      "prod_loc": "+103/-101",
+      "files": 17,
+      "score": {
+        "total": 89,
+        "S": 27,
+        "M": 28,
+        "D": 20,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`#283`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
+        },
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from `Hex`/`Oct` rewrite per full-queue audit (`+103/-101`, net `+2` LOC across 17 files, zero behavioral change; `IsReader`/`IsWriter<..., void>` guarded, all 8 `save.hpp` preserve `std::ostream&` via `<iosfwd>`).",
+        "**Measured (`refl-cpp-workbench#62`):** pp-lines (`clang++ -E`): `IsWriter.hpp` `-47.7%` (`60.5k -> 31.7k`), `ParserBasicType.hpp` `-25.9%` (`95.9k -> 71.0k`), `IsReader.hpp` `-18.2%`, `Timestamp.hpp` `-10.7%`, `capnproto/to_schema.hpp` `-8.5%`.",
+        "**Bundled unit tests:** `tests/json/test_concept_caching.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
@@ -2326,15 +1409,15 @@
       "branch": "queue/perf-thin-stl-header-diet",
       "commits": [
         {
-          "commit": "88f62963",
-          "full_sha": "88f629633ff5f979de8c4c79ab472dc40b9362da"
+          "commit": "982c9528",
+          "full_sha": "982c9528a06ce84faa42b9f8c8aa3af51ddec4e8"
         }
       ],
       "title": "perf(headers): trim unused and replaceable heavy STL includes from core headers",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+116/-84",
-      "files": 17,
+      "prod_loc": "+37/-39",
+      "files": 13,
       "score": {
         "total": 89,
         "S": 27,
@@ -2342,7 +1425,6 @@
         "D": 21,
         "R": 13
       },
-      "parent": 244,
       "refs": [
         {
           "label": "`refl-cpp-workbench#54`",
@@ -2362,223 +1444,581 @@
       ]
     },
     {
-      "fork_pr": 267,
-      "branch": "queue/perf-outline-cold-errors-and-schema",
+      "fork_pr": 263,
+      "branch": "queue/perf-capnp-vector-char-output-stream",
       "commits": [
         {
-          "commit": "217dfe57",
-          "full_sha": "217dfe5748eecdd5caf822df49794c4d1b2001fa"
+          "commit": "70257029",
+          "full_sha": "702570295dc55654dae066b096bbf0faaee5a9ea"
         }
       ],
-      "title": "perf(parsing): outline cold error formatters and schema wrapper helpers",
+      "title": "perf(capnproto): pack messages directly into std::vector<char>",
       "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+538/-348",
-      "files": 18,
+      "prod_loc": "+152/-11",
+      "files": 3,
+      "score": {
+        "total": 89,
+        "S": 27,
+        "M": 27,
+        "D": 21,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#37`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/37"
+        }
+      ],
+      "agent_notes": [
+        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-capnproto-tests` `66/66` PASS (0 warnings) on Clang 17 (`STRICT_WARNINGS=ON`), UBSan (`-fsanitize=undefined -fno-sanitize-recover=all`), `REFLECTCPP_BUILD_SHARED=ON` (`RFL_API` verified), GCC 16.2 (`STRICT_WARNINGS=ON`), and standalone strict header/TU checks (`-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Woverloaded-virtual -Werror`).",
+        "**Benchmark (`wb_capnproto_bench`, Apple Clang Release, `N=3` interleaved):** Isolated packing step (`packed - unpacked`) `-28.2%` to `-30.1%` on `small`/`medium` and `-9.7%` to `-24.1%` on `large` (`-0.8%` to `-4.0%` end-to-end on `DynamicStruct`); also trims `<capnp/serialize-packed.h>` and `<kj/io.h>` from `include/rfl/capnproto/write.hpp`.",
+        "**Upstream prep:** Stacks directly on `#230` (`queue/feat-capnp-options-and-unpacked`). Pure public `kj::BufferedOutputStream` API with overflow-safe growth and `std::less`+`std::memmove` alias handling.",
+        "**Bundled unit tests:** `tests/capnproto/test_packed_write.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 224,
+      "branch": "queue/fix-capnp-reader-exceptions",
+      "commits": [
+        {
+          "commit": "25aceb29",
+          "full_sha": "25aceb2947a0ea819b6428d7537185f00260fc3f"
+        }
+      ],
+      "title": "fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions",
+      "status": "Ready",
+      "prod_loc": "+128/-52",
+      "files": 2,
+      "score": {
+        "total": 93,
+        "S": 27,
+        "M": 29,
+        "D": 23,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "#674",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/674"
+        },
+        {
+          "label": "`refl-cpp-workbench#44`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/44"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/capnproto/test_error_safety.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 320,
+      "branch": "discuss/perf-direct-json-writer",
+      "commits": [
+        {
+          "commit": "195132e7",
+          "full_sha": "195132e79a777aff9673ce6b4dd5e1e4ffac8ea1"
+        }
+      ],
+      "title": "perf(json): bypass yyjson_mut_doc with direct-to-buffer compact JSON writer",
+      "status": "Ready",
+      "prod_loc": "+956/-135",
+      "files": 4,
       "score": {
         "total": 84,
         "S": 22,
+        "M": 24,
+        "D": 24,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#67`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/67"
+        }
+      ],
+      "agent_notes": [
+        "**Scope & Audit:** 4 files (`include/rfl/internal/json/DirectJsonBuf.hpp`, `Writer.hpp`, `write.hpp`, `Writer.cpp`); standalone on `upstream/main` (`aaa991b5`); `rfl::internal::json` namespace avoids shadowing `rfl::internal`; `YYJSON_VERSION_HEX >= 0x000A00` guarded; `RFL_API` shared-lib + ASan+UBSan+LSan verified; 0 warnings on Clang 23 & GCC 13.4.",
+        "**Measured (`refl-cpp-workbench#67`, 25-round core-0 interleaved A/B, 19/19 FNV-1a parity):** **1.382x** geomean write speedup across 9 official & OSS consumer workloads vs `upstream-queue` (**1.066x** faster than hand-written zero-copy raw `yyjson`, winning 6/9: `person` **2.12x**, `fanuc_rmi` **1.83x**, `slang_lsp` **1.61x**, `licenses` **1.57x**, `citm` **1.31x**, `telemetry` **1.23x**, `record16` **1.09x**, `record2` **1.09x**, `canada` **0.98x**; `+1.4%` `.o`).",
+        "**Bundled unit tests:** `tests/json/test_direct_json_writer.cpp`."
+      ]
+    },
+    {
+      "fork_pr": 289,
+      "branch": "queue/fix-lvalue-to-named-tuple-and-header-bugs",
+      "commits": [
+        {
+          "commit": "93f7fc21",
+          "full_sha": "93f7fc218d5279a9d5c6ccbe5ef41f93a189bc61"
+        }
+      ],
+      "title": "fix(core): preserve lvalue structs in rfl::to_named_tuple",
+      "status": "Ready",
+      "prod_loc": "+6/-6",
+      "files": 1,
+      "score": {
+        "total": 94,
+        "S": 30,
         "M": 27,
         "D": 22,
-        "R": 13
+        "R": 15
       },
-      "parent": 257,
-      "parent_note": "+ `#235`, `#248`, `#250`, `#251`, `#260`",
       "refs": [
         {
-          "label": "`refl-cpp-workbench#54`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/54"
-        },
-        {
-          "label": "`refl-cpp-workbench#51`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
+          "label": "`#282`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
         }
-      ],
-      "test_files": [
-        "queue-tests/header_only/test_headers_only.cpp",
-        "queue-tests/json/test_struct_lifecycle_and_table_contracts.cpp"
       ],
       "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON`), `queue-tests` `194/194` static + shared hidden PASS (`header-only` `4/4`), standalone headers `391/391` Clang + `150/150` GCC PASS.",
-        "**Maintainer Re-Judge (`#58`):** All 28 newly outlined symbols marked `RFL_COLD RFL_API`, `Error.hpp` & `Literal.hpp` untouched (header-only preserved), `<sstream>` dropped from core parsing headers (`-26.9%` `cc1` insns & `-45.5%` `.o` on `14_multi_20x12`), zero runtime regression."
-      ]
+        "**Maintainer-Judge:** `87/100 ACCEPT` (0 P0). Standalone on `origin/main`.",
+        "**Verification (`refl-cpp-workbench#62`):** Verified all `to_named_tuple` value categories (`T&`, `const T&`, `T&&`, `const T&&`), `concat(const&)`, `cpp20::Result::operator=(Unexpected&&)`, and preprocessor include-guard assertions (confirmed fail on `2a0ec2e7`).",
+        "**Bundled unit tests:** `tests/generic/test_to_named_tuple_lvalue.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ],
+      "status_note": "split"
     },
     {
-      "fork_pr": 268,
-      "branch": "queue/perf-direct-yyjson-schema",
+      "fork_pr": 322,
+      "branch": "queue/fix-tuple-concat-and-result-move",
       "commits": [
         {
-          "commit": "d0f7d3d0",
-          "full_sha": "d0f7d3d0d55e78e78d49b8e185e0b4cd2a1a100b"
+          "commit": "b2c4bfd5",
+          "full_sha": "b2c4bfd5724f6a584ab1422e19d56017138d55d3"
         }
       ],
-      "title": "perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp",
+      "title": "fix(core): fix tuple::concat const& and cpp20::Result move-assignment",
       "status": "Ready",
-      "status_note": "polished",
-      "prod_loc": "+708/-342",
-      "files": 4,
-      "score": {
-        "total": 83,
-        "S": 22,
-        "M": 27,
-        "D": 23,
-        "R": 11
-      },
-      "parent": 241,
-      "parent_note": "+ `#212`, `#227` *(decoupled from `#257` after trimming `to_schema.cpp`)*",
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#52`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/52"
-        },
-        {
-          "label": "`refl-cpp-workbench#51`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/51"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_schema_emitter_contracts.cpp"
-      ],
-      "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `reflect-cpp-self` `608/608` PASS (`STRICT_WARNINGS=ON` + Debug + `BUILD_SHARED_LIBS=ON`), `queue-tests` `194/194` static + shared hidden PASS, `REFLECTCPP_JSON=OFF` PASS, GCC 16.2 `to_schema.cpp` 0 warnings, 19/19 byte-for-byte schema oracle parity.",
-        "**Maintainer Re-Judge (`#58`):** Split unrelated `Raw` rewrite out (drops `#67`/`#132` deps), added null-data guard on `yyjson_mut_strncpy`, used `yyjson_mut_obj_remove_keyn`, and qualified `rfl::internal::default_if_missing_v<P>`."
-      ]
-    },
-    {
-      "fork_pr": 270,
-      "branch": "queue/fix-string-literal-char-pack-fold",
-      "commits": [
-        {
-          "commit": "7715527a",
-          "full_sha": "7715527a4826804d57e6a334dcd9ff8a30df35ec"
-        }
-      ],
-      "title": "fix(reflection): avoid char-pack fold in StringLiteral construction",
-      "status": "Ready",
-      "prod_loc": "+8/-18",
-      "files": 3,
+      "status_note": "split",
+      "prod_loc": "+2/-2",
+      "files": 2,
       "score": {
         "total": 91,
-        "S": 29,
-        "M": 27,
+        "S": 30,
+        "M": 26,
         "D": 20,
         "R": 15
       },
-      "parent": null,
-      "refs": [],
-      "test_files": [
-        "queue-tests/json/test_string_literal_char_pack_fold.cpp"
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
       ],
       "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Compiles >256-char reflected `rfl::Literal` / nested template names under default Clang `-fbracket-depth=256`; standalone modified headers (`get_type_name.hpp`, `remove_namespaces.hpp`) 0 warnings under `-Wall -Wextra -Wextra-semi -Wpedantic -Wshadow -Wconversion -Werror` on both Clang 17 and GCC 16.2; `queue-tests-json` `116/116` PASS."
+        "**Bundled unit tests:** `tests/generic/test_tuple_concat_and_result_move.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
-      "fork_pr": 271,
-      "branch": "queue/fix-capnp-enum-name-sanitization",
+      "fork_pr": 323,
+      "branch": "queue/fix-swapped-ptr-tuple-header-guards",
       "commits": [
         {
-          "commit": "6c5d4a97",
-          "full_sha": "6c5d4a975e38fc7f68db9c0b150beddcd6ea749c"
+          "commit": "85285bfe",
+          "full_sha": "85285bfeb28212b8c97234d66f412c95e4eda8a4"
         }
       ],
-      "title": "fix(capnproto): sanitize non-identifier Literal names in generated enum schemas",
+      "title": "fix(headers): fix swapped include guards in ptr_field_tuple_t.hpp and ptr_named_tuple_t.hpp",
       "status": "Ready",
-      "prod_loc": "+67/-2",
+      "status_note": "split",
+      "prod_loc": "+4/-4",
+      "files": 2,
+      "score": {
+        "total": 91,
+        "S": 30,
+        "M": 26,
+        "D": 20,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_ptr_tuple_header_guards.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 324,
+      "branch": "queue/fix-cli-macos-xlocale-include",
+      "commits": [
+        {
+          "commit": "f43d50c2",
+          "full_sha": "f43d50c28592b5f268adc235eda5e2b55bb9aa24"
+        }
+      ],
+      "title": "fix(cli): include <xlocale.h> under __APPLE__ for strtod_l",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+4/-0",
+      "files": 1,
+      "score": {
+        "total": 90,
+        "S": 30,
+        "M": 25,
+        "D": 20,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ]
+    },
+    {
+      "fork_pr": 310,
+      "branch": "queue/perf-object-named-tuple-and-visit-tree",
+      "commits": [
+        {
+          "commit": "fa099d04",
+          "full_sha": "fa099d045ced0ccf6ece1d9c1ebc53bb2f16361d"
+        }
+      ],
+      "title": "fix(object): reset lookup cursor on move and add transparent string_view lookups",
+      "status": "Ready",
+      "prod_loc": "+120/-36",
+      "files": 1,
+      "score": {
+        "total": 91,
+        "S": 28,
+        "M": 26,
+        "D": 22,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `77 -> 86/100 ACCEPT` after Round 2: replaced 3-way `Object` overloads with `const std::string&` + single constrained transparent template (`requires(!same_as<K, string> && convertible_to<const K&, string_view>)`), verified `DualKey` & `obj.get({})` ambiguity-free, `sizeof(Object<T>) == 32` unchanged.",
+        "**Measured (`refl-cpp-workbench#62`):** `NamedTuple::operator*` (12 strings) **3.58x** (`2.79 -> 0.78 us`); `VisitTree` pp-lines `-11.2%`; fixes moved-from `Object` OOB segfault & cursor wrap.",
+        "**Bundled unit tests:** `tests/generic/test_object_cursor_and_transparent_lookup.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ],
+      "status_note": "split"
+    },
+    {
+      "fork_pr": 325,
+      "branch": "queue/perf-named-tuple-rvalue-moves",
+      "commits": [
+        {
+          "commit": "5ecb5267",
+          "full_sha": "5ecb526712208ebf52b9d04b89006872a361a015"
+        }
+      ],
+      "title": "perf(named-tuple): move fields in NamedTuple rvalue operator*, and_then, transform, and replace",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+19/-17",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 29,
+        "M": 24,
+        "D": 20,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_named_tuple_rvalue_moves.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 326,
+      "branch": "queue/perf-visit-tree-dedup",
+      "commits": [
+        {
+          "commit": "2d843171",
+          "full_sha": "2d843171de5df81dcdc984250db2a77644d83985"
+        }
+      ],
+      "title": "perf(internal): deduplicate VisitTree/VisitorWrapper and drop unused TaggedUnion include",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+2/-2",
+      "files": 2,
+      "score": {
+        "total": 87,
+        "S": 30,
+        "M": 23,
+        "D": 19,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/generic/test_visit_tree_dedup.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 311,
+      "branch": "queue/perf-single-buffer-format-writes",
+      "commits": [
+        {
+          "commit": "d27ce835",
+          "full_sha": "d27ce8354cb02d53b359036b0f5bed9e0d2a161e"
+        }
+      ],
+      "title": "perf(boost_serialization): stream directly into std::vector<char> in write()",
+      "status": "Ready",
+      "prod_loc": "+116/-4",
+      "files": 2,
+      "score": {
+        "total": 87,
+        "S": 27,
+        "M": 24,
+        "D": 21,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `89/100 ACCEPT` (0 P0, 0 P1; standalone on `origin/main`, zero ABI changes). `cereal/write.hpp` follow-up can reuse `rfl::internal::VectorOutputStreamBuf` once tested with Cereal SDK.",
+        "**Measured (`refl-cpp-workbench#62`):** Boost.Serialization `write()` **2.58x faster** (`312.0 -> 121.0 us`); FlexBuffers eliminates full intermediate `std::vector<uint8_t>` copy & peak RAM.",
+        "**Bundled unit tests:** `tests/generic/test_vector_output_stream_buf.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ],
+      "status_note": "split"
+    },
+    {
+      "fork_pr": 327,
+      "branch": "queue/perf-flexbuf-single-buffer-write",
+      "commits": [
+        {
+          "commit": "fee7ff52",
+          "full_sha": "fee7ff525ea9a9d50203be495d3f2378c42e34d0"
+        }
+      ],
+      "title": "perf(flexbuf): eliminate intermediate uint8_t buffer copy in flexbuf::write",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+18/-4",
       "files": 1,
       "score": {
         "total": 86,
-        "S": 28,
-        "M": 25,
+        "S": 29,
+        "M": 23,
         "D": 19,
-        "R": 14
+        "R": 15
       },
-      "parent": null,
-      "refs": [],
-      "test_files": [
-        "queue-tests/capnproto/test_enum_name_sanitization.cpp"
-      ],
-      "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2, Cap'n Proto 1.5.0):** `reflect-cpp-capnproto-tests` `66/66` PASS (`REFLECTCPP_BUILD_SHARED=ON`, `REFLECTCPP_STRICT_WARNINGS=ON`, 0 warnings), `queue-tests-capnproto` `37/37` PASS (including dotted, hyphenated, slashed, digit-leading, empty, and colliding `rfl::Literal` values plus `std::vector<rfl::Bytestring>` round-trips)."
-      ]
-    },
-    {
-      "fork_pr": 272,
-      "branch": "queue/fix-exclude-std-byte-from-enums",
-      "commits": [
-        {
-          "commit": "6143b7c2",
-          "full_sha": "6143b7c2a331aaa1d692da3cc76cd75bfc419460"
-        }
-      ],
-      "title": "fix(enums): exclude std::byte from enum traits and ParserEnum dispatch",
-      "status": "Ready",
-      "prod_loc": "+49/-11",
-      "files": 5,
-      "score": {
-        "total": 85,
-        "S": 26,
-        "M": 26,
-        "D": 19,
-        "R": 14
-      },
-      "parent": null,
-      "refs": [],
-      "test_files": [
-        "queue-tests/json/test_std_byte_not_enum.cpp"
-      ],
-      "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** Verified `!is_scoped_enum<std::byte>`, `!is_flag_enum<std::byte>`, `!enchantum::is_bitflag<std::byte>`, clear `static_assert` on bare `std::byte`, working `rfl::Bytestring` & custom `rfl::Reflector<std::byte>` on both Clang 17 and GCC 16.2; `queue-tests-json` `116/116` PASS; standalone headers 0 strict warnings."
-      ]
-    },
-    {
-      "fork_pr": 274,
-      "branch": "queue/perf-pack-free-tuple-access",
-      "commits": [
-        {
-          "commit": "4e060a9d",
-          "full_sha": "4e060a9df24e0d95ca57d55e5425e22f4e813224"
-        }
-      ],
-      "title": "perf(tuple): pack-free internal Tuple/NamedTuple access and direct to_view construction",
-      "status": "Ready",
-      "prod_loc": "+648/-156",
-      "files": 25,
-      "score": {
-        "total": 84,
-        "S": 21,
-        "M": 27,
-        "D": 23,
-        "R": 13
-      },
-      "parent": 251,
-      "parent_note": "+ `#228`, `#229`, `#240`",
       "refs": [
         {
-          "label": "#795",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/795"
-        },
-        {
-          "label": "#799",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/799"
-        },
-        {
-          "label": "`#185`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/185",
-          "suffix": " *(partial)*"
-        },
-        {
-          "label": "`refl-cpp-workbench#61`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/61"
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
         }
       ],
-      "test_files": [
-        "queue-tests/json/test_pack_free_tuple_access.cpp"
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/flexbuffers/test_single_buffer_write.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 245,
+      "branch": "queue/perf-format-lookups-and-bson-stack",
+      "commits": [
+        {
+          "commit": "1569d34b",
+          "full_sha": "1569d34b7c2e775e4b895aa55ad703c2c7b65a26"
+        }
+      ],
+      "title": "perf(bson): use O(D) deque stack in bson::Writer",
+      "status": "Ready",
+      "prod_loc": "+14/-11",
+      "files": 2,
+      "score": {
+        "total": 90,
+        "S": 29,
+        "M": 25,
+        "D": 22,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        },
+        {
+          "raw": "`perf/algo-c5e`"
+        }
       ],
       "agent_notes": [
-        "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `25/25` modified headers pass standalone `-Wall -Wextra -Wextra-semi -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Werror` on both Clang 17 and GCC 16.2 (plus `-DREFLECTCPP_C_ARRAYS_OR_INHERITANCE` and `Tuple.hpp` `-fno-exceptions`); `queue-tests` `189/189` PASS on Clang 17 (`QUEUE_TESTS_STRICT_WARNINGS=ON`, incl. `header_only` `4/4`) and `46/46` + `5/5` (`test_pack_free_tuple_access`) PASS on GCC 16.2.",
-        "**Isolated A/B (`refl-cpp-workbench#61`, `6143b7c2` -> `2a0ec2e7`, `N=3` interleaved):** `compile_stress_wide.cpp` Clang 17 `-O0 -g` `-41.3%` wall / `-81.2%` `.o` (`47.03 -> 8.84 MiB`, `3,584 -> 0` `get<I>` syms), `-O2 -g` `-31.0%` wall / `-45.7%` `.o`, `-O2` `-41.3%` wall / `-39.6%` RSS; GCC 16.2 `-O0 -g` `-49.6%` wall / `-81.2%` `.o` (`90.68 -> 17.07 MiB`), `-O2` `-25.7%` wall / `-26.4%` RSS.",
-        "**Wave 2 audit fold:** Folded 1-line GCC 13 `bind_to_tuple.hpp` fix (`std::remove_cvref_t<decltype(view)>` + `<type_traits>` for GCC Bug 107033) directly into `#274`."
+        "**Bundled unit tests:** `tests/bson/test_large_nested_objects.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ],
+      "status_note": "split"
+    },
+    {
+      "fork_pr": 328,
+      "branch": "queue/perf-capnproto-union-which",
+      "commits": [
+        {
+          "commit": "4be1ba83",
+          "full_sha": "4be1ba8382ca2fde164207471d015c2cdc300337"
+        }
+      ],
+      "title": "perf(capnproto): O(1) union discriminant lookup via which()",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+3/-7",
+      "files": 1,
+      "score": {
+        "total": 89,
+        "S": 30,
+        "M": 24,
+        "D": 20,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/capnproto/test_large_union.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 329,
+      "branch": "queue/perf-flexbuf-binary-search-lookup",
+      "commits": [
+        {
+          "commit": "d869759d",
+          "full_sha": "d869759dcc9f4c9d5aa5a873f8a6d149f4d9a5b3"
+        }
+      ],
+      "title": "perf(flexbuf): O(log M) binary-search object key lookup",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+18/-3",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 29,
+        "M": 24,
+        "D": 21,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/flexbuffers/test_object_lookup.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 330,
+      "branch": "queue/perf-cbor-object-lookup",
+      "commits": [
+        {
+          "commit": "efe0b0aa",
+          "full_sha": "efe0b0aae59ed7061e2dbb251a2ec4b4f424acdd"
+        }
+      ],
+      "title": "perf(cbor): O(log M) object key lookup with is_object guard",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+6/-4",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 30,
+        "M": 24,
+        "D": 20,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/cbor/test_object_lookup.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 331,
+      "branch": "queue/perf-ubjson-object-lookup",
+      "commits": [
+        {
+          "commit": "f270b1ed",
+          "full_sha": "f270b1ed1d04efe92510daa7bf564d2b72d44155"
+        }
+      ],
+      "title": "perf(ubjson): O(log M) object key lookup with is_object guard",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+6/-4",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 30,
+        "M": 24,
+        "D": 20,
+        "R": 14
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/ubjson/test_object_lookup.cpp` (auto-discovered via `GLOB_RECURSE`)."
+      ]
+    },
+    {
+      "fork_pr": 332,
+      "branch": "queue/perf-cli-reader-lower-bound",
+      "commits": [
+        {
+          "commit": "e8ea283e",
+          "full_sha": "e8ea283ecb6423aefa6e964a2b77fe39fa55bdc2"
+        }
+      ],
+      "title": "perf(cli): use lower_bound subtree skipping in cli::Reader",
+      "status": "Ready",
+      "status_note": "split",
+      "prod_loc": "+35/-16",
+      "files": 1,
+      "score": {
+        "total": 85,
+        "S": 28,
+        "M": 23,
+        "D": 19,
+        "R": 15
+      },
+      "refs": [
+        {
+          "label": "`refl-cpp-workbench#33`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/33"
+        }
+      ],
+      "agent_notes": [
+        "**Bundled unit tests:** `tests/cli/test_cli_reader_lower_bound.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
@@ -2586,8 +2026,8 @@
       "branch": "queue/fix-signed-bitflag-enum-shift",
       "commits": [
         {
-          "commit": "db78a6ec",
-          "full_sha": "db78a6ecb7a9a916610a364fa81e92d758a6bd46"
+          "commit": "b2c4dd31",
+          "full_sha": "b2c4dd314ed7e7ab7b046399b79abce3b67780a0"
         }
       ],
       "title": "fix(enums): use unsigned bit arithmetic for signed bitflag enums",
@@ -2601,89 +2041,51 @@
         "D": 21,
         "R": 15
       },
-      "parent": null,
+      "parent": 76,
       "refs": [
         {
           "label": "`#282`",
           "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
         }
-      ],
-      "test_files": [
-        "queue-tests/json/test_signed_bitflag_enums.cpp"
       ],
       "agent_notes": [
         "**Maintainer-Judge:** `95/100 ACCEPT` (0 P0, 0 P1). Zero semantic dependency on `upstream-queue`.",
-        "**Verification (`refl-cpp-workbench#62`):** 8/16/32/64-bit signed & unsigned bitflags (`INT_MIN`, `-1`, MSB) verified under Clang 23 & GCC 13 ASan+LSan+UBSan (`354/354` `queue-tests` PASS)."
+        "**Verification (`refl-cpp-workbench#62`):** 8/16/32/64-bit signed & unsigned bitflags (`INT_MIN`, `-1`, MSB) verified under Clang 23 & GCC 13 ASan+LSan+UBSan (`354/354` `queue-tests` PASS).",
+        "**Bundled unit tests:** `tests/json/test_signed_bitflag_enums.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
-      "fork_pr": 288,
-      "branch": "queue/fix-bson-reader-ub-and-writer-leak",
+      "fork_pr": 219,
+      "branch": "queue/fix-yaml-non-scalar-keys",
       "commits": [
         {
-          "commit": "7d120571",
-          "full_sha": "7d1205711080ecd9e6b0ce028d9980076506e77e"
+          "commit": "b5936822",
+          "full_sha": "b59368229302a6ad779c09f354f4ab19f67f823b"
         }
       ],
-      "title": "fix(bson): fix Reader stack-use-after-return UB and Writer array builder leak",
+      "title": "fix(yaml): return error on non-scalar mapping keys instead of silently skipping",
       "status": "Ready",
-      "prod_loc": "+135/-26",
-      "files": 4,
+      "status_note": "polished",
+      "prod_loc": "+11/-4",
+      "files": 1,
       "score": {
-        "total": 91,
-        "S": 27,
-        "M": 28,
-        "D": 24,
-        "R": 12
-      },
-      "parent": null,
-      "refs": [
-        {
-          "label": "`#282`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
-        }
-      ],
-      "test_files": [
-        "queue-tests/bson/test_bson_reader_and_writer_safety.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `91/100 ACCEPT` (0 P0; verified `libbson2.a` disassembly directly — shallow `bson_value_t` points into `iter->raw` with 0 leaks/dangling pointers, `bson_array_builder_destroy` safe on static child builders).",
-        "**Verification (`refl-cpp-workbench#62`):** Reproduced live ASan stack-use-after-return crash on `2a0ec2e7`; `44/44` upstream BSON tests + `354/354` `queue-tests` PASS under ASan+LSan+UBSan (`detect_stack_use_after_return=1:detect_leaks=1`)."
-      ]
-    },
-    {
-      "fork_pr": 289,
-      "branch": "queue/fix-lvalue-to-named-tuple-and-header-bugs",
-      "commits": [
-        {
-          "commit": "bb452396",
-          "full_sha": "bb4523960d442afa986dc640f2728a816f752eb5"
-        }
-      ],
-      "title": "fix(core): fix lvalue to_named_tuple move, tuple::concat const&, Result move-assign, and swapped header guards",
-      "status": "Ready",
-      "prod_loc": "+16/-12",
-      "files": 6,
-      "score": {
-        "total": 87,
-        "S": 28,
-        "M": 26,
-        "D": 20,
+        "total": 88,
+        "S": 29,
+        "M": 24,
+        "D": 22,
         "R": 13
       },
-      "parent": null,
+      "parent": 72,
       "refs": [
         {
-          "label": "`#282`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
+          "prefix": "fork ",
+          "label": "`#160`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/160",
+          "suffix": " *(non-scalar fix)*"
         }
       ],
-      "test_files": [
-        "queue-tests/generic/test_lvalue_to_named_tuple_and_headers.cpp"
-      ],
       "agent_notes": [
-        "**Maintainer-Judge:** `87/100 ACCEPT` (0 P0). Standalone on `origin/main`.",
-        "**Verification (`refl-cpp-workbench#62`):** Verified all `to_named_tuple` value categories (`T&`, `const T&`, `T&&`, `const T&&`), `concat(const&)`, `cpp20::Result::operator=(Unexpected&&)`, and preprocessor include-guard assertions (confirmed fail on `2a0ec2e7`)."
+        "**Bundled unit tests:** `tests/yaml/test_non_scalar_keys.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
@@ -2691,13 +2093,13 @@
       "branch": "queue/perf-leaf-scalar-processor-dedup",
       "commits": [
         {
-          "commit": "0874c581",
-          "full_sha": "0874c58176e01474708ce83ce1bc146954c96f3a"
+          "commit": "f03665f2",
+          "full_sha": "f03665f2eb784c348875db39626305de3fb046ed"
         }
       ],
       "title": "perf(parsing): strip ProcessorsType from processor-independent leaf scalar parsers",
       "status": "Ready",
-      "prod_loc": "+27/-22",
+      "prod_loc": "+23/-22",
       "files": 1,
       "score": {
         "total": 88,
@@ -2706,7 +2108,6 @@
         "D": 19,
         "R": 14
       },
-      "parent": 272,
       "refs": [
         {
           "label": "`#283`",
@@ -2723,129 +2124,6 @@
       "agent_notes": [
         "**Maintainer-Judge:** `88/100 ACCEPT` (0 P0, 0 P1; audited all 8 stripped leaf parsers, confirmed `rfl::IntegerBounds` preserved and `ParserStringView::read` untouched).",
         "**Measured (`refl-cpp-workbench#62`):** 5-processor-set TU `-O0 -g`: `.o` `-9.6%` (`-377.8 KiB`), syms `-11.2%` (`-286`), `.debug_str` `-9.2%`, wall `-3.6%`."
-      ],
-      "parent_note": "textual context on `Parser_default.hpp`"
-    },
-    {
-      "fork_pr": 291,
-      "branch": "queue/perf-always-inline-struct-policy",
-      "commits": [
-        {
-          "commit": "d94ad053",
-          "full_sha": "d94ad053c13f09df3352ec6a711eb3ea7eaa0c8d"
-        }
-      ],
-      "title": "perf(parsing): gate NamedTupleParser forced inlining to small structs (<= 4 fields)",
-      "status": "Ready",
-      "prod_loc": "+92/-17",
-      "files": 1,
-      "score": {
-        "total": 87,
-        "S": 27,
-        "M": 27,
-        "D": 21,
-        "R": 12
-      },
-      "parent": 228,
-      "refs": [
-        {
-          "label": "`#276`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/276"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_named_tuple_inline_policy.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `87/100 ACCEPT` (0 P0, 0 P1; 83/83 differential cases byte-for-byte identical under Clang 23 & GCC 13 ASan+UBSan).",
-        "**Measured (`refl-cpp-workbench#62`):** Policy B7 of 7 empirically tested. `compile_stress_large.cpp` Clang `-O2`: wall/CPU `-28.9%`, LLVM backend `-40.9%`, `.o` `-34.2%`, `.text` `-38.8%`; GCC `-O2`: CPU `-11.7%`, `.o` `-27.0%`; `moqx/Loader.cpp`: `-8.5%` CPU; 0 runtime regressions on Clang & GCC."
-      ]
-    },
-    {
-      "fork_pr": 292,
-      "branch": "queue/perf-deduce-literal-names-and-unpack-tuple-elem",
-      "commits": [
-        {
-          "commit": "44799a11",
-          "full_sha": "44799a113486b846ce88383b8491f6d3b55d5ca0"
-        }
-      ],
-      "title": "perf(parsing): deduce Literal names, unpack tuple_element_t, and use direct std::get in hot tuple paths",
-      "status": "Ready",
-      "prod_loc": "+243/-175",
-      "files": 8,
-      "score": {
-        "total": 85,
-        "S": 24,
-        "M": 26,
-        "D": 21,
-        "R": 14
-      },
-      "parent": 274,
-      "refs": [
-        {
-          "label": "`#277`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/277"
-        },
-        {
-          "label": "`#279`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_unpack_and_pack_free.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** PR 3a `82/100 ACCEPT` + folded zero-regression `std::tuple` direct `std::get` hunks from PR 3b-2 (`+21/-8`, exact move/copy parity) per full-queue audit -> `85/100`.",
-        "**Measured (`refl-cpp-workbench#62`):** `rfl::Literal` inst `-88%–90%`, `ViewReader` frontend `-65.4%`, `tuple_element` `65.6 ms -> 0 ms`, `compile_stress_wide` `-O2` wall `-4.3%–-7.9%`; `std_tuple_64` `-O2` wall `-2.1%`, `-O0 -g .o` `-9.9%`, `nm` `-13.9%`."
-      ],
-      "parent_note": "+ `#276`"
-    },
-    {
-      "fork_pr": 293,
-      "branch": "queue/perf-pack-free-no-field-names",
-      "commits": [
-        {
-          "commit": "cddbd4b2",
-          "full_sha": "cddbd4b21ed3eaefbc572ecf636152f2fb9ac1d5"
-        }
-      ],
-      "title": "perf(parsing): pack-free dispatch for NoFieldNames view readers",
-      "status": "Ready",
-      "prod_loc": "+116/-148",
-      "files": 2,
-      "score": {
-        "total": 88,
-        "S": 28,
-        "M": 26,
-        "D": 21,
-        "R": 13
-      },
-      "parent": 274,
-      "refs": [
-        {
-          "label": "`#279`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_unpack_and_pack_free.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from PR 3b per Judge (`~88/100 ACCEPT`, `-32` net LOC across 2 files; lowers to O(1) jump table at `-O2` on both Clang 23 & GCC 13).",
-        "**Measured (`refl-cpp-workbench#62`):** `nofieldnames_64` `-O2 .o` `-84.2%` (`6.31x`), `nm` `-81.0%`, `-O0 -g .o` `-54.7%`; `nofieldnames_default_64` `-O2 .o` `-87.6%` (`8.10x`), `nm` `-87.3%`, `-O2` wall `-13.6%–-25.7%`."
       ]
     },
     {
@@ -2853,13 +2131,13 @@
       "branch": "queue/perf-atomic-is-atomic-apply-to-fields",
       "commits": [
         {
-          "commit": "a48a0109",
-          "full_sha": "a48a010954373e5c1aad52b38d9eae432a8bdbf2"
+          "commit": "5c30f993",
+          "full_sha": "5c30f993e43a3b85610e29488e8995132ecdc1ac"
         }
       ],
       "title": "perf(atomic): lightweight apply_to_fields detection for atomic::is_atomic_v",
       "status": "Ready",
-      "prod_loc": "+149/-26",
+      "prod_loc": "+123/-26",
       "files": 1,
       "score": {
         "total": 86,
@@ -2879,431 +2157,24 @@
           "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
         }
       ],
-      "test_files": [
-        "queue-tests/json/test_unpack_and_pack_free.cpp",
-        "queue-tests/json_c_arrays_and_inheritance/test_atomic_and_unpack_c_arrays.cpp"
-      ],
       "agent_notes": [
         "**Maintainer-Judge:** Pure 1-file split per full-queue audit; Round 2 fixed both P0s (`is_atomic<T>` & `remove_atomic_t<T>` stay 100% unconstrained; exact 23-type parity with `is_atomic<named_tuple_t<T>>` incl. C-arrays & `const std::atomic<int>`).",
-        "**Measured (`refl-cpp-workbench#62`):** `box_ref_64` `is_atomic` frontend `259.7 ms -> 0 ms`, `NamedTuple` inst `7 -> 5`, `-O2` wall `-6.6%`."
+        "**Measured (`refl-cpp-workbench#62`):** `box_ref_64` `is_atomic` frontend `259.7 ms -> 0 ms`, `NamedTuple` inst `7 -> 5`, `-O2` wall `-6.6%`.",
+        "**Bundled unit tests:** `tests/json/test_atomic_is_atomic.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
-    },
-    {
-      "fork_pr": 295,
-      "branch": "queue/perf-schemaful-readers-positional-dispatch",
-      "commits": [
-        {
-          "commit": "9a28cdf1",
-          "full_sha": "9a28cdf16aeae3832f6bfe2109c18f38af798488"
-        }
-      ],
-      "title": "perf(schemaful): add pack-free ViewReader::read_positional for schemaful readers",
-      "status": "Ready",
-      "prod_loc": "+266/-14",
-      "files": 6,
-      "score": {
-        "total": 85,
-        "S": 24,
-        "M": 26,
-        "D": 23,
-        "R": 12
-      },
-      "parent": 292,
-      "refs": [
-        {
-          "label": "`#279`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/avro/test_avro_positional_dispatch.cpp",
-        "queue-tests/capnproto/test_capnproto_positional_dispatch.cpp",
-        "queue-tests/json/test_unpack_and_pack_free.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `85/100 ACCEPT` (0 P0, 0 P1; Round 2 added `requires(GetVar& _g) { _g(std::size_t{0}); }` SFINAE constraint and deduplicated `read_positional_same_var_field`; `cereal`/`yas` passed line-by-line audit).",
-        "**Measured (`refl-cpp-workbench#62`):** `ViewReader::read<Is>` syms `128/64/64 -> 0`; `-O2 .o` `-76.7%` (`avro_64`, wall `-24.7%`), `-62.0%` (`capnp_64`, wall `-7.4%`), `-70.9%` (`boost_ser_64`, wall `-8.9%`)."
-      ]
-    },
-    {
-      "fork_pr": 296,
-      "branch": "queue/perf-view-reader-field-name-lookup",
-      "commits": [
-        {
-          "commit": "df7aa0fd",
-          "full_sha": "df7aa0fd36d966829392324fb4d45a409460c109"
-        }
-      ],
-      "title": "perf(parsing): O(1) cursor-hint and constexpr hash-table field dispatch in ViewReader",
-      "status": "Ready",
-      "prod_loc": "+347/-143",
-      "files": 3,
-      "score": {
-        "total": 84,
-        "S": 22,
-        "M": 25,
-        "D": 24,
-        "R": 13
-      },
-      "parent": 295,
-      "refs": [
-        {
-          "label": "`#281`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/281"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_field_name_lookup.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Re-lands parked `#249` cleanly without its `+11.1%` `TelemetryEnvelope` regression (`74 -> 84/100` after Round 2: replaced `RFL_NO_UNIQUE_ADDRESS` with zero-macro private EBO verified on `x86_64-pc-windows-msvc -Werror`, removed `RFL_ALWAYS_INLINE` from `size_ > 4` turning `Wide64Xml` `.text` from `+35.5%` to `-11.3%`, fixed `size_ <= 4` `_exclude_idx` parity).",
-        "**Measured (`refl-cpp-workbench#62`):** `TelemetryEnvelope` `-0.69%` Clang / `-1.39%–-4.34%` GCC; `Record16` `2.28x–2.53x` GCC / `-2.5%–-3.2%` Clang; `Wide64` `1.31x–1.87x` Clang / `8.16x–12.23x` GCC; `Wide128` `1.98x–2.77x` Clang / `17.01x–24.32x` GCC."
-      ]
-    },
-    {
-      "fork_pr": 297,
-      "branch": "queue/perf-single-pass-tuple-cat-and-flatten",
-      "commits": [
-        {
-          "commit": "b21e5333",
-          "full_sha": "b21e5333f87c4b8513fffbacdcb0c75c28770d2f"
-        }
-      ],
-      "title": "perf(tuple): single-pass O(N) StorageAccess tuple_cat and direct Flatten splicing",
-      "status": "Ready",
-      "prod_loc": "+650/-140",
-      "files": 6,
-      "score": {
-        "total": 80,
-        "S": 20,
-        "M": 25,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 274,
-      "refs": [
-        {
-          "label": "`#278`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/278"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_tuple_cat.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Unparks and modernizes `#255` on top of `#274`'s `StorageAccess` without dead C++20 `concat_literals` (`78 -> 80/100 ACCEPT` after Round 2: qualified all `rfl::internal::` calls against ADL hijack, restored `const rfl::Tuple` & non-`rfl::Tuple` `move_field_tuple_to_named_tuple` overloads, dropped dead include).",
-        "**Measured (`refl-cpp-workbench#62`):** Combined with PR 4b: `flatten_64` `-O2` wall `-31.4%`, `-O0 -g .o` `-58.7%` (`2.42x`), `.debug_str` `-49.8%`; `flatten_ntops_64` `-O2` wall `-52.5%`, `.o` `-85.4%`, `nm` `-89.0%`."
-      ]
-    },
-    {
-      "fork_pr": 298,
-      "branch": "queue/perf-move-from-tuple-and-wrap-in-fields",
-      "commits": [
-        {
-          "commit": "a87edc0c",
-          "full_sha": "a87edc0c7fe33efba2f60ceef4e672dd60f61cee"
-        }
-      ],
-      "title": "perf(tuple): O(N) move_from_tuple fast paths, single-pass wrap_in_fields, move_from_named_tuple, and get_meta_fields",
-      "status": "Ready",
-      "prod_loc": "+812/-223",
-      "files": 5,
-      "score": {
-        "total": 78,
-        "S": 19,
-        "M": 25,
-        "D": 22,
-        "R": 12
-      },
-      "parent": 297,
-      "refs": [
-        {
-          "label": "`#278`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/278"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_move_from_tuple_and_wrap_in_fields.cpp",
-        "queue-tests/json_c_arrays_and_inheritance/test_c_arrays_move_and_flatten.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `69 -> 78/100 ACCEPT` after Round 2: fixed P0 `from_named_tuple<T>(std::move(const_nt))` across all 4 struct categories + C-arrays, fixed P1 `wrap_in_fields` on `const rfl::Tuple` & `Tuple<const Flatten, MoveOnly>`, added explicit `#include \"tuple/concat.hpp\"`.",
-        "**Measured (`refl-cpp-workbench#62`):** `ntops_64` `-O2` wall `-29.5%`, `.o` `-82.5%` (`5.7x`), `nm` `-88.0%` (`8.3x`), scaling exponent `alpha: 1.70 -> 0.99` (linear); `compile_stress_wide.cpp` `-O2` wall `-5.0%`."
-      ]
-    },
-    {
-      "fork_pr": 299,
-      "branch": "queue/perf-variant-pack-free-and-tagged-writer",
-      "commits": [
-        {
-          "commit": "7f918dcc",
-          "full_sha": "7f918dcc0986e55f385c77a8c20054bb57989018"
-        }
-      ],
-      "title": "perf(variant): pack-free Variant/TaggedUnion construction, O(1) type index map, and single-pass tagged variant I/O",
-      "status": "Ready",
-      "prod_loc": "+870/-299",
-      "files": 11,
-      "score": {
-        "total": 80,
-        "S": 20,
-        "M": 25,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 254,
-      "refs": [
-        {
-          "label": "`#280`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/280"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_variant_pack_free_and_tagged.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `74 -> 80/100 ACCEPT` after Round 2: fixed P0 `Variant::operator=(const T&)` / `emplace` double-destruction UB via `noexcept` `move_construct_at`, restored P1 `static_assert` rejecting `write<AddTagsToVariants>(Generic)`.",
-        "**Measured (`refl-cpp-workbench#62`):** `AddTags(rfl::Variant, K=64)` `-O0 -g`: wall `-35.0%`, `.o` `-58.4%`, `nm` `-76.5%`, `.debug_str` `-74.0%` (`8.94 -> 2.33 MiB`); `AddTags(std::variant, K=64)` `-O0 -g` wall `-41.7%`, `-O2` `nm` `-63.9%`."
-      ],
-      "parent_note": "+ `#250`"
-    },
-    {
-      "fork_pr": 300,
-      "branch": "queue/perf-parser-generic-direct-read",
-      "commits": [
-        {
-          "commit": "d6aeba33",
-          "full_sha": "d6aeba33011d6f1b26d626d0ab43383db75fe757"
-        }
-      ],
-      "title": "perf(generic): add direct ParserGeneric::read fast path for JSON and Generic readers",
-      "status": "Ready",
-      "prod_loc": "+360/-0",
-      "files": 4,
-      "score": {
-        "total": 84,
-        "S": 23,
-        "M": 26,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 299,
-      "refs": [
-        {
-          "label": "`#280`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/280"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_parser_generic_direct_read.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from untagged-variant TLS probing per Judge (`84/100 ACCEPT`, 4 files, zero TLS, zero changes to `Result.hpp`/`Error.hpp`/`ParserVariant`).",
-        "**Measured (`refl-cpp-workbench#62`):** `json::read<Generic>` (1,000 strings) Clang `3.12x` (`170.7 -> 54.7 us`, `5,007 -> 1,001` allocs — parity with `vector<string>`), GCC `2.93x–3.6x`; nested Clang `5.17x` (`3,613 -> 502` allocs), GCC `3.60x–5.1x`."
-      ]
-    },
-    {
-      "fork_pr": 301,
-      "branch": "queue/perf-enum-literal-bypass-and-log-lookup",
-      "commits": [
-        {
-          "commit": "1158c098",
-          "full_sha": "1158c098f4c69811e85e73f31c0302e811145d05"
-        }
-      ],
-      "title": "perf(enums): bypass Literal round-trip, add O(log E) lookup, and remove quadratic dedup and bitflag allocations",
-      "status": "Ready",
-      "prod_loc": "+609/-160",
-      "files": 11,
-      "score": {
-        "total": 83,
-        "S": 21,
-        "M": 25,
-        "D": 24,
-        "R": 13
-      },
-      "parent": 287,
-      "refs": [
-        {
-          "label": "`#284`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/284"
-        },
-        {
-          "label": "`refl-cpp-workbench#36`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_enum_literal_bypass_and_lookup.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `79 -> 83/100 ACCEPT` after Round 2: fixed P1 C++26 empty-enum `-Wunused-variable` guard, fixed P1 `O(E*O)` override scan in `init_custom_enum_wire_table` to true `O((E+O) log(E+O))` sorted-override binary search, added `#include <optional>`.",
-        "**Measured (`refl-cpp-workbench#62`):** `E=256` `-O0 -g` `.debug_str` `-61.1%` Clang / `-71.7%` GCC, `-O2 .o` `-59.8%` / `-65.5%`; `E=256 string_to_enum` `13.3x` Clang / `6.4x` GCC; `E=256 json::read` `2.23x`; `Sparse256` `2.01x–6.94x`; `Flags32` `1.5x–5.8x`; `E=4..16` zero regressions."
-      ],
-      "parent_note": "+ `#272`, `#253`, `#235`, `#76`"
-    },
-    {
-      "fork_pr": 302,
-      "branch": "queue/perf-residual-header-diet-and-concept-cache",
-      "commits": [
-        {
-          "commit": "795aaa32",
-          "full_sha": "795aaa32afcc36aefc33af9bd084954ed413e875"
-        }
-      ],
-      "title": "perf(headers): trim residual dead includes and cache IsReader/IsWriter base concepts",
-      "status": "Ready",
-      "prod_loc": "+103/-101",
-      "files": 17,
-      "score": {
-        "total": 89,
-        "S": 27,
-        "M": 28,
-        "D": 20,
-        "R": 14
-      },
-      "parent": 266,
-      "refs": [
-        {
-          "label": "`#283`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
-        },
-        {
-          "label": "`#285`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_headers_hex_oct_concepts.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from `Hex`/`Oct` rewrite per full-queue audit (`+103/-101`, net `+2` LOC across 17 files, zero behavioral change; `IsReader`/`IsWriter<..., void>` guarded, all 8 `save.hpp` preserve `std::ostream&` via `<iosfwd>`).",
-        "**Measured (`refl-cpp-workbench#62`):** pp-lines (`clang++ -E`): `IsWriter.hpp` `-47.7%` (`60.5k -> 31.7k`), `ParserBasicType.hpp` `-25.9%` (`95.9k -> 71.0k`), `IsReader.hpp` `-18.2%`, `Timestamp.hpp` `-10.7%`, `capnproto/to_schema.hpp` `-8.5%`."
-      ]
-    },
-    {
-      "fork_pr": 303,
-      "branch": "queue/perf-hex-oct-zero-alloc-parsing",
-      "commits": [
-        {
-          "commit": "62573313",
-          "full_sha": "625733134cc4a366b83f3900c2ff3588e40a33ec"
-        }
-      ],
-      "title": "perf(wrappers): replace <sstream> in Hex and Oct with zero-allocation bit-shift helpers",
-      "status": "Ready",
-      "prod_loc": "+239/-23",
-      "files": 2,
-      "score": {
-        "total": 85,
-        "S": 27,
-        "M": 24,
-        "D": 21,
-        "R": 13
-      },
-      "parent": null,
-      "refs": [
-        {
-          "label": "`#285`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_headers_hex_oct_concepts.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from header diet per full-queue audit; Round 2 fixed both P1s (exact saturation on overflow + two's-complement round-trip + `Hex<bool>`/`Oct<bool>` nonzero flag avoiding 32-bit shift overflow).",
-        "**Measured (`refl-cpp-workbench#62`):** pp-lines `-41.6%` (`Hex.hpp`) / `-41.7%` (`Oct.hpp`); `Hex<u64>` str+parse **7.31x** faster (`276.2 -> 37.8 us`)."
-      ]
-    },
-    {
-      "fork_pr": 304,
-      "branch": "queue/perf-container-reserve-and-emplace-hint",
-      "commits": [
-        {
-          "commit": "9b1bb360",
-          "full_sha": "9b1bb3600fc0bbeb30f39719ab3f7285c68ad722"
-        }
-      ],
-      "title": "perf(parsing): enable reserve() for hash containers in VectorReader and emplace_hint in VectorReader/TypedMapReader",
-      "status": "Ready",
-      "prod_loc": "+18/-4",
-      "files": 2,
-      "score": {
-        "total": 90,
-        "S": 30,
-        "M": 27,
-        "D": 19,
-        "R": 14
-      },
-      "parent": null,
-      "refs": [
-        {
-          "label": "`#285`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_containers_and_zero_copy.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from PR 6b per full-queue audit (`+18/-4`, 2 files, standalone on `origin/main`, mirrors `#215`).",
-        "**Measured (`refl-cpp-workbench#62`):** `std::set<int>` sorted read **1.65x** (`66.52 -> 40.24 us`); `std::unordered_set<int>` read **1.10x** (`39.51 -> 35.76 us`)."
-      ],
-      "parent_note": "mirrors `#215` (can fold on upstreaming)"
     },
     {
       "fork_pr": 305,
       "branch": "queue/perf-map-reader-chars-and-failfast",
       "commits": [
         {
-          "commit": "ceb2b33a",
-          "full_sha": "ceb2b33a08842b60fb93769f67146284a7756007"
+          "commit": "2911f0fb",
+          "full_sha": "2911f0fbad0d12c53635d545e08fda6c96d32cf4"
         }
       ],
       "title": "perf(parsing): zero-allocation numeric map keys and FailFast support in MapReader/MapParser",
       "status": "Ready",
-      "prod_loc": "+182/-47",
+      "prod_loc": "+183/-48",
       "files": 2,
       "score": {
         "total": 84,
@@ -3323,55 +2194,44 @@
           "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
         }
       ],
-      "test_files": [
-        "queue-tests/json/test_containers_and_zero_copy.cpp"
-      ],
       "agent_notes": [
         "**Maintainer-Judge:** Split cleanly from PR 6b; Round 2 fixed both P1s (`char8_t`/`char16_t`/`char32_t`/`wchar_t` widening + whitespace/`+` tolerance + Linux/macOS trailing-garbage parity).",
-        "**Measured (`refl-cpp-workbench#62`):** `std::map<int64_t, int>` (`N=512`) read **1.41x**, write **1.32x**."
+        "**Measured (`refl-cpp-workbench#62`):** `std::map<int64_t, int>` (`N=512`) read **1.41x**, write **1.32x**.",
+        "**Bundled unit tests:** `tests/json/test_numeric_map_keys_and_fail_fast.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
-      "fork_pr": 306,
-      "branch": "queue/perf-zero-copy-expected-forward-list-and-stack-init",
+      "fork_pr": 227,
+      "branch": "queue/fix-json-schema-flatten-anyof",
       "commits": [
         {
-          "commit": "218513dd",
-          "full_sha": "218513dd630d8d2af2e883cf4d8cbc552c9d3eb3"
+          "commit": "bb757f40",
+          "full_sha": "bb757f400cad7b449667258057b2cd5b1186cdb0"
         }
       ],
-      "title": "perf(parsing): zero-copy expected/forward_list/generic writes and reserve in wrap_error",
+      "title": "fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic",
       "status": "Ready",
-      "prod_loc": "+148/-27",
-      "files": 5,
+      "status_note": "polished",
+      "prod_loc": "+23/-2",
+      "files": 1,
       "score": {
-        "total": 83,
-        "S": 23,
-        "M": 25,
-        "D": 22,
-        "R": 13
+        "total": 86,
+        "S": 29,
+        "M": 24,
+        "D": 21,
+        "R": 12
       },
-      "parent": 296,
       "refs": [
         {
-          "label": "`#285`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
-        },
-        {
-          "label": "`#275`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/275"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+          "prefix": "fork ",
+          "label": "`#180`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/180",
+          "suffix": " *(partial)*"
         }
       ],
-      "test_files": [
-        "queue-tests/json/test_containers_and_zero_copy.cpp"
-      ],
+      "parent": 212,
       "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from PR 6b; Round 2 fixed P0 `ParserExpected::write` tag preservation via `internal::to_ptr_field`, fixed P1 `raw_view.size() == 0` guard in `Parser_default::read_struct`, and kept `TupleParser.hpp` untouched for GCC 13 `-Werror=maybe-uninitialized`.",
-        "**Measured (`refl-cpp-workbench#62`):** `std::expected<vec<str>, str>` write **2.82x** (`20.28 -> 7.18 us`); `to_generic` **1.72x**; `std::forward_list<string>` read **1.27x**."
+        "**Bundled unit tests:** `tests/json/test_json_schema.cpp`, `tests/json/test_json_schema4.cpp`, `tests/json/test_optional_variant_schema.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     },
     {
@@ -3379,13 +2239,13 @@
       "branch": "queue/perf-schema-type-out-of-line-ctors",
       "commits": [
         {
-          "commit": "a0f8f02e",
-          "full_sha": "a0f8f02ee6aaaaad65cacd4787f5c18fcaf9c050"
+          "commit": "08215143",
+          "full_sha": "08215143c0149b073bc348a9f48794b4cdbebec0"
         }
       ],
-      "title": "perf(schema): outline all 26 schema::Type Variant constructors into libreflectcpp",
+      "title": "perf(schema): outline all 25 schema::Type Variant constructors into libreflectcpp",
       "status": "Ready",
-      "prod_loc": "+57/-0",
+      "prod_loc": "+55/-0",
       "files": 2,
       "score": {
         "total": 91,
@@ -3405,421 +2265,10 @@
           "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
         }
       ],
-      "test_files": [
-        "queue-tests/json/test_processors_schema_validators.cpp"
-      ],
       "agent_notes": [
         "**Maintainer-Judge:** Split cleanly from PR 6c-1 per full-queue audit (`+57/-0`, 2 files, `91/100 ACCEPT`; passed shared-lib `RFL_API` + `test_headers_only` checks cleanly).",
-        "**Measured (`refl-cpp-workbench#62`):** `compile_stress_wide.cpp` `-O0 -g`: `Variant<schema::Type::Boolean,...>` defined syms `10 -> 0`, `.o` `-202.4 KiB`."
-      ]
-    },
-    {
-      "fork_pr": 308,
-      "branch": "queue/perf-marker-processors-and-add-struct-name",
-      "commits": [
-        {
-          "commit": "745022e0",
-          "full_sha": "745022e03e4d6a2a2967dd04325fa34d877363f0"
-        }
-      ],
-      "title": "perf(processors): eliminate marker Processor NamedTuple copies and construct AddStructName directly",
-      "status": "Ready",
-      "prod_loc": "+161/-39",
-      "files": 15,
-      "score": {
-        "total": 85,
-        "S": 24,
-        "M": 26,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 247,
-      "refs": [
-        {
-          "label": "`#283`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_processors_schema_validators.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from `schema::Type` & validators per Judge/audit (`85/100 ACCEPT`; all `AddStructName` + `Flatten`/`ExtraFields`/`Rename`/`Empty` checks passed).",
-        "**Measured (`refl-cpp-workbench#62`):** `4xMarkers + AddStructName (N=64)` `-O0 -g`: wall `-11.9%`, `.o` `-33.3%` (`-1.36 MiB`), syms `-23.7%` (`-435`), `.debug_str` `-38.2%` (`-715.4 KiB`)."
-      ],
-      "parents": [
-        235,
-        241
-      ]
-    },
-    {
-      "fork_pr": 309,
-      "branch": "queue/perf-composite-validators-linear-zero-copy",
-      "commits": [
-        {
-          "commit": "0c0bf37c",
-          "full_sha": "0c0bf37ceb13288098d85e0fb1b32f7eaddecf0e"
-        }
-      ],
-      "title": "perf(validators): O(K) fold composite validators and zero-copy rfl_check protocol",
-      "status": "Ready",
-      "prod_loc": "+421/-117",
-      "files": 7,
-      "score": {
-        "total": 86,
-        "S": 25,
-        "M": 26,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 211,
-      "refs": [
-        {
-          "label": "`#283`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_processors_schema_validators.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** Split cleanly from PR 6c; Round 2 fixed P1 by renaming to library-scoped `rfl_check(const T&)` constrained to `-> std::same_as<std::optional<Error>>` (verified custom `static bool check(int)` and mutating `validate` validators compile & pass).",
-        "**Measured (`refl-cpp-workbench#62`):** `OneOf<4xSize>::validate` (`vec<str>`, `N=256`): **5.39x faster** (`35.82 -> 6.64 us`)."
-      ]
-    },
-    {
-      "fork_pr": 310,
-      "branch": "queue/perf-object-named-tuple-and-visit-tree",
-      "commits": [
-        {
-          "commit": "172fdc65",
-          "full_sha": "172fdc6584d6a39e9acf2afb6491bd1aedff922d"
-        }
-      ],
-      "title": "perf(core): fix Object cursor wrap and transparent lookups, NamedTuple rvalue moves, and VisitTree dedup",
-      "status": "Ready",
-      "prod_loc": "+136/-59",
-      "files": 4,
-      "score": {
-        "total": 86,
-        "S": 26,
-        "M": 25,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 257,
-      "refs": [
-        {
-          "label": "`#285`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_object_named_tuple_visittree.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `77 -> 86/100 ACCEPT` after Round 2: replaced 3-way `Object` overloads with `const std::string&` + single constrained transparent template (`requires(!same_as<K, string> && convertible_to<const K&, string_view>)`), verified `DualKey` & `obj.get({})` ambiguity-free, `sizeof(Object<T>) == 32` unchanged.",
-        "**Measured (`refl-cpp-workbench#62`):** `NamedTuple::operator*` (12 strings) **3.58x** (`2.79 -> 0.78 us`); `VisitTree` pp-lines `-11.2%`; fixes moved-from `Object` OOB segfault & cursor wrap."
-      ]
-    },
-    {
-      "fork_pr": 311,
-      "branch": "queue/perf-single-buffer-format-writes",
-      "commits": [
-        {
-          "commit": "d6c66773",
-          "full_sha": "d6c667730ff3b718984559eb49c9aacf3820c16d"
-        }
-      ],
-      "title": "perf(flexbuf,boost_serialization): single-buffer write() eliminating intermediate buffer copies",
-      "status": "Ready",
-      "prod_loc": "+134/-8",
-      "files": 3,
-      "score": {
-        "total": 89,
-        "S": 28,
-        "M": 26,
-        "D": 20,
-        "R": 15
-      },
-      "parent": null,
-      "refs": [
-        {
-          "label": "`#286`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_vector_output_stream_buf.cpp",
-        "queue-tests/flexbuffers/test_single_buffer_write.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `89/100 ACCEPT` (0 P0, 0 P1; standalone on `origin/main`, zero ABI changes). `cereal/write.hpp` follow-up can reuse `rfl::internal::VectorOutputStreamBuf` once tested with Cereal SDK.",
-        "**Measured (`refl-cpp-workbench#62`):** Boost.Serialization `write()` **2.58x faster** (`312.0 -> 121.0 us`); FlexBuffers eliminates full intermediate `std::vector<uint8_t>` copy & peak RAM."
-      ]
-    },
-    {
-      "fork_pr": 312,
-      "branch": "queue/perf-xml-lazy-run-index-and-writer-ref",
-      "commits": [
-        {
-          "commit": "2b63e5c1",
-          "full_sha": "2b63e5c1ddd8c5e9aae13933dd4e509d6d8dae60"
-        }
-      ],
-      "title": "perf(xml): lazy run-index sibling grouping in xml::Reader and avoid string copies in xml::Writer",
-      "status": "Ready",
-      "prod_loc": "+306/-24",
-      "files": 2,
-      "score": {
-        "total": 84,
-        "S": 23,
-        "M": 25,
-        "D": 24,
-        "R": 12
-      },
-      "parent": null,
-      "refs": [
-        {
-          "label": "`#286`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
-        },
-        {
-          "label": "`refl-cpp-workbench#36`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/xml/test_xml_reader_v2_and_writer.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `84/100 ACCEPT` (0 P0; passed ALL differential BASE-vs-CAND checks including duplicate scalars under `NoExtraFields`/`ExtraFields`, interleaved arrays, `variant<vector, scalar>`, CDATA/comments/PIs, `to_basic_type`; Round 2 strengthened `NoExtraFields` test structs & error-text assertions).",
-        "**Measured (`refl-cpp-workbench#62`):** `map_1x1k` **327.4x** (`12,044 -> 36.8 us`), `map_50x20` **46.6x**, `multi_vec` **2.11x**, `flat_map` **1.30x**, `small_500` **1.06x**, `med16` **1.03x**, `write_200` **1.05x** (0 regressions; eliminates all Wave 1 `#36` C5b regressions)."
-      ]
-    },
-    {
-      "fork_pr": 313,
-      "branch": "queue/perf-capnp-schema-cache-and-cycle-guard",
-      "commits": [
-        {
-          "commit": "f2a47b14",
-          "full_sha": "f2a47b14ee1f796079bfb7d48fbc8e8be1fb3933"
-        }
-      ],
-      "title": "perf(capnproto): lazy deduplicated schema_holder, cached root StructSchema, and to_schema cycle guard",
-      "status": "Ready",
-      "prod_loc": "+255/-103",
-      "files": 10,
-      "score": {
-        "total": 79,
-        "S": 21,
-        "M": 23,
-        "D": 22,
-        "R": 13
-      },
-      "parent": 302,
-      "refs": [
-        {
-          "label": "`#286`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/capnproto/test_capnp_schema_cache_and_cycle_guard.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `63 -> 79/100 ACCEPT` after Round 2: fixed P1 live ASan UAF in `Schema<T>::from_string_with_root` by storing owned `std::string cached_root_name_` by value (verified with temporary `_root_name` ASan regression test); added direct `#include \"../internal/strings/strings.hpp\"` in `get_root_name.hpp`.",
-        "**Measured (`refl-cpp-workbench#62`):** small unpacked read **1.67x**, packed read **1.59x**, packed write **1.51x**, `to_schema` string **1.38x**."
-      ],
-      "parent_note": "+ `#263`, `#271`",
-      "parents": [
-        230,
-        252,
-        271
-      ]
-    },
-    {
-      "fork_pr": 314,
-      "branch": "queue/perf-env-lazy-environ-snapshot",
-      "commits": [
-        {
-          "commit": "148c5a72",
-          "full_sha": "148c5a7281bfce9fe12bb450615d6578ab7c11ce"
-        }
-      ],
-      "title": "perf(env): header-only lazy environ snapshot and single-lookup fast path in env::Reader",
-      "status": "Ready",
-      "prod_loc": "+436/-82",
-      "files": 1,
-      "score": {
-        "total": 78,
-        "S": 22,
-        "M": 23,
-        "D": 20,
-        "R": 13
-      },
-      "parent": 218,
-      "refs": [
-        {
-          "label": "`#286`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
-        },
-        {
-          "label": "`refl-cpp-workbench#36`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/generic/test_env_lazy_snapshot.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `63 -> 78/100 ACCEPT` after Round 2: rewritten to 100% header-only (~110 LOC standard `std::vector<Entry>` + `std::sort` + `std::lower_bound`, links without `libreflectcpp.a`), eliminated `std::memcmp` UB, preserved exact `rfl::Object` `environ` order and portable POSIX/MSVC/MinGW guards.",
-        "**Measured (`refl-cpp-workbench#62`, `N=11`, `E>=200`):** `flat8` **1.56x**, `flat8_opt` **3.01x**, `flat32` **1.75x**, `vec16..400` **1.89x–2.25x**, `vec_struct64` **8.68x**, `map100` **1.23x** (0 regressions)."
-      ]
-    },
-    {
-      "fork_pr": 315,
-      "branch": "queue/perf-avro-positional-writer-and-schema-fixes",
-      "commits": [
-        {
-          "commit": "6de5816d",
-          "full_sha": "6de5816d2b5f5d068e354673b93be43a53a44d07"
-        }
-      ],
-      "title": "perf(avro): positional Writer dispatch, single-copy Bytestring/Vectorstring, and to_schema cycle guard",
-      "status": "Ready",
-      "prod_loc": "+198/-77",
-      "files": 5,
-      "score": {
-        "total": 74,
-        "S": 23,
-        "M": 21,
-        "D": 18,
-        "R": 12
-      },
-      "parent": 252,
-      "refs": [
-        {
-          "label": "`#286`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/avro/test_avro_positional_and_schema.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `74/100 ACCEPT` (0 P0, 0 P1; Round 2 dropped `noexcept` from allocating private helpers in `src/rfl/avro/Writer.cpp:158-200`).",
-        "**Measured (`refl-cpp-workbench#62`):** long-name batch **1.63x** (`344.6 -> 212.0 us`), 256 KiB blob **1.35x** (`619.5 -> 460.0 us`), short-name batch **1.06x**."
-      ]
-    },
-    {
-      "fork_pr": 316,
-      "branch": "queue/perf-yaml-non-owning-active-node-guard",
-      "commits": [
-        {
-          "commit": "dc8fa1e0",
-          "full_sha": "dc8fa1e083fa4dfe380d655eb14fd5eace962a27"
-        }
-      ],
-      "title": "perf(yaml): non-owning LIFO Mark::pos bucket table in ActiveNodeGuard",
-      "status": "Ready",
-      "prod_loc": "+226/-18",
-      "files": 1,
-      "score": {
-        "total": 74,
-        "S": 26,
-        "M": 20,
-        "D": 15,
-        "R": 13
-      },
-      "parent": 72,
-      "refs": [
-        {
-          "label": "`#286`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
-        },
-        {
-          "label": "`refl-cpp-workbench#36`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
-        },
-        {
-          "label": "`refl-cpp-workbench#62`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
-        }
-      ],
-      "test_files": [
-        "queue-tests/yaml/test_yaml_active_node_guard_v2.cpp"
-      ],
-      "agent_notes": [
-        "**Maintainer-Judge:** `74/100 ACCEPT` (0 P0, 0 P1; `src/rfl/yaml/Reader.cpp` ONLY — zero header/ABI changes; critical YAML alias-cycle identity audit PASSED using `e.node->is(_node)` across all 7 ASan+UBSan cycle/diamond/spill-unwind scenarios).",
-        "**Measured (`refl-cpp-workbench#62`):** `stem_300x300` **1.51x**, `d300` **1.27x**, `d128` **1.10x**, `d64` **1.04x**, `d8` **1.02x** (zero regressions, zero unbounded `thread_local` leak)."
-      ]
-    },
-    {
-      "fork_pr": 320,
-      "branch": "discuss/perf-direct-json-writer",
-      "commits": [
-        {
-          "commit": "5bf0c600",
-          "full_sha": "5bf0c6005bd2b8498c38728f7dc08d0f82c0af7f"
-        }
-      ],
-      "title": "perf(json): bypass yyjson_mut_doc with direct-to-buffer compact JSON writer",
-      "status": "Ready",
-      "prod_loc": "+985/-168",
-      "files": 4,
-      "score": {
-        "total": 82,
-        "S": 21,
-        "M": 24,
-        "D": 24,
-        "R": 13
-      },
-      "parent": 265,
-      "refs": [
-        {
-          "label": "`refl-cpp-workbench#67`",
-          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/67"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_direct_json_writer.cpp"
-      ],
-      "agent_notes": [
-        "**Scope & Audit:** 4 files strictly inside `rfl/json/` (`DirectJsonBuf.hpp`, `Writer.hpp`, `write.hpp`, `Writer.cpp`); zero `rfl::parsing` or public API changes; `YYJSON_VERSION_HEX >= 0x000A00` guarded; `RFL_API` shared-lib verified; 0 warnings on Clang 23 & GCC 13.4 (`REFLECTCPP_STRICT_WARNINGS=ON`), `608/608` CTest + `178/178` `queue-tests-json` PASS, ASan+UBSan+LSan 0 findings, standalone `CHECK_HEADERS` PASS on Clang & GCC.",
-        "**Measured (`refl-cpp-workbench#67`, 25-round core-0 interleaved A/B, 19/19 FNV-1a parity):** **1.382x** geomean write speedup across 9 official & OSS consumer workloads vs `upstream-queue` (**1.066x** faster than hand-written zero-copy raw `yyjson`, winning 6/9: `person` **2.12x**, `fanuc_rmi` **1.83x**, `slang_lsp` **1.61x**, `licenses` **1.57x**, `citm` **1.31x**, `telemetry` **1.23x**, `record16` **1.09x**, `record2` **1.09x**, `canada` **0.98x**; `+1.4%` `.o`)."
+        "**Measured (`refl-cpp-workbench#62`):** `compile_stress_wide.cpp` `-O0 -g`: `Variant<schema::Type::Boolean,...>` defined syms `10 -> 0`, `.o` `-202.4 KiB`.",
+        "**Bundled unit tests:** `tests/json/test_schema_type_out_of_line_ctors.cpp` (auto-discovered via `GLOB_RECURSE`)."
       ]
     }
   ],
@@ -3860,6 +2309,42 @@
   ],
   "follow_ups": [],
   "parked": [
+    {
+      "item": "Large TMP / parser / storage refactors (`#250`, `#251`, `#274`, `#297`–`#300`, `#309`, `#313`–`#316`)",
+      "issue": {
+        "label": "`archive/5bf0c600`",
+        "url": "https://github.com/clockblocker/reflect-cpp/tree/archive/upstream-queue-100pr-pre-tighten"
+      },
+      "score": 68,
+      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved on branch `archive/upstream-queue-100pr-pre-tighten` at `5bf0c600`) to keep `upstream-queue` focused on small, surgical, single-concern PRs. Includes `Tuple` flat-byte storage (`#274`), `NamedTuple` / `Parser` TMP rewrites (`#250`, `#251`, `#297`–`#300`, `#309`), and Wave 2 large parser/schema sweeps (`#313`–`#316`). Revisit in Phase 2 / v2 after small PRs land."
+    },
+    {
+      "item": "Speculative new public APIs (`#23`, `#67`, `#236`–`#241`, `#261`, `#264`, `#268`)",
+      "issue": {
+        "label": "`archive/5bf0c600`",
+        "url": "https://github.com/clockblocker/reflect-cpp/tree/archive/upstream-queue-100pr-pre-tighten"
+      },
+      "score": 66,
+      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved): `rfl::cli::usage` (`#23`), `rfl::json::Raw` (`#67`), `VariantsAsOneOf` (`#236`), public `rfl::StringLiteral` (`#237`), `rfl::type_name` (`#238`, standalone `cli::Reader` `lower_bound` extracted into `#332`), `TransformEnumNames` / `EnumNames` (`#239`, `#240`), `IntegerBounds` (`#241`), Cap'n Proto `ReaderOptions` / `write_unpacked` (`#261`), and `Schema` / `Generic` API extensions (`#264`, `#268`). Needs upstream maintainer API sign-off."
+    },
+    {
+      "item": "CMake packaging & build-system ergonomics (`#80`, `#253`, `#254`, `#256`, `#258`)",
+      "issue": {
+        "label": "`archive/5bf0c600`",
+        "url": "https://github.com/clockblocker/reflect-cpp/tree/archive/upstream-queue-100pr-pre-tighten"
+      },
+      "score": 67,
+      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved): CMake 3.20 floor & FetchContent ergonomics (`#253`), `reflectcpp::headers` / external `yyjson` (`#254`), static `yyjson` symbol hiding (`#256`), PCH/test build hygiene (`#80`, `#258`). Separate maintainer review track from C++ library PRs."
+    },
+    {
+      "item": "Medium/niche format & header refactors (`#223`, `#228`, `#230`, `#234`, `#235`, `#243`, `#244`, `#247`, `#248`, `#260`, `#265`, `#267`, `#291`–`#293`, `#295`, `#296`, `#301`, `#306`)",
+      "issue": {
+        "label": "`archive/5bf0c600`",
+        "url": "https://github.com/clockblocker/reflect-cpp/tree/archive/upstream-queue-100pr-pre-tighten"
+      },
+      "score": 67,
+      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved): Cap'n Proto schema cache (`#223`), schema/JSON emitter refactors (`#243`, `#244`, `#265`), broad multi-header refactors (`#228`, `#230`, `#234`, `#235`, `#247`, `#248`, `#260`, `#267`), and niche/SDK-gated sweeps (`#291`–`#293`, `#295`, `#296`, `#301`, `#306`). Kept clean on Draft branches for follow-up waves."
+    },
     {
       "item": "Compiled hybrid JSON VM engine (`#269`) & streaming limit-test (`#321`)",
       "issue": {
@@ -4034,6 +2519,23 @@
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "08215143",
+      "note": "Tightened self-tested 64-PR queue rebased onto upstream/main (`aaa991b5`): 58 root PRs on main + 6 minimal 1-hop children (max DAG depth 1, 0 base-drift, -80.3% churn LOC, 65 bundled focused unit test files).",
+      "checks": [
+        {
+          "label": "Linux 13-suite Release (`REFLECTCPP_STRICT_WARNINGS=ON`, Clang 23 & GCC 13.4)",
+          "context": "Ubuntu 22.04 x86_64, Clang 23.1.6 & GCC 13.4.0 (`aaa991b5` -> `08215143`, Generic/JSON/JSON-C-arrays/CLI/Env/XML/YAML/BSON/CBOR/UBJSON/FlexBuffers/Cap'n Proto/Avro)",
+          "details": "**1,211/1,211** tests PASS on Clang 23 (0 warnings, `-Werror`) and **1,211/1,211** tests PASS on GCC 13.4 (0 warnings, `-Werror`; 1 locale test skipped). Includes all 65 newly bundled focused unit tests directly under `tests/<format>/`."
+        },
+        {
+          "label": "Standalone branch isolation, `#320` ASan/UBSan/shared-lib & `#311` Boost E2E",
+          "context": "35/35 adapted, unchained, split, and child branches compiled & tested directly on their own declared parent (`main` or 1-hop parent)",
+          "details": "**35/35** branches PASS 100% standalone (zero hidden cross-PR deps); `#320` standalone passes **ASan+UBSan+LSan** (0 findings) and CMake `REFLECTCPP_BUILD_SHARED=ON` (`-fvisibility=hidden`, 0 warnings); `#311` passes end-to-end `rfl::boost_serialization::write`/`read`; `#272` `ArrowTypes.hpp` `is_scoped_enum.hpp` include verified."
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "dc8fa1e0",
