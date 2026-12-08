@@ -19,10 +19,16 @@
 #endif
 
 #ifndef W2_T5_ASAN_ACTIVE
+#if defined(_MSC_VER) && !defined(__clang__)
+#define W2_T5_NOINLINE __declspec(noinline)
+#else
+#define W2_T5_NOINLINE __attribute__((noinline))
+#endif
+
 static thread_local bool g_track_allocs = false;
 static thread_local std::uint64_t g_tracked_allocs = 0;
 
-__attribute__((noinline)) void* operator new(std::size_t sz) {
+W2_T5_NOINLINE void* operator new(std::size_t sz) {
   if (g_track_allocs) {
     ++g_tracked_allocs;
   }
@@ -32,10 +38,10 @@ __attribute__((noinline)) void* operator new(std::size_t sz) {
   return p;
 }
 
-__attribute__((noinline)) void operator delete(void* p) noexcept {
+W2_T5_NOINLINE void operator delete(void* p) noexcept {
   std::free(p);
 }
-__attribute__((noinline)) void operator delete(void* p, std::size_t) noexcept {
+W2_T5_NOINLINE void operator delete(void* p, std::size_t) noexcept {
   std::free(p);
 }
 #endif

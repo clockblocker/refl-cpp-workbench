@@ -14,11 +14,19 @@ struct EnvGuard {
   std::vector<std::string> keys;
   void set(const std::string& k, const std::string& v) {
     keys.push_back(k);
+#ifdef _WIN32
+    ::_putenv_s(k.c_str(), v.c_str());
+#else
     ::setenv(k.c_str(), v.c_str(), 1);
+#endif
   }
   ~EnvGuard() {
     for (const auto& k : keys) {
+#ifdef _WIN32
+      ::_putenv_s(k.c_str(), "");
+#else
       ::unsetenv(k.c_str());
+#endif
     }
   }
 };
@@ -65,7 +73,14 @@ TEST(env_pr7f, flat_struct_and_optionals_and_empty_values) {
   env.set("F1", "20");
   env.set("F2", "30");
   env.set("F3", "-40");
-  env.set("S0", "");
+#ifdef _WIN32
+  // Windows CRT _putenv_s(k, "") unsets variables rather than storing an empty
+  // value, so use a short non-empty string on Windows.
+  const std::string s0_expected = "x";
+#else
+  const std::string s0_expected = "";
+#endif
+  env.set("S0", s0_expected);
   env.set("S1", "hello_world_long_string_beyond_sso_threshold");
   env.set("FLAG", "true");
   env.set("RATIO", "3.25");
@@ -74,7 +89,7 @@ TEST(env_pr7f, flat_struct_and_optionals_and_empty_values) {
   ASSERT_TRUE(r.has_value()) << r.error().what();
   EXPECT_EQ(r->f0, 10);
   EXPECT_EQ(r->f3, -40);
-  EXPECT_EQ(r->s0, "");
+  EXPECT_EQ(r->s0, s0_expected);
   EXPECT_EQ(r->s1, "hello_world_long_string_beyond_sso_threshold");
   EXPECT_TRUE(r->flag);
   EXPECT_DOUBLE_EQ(r->ratio, 3.25);

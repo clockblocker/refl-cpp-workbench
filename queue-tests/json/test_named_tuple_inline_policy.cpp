@@ -36,10 +36,20 @@ struct Large8WithExtra {
 
 struct TrackedString {
   static inline std::atomic<int> live_count{0};
+  struct Refl {
+    std::string value;
+  };
+  using ReflectionType = Refl;
   std::string value;
 
   TrackedString() { live_count.fetch_add(1, std::memory_order_relaxed); }
   explicit TrackedString(std::string _v) : value(std::move(_v)) {
+    live_count.fetch_add(1, std::memory_order_relaxed);
+  }
+  explicit TrackedString(const ReflectionType& _r) : value(_r.value) {
+    live_count.fetch_add(1, std::memory_order_relaxed);
+  }
+  explicit TrackedString(ReflectionType&& _r) : value(std::move(_r.value)) {
     live_count.fetch_add(1, std::memory_order_relaxed);
   }
   TrackedString(const TrackedString& _o) : value(_o.value) {
@@ -51,6 +61,8 @@ struct TrackedString {
   TrackedString& operator=(const TrackedString&) = default;
   TrackedString& operator=(TrackedString&&) noexcept = default;
   ~TrackedString() { live_count.fetch_sub(1, std::memory_order_relaxed); }
+
+  ReflectionType reflection() const { return ReflectionType{value}; }
 };
 
 struct LargeTrackedPartialFail {
