@@ -16,7 +16,7 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
-> **Production-focused diff:** The 67 standalone queue test files (~14.5k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
+> **Production-focused diff:** The 93 standalone queue test files (~20.8k LoC across 12 formats) live in [`refl-cpp-workbench/queue-tests/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue-tests) so `upstream-queue` stays focused on production library code (plus minimal upstream-CI-compatibility edits to existing tests). When an upstream maintainer asks for tests on any PR, pull the corresponding file(s) from `queue-tests/`.
 >
 > **Code-generated — do not edit this PR description or its generated comments via GitHub UI or `gh`.** Edit [`queue/`](https://github.com/clockblocker/refl-cpp-workbench/tree/main/queue) in [`refl-cpp-workbench`](https://github.com/clockblocker/refl-cpp-workbench) and run `refl-wb queue sync` (or `python3 wb.py queue sync`).
 >
@@ -28,9 +28,19 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ### Performance & cross-platform verification
 
-- **Compile time & binary size (macOS arm64 `d0f7d3d0`, Linux x86_64 Clang 23 / GCC 13, Windows MSVC / `clang-cl`):** Real OSS consumer single-TU compiles drop **-15.6% to -37.1%** wall time, **-15.2% to -33.8%** peak RSS, and **-14.5% to -67.1%** `.o` size; `libreflectcpp.a` shrinks **-38.5%** (`1.16 → 0.71 MiB`), and thin headers trim **-13.8k to -19.0k** preprocessed lines (**-18.6% to -23.1%**).
-- **Runtime & algorithmic scale (0 regressions):** JSON struct runtime is at parity on the lean 65-PR queue (`±1.7%` noise floor; the optional hybrid JSON VM with `+62%` write / `+10%` read speedups is parked as standalone RFC [`clockblocker/reflect-cpp#269`](https://github.com/clockblocker/reflect-cpp/pull/269)). Algorithmic and format fixes deliver **66.9x / 6.0x** on deep `rfl::Generic`, **21.7x–22.5x** on `strings::replace_all`/`split`, **10.4x–22.5x** on FlexBuffers/CBOR/UBJSON lookup, **16.9x** on `TaggedUnion::operator==`, **3.41x** on ordered `MapReader`, and **1.40x–1.84x** packed / **1.59x–2.13x** unpacked / **19.0x–34.5x** typed `List<T>` on Cap'n Proto.
-- **Full tables & receipts:** Per-consumer cold-build, surgical-TU, compile-stress, runtime, and Linux/Windows matrices are collapsed in the **For Agents** comment below and tracked in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34) ([`#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)–[`#50`](https://github.com/clockblocker/refl-cpp-workbench/issues/50)).
+- **Compile time & binary size (`b1e5d46d` Linux x86_64 Clang 23, `2a0ec2e7` macOS arm64, Windows MSVC/`clang-cl`):** OSS single-TU compiles drop **-10.1% to -41.0%** wall (`fanuc-libs` `-41.0%`, `moqx` `-33.5%`, `sqlgen` `-27.7%`, `slang-server` `-26.1%`/`-20.0%`, `wolf` `-10.1%`), **-8.4% to -37.2%** RSS, and **-19.1% to -54.3%** `.o`; `compile_stress_wide` drops **-70.7%** wall / **-69.2%** RSS / **-80.9%** `.o`; `reflect-cpp-self` drops **-59.3%** build (**-91.1%** `.o`), and `libreflectcpp.a` shrinks **-32.5% to -34.0%**.
+- **Runtime & algorithmic scale (0 regressions):** End-to-end JSON improves **+5.11%** `citm_read`, **-4.54%** `BM_canada`, **+2.1%–+3.5%** `BM_parser_inlining`, and **-1.78%** `BM_person_read` (hybrid JSON VM parked as RFC [`#269`](https://github.com/clockblocker/reflect-cpp/pull/269)). Algorithmic sweeps deliver **525.8x** XML (`N=1024`), **66.9x** deep `Generic`, **24.3x** `Wide128` lookup, **20.4x** Cap'n Proto schema cache, **19–34.5x** typed `List<T>`, **22x** `strings::replace_all`/`split`, **12.2x** `EnumNames`, **7.4x** `Hex`/`Oct`, **6.8x** `env`, **5.2x** `NamedTuple` mutators, **2.9–4.4x** `ParserGeneric::read`, and **2.8x** `std::expected`.
+- **Full tables & receipts:** Collapsed in **For Agents** below; tracked in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34) ([`#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)–[`#50`](https://github.com/clockblocker/refl-cpp-workbench/issues/50), [`#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)–[`#65`](https://github.com/clockblocker/refl-cpp-workbench/issues/65)).
+
+<!-- tracked-bench:linux-x86_64:start -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=b1e5d46d-9257756c">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=b1e5d46d-9257756c">
+  <img alt="Tracked A/B benchmark summary (Linux x86_64: main 290bdb24 vs upstream-queue b1e5d46d)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=b1e5d46d-9257756c" width="728">
+</picture>
+
+*AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64 · `Clang 23.1.6`, `Release` (`ccache=off`) · `290bdb24` → `b1e5d46d` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7500184016) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+<!-- tracked-bench:linux-x86_64:end -->
 
 ### New features & ergonomics
 
@@ -44,6 +54,6 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ### CMake & packaging
 
-- **Drop-in subprojects:** CMake 3.20 floor, target-scoped C++20/23/26 and `SYSTEM` includes, and isolated warnings, linters, install, and CPack under `FetchContent`/`add_subdirectory`.
-- **Clean symbol boundaries:** hides bundled `yyjson` in static builds (`0` leaked `yyjson_*` in consumer DSOs), supports external `yyjson`, exports `reflectcpp::headers`, and ships `THIRD_PARTY_NOTICES.md`.
-- **Strict-warning & Windows clean:** zero warnings under `-Wall -Wextra -Werror -Wsign-conversion -Wextra-semi`, plus MSVC `/std:c++20` (`STL4038`), `C4996`, `C4714`, and MSVC 14.52 (`C3539`) fixes verified across VS 2022 MSBuild, Ninja MSVC, Ninja `clang-cl`, 9 formats, and 4 Windows OSS consumers.
+- **Drop-in subprojects:** CMake 3.20 floor, target-scoped C++20/23/26 and `SYSTEM` includes, isolated warnings/linters/install/CPack under `FetchContent`/`add_subdirectory`.
+- **Clean symbol boundaries:** hides bundled `yyjson` in static builds (`0` leaked `yyjson_*`), supports external `yyjson`, exports `reflectcpp::headers`, ships `THIRD_PARTY_NOTICES.md`.
+- **Strict-warning & Windows clean:** 0 warnings under `-Wall -Wextra -Werror -Wsign-conversion -Wextra-semi`, plus MSVC `STL4038`/`C4996`/`C4714`/`C3539` fixes across MSVC, `clang-cl`, 9 formats, and 4 Windows consumers.

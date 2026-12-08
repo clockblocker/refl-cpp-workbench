@@ -1638,7 +1638,7 @@
         "R": 11
       },
       "parent": 234,
-      "parent_note": "+ `#228` *(omits `ViewReaderWith*StrippedFieldNames` superseded in JSON by `#269`)*",
+      "parent_note": "+ `#228`",
       "refs": [
         {
           "label": "`refl-cpp-workbench#33`",
@@ -2536,13 +2536,13 @@
       "branch": "queue/perf-pack-free-tuple-access",
       "commits": [
         {
-          "commit": "2a0ec2e7",
-          "full_sha": "2a0ec2e7454a87efa198d957ac6f6ed558150cee"
+          "commit": "4e060a9d",
+          "full_sha": "4e060a9df24e0d95ca57d55e5425e22f4e813224"
         }
       ],
       "title": "perf(tuple): pack-free internal Tuple/NamedTuple access and direct to_view construction",
       "status": "Ready",
-      "prod_loc": "+647/-156",
+      "prod_loc": "+648/-156",
       "files": 25,
       "score": {
         "total": 84,
@@ -2577,7 +2577,1214 @@
       ],
       "agent_notes": [
         "**Verification (Apple M1 arm64, Apple Clang 17 & GCC 16.2):** `25/25` modified headers pass standalone `-Wall -Wextra -Wextra-semi -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Werror` on both Clang 17 and GCC 16.2 (plus `-DREFLECTCPP_C_ARRAYS_OR_INHERITANCE` and `Tuple.hpp` `-fno-exceptions`); `queue-tests` `189/189` PASS on Clang 17 (`QUEUE_TESTS_STRICT_WARNINGS=ON`, incl. `header_only` `4/4`) and `46/46` + `5/5` (`test_pack_free_tuple_access`) PASS on GCC 16.2.",
-        "**Isolated A/B (`refl-cpp-workbench#61`, `6143b7c2` -> `2a0ec2e7`, `N=3` interleaved):** `compile_stress_wide.cpp` Clang 17 `-O0 -g` `-41.3%` wall / `-81.2%` `.o` (`47.03 -> 8.84 MiB`, `3,584 -> 0` `get<I>` syms), `-O2 -g` `-31.0%` wall / `-45.7%` `.o`, `-O2` `-41.3%` wall / `-39.6%` RSS; GCC 16.2 `-O0 -g` `-49.6%` wall / `-81.2%` `.o` (`90.68 -> 17.07 MiB`), `-O2` `-25.7%` wall / `-26.4%` RSS."
+        "**Isolated A/B (`refl-cpp-workbench#61`, `6143b7c2` -> `2a0ec2e7`, `N=3` interleaved):** `compile_stress_wide.cpp` Clang 17 `-O0 -g` `-41.3%` wall / `-81.2%` `.o` (`47.03 -> 8.84 MiB`, `3,584 -> 0` `get<I>` syms), `-O2 -g` `-31.0%` wall / `-45.7%` `.o`, `-O2` `-41.3%` wall / `-39.6%` RSS; GCC 16.2 `-O0 -g` `-49.6%` wall / `-81.2%` `.o` (`90.68 -> 17.07 MiB`), `-O2` `-25.7%` wall / `-26.4%` RSS.",
+        "**Wave 2 audit fold:** Folded 1-line GCC 13 `bind_to_tuple.hpp` fix (`std::remove_cvref_t<decltype(view)>` + `<type_traits>` for GCC Bug 107033) directly into `#274`."
+      ]
+    },
+    {
+      "fork_pr": 287,
+      "branch": "queue/fix-signed-bitflag-enum-shift",
+      "commits": [
+        {
+          "commit": "db78a6ec",
+          "full_sha": "db78a6ecb7a9a916610a364fa81e92d758a6bd46"
+        }
+      ],
+      "title": "fix(enums): use unsigned bit arithmetic for signed bitflag enums",
+      "status": "Ready",
+      "prod_loc": "+26/-19",
+      "files": 1,
+      "score": {
+        "total": 95,
+        "S": 30,
+        "M": 29,
+        "D": 21,
+        "R": 15
+      },
+      "parent": null,
+      "refs": [
+        {
+          "label": "`#282`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_signed_bitflag_enums.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `95/100 ACCEPT` (0 P0, 0 P1). Zero semantic dependency on `upstream-queue`.",
+        "**Verification (`refl-cpp-workbench#62`):** 8/16/32/64-bit signed & unsigned bitflags (`INT_MIN`, `-1`, MSB) verified under Clang 23 & GCC 13 ASan+LSan+UBSan (`354/354` `queue-tests` PASS)."
+      ]
+    },
+    {
+      "fork_pr": 288,
+      "branch": "queue/fix-bson-reader-ub-and-writer-leak",
+      "commits": [
+        {
+          "commit": "7d120571",
+          "full_sha": "7d1205711080ecd9e6b0ce028d9980076506e77e"
+        }
+      ],
+      "title": "fix(bson): fix Reader stack-use-after-return UB and Writer array builder leak",
+      "status": "Ready",
+      "prod_loc": "+135/-26",
+      "files": 4,
+      "score": {
+        "total": 91,
+        "S": 27,
+        "M": 28,
+        "D": 24,
+        "R": 12
+      },
+      "parent": null,
+      "refs": [
+        {
+          "label": "`#282`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
+        }
+      ],
+      "test_files": [
+        "queue-tests/bson/test_bson_reader_and_writer_safety.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `91/100 ACCEPT` (0 P0; verified `libbson2.a` disassembly directly — shallow `bson_value_t` points into `iter->raw` with 0 leaks/dangling pointers, `bson_array_builder_destroy` safe on static child builders).",
+        "**Verification (`refl-cpp-workbench#62`):** Reproduced live ASan stack-use-after-return crash on `2a0ec2e7`; `44/44` upstream BSON tests + `354/354` `queue-tests` PASS under ASan+LSan+UBSan (`detect_stack_use_after_return=1:detect_leaks=1`)."
+      ]
+    },
+    {
+      "fork_pr": 289,
+      "branch": "queue/fix-lvalue-to-named-tuple-and-header-bugs",
+      "commits": [
+        {
+          "commit": "843b7f9e",
+          "full_sha": "843b7f9e1aa348b17b2c3795d95e7308b46373f3"
+        }
+      ],
+      "title": "fix(core): fix lvalue to_named_tuple move, tuple::concat const&, Result move-assign, and swapped header guards",
+      "status": "Ready",
+      "prod_loc": "+12/-12",
+      "files": 5,
+      "score": {
+        "total": 87,
+        "S": 28,
+        "M": 26,
+        "D": 20,
+        "R": 13
+      },
+      "parent": null,
+      "refs": [
+        {
+          "label": "`#282`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/282"
+        }
+      ],
+      "test_files": [
+        "queue-tests/generic/test_lvalue_to_named_tuple_and_headers.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `87/100 ACCEPT` (0 P0). Standalone on `origin/main`.",
+        "**Verification (`refl-cpp-workbench#62`):** Verified all `to_named_tuple` value categories (`T&`, `const T&`, `T&&`, `const T&&`), `concat(const&)`, `cpp20::Result::operator=(Unexpected&&)`, and preprocessor include-guard assertions (confirmed fail on `2a0ec2e7`)."
+      ]
+    },
+    {
+      "fork_pr": 290,
+      "branch": "queue/perf-leaf-scalar-processor-dedup",
+      "commits": [
+        {
+          "commit": "ca203d90",
+          "full_sha": "ca203d9081632ade717abae75ac979ddeef653f1"
+        }
+      ],
+      "title": "perf(parsing): strip ProcessorsType from processor-independent leaf scalar parsers",
+      "status": "Ready",
+      "prod_loc": "+27/-22",
+      "files": 1,
+      "score": {
+        "total": 88,
+        "S": 29,
+        "M": 26,
+        "D": 19,
+        "R": 14
+      },
+      "parent": 272,
+      "refs": [
+        {
+          "label": "`#283`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_processors_schema_validators.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `88/100 ACCEPT` (0 P0, 0 P1; audited all 8 stripped leaf parsers, confirmed `rfl::IntegerBounds` preserved and `ParserStringView::read` untouched).",
+        "**Measured (`refl-cpp-workbench#62`):** 5-processor-set TU `-O0 -g`: `.o` `-9.6%` (`-377.8 KiB`), syms `-11.2%` (`-286`), `.debug_str` `-9.2%`, wall `-3.6%`."
+      ],
+      "parent_note": "textual context on `Parser_default.hpp`"
+    },
+    {
+      "fork_pr": 291,
+      "branch": "queue/perf-always-inline-struct-policy",
+      "commits": [
+        {
+          "commit": "45ea3445",
+          "full_sha": "45ea34456e0b810182218a7ec90dc832df0adab0"
+        }
+      ],
+      "title": "perf(parsing): gate NamedTupleParser forced inlining to small structs (<= 4 fields)",
+      "status": "Ready",
+      "prod_loc": "+92/-17",
+      "files": 1,
+      "score": {
+        "total": 87,
+        "S": 27,
+        "M": 27,
+        "D": 21,
+        "R": 12
+      },
+      "parent": 228,
+      "refs": [
+        {
+          "label": "`#276`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/276"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_named_tuple_inline_policy.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `87/100 ACCEPT` (0 P0, 0 P1; 83/83 differential cases byte-for-byte identical under Clang 23 & GCC 13 ASan+UBSan).",
+        "**Measured (`refl-cpp-workbench#62`):** Policy B7 of 7 empirically tested. `compile_stress_large.cpp` Clang `-O2`: wall/CPU `-28.9%`, LLVM backend `-40.9%`, `.o` `-34.2%`, `.text` `-38.8%`; GCC `-O2`: CPU `-11.7%`, `.o` `-27.0%`; `moqx/Loader.cpp`: `-8.5%` CPU; 0 runtime regressions on Clang & GCC."
+      ]
+    },
+    {
+      "fork_pr": 292,
+      "branch": "queue/perf-deduce-literal-names-and-unpack-tuple-elem",
+      "commits": [
+        {
+          "commit": "58fc5a99",
+          "full_sha": "58fc5a99094c13b216c1b510c76a2a8899c756fe"
+        }
+      ],
+      "title": "perf(parsing): deduce Literal names, unpack tuple_element_t, and use direct std::get in hot tuple paths",
+      "status": "Ready",
+      "prod_loc": "+217/-174",
+      "files": 8,
+      "score": {
+        "total": 85,
+        "S": 24,
+        "M": 26,
+        "D": 21,
+        "R": 14
+      },
+      "parent": 274,
+      "refs": [
+        {
+          "label": "`#277`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/277"
+        },
+        {
+          "label": "`#279`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_unpack_and_pack_free.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** PR 3a `82/100 ACCEPT` + folded zero-regression `std::tuple` direct `std::get` hunks from PR 3b-2 (`+21/-8`, exact move/copy parity) per full-queue audit -> `85/100`.",
+        "**Measured (`refl-cpp-workbench#62`):** `rfl::Literal` inst `-88%–90%`, `ViewReader` frontend `-65.4%`, `tuple_element` `65.6 ms -> 0 ms`, `compile_stress_wide` `-O2` wall `-4.3%–-7.9%`; `std_tuple_64` `-O2` wall `-2.1%`, `-O0 -g .o` `-9.9%`, `nm` `-13.9%`."
+      ],
+      "parent_note": "+ `#276`"
+    },
+    {
+      "fork_pr": 293,
+      "branch": "queue/perf-pack-free-no-field-names",
+      "commits": [
+        {
+          "commit": "40c2a1da",
+          "full_sha": "40c2a1da38a48a155354cc5d1b6d3926526cd518"
+        }
+      ],
+      "title": "perf(parsing): pack-free dispatch for NoFieldNames view readers",
+      "status": "Ready",
+      "prod_loc": "+116/-148",
+      "files": 2,
+      "score": {
+        "total": 88,
+        "S": 28,
+        "M": 26,
+        "D": 21,
+        "R": 13
+      },
+      "parent": 274,
+      "refs": [
+        {
+          "label": "`#279`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_unpack_and_pack_free.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from PR 3b per Judge (`~88/100 ACCEPT`, `-32` net LOC across 2 files; lowers to O(1) jump table at `-O2` on both Clang 23 & GCC 13).",
+        "**Measured (`refl-cpp-workbench#62`):** `nofieldnames_64` `-O2 .o` `-84.2%` (`6.31x`), `nm` `-81.0%`, `-O0 -g .o` `-54.7%`; `nofieldnames_default_64` `-O2 .o` `-87.6%` (`8.10x`), `nm` `-87.3%`, `-O2` wall `-13.6%–-25.7%`."
+      ]
+    },
+    {
+      "fork_pr": 294,
+      "branch": "queue/perf-atomic-is-atomic-apply-to-fields",
+      "commits": [
+        {
+          "commit": "1c092b4a",
+          "full_sha": "1c092b4ae1426e675463ebf27f3810d64d513a18"
+        }
+      ],
+      "title": "perf(atomic): lightweight apply_to_fields detection for atomic::is_atomic_v",
+      "status": "Ready",
+      "prod_loc": "+149/-26",
+      "files": 1,
+      "score": {
+        "total": 86,
+        "S": 27,
+        "M": 26,
+        "D": 20,
+        "R": 13
+      },
+      "parent": 126,
+      "refs": [
+        {
+          "label": "`#279`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_unpack_and_pack_free.cpp",
+        "queue-tests/json_c_arrays_and_inheritance/test_atomic_and_unpack_c_arrays.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Pure 1-file split per full-queue audit; Round 2 fixed both P0s (`is_atomic<T>` & `remove_atomic_t<T>` stay 100% unconstrained; exact 23-type parity with `is_atomic<named_tuple_t<T>>` incl. C-arrays & `const std::atomic<int>`).",
+        "**Measured (`refl-cpp-workbench#62`):** `box_ref_64` `is_atomic` frontend `259.7 ms -> 0 ms`, `NamedTuple` inst `7 -> 5`, `-O2` wall `-6.6%`."
+      ]
+    },
+    {
+      "fork_pr": 295,
+      "branch": "queue/perf-schemaful-readers-positional-dispatch",
+      "commits": [
+        {
+          "commit": "1b05762b",
+          "full_sha": "1b05762bc1e5b7aa95d08e73e06936dee551b123"
+        }
+      ],
+      "title": "perf(schemaful): add pack-free ViewReader::read_positional for schemaful readers",
+      "status": "Ready",
+      "prod_loc": "+266/-14",
+      "files": 6,
+      "score": {
+        "total": 85,
+        "S": 24,
+        "M": 26,
+        "D": 23,
+        "R": 12
+      },
+      "parent": 292,
+      "refs": [
+        {
+          "label": "`#279`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/avro/test_avro_positional_dispatch.cpp",
+        "queue-tests/capnproto/test_capnproto_positional_dispatch.cpp",
+        "queue-tests/json/test_unpack_and_pack_free.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `85/100 ACCEPT` (0 P0, 0 P1; Round 2 added `requires(GetVar& _g) { _g(std::size_t{0}); }` SFINAE constraint and deduplicated `read_positional_same_var_field`; `cereal`/`yas` passed line-by-line audit).",
+        "**Measured (`refl-cpp-workbench#62`):** `ViewReader::read<Is>` syms `128/64/64 -> 0`; `-O2 .o` `-76.7%` (`avro_64`, wall `-24.7%`), `-62.0%` (`capnp_64`, wall `-7.4%`), `-70.9%` (`boost_ser_64`, wall `-8.9%`)."
+      ]
+    },
+    {
+      "fork_pr": 296,
+      "branch": "queue/perf-view-reader-field-name-lookup",
+      "commits": [
+        {
+          "commit": "2000039a",
+          "full_sha": "2000039a9c6f02a9041e1b6a705347ae4eae1b8b"
+        }
+      ],
+      "title": "perf(parsing): O(1) cursor-hint and constexpr hash-table field dispatch in ViewReader",
+      "status": "Ready",
+      "prod_loc": "+343/-143",
+      "files": 3,
+      "score": {
+        "total": 84,
+        "S": 22,
+        "M": 25,
+        "D": 24,
+        "R": 13
+      },
+      "parent": 295,
+      "refs": [
+        {
+          "label": "`#281`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/281"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_field_name_lookup.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Re-lands parked `#249` cleanly without its `+11.1%` `TelemetryEnvelope` regression (`74 -> 84/100` after Round 2: replaced `RFL_NO_UNIQUE_ADDRESS` with zero-macro private EBO verified on `x86_64-pc-windows-msvc -Werror`, removed `RFL_ALWAYS_INLINE` from `size_ > 4` turning `Wide64Xml` `.text` from `+35.5%` to `-11.3%`, fixed `size_ <= 4` `_exclude_idx` parity).",
+        "**Measured (`refl-cpp-workbench#62`):** `TelemetryEnvelope` `-0.69%` Clang / `-1.39%–-4.34%` GCC; `Record16` `2.28x–2.53x` GCC / `-2.5%–-3.2%` Clang; `Wide64` `1.31x–1.87x` Clang / `8.16x–12.23x` GCC; `Wide128` `1.98x–2.77x` Clang / `17.01x–24.32x` GCC."
+      ]
+    },
+    {
+      "fork_pr": 297,
+      "branch": "queue/perf-single-pass-tuple-cat-and-flatten",
+      "commits": [
+        {
+          "commit": "e6d3ba16",
+          "full_sha": "e6d3ba16c0419728b3d49ff48c864c506b84ac96"
+        }
+      ],
+      "title": "perf(tuple): single-pass O(N) StorageAccess tuple_cat and direct Flatten splicing",
+      "status": "Ready",
+      "prod_loc": "+646/-142",
+      "files": 6,
+      "score": {
+        "total": 80,
+        "S": 20,
+        "M": 25,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 274,
+      "refs": [
+        {
+          "label": "`#278`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/278"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/generic/test_tuple_cat.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Unparks and modernizes `#255` on top of `#274`'s `StorageAccess` without dead C++20 `concat_literals` (`78 -> 80/100 ACCEPT` after Round 2: qualified all `rfl::internal::` calls against ADL hijack, restored `const rfl::Tuple` & non-`rfl::Tuple` `move_field_tuple_to_named_tuple` overloads, dropped dead include).",
+        "**Measured (`refl-cpp-workbench#62`):** Combined with PR 4b: `flatten_64` `-O2` wall `-31.4%`, `-O0 -g .o` `-58.7%` (`2.42x`), `.debug_str` `-49.8%`; `flatten_ntops_64` `-O2` wall `-52.5%`, `.o` `-85.4%`, `nm` `-89.0%`."
+      ]
+    },
+    {
+      "fork_pr": 298,
+      "branch": "queue/perf-move-from-tuple-and-wrap-in-fields",
+      "commits": [
+        {
+          "commit": "8e49353c",
+          "full_sha": "8e49353c04ab9be0168bc3362bf1d2dc70df9a6b"
+        }
+      ],
+      "title": "perf(tuple): O(N) move_from_tuple fast paths, single-pass wrap_in_fields, move_from_named_tuple, and get_meta_fields",
+      "status": "Ready",
+      "prod_loc": "+803/-223",
+      "files": 5,
+      "score": {
+        "total": 78,
+        "S": 19,
+        "M": 25,
+        "D": 22,
+        "R": 12
+      },
+      "parent": 297,
+      "refs": [
+        {
+          "label": "`#278`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/278"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_move_from_tuple_and_wrap_in_fields.cpp",
+        "queue-tests/json_c_arrays_and_inheritance/test_c_arrays_move_and_flatten.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `69 -> 78/100 ACCEPT` after Round 2: fixed P0 `from_named_tuple<T>(std::move(const_nt))` across all 4 struct categories + C-arrays, fixed P1 `wrap_in_fields` on `const rfl::Tuple` & `Tuple<const Flatten, MoveOnly>`, added explicit `#include \"tuple/concat.hpp\"`.",
+        "**Measured (`refl-cpp-workbench#62`):** `ntops_64` `-O2` wall `-29.5%`, `.o` `-82.5%` (`5.7x`), `nm` `-88.0%` (`8.3x`), scaling exponent `alpha: 1.70 -> 0.99` (linear); `compile_stress_wide.cpp` `-O2` wall `-5.0%`."
+      ]
+    },
+    {
+      "fork_pr": 299,
+      "branch": "queue/perf-variant-pack-free-and-tagged-writer",
+      "commits": [
+        {
+          "commit": "4bb4aeb4",
+          "full_sha": "4bb4aeb4434bd6d496dad70992debe3c9691a3f9"
+        }
+      ],
+      "title": "perf(variant): pack-free Variant/TaggedUnion construction, O(1) type index map, and single-pass tagged variant I/O",
+      "status": "Ready",
+      "prod_loc": "+870/-299",
+      "files": 11,
+      "score": {
+        "total": 80,
+        "S": 20,
+        "M": 25,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 254,
+      "refs": [
+        {
+          "label": "`#280`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/280"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_variant_pack_free_and_tagged.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `74 -> 80/100 ACCEPT` after Round 2: fixed P0 `Variant::operator=(const T&)` / `emplace` double-destruction UB via `noexcept` `move_construct_at`, restored P1 `static_assert` rejecting `write<AddTagsToVariants>(Generic)`.",
+        "**Measured (`refl-cpp-workbench#62`):** `AddTags(rfl::Variant, K=64)` `-O0 -g`: wall `-35.0%`, `.o` `-58.4%`, `nm` `-76.5%`, `.debug_str` `-74.0%` (`8.94 -> 2.33 MiB`); `AddTags(std::variant, K=64)` `-O0 -g` wall `-41.7%`, `-O2` `nm` `-63.9%`."
+      ],
+      "parent_note": "+ `#250`"
+    },
+    {
+      "fork_pr": 300,
+      "branch": "queue/perf-parser-generic-direct-read",
+      "commits": [
+        {
+          "commit": "628779ba",
+          "full_sha": "628779ba136f1447811320a4273179b599c85a32"
+        }
+      ],
+      "title": "perf(generic): add direct ParserGeneric::read fast path for JSON and Generic readers",
+      "status": "Ready",
+      "prod_loc": "+360/-0",
+      "files": 4,
+      "score": {
+        "total": 84,
+        "S": 23,
+        "M": 26,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 299,
+      "refs": [
+        {
+          "label": "`#280`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/280"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_parser_generic_direct_read.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from untagged-variant TLS probing per Judge (`84/100 ACCEPT`, 4 files, zero TLS, zero changes to `Result.hpp`/`Error.hpp`/`ParserVariant`).",
+        "**Measured (`refl-cpp-workbench#62`):** `json::read<Generic>` (1,000 strings) Clang `3.12x` (`170.7 -> 54.7 us`, `5,007 -> 1,001` allocs — parity with `vector<string>`), GCC `2.93x–3.6x`; nested Clang `5.17x` (`3,613 -> 502` allocs), GCC `3.60x–5.1x`."
+      ]
+    },
+    {
+      "fork_pr": 301,
+      "branch": "queue/perf-enum-literal-bypass-and-log-lookup",
+      "commits": [
+        {
+          "commit": "d820dbad",
+          "full_sha": "d820dbad8ad9ff8d929ef0b09e9df517d25b560f"
+        }
+      ],
+      "title": "perf(enums): bypass Literal round-trip, add O(log E) lookup, and remove quadratic dedup and bitflag allocations",
+      "status": "Ready",
+      "prod_loc": "+609/-160",
+      "files": 11,
+      "score": {
+        "total": 83,
+        "S": 21,
+        "M": 25,
+        "D": 24,
+        "R": 13
+      },
+      "parent": 287,
+      "refs": [
+        {
+          "label": "`#284`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/284"
+        },
+        {
+          "label": "`refl-cpp-workbench#36`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_enum_literal_bypass_and_lookup.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `79 -> 83/100 ACCEPT` after Round 2: fixed P1 C++26 empty-enum `-Wunused-variable` guard, fixed P1 `O(E*O)` override scan in `init_custom_enum_wire_table` to true `O((E+O) log(E+O))` sorted-override binary search, added `#include <optional>`.",
+        "**Measured (`refl-cpp-workbench#62`):** `E=256` `-O0 -g` `.debug_str` `-61.1%` Clang / `-71.7%` GCC, `-O2 .o` `-59.8%` / `-65.5%`; `E=256 string_to_enum` `13.3x` Clang / `6.4x` GCC; `E=256 json::read` `2.23x`; `Sparse256` `2.01x–6.94x`; `Flags32` `1.5x–5.8x`; `E=4..16` zero regressions."
+      ],
+      "parent_note": "+ `#272`, `#253`, `#235`, `#76`"
+    },
+    {
+      "fork_pr": 302,
+      "branch": "queue/perf-residual-header-diet-and-concept-cache",
+      "commits": [
+        {
+          "commit": "5de58001",
+          "full_sha": "5de58001fbe713dccd89c48a90c1b100b741954e"
+        }
+      ],
+      "title": "perf(headers): trim residual dead includes and cache IsReader/IsWriter base concepts",
+      "status": "Ready",
+      "prod_loc": "+103/-101",
+      "files": 17,
+      "score": {
+        "total": 89,
+        "S": 27,
+        "M": 28,
+        "D": 20,
+        "R": 14
+      },
+      "parent": 266,
+      "refs": [
+        {
+          "label": "`#283`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
+        },
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_headers_hex_oct_concepts.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from `Hex`/`Oct` rewrite per full-queue audit (`+103/-101`, net `+2` LOC across 17 files, zero behavioral change; `IsReader`/`IsWriter<..., void>` guarded, all 8 `save.hpp` preserve `std::ostream&` via `<iosfwd>`).",
+        "**Measured (`refl-cpp-workbench#62`):** pp-lines (`clang++ -E`): `IsWriter.hpp` `-47.7%` (`60.5k -> 31.7k`), `ParserBasicType.hpp` `-25.9%` (`95.9k -> 71.0k`), `IsReader.hpp` `-18.2%`, `Timestamp.hpp` `-10.7%`, `capnproto/to_schema.hpp` `-8.5%`."
+      ]
+    },
+    {
+      "fork_pr": 303,
+      "branch": "queue/perf-hex-oct-zero-alloc-parsing",
+      "commits": [
+        {
+          "commit": "080691d0",
+          "full_sha": "080691d057f2cd5139d80ac75079b126d7f161dd"
+        }
+      ],
+      "title": "perf(wrappers): replace <sstream> in Hex and Oct with zero-allocation bit-shift helpers",
+      "status": "Ready",
+      "prod_loc": "+217/-23",
+      "files": 2,
+      "score": {
+        "total": 85,
+        "S": 27,
+        "M": 24,
+        "D": 21,
+        "R": 13
+      },
+      "parent": null,
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_headers_hex_oct_concepts.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from header diet per full-queue audit; Round 2 fixed both P1s (exact saturation on overflow + two's-complement round-trip + `Hex<bool>`/`Oct<bool>` nonzero flag avoiding 32-bit shift overflow).",
+        "**Measured (`refl-cpp-workbench#62`):** pp-lines `-41.6%` (`Hex.hpp`) / `-41.7%` (`Oct.hpp`); `Hex<u64>` str+parse **7.31x** faster (`276.2 -> 37.8 us`)."
+      ]
+    },
+    {
+      "fork_pr": 304,
+      "branch": "queue/perf-container-reserve-and-emplace-hint",
+      "commits": [
+        {
+          "commit": "44a193da",
+          "full_sha": "44a193dacd2d6ce5b782d61d0d06cb61c59d93e3"
+        }
+      ],
+      "title": "perf(parsing): enable reserve() for hash containers in VectorReader and emplace_hint in VectorReader/TypedMapReader",
+      "status": "Ready",
+      "prod_loc": "+18/-4",
+      "files": 2,
+      "score": {
+        "total": 90,
+        "S": 30,
+        "M": 27,
+        "D": 19,
+        "R": 14
+      },
+      "parent": null,
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_containers_and_zero_copy.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from PR 6b per full-queue audit (`+18/-4`, 2 files, standalone on `origin/main`, mirrors `#215`).",
+        "**Measured (`refl-cpp-workbench#62`):** `std::set<int>` sorted read **1.65x** (`66.52 -> 40.24 us`); `std::unordered_set<int>` read **1.10x** (`39.51 -> 35.76 us`)."
+      ],
+      "parent_note": "mirrors `#215` (can fold on upstreaming)"
+    },
+    {
+      "fork_pr": 305,
+      "branch": "queue/perf-map-reader-chars-and-failfast",
+      "commits": [
+        {
+          "commit": "656759bf",
+          "full_sha": "656759bfbcea5095d67195b38170bc5f48c6a28b"
+        }
+      ],
+      "title": "perf(parsing): zero-allocation numeric map keys and FailFast support in MapReader/MapParser",
+      "status": "Ready",
+      "prod_loc": "+167/-47",
+      "files": 2,
+      "score": {
+        "total": 84,
+        "S": 25,
+        "M": 25,
+        "D": 21,
+        "R": 13
+      },
+      "parent": 215,
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_containers_and_zero_copy.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from PR 6b; Round 2 fixed both P1s (`char8_t`/`char16_t`/`char32_t`/`wchar_t` widening + whitespace/`+` tolerance + Linux/macOS trailing-garbage parity).",
+        "**Measured (`refl-cpp-workbench#62`):** `std::map<int64_t, int>` (`N=512`) read **1.41x**, write **1.32x**."
+      ]
+    },
+    {
+      "fork_pr": 306,
+      "branch": "queue/perf-zero-copy-expected-forward-list-and-stack-init",
+      "commits": [
+        {
+          "commit": "838e1f51",
+          "full_sha": "838e1f511a0e1b5b3b9b1d6bad2b97b596ab9830"
+        }
+      ],
+      "title": "perf(parsing): zero-copy expected/forward_list/generic writes and avoid redundant struct stack zero-init",
+      "status": "Ready",
+      "prod_loc": "+151/-31",
+      "files": 6,
+      "score": {
+        "total": 83,
+        "S": 23,
+        "M": 25,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 296,
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`#275`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/275"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_containers_and_zero_copy.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from PR 6b; Round 2 fixed P0 `ParserExpected::write` tag preservation via `internal::to_ptr_field`, fixed P1 `raw_view.size() == 0` guard in `Parser_default::read_struct`, and kept `TupleParser.hpp` untouched for GCC 13 `-Werror=maybe-uninitialized`.",
+        "**Measured (`refl-cpp-workbench#62`):** `std::expected<vec<str>, str>` write **2.82x** (`20.28 -> 7.18 us`); `to_generic` **1.72x**; `std::forward_list<string>` read **1.27x**."
+      ]
+    },
+    {
+      "fork_pr": 307,
+      "branch": "queue/perf-schema-type-out-of-line-ctors",
+      "commits": [
+        {
+          "commit": "8cd87478",
+          "full_sha": "8cd87478b4c8fd30b8c07adeac0752a8bfcfc18c"
+        }
+      ],
+      "title": "perf(schema): outline all 26 schema::Type Variant constructors into libreflectcpp",
+      "status": "Ready",
+      "prod_loc": "+57/-0",
+      "files": 2,
+      "score": {
+        "total": 91,
+        "S": 29,
+        "M": 28,
+        "D": 20,
+        "R": 14
+      },
+      "parent": 257,
+      "refs": [
+        {
+          "label": "`#283`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_processors_schema_validators.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from PR 6c-1 per full-queue audit (`+57/-0`, 2 files, `91/100 ACCEPT`; passed shared-lib `RFL_API` + `test_headers_only` checks cleanly).",
+        "**Measured (`refl-cpp-workbench#62`):** `compile_stress_wide.cpp` `-O0 -g`: `Variant<schema::Type::Boolean,...>` defined syms `10 -> 0`, `.o` `-202.4 KiB`."
+      ]
+    },
+    {
+      "fork_pr": 308,
+      "branch": "queue/perf-marker-processors-and-add-struct-name",
+      "commits": [
+        {
+          "commit": "10d5d5f9",
+          "full_sha": "10d5d5f9effaa220b35c5fda944cc11db18dd4be"
+        }
+      ],
+      "title": "perf(processors): eliminate marker Processor NamedTuple copies and construct AddStructName directly",
+      "status": "Ready",
+      "prod_loc": "+161/-39",
+      "files": 15,
+      "score": {
+        "total": 85,
+        "S": 24,
+        "M": 26,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 247,
+      "refs": [
+        {
+          "label": "`#283`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_processors_schema_validators.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from `schema::Type` & validators per Judge/audit (`85/100 ACCEPT`; all `AddStructName` + `Flatten`/`ExtraFields`/`Rename`/`Empty` checks passed).",
+        "**Measured (`refl-cpp-workbench#62`):** `4xMarkers + AddStructName (N=64)` `-O0 -g`: wall `-11.9%`, `.o` `-33.3%` (`-1.36 MiB`), syms `-23.7%` (`-435`), `.debug_str` `-38.2%` (`-715.4 KiB`)."
+      ],
+      "parents": [
+        235,
+        241
+      ]
+    },
+    {
+      "fork_pr": 309,
+      "branch": "queue/perf-composite-validators-linear-zero-copy",
+      "commits": [
+        {
+          "commit": "133a1016",
+          "full_sha": "133a10165d1e81fec48a81ec74088e3b0bab9b1a"
+        }
+      ],
+      "title": "perf(validators): O(K) fold composite validators and zero-copy rfl_check protocol",
+      "status": "Ready",
+      "prod_loc": "+418/-117",
+      "files": 7,
+      "score": {
+        "total": 86,
+        "S": 25,
+        "M": 26,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 211,
+      "refs": [
+        {
+          "label": "`#283`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/283"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_processors_schema_validators.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** Split cleanly from PR 6c; Round 2 fixed P1 by renaming to library-scoped `rfl_check(const T&)` constrained to `-> std::same_as<std::optional<Error>>` (verified custom `static bool check(int)` and mutating `validate` validators compile & pass).",
+        "**Measured (`refl-cpp-workbench#62`):** `OneOf<4xSize>::validate` (`vec<str>`, `N=256`): **5.39x faster** (`35.82 -> 6.64 us`)."
+      ]
+    },
+    {
+      "fork_pr": 310,
+      "branch": "queue/perf-object-named-tuple-and-visit-tree",
+      "commits": [
+        {
+          "commit": "b418780b",
+          "full_sha": "b418780bf19fe5622947835ec33f84ddbbf9935a"
+        }
+      ],
+      "title": "perf(core): fix Object cursor wrap and transparent lookups, NamedTuple rvalue moves, and VisitTree dedup",
+      "status": "Ready",
+      "prod_loc": "+136/-59",
+      "files": 4,
+      "score": {
+        "total": 86,
+        "S": 26,
+        "M": 25,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 257,
+      "refs": [
+        {
+          "label": "`#285`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/285"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/generic/test_object_named_tuple_visittree.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `77 -> 86/100 ACCEPT` after Round 2: replaced 3-way `Object` overloads with `const std::string&` + single constrained transparent template (`requires(!same_as<K, string> && convertible_to<const K&, string_view>)`), verified `DualKey` & `obj.get({})` ambiguity-free, `sizeof(Object<T>) == 32` unchanged.",
+        "**Measured (`refl-cpp-workbench#62`):** `NamedTuple::operator*` (12 strings) **3.58x** (`2.79 -> 0.78 us`); `VisitTree` pp-lines `-11.2%`; fixes moved-from `Object` OOB segfault & cursor wrap."
+      ]
+    },
+    {
+      "fork_pr": 311,
+      "branch": "queue/perf-single-buffer-format-writes",
+      "commits": [
+        {
+          "commit": "6fca6243",
+          "full_sha": "6fca62438236eefc92e84d3d05c750cdf4325e47"
+        }
+      ],
+      "title": "perf(flexbuf,boost_serialization): single-buffer write() eliminating intermediate buffer copies",
+      "status": "Ready",
+      "prod_loc": "+123/-8",
+      "files": 3,
+      "score": {
+        "total": 89,
+        "S": 28,
+        "M": 26,
+        "D": 20,
+        "R": 15
+      },
+      "parent": null,
+      "refs": [
+        {
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/generic/test_vector_output_stream_buf.cpp",
+        "queue-tests/flexbuffers/test_single_buffer_write.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `89/100 ACCEPT` (0 P0, 0 P1; standalone on `origin/main`, zero ABI changes). `cereal/write.hpp` follow-up can reuse `rfl::internal::VectorOutputStreamBuf` once tested with Cereal SDK.",
+        "**Measured (`refl-cpp-workbench#62`):** Boost.Serialization `write()` **2.58x faster** (`312.0 -> 121.0 us`); FlexBuffers eliminates full intermediate `std::vector<uint8_t>` copy & peak RAM."
+      ]
+    },
+    {
+      "fork_pr": 312,
+      "branch": "queue/perf-xml-lazy-run-index-and-writer-ref",
+      "commits": [
+        {
+          "commit": "23f79331",
+          "full_sha": "23f793311a4aeafcc1d87a8fa233e0c292f812ea"
+        }
+      ],
+      "title": "perf(xml): lazy run-index sibling grouping in xml::Reader and avoid string copies in xml::Writer",
+      "status": "Ready",
+      "prod_loc": "+282/-24",
+      "files": 2,
+      "score": {
+        "total": 84,
+        "S": 23,
+        "M": 25,
+        "D": 24,
+        "R": 12
+      },
+      "parent": null,
+      "refs": [
+        {
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+        },
+        {
+          "label": "`refl-cpp-workbench#36`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/xml/test_xml_reader_v2_and_writer.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `84/100 ACCEPT` (0 P0; passed ALL differential BASE-vs-CAND checks including duplicate scalars under `NoExtraFields`/`ExtraFields`, interleaved arrays, `variant<vector, scalar>`, CDATA/comments/PIs, `to_basic_type`; Round 2 strengthened `NoExtraFields` test structs & error-text assertions).",
+        "**Measured (`refl-cpp-workbench#62`):** `map_1x1k` **327.4x** (`12,044 -> 36.8 us`), `map_50x20` **46.6x**, `multi_vec` **2.11x**, `flat_map` **1.30x**, `small_500` **1.06x**, `med16` **1.03x**, `write_200` **1.05x** (0 regressions; eliminates all Wave 1 `#36` C5b regressions)."
+      ]
+    },
+    {
+      "fork_pr": 313,
+      "branch": "queue/perf-capnp-schema-cache-and-cycle-guard",
+      "commits": [
+        {
+          "commit": "814ab97d",
+          "full_sha": "814ab97dc208a045ac427b6ab1d6585d4576578c"
+        }
+      ],
+      "title": "perf(capnproto): lazy deduplicated schema_holder, cached root StructSchema, and to_schema cycle guard",
+      "status": "Ready",
+      "prod_loc": "+255/-103",
+      "files": 10,
+      "score": {
+        "total": 79,
+        "S": 21,
+        "M": 23,
+        "D": 22,
+        "R": 13
+      },
+      "parent": 302,
+      "refs": [
+        {
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/capnproto/test_capnp_schema_cache_and_cycle_guard.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `63 -> 79/100 ACCEPT` after Round 2: fixed P1 live ASan UAF in `Schema<T>::from_string_with_root` by storing owned `std::string cached_root_name_` by value (verified with temporary `_root_name` ASan regression test); added direct `#include \"../internal/strings/strings.hpp\"` in `get_root_name.hpp`.",
+        "**Measured (`refl-cpp-workbench#62`):** small unpacked read **1.67x**, packed read **1.59x**, packed write **1.51x**, `to_schema` string **1.38x**."
+      ],
+      "parent_note": "+ `#263`, `#271`",
+      "parents": [
+        230,
+        252,
+        271
+      ]
+    },
+    {
+      "fork_pr": 314,
+      "branch": "queue/perf-env-lazy-environ-snapshot",
+      "commits": [
+        {
+          "commit": "dffed129",
+          "full_sha": "dffed129e40166afc90899ed19216af57890bbb7"
+        }
+      ],
+      "title": "perf(env): header-only lazy environ snapshot and single-lookup fast path in env::Reader",
+      "status": "Ready",
+      "prod_loc": "+435/-82",
+      "files": 1,
+      "score": {
+        "total": 78,
+        "S": 22,
+        "M": 23,
+        "D": 20,
+        "R": 13
+      },
+      "parent": 218,
+      "refs": [
+        {
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+        },
+        {
+          "label": "`refl-cpp-workbench#36`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/generic/test_env_lazy_snapshot.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `63 -> 78/100 ACCEPT` after Round 2: rewritten to 100% header-only (~110 LOC standard `std::vector<Entry>` + `std::sort` + `std::lower_bound`, links without `libreflectcpp.a`), eliminated `std::memcmp` UB, preserved exact `rfl::Object` `environ` order and portable POSIX/MSVC/MinGW guards.",
+        "**Measured (`refl-cpp-workbench#62`, `N=11`, `E>=200`):** `flat8` **1.56x**, `flat8_opt` **3.01x**, `flat32` **1.75x**, `vec16..400` **1.89x–2.25x**, `vec_struct64` **8.68x**, `map100` **1.23x** (0 regressions)."
+      ]
+    },
+    {
+      "fork_pr": 315,
+      "branch": "queue/perf-avro-positional-writer-and-schema-fixes",
+      "commits": [
+        {
+          "commit": "be9e8bfe",
+          "full_sha": "be9e8bfe9d6408524bcc5518d1fb118b7ed0fddd"
+        }
+      ],
+      "title": "perf(avro): positional Writer dispatch, single-copy Bytestring/Vectorstring, and to_schema cycle guard",
+      "status": "Ready",
+      "prod_loc": "+198/-77",
+      "files": 5,
+      "score": {
+        "total": 74,
+        "S": 23,
+        "M": 21,
+        "D": 18,
+        "R": 12
+      },
+      "parent": 252,
+      "refs": [
+        {
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/avro/test_avro_positional_and_schema.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `74/100 ACCEPT` (0 P0, 0 P1; Round 2 dropped `noexcept` from allocating private helpers in `src/rfl/avro/Writer.cpp:158-200`).",
+        "**Measured (`refl-cpp-workbench#62`):** long-name batch **1.63x** (`344.6 -> 212.0 us`), 256 KiB blob **1.35x** (`619.5 -> 460.0 us`), short-name batch **1.06x**."
+      ]
+    },
+    {
+      "fork_pr": 316,
+      "branch": "queue/perf-yaml-non-owning-active-node-guard",
+      "commits": [
+        {
+          "commit": "b1e5d46d",
+          "full_sha": "b1e5d46d43ea78594496a04a419418fab9db0bad"
+        }
+      ],
+      "title": "perf(yaml): non-owning LIFO Mark::pos bucket table in ActiveNodeGuard",
+      "status": "Ready",
+      "prod_loc": "+226/-18",
+      "files": 1,
+      "score": {
+        "total": 74,
+        "S": 26,
+        "M": 20,
+        "D": 15,
+        "R": 13
+      },
+      "parent": 72,
+      "refs": [
+        {
+          "label": "`#286`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+        },
+        {
+          "label": "`refl-cpp-workbench#36`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/36"
+        },
+        {
+          "label": "`refl-cpp-workbench#62`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/62"
+        }
+      ],
+      "test_files": [
+        "queue-tests/yaml/test_yaml_active_node_guard_v2.cpp"
+      ],
+      "agent_notes": [
+        "**Maintainer-Judge:** `74/100 ACCEPT` (0 P0, 0 P1; `src/rfl/yaml/Reader.cpp` ONLY — zero header/ABI changes; critical YAML alias-cycle identity audit PASSED using `e.node->is(_node)` across all 7 ASan+UBSan cycle/diamond/spill-unwind scenarios).",
+        "**Measured (`refl-cpp-workbench#62`):** `stem_300x300` **1.51x**, `d300` **1.27x**, `d128` **1.10x**, `d64` **1.04x**, `d8` **1.02x** (zero regressions, zero unbounded `thread_local` leak)."
       ]
     }
   ],
@@ -2619,24 +3826,6 @@
   "follow_ups": [],
   "parked": [
     {
-      "item": "`ViewReader` `FieldNameLookup` dispatch (`#249`)",
-      "issue": {
-        "label": "`#249`",
-        "url": "https://github.com/clockblocker/reflect-cpp/pull/249"
-      },
-      "score": 72,
-      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): `RFL_COLD` fallback caused a +11.1% `TelemetryEnvelope` JSON read regression (`3d33e721` -> eliminated once dropped); reusable `find_field_index.hpp` migrated directly into `#250`."
-    },
-    {
-      "item": "`tuple_cat` / `move_from_tuple` / `wrap_in_fields` / `concat_literals` (`#255`)",
-      "issue": {
-        "label": "`#255`",
-        "url": "https://github.com/clockblocker/reflect-cpp/pull/255"
-      },
-      "score": 68,
-      "why": "Deferred by Queue Pruning Audit (`refl-cpp-workbench#60`): `concat_literals.hpp` is dead in C++20 post-`#264` and 0 active queue PRs depend on it (`queue-tests/parked/test_tuple_cat.cpp` preserved)."
-    },
-    {
       "item": "Compiled hybrid JSON VM engine + direct-buffer `VmFastBuf` writer (`#269`)",
       "issue": {
         "label": "`#269`",
@@ -2662,6 +3851,33 @@
       },
       "score": 64,
       "why": "Reaches 0.76x–1.28x of native `capnpc-c++` (3.3x–60x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (`DirectPlan.cpp`), stacked metadata wrapper unwrapping, nested inline/standalone unions (`variant<optional<T>, ...>`, `optional<variant<...>>`, `optional<optional<T>>`), byte-blob lists, `std::byte` exclusion, and setup-time struct-vs-schema verification (`1d336faa`, 72/72 tests + UBSan + GCC 16 PASS; `refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives."
+    },
+    {
+      "item": "`rfl::Object<T>` eager open-addressing hash index (`>= 32` entries)",
+      "issue": {
+        "label": "`#319`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/319"
+      },
+      "score": 62,
+      "why": "Wave 2 Discussion RFC (`#283`, `refl-cpp-workbench#62`): **23.35x** faster at `N=1024` (`1,481.55 -> 63.46 us`) and TSan-clean (`0` races across 8 concurrent reader threads via eager non-`mutable` index), preserving `sizeof(Object<T>) == 32`; parked for upstream sign-off on `RFL_API Generic` / `Object<T>` binary layout change (`std::size_t i_` -> `std::unique_ptr<HashIndex>`) and mutable `begin()`/`end()` key-desync contract."
+    },
+    {
+      "item": "Zero-alloc Pass-1 variant probing with cold Pass-2 diagnostics (`VariantProbeGuard`)",
+      "issue": {
+        "label": "`#317`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/317"
+      },
+      "score": 62,
+      "why": "Wave 2 Discussion RFC (`#280`, `refl-cpp-workbench#62`): **4.3x–8.9x** faster and **0** heap allocations on 16–36-alt variants (`queue-tests/parked/test_variant_lazy_probe.cpp` `6/6` ASan+UBSan PASS); parked for upstream sign-off on `inline thread_local` state across Windows DLL boundaries vs. `reflectcpp::headers` header-only target (zero-TLS `ParserGeneric::read` win extracted into `#300`)."
+    },
+    {
+      "item": "`rfl::from_generic` pointer-backed `PtrReader` (`const Generic*`)",
+      "issue": {
+        "label": "`#318`",
+        "url": "https://github.com/clockblocker/reflect-cpp/pull/318"
+      },
+      "score": 61,
+      "why": "Wave 2 Discussion RFC (`#286`, `refl-cpp-workbench#62`): **43.0x** faster and **34.3x** fewer heap allocations at `depth=64` (`209.06 -> 4.86 us`, `4,419 -> 129` allocs; `queue-tests/parked/test_from_generic_ptr_reader.cpp`); parked because external catch-all `Parser<R,W,T,Ps>` specializations fail to compile under `PtrReader` and `use_generic_ptr_fallback()` adds `+5.4%` to `+7.9%` Clang `-O2` compile time (needs pre-1.0 sign-off on changing public `generic::Reader::InputVarType` directly)."
     },
     {
       "item": "`rfl::DefaultTag<Discriminator, Tag>`",
@@ -2699,6 +3915,15 @@
       "item": "`rfl::NoDuplicateKeys`",
       "score": 55,
       "why": "No upstream issue; 77-line hand-rolled FNV-1a table in `json/Reader.hpp`, unapproved `Reader`-vs-`ObjectReader` contract, `toml++` mismatch. *(Standalone YAML non-scalar key bugfix from `#160` extracted into `6fc44d73`.)*"
+    },
+    {
+      "item": "`xml::Writer` `Ref<pugi::xml_node>` -> value handle & Avro implicit schema cache (`C5e-avro`)",
+      "issue": {
+        "label": "`#286`",
+        "url": "https://github.com/clockblocker/reflect-cpp/issues/286"
+      },
+      "score": 54,
+      "why": "Wave 2 deferral (`#286`): replacing `Ref<pugi::xml_node>` in `RFL_API xml::Writer` breaks exported ABI (internal `xml_node` value path without ABI break shipped in `#312`); Avro implicit process-global schema cache declined because `rfl::avro::Schema<T>` already provides explicit reuse."
     },
     {
       "item": "`rfl::AddNullFields`",
@@ -2762,9 +3987,40 @@
       "item": "`is_safe_default_constructible`",
       "score": 32,
       "why": "481-line zero-caller wrapper walker + 10 public wrapper default-ctor template rewrites."
+    },
+    {
+      "item": "Tabular Arrow & `cereal/write.hpp` Wave 2 format sweeps",
+      "issue": {
+        "label": "`#279`",
+        "url": "https://github.com/clockblocker/reflect-cpp/issues/279"
+      },
+      "score": 50,
+      "why": "Wave 2 deferral (`#279` / `#286`): Apache Arrow and Cereal SDKs are absent from the local Linux host, so Arrow column-builder optimizations and `cereal/write.hpp` runtime sweeps are deferred until SDK-equipped CI verification (compile-verified `cereal::Reader` `read_positional` landed cleanly in `#295`)."
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "b1e5d46d",
+      "note": "99 active + 1 merged (`d1f84224`) = 100 commits on branch (+30 Wave 2 PRs `#287`–`#316`, folded GCC 13 fix into `#274`, superseded parked `#249`/`#255`).",
+      "checks": [
+        {
+          "label": "Linux `queue-tests/` (all formats, Release & ASan+LSan+UBSan)",
+          "context": "AMD Ryzen 5 5600X, Ubuntu 22.04 x86_64, Clang 23.1.6 & GCC 13.4.0 (`QUEUE_TESTS_STRICT_WARNINGS=ON`)",
+          "details": "**354/354** PASS on Clang 23 Release (0 warnings), **354/354** PASS on GCC 13 Release (0 warnings), **354/354** PASS on Clang 23 ASan+LSan+UBSan (`detect_stack_use_after_return=1:detect_leaks=1`, 0 leaks / 0 UB) — [`refl-cpp-workbench#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)."
+        },
+        {
+          "label": "Linux upstream 9-format suite & standalone headers (`CHECK_HEADERS`)",
+          "context": "Clang 23.1.6 & GCC 13.4.0 (`REFLECTCPP_STRICT_WARNINGS=ON`, JSON/YAML/XML/BSON/CBOR/FlexBuffers/UBJSON/Avro/Cap'n Proto)",
+          "details": "**1,045/1,045** upstream `reflect-cpp` tests PASS (1 locale skipped), **480/480** standalone headers 0 warnings on GCC 13 and 0 Wave 2 warnings on Clang 23 — [`refl-cpp-workbench#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)."
+        },
+        {
+          "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `290bdb24` → `b1e5d46d`, 2026-12-08",
+          "details": "**7/8** consumers PASS + `moqx` 218/220 *(2 expected upstream bugfix diffs: negative-to-unsigned YAML `#217` & `TaggedUnion` `oneOf`/`anyOf` schema `#132`/`#236`)*, 0 real regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7500184016) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7500175839), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7500176768), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7500177968), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7500178846), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7500179795), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7500180714), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7500182021), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7500183187)"
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "2a0ec2e7",

@@ -29,6 +29,7 @@ from workbench.queue_manifest import (
     load_manifest,
     mark_merged,
     render_agent_comment,
+    render_agent_comments,
     render_descriptions_comment,
     render_descriptions_comments,
     render_fork_pr_body,
@@ -122,10 +123,10 @@ class TestQueueManifest(unittest.TestCase):
 
     def test_real_manifest_passes_validation_and_git_crosscheck(self) -> None:
         self.assertEqual(self.manifest["pr"]["number"], 209)
-        self.assertEqual(len(self.manifest["items"]), 68)
+        self.assertEqual(len(self.manifest["items"]), 99)
         self.assertEqual(len(self.manifest["merged"]), 1)
         self.assertEqual(item_primary_commit(self.manifest["merged"][0])[0], "d1f84224")
-        self.assertEqual(len(self.manifest["parked"]), 21)
+        self.assertEqual(len(self.manifest["parked"]), 24)
         self.assertEqual(len(self.manifest["follow_ups"]), 0)
         self.assertEqual(len(self.manifest["rubric"]["corpus"]), 7)
         self.assertEqual(validate_manifest(self.manifest, queue_dir=QUEUE_DIR), [])
@@ -371,14 +372,15 @@ class TestQueueManifest(unittest.TestCase):
             self.assertEqual(validate_manifest(merged_manifest, git_dir=git_dir), [])
 
     def test_mark_merged_by_sha_and_pr_unblocks_children_and_drops_followups(self) -> None:
-        # Match by short commit SHA prefix (#801 / fork PR #72, which has dependent child #219).
+        # Match by short commit SHA prefix (#801 / fork PR #72, which has dependent children).
         pr801_item = next(it for it in self.manifest["items"] if it.get("upstream_pr") == 801)
         pr801_key = item_key(pr801_item)
         pr801_sha, _ = item_primary_commit(pr801_item)
-        child_item = next(it for it in self.manifest["items"] if it.get("parent") == pr801_key)
-        child_key = item_key(child_item)
+        child_items = [it for it in self.manifest["items"] if it.get("parent") == pr801_key]
+        child_keys = [item_key(it) for it in child_items]
+        child_key = child_keys[0]
         other_item = next(
-            it for it in self.manifest["items"] if item_key(it) not in (pr801_key, child_key)
+            it for it in self.manifest["items"] if item_key(it) not in (pr801_key, *child_keys)
         )
         other_key = item_key(other_item)
 
@@ -394,7 +396,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertEqual(summary["fork_pr"], pr801_key)
         self.assertEqual(summary["upstream_pr"], 801)
         self.assertEqual(summary["merged_at"], "2026-11-30")
-        self.assertEqual(summary["unblocked_children"], [item_key_label(child_key)])
+        self.assertEqual(summary["unblocked_children"], [item_key_label(ck) for ck in child_keys])
         self.assertEqual(summary["dropped_follow_ups"], 1)
 
         self.assertEqual(len(updated["items"]), len(manifest_with_fu["items"]) - 1)
@@ -609,29 +611,49 @@ class TestQueueManifest(unittest.TestCase):
             self.assertTrue(any("truncated 39-char wolf SHA" in e for e in errs_wolf), errs_wolf)
 
     def test_render_comment_structure_links_and_determinism(self) -> None:
-        rendered = render_agent_comment(self.manifest)
-        rendered_again = render_agent_comment(self.manifest)
-        self.assertEqual(rendered, rendered_again)
+        parts = render_agent_comments(self.manifest)
+        self.assertEqual(parts, render_agent_comments(self.manifest))
+        self.assertGreaterEqual(len(parts), 1)
+        self.assertEqual(parts[0][0], "<!-- for-agents -->")
+        for idx, (marker, part_md) in enumerate(parts, start=1):
+            if idx >= 2:
+                self.assertEqual(marker, f"<!-- for-agents-part-{idx} -->")
+            lines = part_md.splitlines()
+            self.assertEqual(lines[0], "> *AI-authored below this line.*")
+            self.assertIn(marker, part_md)
+            self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", part_md)
+            self.assertIn("## For Agents — Queue Scoring, Commit Metadata & Verification", part_md)
+            self.assertLess(len(part_md), GITHUB_COMMENT_MAX_CHARS)
+            defs_p, used_p = _extract_ref_links(part_md)
+            self.assertEqual(used_p - set(defs_p.keys()), set(), f"Undefined ref links in part {idx}")
+            self.assertEqual(set(defs_p.keys()) - used_p, set(), f"Unused ref links in part {idx}")
+            self.assertEqual(len(set(defs_p.values())), len(defs_p))
 
-        lines = rendered.splitlines()
-        self.assertEqual(lines[0], "> *AI-authored below this line.*")
-        self.assertIn("<!-- for-agents -->", rendered)
-        self.assertIn("<!-- generated-from: queue/upstream-queue.json -->", rendered)
-        self.assertIn("## For Agents — Queue Scoring, Commit Metadata & Verification", rendered)
-        self.assertLess(len(rendered), GITHUB_COMMENT_MAX_CHARS)
+        # Small queue fits in a single comment via render_agent_comment(); low max_chars forces pagination.
+        mini = copy.deepcopy(self.manifest)
+        mini["items"] = [it for it in self.manifest["items"] if it.get("parent") is None][:3]
+        single_md = render_agent_comment(mini)
+        self.assertEqual(single_md, render_agent_comments(mini)[0][1])
+        forced_parts = render_agent_comments(self.manifest, queue_dir=QUEUE_DIR, max_chars=24000)
+        self.assertGreaterEqual(len(forced_parts), 3)
+        for _, fmd in forced_parts:
+            self.assertLess(len(fmd), 24000)
+            fdefs, fused = _extract_ref_links(fmd)
+            self.assertEqual(fused - set(fdefs.keys()), set())
+            self.assertEqual(set(fdefs.keys()) - fused, set())
 
-        defs, used = _extract_ref_links(rendered)
-        undefined = used - set(defs.keys())
-        unused = set(defs.keys()) - used
-        self.assertEqual(undefined, set(), f"Undefined ref links: {undefined}")
-        self.assertEqual(unused, set(), f"Unused ref links: {unused}")
-        self.assertEqual(len(set(defs.values())), len(defs))
+        rendered = "\n\n".join(body for _, body in parts)
 
         ranked = assign_ranks(self.manifest["items"])
         by_key = {item_key(it): it for _, it in ranked}
 
-        rows = _extract_queue_table_rows(rendered)
-        self.assertEqual(len(rows), len(self.manifest["items"]))
+        # Collect queue rows alongside the per-part ref definitions that own them.
+        rows_with_defs: list[tuple[list[str], dict[str, str]]] = []
+        for _, part_md in parts:
+            p_defs, _ = _extract_ref_links(part_md)
+            for row in _extract_queue_table_rows(part_md):
+                rows_with_defs.append((row, p_defs))
+        self.assertEqual(len(rows_with_defs), len(self.manifest["items"]))
         self.assertIn(
             "| Rank | Fork PR | Commit(s) | Title | Status | Prod LOC | Score | Parent | Refs |",
             rendered,
@@ -639,7 +661,7 @@ class TestQueueManifest(unittest.TestCase):
         self.assertNotIn("Score (`S+M+D+R`)", rendered)
         pr = self.manifest["pr"]
         upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
-        for (rank, item), cells in zip(ranked, rows):
+        for (rank, item), (cells, defs) in zip(ranked, rows_with_defs):
             self.assertEqual(len(cells), 9, f"Rank {rank} expected 9 columns, got {cells}")
             self.assertEqual(cells[0], f"**{rank}**")
             # Fork PR cell links directly to clockblocker/reflect-cpp#<fork_pr>.
@@ -697,18 +719,18 @@ class TestQueueManifest(unittest.TestCase):
         rank8_pr = ranked[7][1]["fork_pr"]
         with_fu = copy.deepcopy(self.manifest)
         with_fu["follow_ups"] = [{"fork_pr": rank8_pr, "note": "synthetic nit"}]
-        rendered_fu = render_agent_comment(with_fu)
+        rendered_fu = "\n\n".join(body for _, body in render_agent_comments(with_fu))
         self.assertIn(f"- **Rank 8** ([#{rank8_pr}]", rendered_fu)
         self.assertNotIn("- **#8**", rendered_fu)
 
-        # All 21 parked rows appear under section 4 with clean single-integer scores.
+        # All parked rows appear under section 4 with clean single-integer scores.
         parked_section = rendered.split("### 4. Parked")[1].split("### 5. CI & Sanitizer Checks")[0]
         parked_rows = [
             ln
             for ln in parked_section.splitlines()
             if ln.startswith("| ") and not ln.startswith("| Item |") and not ln.startswith("| :---")
         ]
-        self.assertEqual(len(parked_rows), 21)
+        self.assertEqual(len(parked_rows), len(self.manifest["parked"]))
         for p_ln in parked_rows:
             p_cells = [c.strip() for c in re.split(r"(?<!\\)\|", p_ln)[1:-1]]
             self.assertRegex(p_cells[1], r"^\*\*\d+\*\*$", f"Parked score not clean int: {p_cells[1]}")
@@ -743,13 +765,22 @@ class TestQueueManifest(unittest.TestCase):
                 ],
             }
         ]
-        rendered_no_ctx = render_agent_comment(no_ctx)
+        rendered_no_ctx = "\n\n".join(body for _, body in render_agent_comments(no_ctx))
         self.assertIn("| **Smoke check** | — | All PASS. |", rendered_no_ctx)
 
         # Passing queue_dir folds detailed cross-platform benchmark tables into a collapsed section 6.
-        rendered_with_bench = render_agent_comment(self.manifest, queue_dir=QUEUE_DIR)
-        self.assertEqual(rendered_with_bench, render_agent_comment(self.manifest, queue_dir=QUEUE_DIR))
-        self.assertLess(len(rendered_with_bench), GITHUB_COMMENT_MAX_CHARS)
+        bench_parts = render_agent_comments(self.manifest, queue_dir=QUEUE_DIR)
+        self.assertEqual(bench_parts, render_agent_comments(self.manifest, queue_dir=QUEUE_DIR))
+        self.assertGreaterEqual(len(bench_parts), 2)
+        with self.assertRaises(ValueError):
+            render_agent_comment(self.manifest, queue_dir=QUEUE_DIR)
+        for _, part_md in bench_parts:
+            self.assertLess(len(part_md), GITHUB_COMMENT_MAX_CHARS)
+            defs_b, used_b = _extract_ref_links(part_md)
+            self.assertEqual(used_b - set(defs_b.keys()), set())
+            self.assertEqual(set(defs_b.keys()) - used_b, set())
+            self.assertEqual(len(set(defs_b.values())), len(defs_b))
+        rendered_with_bench = "\n\n".join(body for _, body in bench_parts)
         self.assertIn("### 6. Detailed Benchmark Tables", rendered_with_bench)
         self.assertIn("<details>", rendered_with_bench)
         self.assertIn("</details>", rendered_with_bench)
@@ -758,18 +789,15 @@ class TestQueueManifest(unittest.TestCase):
         self.assertIn("macOS arm64 verification", rendered_with_bench)
         self.assertIn("**3. JSON runtime", rendered_with_bench)
         self.assertNotIn("<picture>", rendered_with_bench)
-        defs_b, used_b = _extract_ref_links(rendered_with_bench)
-        self.assertEqual(used_b - set(defs_b.keys()), set())
-        self.assertEqual(set(defs_b.keys()) - used_b, set())
-        self.assertEqual(len(set(defs_b.values())), len(defs_b))
 
     def test_no_bare_hash_numbers_in_any_rendered_markdown(self) -> None:
         """Prevent GitHub from auto-linking bare `#N` queue ranks or upstream refs to random fork PRs."""
         outputs = {
             "body": render_pr_body(self.manifest, QUEUE_DIR),
-            "agents": render_agent_comment(self.manifest, queue_dir=QUEUE_DIR),
             "merged": render_merged_comment(self.manifest),
         }
+        for idx, (_, part_md) in enumerate(render_agent_comments(self.manifest, queue_dir=QUEUE_DIR), start=1):
+            outputs[f"agents-part-{idx}"] = part_md
         for idx, (_, part_md) in enumerate(render_descriptions_comments(self.manifest, QUEUE_DIR), start=1):
             outputs[f"descriptions-part-{idx}"] = part_md
         ranked = assign_ranks(self.manifest["items"])
@@ -798,7 +826,7 @@ class TestQueueManifest(unittest.TestCase):
             self.assertEqual(hits, [], f"Bare #N auto-link hazard(s) in {name}:\n" + "\n".join(hits))
 
     def test_sync_comment_mocked_check_dry_run_and_mutations(self) -> None:
-        rendered = render_agent_comment(self.manifest)
+        agent_parts_bare = render_agent_comments(self.manifest)
         pr_payload = {
             "repository": {
                 "pullRequest": {
@@ -806,10 +834,15 @@ class TestQueueManifest(unittest.TestCase):
                     "comments": {
                         "nodes": [
                             {
-                                "id": "IC_42",
-                                "url": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42",
-                                "body": rendered,
+                                "id": "IC_42" if idx == 0 else f"IC_42{idx + 1}",
+                                "url": (
+                                    "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42"
+                                    if idx == 0
+                                    else f"https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42{idx + 1}"
+                                ),
+                                "body": part_body,
                             }
+                            for idx, (_, part_body) in enumerate(agent_parts_bare)
                         ],
                         "pageInfo": {"hasNextPage": False, "endCursor": None},
                     },
@@ -853,30 +886,35 @@ class TestQueueManifest(unittest.TestCase):
 
         empty_pr = copy.deepcopy(pr_payload)
         empty_pr["repository"]["pullRequest"]["comments"]["nodes"] = []
-        add_reply = {
-            "addComment": {
-                "commentEdge": {
-                    "node": {
-                        "id": "IC_99",
-                        "url": "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-99",
+        add_replies = [
+            {
+                "addComment": {
+                    "commentEdge": {
+                        "node": {
+                            "id": f"IC_{99 + idx}",
+                            "url": f"https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-{99 + idx}",
+                        }
                     }
                 }
             }
-        }
+            for idx in range(len(agent_parts_bare))
+        ]
         with mock.patch(
-            "workbench.queue_manifest._run_gh_graphql", side_effect=[empty_pr, add_reply]
+            "workbench.queue_manifest._run_gh_graphql", side_effect=[empty_pr, *add_replies]
         ) as m_gh:
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(sync_comment(self.manifest, check_only=False, dry_run=False), 0)
-            self.assertEqual(m_gh.call_count, 2)
-            self.assertIn("addComment", m_gh.call_args_list[1].args[0])
+            self.assertEqual(m_gh.call_count, 1 + len(agent_parts_bare))
+            for idx in range(len(agent_parts_bare)):
+                self.assertIn("addComment", m_gh.call_args_list[1 + idx].args[0])
 
-        # Multi-target ("all" with queue_dir) checks body (with live jump URLs), paginated descriptions, agents, and merged in 1 GraphQL fetch.
+        # Multi-target ("all" with queue_dir) checks body (with live jump URLs), paginated descriptions, paginated agents, and merged in 1 GraphQL fetch.
         live_desc_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-41"
         live_desc2_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-412"
         live_agents_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42"
         live_merged_url = "https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-43"
         desc_parts = render_descriptions_comments(self.manifest, QUEUE_DIR)
+        agent_parts = render_agent_comments(self.manifest, queue_dir=QUEUE_DIR)
         all_payload = {
             "repository": {
                 "pullRequest": {
@@ -905,11 +943,18 @@ class TestQueueManifest(unittest.TestCase):
                                 }
                                 for idx, (_, part_body) in enumerate(desc_parts)
                             ],
-                            {
-                                "id": "IC_42",
-                                "url": live_agents_url,
-                                "body": render_agent_comment(self.manifest, queue_dir=QUEUE_DIR),
-                            },
+                            *[
+                                {
+                                    "id": "IC_42" if idx == 0 else f"IC_42{idx + 1}",
+                                    "url": (
+                                        live_agents_url
+                                        if idx == 0
+                                        else f"https://github.com/clockblocker/reflect-cpp/pull/191#issuecomment-42{idx + 1}"
+                                    ),
+                                    "body": part_body,
+                                }
+                                for idx, (_, part_body) in enumerate(agent_parts)
+                            ],
                             {
                                 "id": "IC_43",
                                 "url": live_merged_url,
@@ -1103,7 +1148,8 @@ class TestQueueManifest(unittest.TestCase):
             text = out_file.read_text(encoding="utf-8")
             self.assertTrue(text.startswith("> *AI-authored below this line.*"))
             self.assertIn("<!-- for-agents -->", text)
-            self.assertLess(len(text), GITHUB_COMMENT_MAX_CHARS)
+            for part_md in text.split("\n\n---\n\n> *AI-authored below this line.*"):
+                self.assertLess(len(part_md), GITHUB_COMMENT_MAX_CHARS)
 
             # Positional render target `wb.py queue render body` works cleanly (and conflicts fail with rc=2).
             res_body_pos = subprocess.run(

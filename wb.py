@@ -32,7 +32,7 @@ from workbench.queue_manifest import (
     assign_ranks,
     load_manifest,
     mark_merged,
-    render_agent_comment,
+    render_agent_comments,
     render_descriptions_comments,
     render_fork_pr_body,
     render_merged_comment,
@@ -989,9 +989,10 @@ def cmd_queue(args: argparse.Namespace) -> int:
                     data, item, rank, manifest_path.parent, source_label=source_label
                 )
             else:
-                rendered = render_agent_comment(
+                agent_parts = render_agent_comments(
                     data, source_label=source_label, queue_dir=manifest_path.parent
                 )
+                rendered = "\n\n---\n\n".join(body.rstrip("\n") for _, body in agent_parts) + "\n"
         except ValueError as ex:
             print(f"ERROR: {ex}", file=sys.stderr)
             return 1

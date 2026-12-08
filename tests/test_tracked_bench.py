@@ -25,7 +25,7 @@ from workbench.git_ops import ResolvedVariant
 from workbench.interleaved import SurgicalTUSample
 from workbench.queue_manifest import (
     load_manifest,
-    render_agent_comment,
+    render_agent_comments,
     render_pr_body,
     validate_manifest,
 )
@@ -464,7 +464,7 @@ class TestTrackedBench(unittest.TestCase):
             self.assertEqual(prov["toolchain"]["ccache"], "off")
             self.assertEqual(prov["toolchain"]["vcpkg"], "off (--no-vcpkg)")
             self.assertEqual(prov["queue"]["pr_number"], 209)
-            self.assertEqual(prov["queue"]["active_items"], 68)
+            self.assertEqual(prov["queue"]["active_items"], 99)
             self.assertIn("GiB RAM", prov["machine"]["summary"])
 
     def test_markdown_receipts_and_history_upsert(self) -> None:
@@ -718,7 +718,8 @@ class TestTrackedBench(unittest.TestCase):
             saved = load_manifest(tmp_manifest)
             self.assertEqual(validate_manifest(saved, queue_dir=tmp_queue), [])
             pr_body = render_pr_body(saved, tmp_queue)
-            agent_comment = render_agent_comment(saved, queue_dir=tmp_queue)
+            agent_parts = render_agent_comments(saved, queue_dir=tmp_queue)
+            agent_comment = "\n\n".join(body for _, body in agent_parts)
             self.assertIn("<picture>", pr_body)
             self.assertIn("tracked-bench-macos-arm64-dark.svg?v=", pr_body)
             self.assertNotIn("| Consumer |", pr_body)
@@ -726,7 +727,8 @@ class TestTrackedBench(unittest.TestCase):
             self.assertIn("<details>", agent_comment)
             self.assertIn("Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)", agent_comment)
             self.assertEqual(_find_bare_hash_numbers(pr_body), [])
-            self.assertEqual(_find_bare_hash_numbers(agent_comment), [])
+            for _, part_md in agent_parts:
+                self.assertEqual(_find_bare_hash_numbers(part_md), [])
 
     def test_mocked_gh_publish_create_reuse_idempotent_and_dry_run(self) -> None:
         payload = _make_sample_payload()

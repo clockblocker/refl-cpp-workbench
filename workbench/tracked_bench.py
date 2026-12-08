@@ -42,7 +42,7 @@ from .interleaved import (
 from .queue_manifest import (
     DEFAULT_MANIFEST_REL,
     load_manifest,
-    render_agent_comment,
+    render_agent_comments,
     render_pr_body,
     save_manifest,
     sync_comment,
@@ -3570,9 +3570,9 @@ def update_queue_from_tracked_bench(
         if errors:
             joined = "\n  - ".join(errors)
             raise ValueError(f"Queue manifest validation failed after tracked-bench update:\n  - {joined}")
-        # Ensure rendered PR body and For Agents comment stay clean and under GitHub char limits.
+        # Ensure rendered PR body and For Agents comment(s) stay clean and under GitHub char limits.
         render_pr_body(updated_data, stage_dir)
-        render_agent_comment(updated_data, queue_dir=stage_dir)
+        render_agent_comments(updated_data, queue_dir=stage_dir)
 
     try:
         source_label = mpath.resolve().relative_to(root.resolve()).as_posix()

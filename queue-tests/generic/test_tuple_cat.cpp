@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <functional>
 #include <memory>
 #include <rfl.hpp>
 #include <rfl/internal/concat_literals.hpp>
 #include <rfl/json.hpp>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -25,6 +27,42 @@ void extract_concat_element(T&) = delete;
 
 template <bool, class T, class S1, class S2>
 void concat_impl(T&, S1, S2) = delete;
+
+template <class T>
+void mutable_data_or_null(T&) = delete;
+
+template <class T, bool, class P1, class P2>
+void extract_mixed_element(P1, P2, std::size_t) = delete;
+
+template <bool, bool, class T, class S, class... Ts>
+void concat_rfl_impl(T*, S, Ts&&...) = delete;
+
+template <class T>
+void element_at(unsigned char*, std::size_t) = delete;
+
+template <class T>
+void element_at(const unsigned char*, std::size_t) = delete;
+
+template <bool, class Outer, class Recurse>
+void splice_flattened_tuple(Outer&, Recurse&&) = delete;
+
+template <class... Ts>
+void calc_splice_plan(Ts&&...) = delete;
+
+template <bool, class... Ts>
+void splice_flattened_build(Ts&&...) = delete;
+
+template <bool, class... Ts>
+void splice_flattened_with_subs(Ts&&...) = delete;
+
+template <bool, class... Ts>
+void splice_flattened_eval(Ts&&...) = delete;
+
+template <bool, class... Ts>
+void splice_flattened_dispatch(Ts&&...) = delete;
+
+template <class... Ts>
+void move_rfl_field_tuple_to_named_tuple(Ts&&...) = delete;
 
 }  // namespace adl_poison
 
@@ -85,6 +123,10 @@ TEST(TupleCat, zero_and_empty_tuples) {
   static_assert(std::is_same_v<std::remove_cvref_t<decltype(empty2)>,
                                rfl::Tuple<>>);
 
+  const auto empty_std = rfl::tuple_cat(std::tuple<>(), rfl::Tuple<>());
+  static_assert(std::is_same_v<std::remove_cvref_t<decltype(empty_std)>,
+                               rfl::Tuple<>>);
+
   SUCCEED();
 }
 
@@ -107,6 +149,17 @@ TEST(TupleCat, const_and_lvalue_tuples_copy_once) {
   EXPECT_EQ(rfl::get<1>(res), 20);
   EXPECT_EQ(rfl::get<2>(res).value, 30);
   EXPECT_EQ(rfl::get<3>(res), "ok");
+
+  // Direct internal::tuple::concat(const&, const&) must return rfl::Tuple,
+  // not a wrapper struct.
+  CountedCopyable::copies = 0;
+  CountedCopyable::moves = 0;
+  const auto direct_const = rfl::internal::tuple::concat(t1, t2);
+  static_assert(std::is_same_v<std::remove_cvref_t<decltype(direct_const)>,
+                               rfl::Tuple<CountedCopyable, int, CountedCopyable,
+                                          std::string>>);
+  EXPECT_EQ(CountedCopyable::copies, 2);
+  EXPECT_EQ(CountedCopyable::moves, 0);
 
   auto m1 = rfl::Tuple<CountedCopyable>(CountedCopyable(1));
   auto m2 = rfl::Tuple<CountedCopyable>(CountedCopyable(2));
@@ -151,6 +204,42 @@ TEST(TupleCat, mixed_lvalue_rvalue_and_empty_tuples) {
   EXPECT_EQ(rfl::get<2>(res).value, 99);
 }
 
+TEST(TupleCat, std_tuple_and_mixed_rfl_std_tuple_and_references) {
+  const auto st1 = std::make_tuple(10, std::string("std"));
+  auto rt1 = rfl::Tuple<CountedMoveOnly>(CountedMoveOnly(55));
+  auto st2 = std::make_tuple(3.25);
+
+  CountedMoveOnly::moves = 0;
+  const auto mixed = rfl::tuple_cat(st1, std::move(rt1), std::move(st2));
+  static_assert(
+      std::is_same_v<std::remove_cvref_t<decltype(mixed)>,
+                     rfl::Tuple<int, std::string, CountedMoveOnly, double>>);
+  EXPECT_EQ(CountedMoveOnly::moves, 1);
+  EXPECT_EQ(rfl::get<0>(mixed), 10);
+  EXPECT_EQ(rfl::get<1>(mixed), "std");
+  EXPECT_EQ(rfl::get<2>(mixed).value, 55);
+  EXPECT_DOUBLE_EQ(rfl::get<3>(mixed), 3.25);
+
+  // Reference wrappers and pointers stay bound to original targets.
+  int x = 1;
+  int y = 2;
+  auto ref_t1 = rfl::Tuple<std::reference_wrapper<int>>(std::ref(x));
+  auto ref_t2 = rfl::Tuple<int*, const int*>(&y, &x);
+  auto ref_cat = rfl::tuple_cat(ref_t1, std::move(ref_t2));
+  rfl::get<0>(ref_cat).get() = 11;
+  *rfl::get<1>(ref_cat) = 22;
+  EXPECT_EQ(x, 11);
+  EXPECT_EQ(y, 22);
+  EXPECT_EQ(*rfl::get<2>(ref_cat), 11);
+
+  // Const-qualified element types inside rfl::Tuple.
+  const auto ct = rfl::Tuple<const int>(42);
+  auto rt = rfl::Tuple<const int>(99);
+  const auto c_res = rfl::tuple_cat(ct, std::move(rt));
+  EXPECT_EQ(rfl::get<0>(c_res), 42);
+  EXPECT_EQ(rfl::get<1>(c_res), 99);
+}
+
 TEST(TupleCat, exactly_one_move_per_element_across_many_tuples) {
   auto t0 = rfl::Tuple<CountedMoveOnly>(CountedMoveOnly(0));
   auto t1 = rfl::Tuple<CountedMoveOnly>(CountedMoveOnly(1));
@@ -190,6 +279,37 @@ TEST(TupleCat, exactly_one_move_per_element_across_many_tuples) {
   EXPECT_EQ(rfl::get<19>(combined).value, 19);
 }
 
+TEST(TupleCat, arity_boundaries_7_8_9_and_65) {
+  const auto c7 = rfl::tuple_cat(rfl::make_tuple(0), rfl::make_tuple(1),
+                                 rfl::make_tuple(2), rfl::make_tuple(3),
+                                 rfl::make_tuple(4), rfl::make_tuple(5),
+                                 rfl::make_tuple(6));
+  static_assert(rfl::tuple_size_v<decltype(c7)> == 7);
+  EXPECT_EQ(rfl::get<6>(c7), 6);
+
+  const auto c8 = rfl::tuple_cat(rfl::make_tuple(0), rfl::make_tuple(1),
+                                 rfl::make_tuple(2), rfl::make_tuple(3),
+                                 rfl::make_tuple(4), rfl::make_tuple(5),
+                                 rfl::make_tuple(6), rfl::make_tuple(7));
+  static_assert(rfl::tuple_size_v<decltype(c8)> == 8);
+  EXPECT_EQ(rfl::get<7>(c8), 7);
+
+  const auto c9 = rfl::tuple_cat(
+      rfl::make_tuple(0), rfl::make_tuple(1), rfl::make_tuple(2),
+      rfl::make_tuple(3), rfl::make_tuple(4), rfl::make_tuple(5),
+      rfl::make_tuple(6), rfl::make_tuple(7), rfl::make_tuple(8));
+  static_assert(rfl::tuple_size_v<decltype(c9)> == 9);
+  EXPECT_EQ(rfl::get<8>(c9), 8);
+
+  const auto c65 = []<std::size_t... _is>(std::index_sequence<_is...>) {
+    return rfl::tuple_cat(rfl::make_tuple(static_cast<int>(_is))...);
+  }(std::make_index_sequence<65>{});
+  static_assert(rfl::tuple_size_v<decltype(c65)> == 65);
+  EXPECT_EQ(rfl::get<0>(c65), 0);
+  EXPECT_EQ(rfl::get<32>(c65), 32);
+  EXPECT_EQ(rfl::get<64>(c65), 64);
+}
+
 TEST(TupleCat, adl_poisoned_get_ref_does_not_hijack) {
   const auto lval = rfl::Tuple<adl_poison::Poisoned>(adl_poison::Poisoned{11});
   auto rval =
@@ -207,6 +327,73 @@ TEST(TupleCat, adl_poisoned_get_ref_does_not_hijack) {
   const auto both_const = rfl::tuple_cat(lval, lval);
   EXPECT_EQ(rfl::get<0>(both_const).value, 11);
   EXPECT_EQ(rfl::get<1>(both_const).value, 11);
+}
+
+struct AdlInner {
+  adl_poison::Poisoned inner_p;
+};
+
+struct WithAdlFlat {
+  rfl::Flatten<AdlInner> flat;
+  adl_poison::Poisoned outer_p;
+};
+
+struct AnnotatedAdlInner {
+  rfl::Field<"inner_p", adl_poison::Poisoned> inner_p;
+};
+
+struct AnnotatedWithAdlFlat {
+  rfl::Flatten<AnnotatedAdlInner> flat;
+  rfl::Field<"outer_p", adl_poison::Poisoned> outer_p;
+};
+
+TEST(TupleCat, adl_poisoned_flatten_and_const_field_tuple) {
+  // Plain struct with ADL-poisoned field + rfl::Flatten (to_view + to_named_tuple + from_named_tuple).
+  WithAdlFlat wf{.flat = AdlInner{.inner_p = adl_poison::Poisoned{7}},
+                 .outer_p = adl_poison::Poisoned{8}};
+  const auto view = rfl::to_view(wf);
+  EXPECT_EQ(rfl::get<"inner_p">(view)->value, 7);
+  EXPECT_EQ(rfl::get<"outer_p">(view)->value, 8);
+  auto nt = rfl::to_named_tuple(std::move(wf));
+  EXPECT_EQ(rfl::get<"inner_p">(nt).value, 7);
+  EXPECT_EQ(rfl::get<"outer_p">(nt).value, 8);
+  const auto rebuilt = rfl::from_named_tuple<WithAdlFlat>(std::move(nt));
+  EXPECT_EQ(rebuilt.flat.get().inner_p.value, 7);
+  EXPECT_EQ(rebuilt.outer_p.value, 8);
+
+  // Annotated struct with ADL-poisoned field + rfl::Flatten.
+  AnnotatedWithAdlFlat awf{
+      .flat = AnnotatedAdlInner{.inner_p = adl_poison::Poisoned{13}},
+      .outer_p = adl_poison::Poisoned{14}};
+  const auto aview = rfl::to_view(awf);
+  EXPECT_EQ(rfl::get<"inner_p">(aview)->value, 13);
+  EXPECT_EQ(rfl::get<"outer_p">(aview)->value, 14);
+  auto ant = rfl::to_named_tuple(std::move(awf));
+  const auto arebuilt =
+      rfl::from_named_tuple<AnnotatedWithAdlFlat>(std::move(ant));
+  EXPECT_EQ(arebuilt.flat.get().inner_p.value().value, 13);
+  EXPECT_EQ(arebuilt.outer_p.value().value, 14);
+
+  // const FieldTuple (plain, flattened, and std::tuple) in move_field_tuple_to_named_tuple.
+  const auto const_ft = rfl::make_tuple(rfl::make_field<"a">(1),
+                                        rfl::make_field<"b">(std::string("hi")));
+  const auto const_nt = rfl::internal::move_field_tuple_to_named_tuple(const_ft);
+  EXPECT_EQ(rfl::get<"a">(const_nt), 1);
+  EXPECT_EQ(rfl::get<"b">(const_nt), "hi");
+
+  const auto const_flat_ft = rfl::make_tuple(
+      rfl::Flatten<AdlInner>(AdlInner{.inner_p = adl_poison::Poisoned{5}}),
+      rfl::make_field<"z">(9));
+  const auto const_flat_nt =
+      rfl::internal::move_field_tuple_to_named_tuple(const_flat_ft);
+  EXPECT_EQ(rfl::get<"inner_p">(const_flat_nt).value, 5);
+  EXPECT_EQ(rfl::get<"z">(const_flat_nt), 9);
+
+  const auto std_ft = std::make_tuple(rfl::make_field<"x">(42),
+                                      rfl::make_field<"y">(std::string("std")));
+  const auto std_nt = rfl::internal::move_field_tuple_to_named_tuple(std_ft);
+  EXPECT_EQ(rfl::get<"x">(std_nt), 42);
+  EXPECT_EQ(rfl::get<"y">(std_nt), "std");
 }
 
 struct EmptyStruct {};
@@ -263,6 +450,11 @@ struct OuterNestedFlat {
   int tail;
 };
 
+struct OnlyEmptyFlatten {
+  rfl::Flatten<EmptyStruct> empty_a;
+  rfl::Flatten<EmptyStruct> empty_b;
+};
+
 TEST(MoveFromTuple, nested_flatten_and_empty_flatten_roundtrip) {
   auto orig = OuterNestedFlat{
       .head = "start",
@@ -277,6 +469,15 @@ TEST(MoveFromTuple, nested_flatten_and_empty_flatten_roundtrip) {
       json_str,
       R"({"head":"start","mid_before":1,"leaf_a":2,"leaf_b":"deep","mid_after":3.5,"tail":9})");
 
+  // Mutable to_view through nested Flatten modifies underlying fields in place.
+  auto view = rfl::to_view(orig);
+  *rfl::get<"leaf_a">(view) = 200;
+  *rfl::get<"tail">(view) = 90;
+  EXPECT_EQ(orig.mid.get().leaf.get().leaf_a, 200);
+  EXPECT_EQ(orig.tail, 90);
+  *rfl::get<"leaf_a">(view) = 2;
+  *rfl::get<"tail">(view) = 9;
+
   const auto res = rfl::json::read<OuterNestedFlat>(json_str);
   ASSERT_TRUE(res.has_value()) << res.error().what();
   EXPECT_EQ(res.value().head, "start");
@@ -289,6 +490,15 @@ TEST(MoveFromTuple, nested_flatten_and_empty_flatten_roundtrip) {
   auto nt = rfl::to_named_tuple(std::move(orig));
   const auto rebuilt = rfl::from_named_tuple<OuterNestedFlat>(std::move(nt));
   EXPECT_EQ(rfl::json::write(rebuilt), json_str);
+
+  // Struct whose only members are empty flattened structs.
+  const auto only_empty_json = rfl::json::write(OnlyEmptyFlatten{});
+  EXPECT_EQ(only_empty_json, "{}");
+  const auto only_empty_res = rfl::json::read<OnlyEmptyFlatten>(only_empty_json);
+  ASSERT_TRUE(only_empty_res.has_value()) << only_empty_res.error().what();
+  auto oe_nt = rfl::to_named_tuple(OnlyEmptyFlatten{});
+  auto oe_rebuilt = rfl::from_named_tuple<OnlyEmptyFlatten>(std::move(oe_nt));
+  EXPECT_EQ(rfl::json::write(oe_rebuilt), "{}");
 }
 
 #define RFL_TEST_FIELDS_8(p) \
@@ -369,6 +579,15 @@ TEST(MoveFromTuple, wide_64_plain_and_flatten_roundtrip) {
   const auto wf_rebuilt =
       rfl::from_named_tuple<WideFlatten64>(std::move(wf_nt));
   EXPECT_EQ(rfl::json::write(wf_rebuilt), wf_json);
+
+  // TaggedUnion with a wide struct exercises TaggedUnionWrapper -> Flatten.
+  using WideUnion = rfl::TaggedUnion<"kind", Wide64, FlatPair>;
+  WideUnion u = w;
+  const auto u_json = rfl::json::write(u);
+  const auto u_res = rfl::json::read<WideUnion>(u_json);
+  ASSERT_TRUE(u_res.has_value()) << u_res.error().what();
+  ASSERT_TRUE(rfl::holds_alternative<Wide64>(u_res.value().variant()));
+  EXPECT_EQ(rfl::get<Wide64>(u_res.value().variant()).h7, 64);
 }
 
 TEST(ConcatLiterals, edge_cases_and_order) {

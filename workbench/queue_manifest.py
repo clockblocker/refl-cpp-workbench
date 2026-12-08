@@ -1635,19 +1635,25 @@ def _deduplicate_inline_links_into_registry(markdown: str, registry: _LinkRegist
     return "\n".join(out_lines)
 
 
-def render_agent_comment(
+def render_agent_comments(
     data: dict[str, Any],
     *,
     source_label: str = "queue/upstream-queue.json",
     queue_dir: Path | str | None = None,
-) -> str:
-    """Deterministically render the 'For Agents' GitHub PR comment from a manifest dict."""
+    max_chars: int = GITHUB_COMMENT_MAX_CHARS,
+) -> list[tuple[str, str]]:
+    """Deterministically render `<!-- for-agents -->` comment(s), auto-paginating only if >= max_chars.
+
+    Returns a list of `(marker, rendered_markdown)` tuples where every comment is strictly
+    shorter than `max_chars`. Small queues return a single `(base_marker, body)` entry.
+    """
     errors = validate_manifest(data)
     if errors:
         joined = "\n  - ".join(errors)
         raise ValueError(f"Cannot render invalid queue manifest:\n  - {joined}")
 
     pr = data["pr"]
+    base_marker = pr["comment_marker"]
     upstream_repo = pr.get("upstream_repo") or DEFAULT_UPSTREAM_REPO
     rubric = data["rubric"]
     items = data["items"]
@@ -1666,222 +1672,262 @@ def render_agent_comment(
                 commit_to_key[cref["commit"]] = k
     is_pr_keyed = any(_is_int(item.get("fork_pr")) for _, item in ranked_items)
     url_counts = _collect_url_counts(data)
-    registry = _LinkRegistry()
 
-    def _rubric_link(label: str, url: str) -> str:
-        if url_counts.get(url, 0) > 1:
-            return registry.link(label, url)
-        return f"[{label}]({url})"
-
-    corpus_issue_url = rubric["corpus_issue_url"]
-    corpus_issue_label = rubric.get("corpus_issue_label")
-    if not corpus_issue_label:
-        tail = corpus_issue_url.rstrip("/").rsplit("/", 1)[-1]
-        corpus_issue_label = f"#{tail}" if tail.isdigit() else tail
-    corpus_issue_md = _rubric_link(f"`{corpus_issue_label}`", corpus_issue_url)
-    corpus_links = ", ".join(
-        _rubric_link(f"`{entry['name']}`", entry["url"]) for entry in rubric["corpus"]
-    )
-
-    lines: list[str] = [
-        "> *AI-authored below this line.*",
-        "",
-        pr["comment_marker"],
-        f"<!-- generated-from: {source_label} -->",
-        "## For Agents — Queue Scoring, Commit Metadata & Verification",
-        "",
-        (
-            "> Machine/agent reference context separated from the human-facing PR description above. "
-            "Contains only non-derivable context not already in `git show <sha>`: mergeability rubric, "
-            "full queue index, open follow-ups, parked scores, and CI/benchmark verification receipts."
-        ),
-        "",
-        "---",
-        "",
-        f"### 1. Mergeability Scoring Rubric (0–100, Cutline `>= {rubric['cutline']}`)",
-        "",
-        (
-            "Every candidate (and every commit in `discuss/ssot`) was evaluated by an "
-            "**isolated fresh Maintainer-Judge** calibrated against upstream review history "
-            "(`docs/maintainer-review-guide.md`) and verified against pinned real-world OSS "
-            f"consumers from the {corpus_issue_md} corpus ({corpus_links}):"
-        ),
-        "",
-        "| Axis | Points | Criteria |",
-        "| :--- | :---: | :--- |",
-    ]
-
-    for axis in rubric["axes"]:
-        lines.append(
-            f"| **{axis['code']} — {axis['label']}** | 0–{axis['max_points']} | {axis['criteria']} |"
-        )
-
-    if is_pr_keyed:
-        lines.extend(
-            [
-                "",
-                "---",
-                "",
-                "### 2. Full Queue Index (Bottom → Top)",
-                "",
-                "| Rank | Fork PR | Commit(s) | Title | Status | Prod LOC | Score | Parent | Refs |",
-                "| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
-            ]
-        )
-    else:
-        lines.extend(
-            [
-                "",
-                "---",
-                "",
-                "### 2. Full Queue Index (Bottom → Top)",
-                "",
-                "| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |",
-                "| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
-            ]
-        )
-
-    for rank, item in ranked_items:
-        commits = item_commits(item)
-        tip_short, tip_full = item_primary_commit(item)
-        commit_url = _pr_commit_url(pr, tip_full)
-        commit_cell = registry.link(f"`{tip_short}`", commit_url)
-        if len(commits) > 1:
-            commit_cell = f"{commit_cell} *(+{len(commits) - 1})*"
-        title_label = _escape_md_link_label(item["title"])
-        fork_pr_num = item.get("fork_pr")
-        if item.get("upstream_pr") is not None:
-            pr_url = f"https://github.com/{upstream_repo}/pull/{item['upstream_pr']}"
-            pr_cell = registry.link(title_label, pr_url)
-        elif _is_int(fork_pr_num):
-            pr_cell = registry.link(title_label, _fork_pr_url(pr, fork_pr_num))
-        else:
-            pr_cell = registry.link(title_label, commit_url)
-        parent_cell = _format_parent(
-            item,
-            rank_by_key=rank_by_key,
-            by_key=by_key,
-            pr=pr,
-            upstream_repo=upstream_repo,
-            registry=registry,
-        )
-        if is_pr_keyed:
-            fork_pr_cell = (
-                registry.link(f"#{fork_pr_num}", _fork_pr_url(pr, fork_pr_num))
-                if _is_int(fork_pr_num)
-                else "—"
-            )
-            row = [
-                f"**{rank}**",
-                fork_pr_cell,
-                commit_cell,
-                pr_cell,
-                _format_status(item, upstream_repo, registry),
-                _format_prod_loc(item),
-                _format_score(item["score"]),
-                parent_cell,
-                _format_refs(item["refs"], registry),
-            ]
-        else:
-            row = [
-                f"**{rank}**",
-                commit_cell,
-                pr_cell,
-                _format_status(item, upstream_repo, registry),
-                _format_prod_loc(item),
-                _format_score(item["score"]),
-                parent_cell,
-                _format_refs(item["refs"], registry),
-            ]
-        lines.append("| " + " | ".join(row) + " |")
-
-    lines.extend(["", "---", "", "### 3. Open Follow-Ups", ""])
-    if follow_ups:
-        def _fu_key(fu: dict[str, Any]) -> ItemKey:
-            if _is_int(fu.get("fork_pr")) and fu["fork_pr"] in rank_by_key:
-                return fu["fork_pr"]
-            c = fu.get("commit", "")
-            return commit_to_key.get(c, c)
-
-        ordered_follow_ups = sorted(follow_ups, key=lambda fu: rank_by_key[_fu_key(fu)])
-        for fu in ordered_follow_ups:
-            fk = _fu_key(fu)
-            fu_rank = rank_by_key[fk]
-            if isinstance(fk, int):
-                detail = registry.link(f"#{fk}", _fork_pr_url(pr, fk))
-            else:
-                detail = f"`{fk}`"
-            pr_ref = fu.get("pr_ref")
-            if isinstance(pr_ref, dict):
-                prefix = pr_ref.get("prefix", "")
-                detail += f" — {prefix}{registry.link(pr_ref['label'], pr_ref['url'])}"
-            elif isinstance(pr_ref, str) and pr_ref:
-                detail += f" — {pr_ref}"
-            lines.append(f"- **Rank {fu_rank}** ({detail}): {fu['note']}")
-    else:
-        lines.append("- None.")
-
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            f"### 4. Parked `discuss/ssot` Scores (Below `< {rubric['cutline']}` Cutline)",
-            "",
-            "| Item | Score | Why Parked on `discuss/ssot` |",
-            "| :--- | :---: | :--- |",
-        ]
-    )
-
-    for entry in parked:
-        item_cell = entry["item"]
-        issue = entry.get("issue")
-        if isinstance(issue, dict):
-            item_cell = f"{item_cell} ({registry.link(issue['label'], issue['url'])})"
-        lines.append(f"| {item_cell} | {_format_parked_score(entry['score'])} | {entry['why']} |")
-
-    wb_name = DEFAULT_WORKBENCH_REPO.split("/", 1)[1]
-    lines.extend(
-        [
-            "",
-            "---",
-            "",
-            "### 5. CI & Sanitizer Checks",
-            "",
-            (
-                "Benchmark summary visual lives in the PR description above; detailed per-platform tables "
-                "are collapsed below and tracked in "
-                f"[`{wb_name}#34`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/34) "
-                f"([`#44`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/44)–"
-                f"[`#50`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/50))."
-            ),
-        ]
-    )
-    for receipt in verification:
-        if receipt.get("note"):
-            header = f"**`{receipt['target']}` @ `{receipt['sha']}`** — {receipt['note']}"
-        else:
-            header = f"**`{receipt['target']}` @ `{receipt['sha']}`**"
-        lines.extend(
-            [
-                "",
-                header,
-                "",
-                "| Check | Scope | Result |",
-                "| :--- | :--- | :--- |",
-            ]
-        )
-        for chk in receipt["checks"]:
-            check_cell = f"**{_escape_md_table_cell(chk['label'])}**"
-            scope_cell = _escape_md_table_cell(chk["context"]) if chk.get("context") else "—"
-            result_cell = _escape_md_table_cell(chk["details"])
-            lines.append(f"| {check_cell} | {scope_cell} | {result_cell} |")
-
+    bench_raw: str | None = None
     if queue_dir is not None:
         bench_path = Path(queue_dir) / "agent-benchmarks.md"
         if bench_path.is_file():
-            bench_raw = bench_path.read_text(encoding="utf-8").strip()
-            if bench_raw:
+            raw = bench_path.read_text(encoding="utf-8").strip()
+            if raw:
+                bench_raw = raw
+
+    def _render_chunk(
+        blocks: list[tuple[str, Any]],
+        *,
+        marker: str,
+        heading: str,
+        is_first_part: bool,
+        part_note: str | None = None,
+    ) -> str:
+        registry = _LinkRegistry()
+
+        def _rubric_link(label: str, url: str) -> str:
+            if url_counts.get(url, 0) > 1:
+                return registry.link(label, url)
+            return f"[{label}]({url})"
+
+        intro = (
+            (
+                "> Machine/agent reference context separated from the human-facing PR description above. "
+                "Contains only non-derivable context not already in `git show <sha>`: mergeability rubric, "
+                "full queue index, open follow-ups, parked scores, and CI/benchmark verification receipts."
+            )
+            if is_first_part
+            else (part_note or "> Continuation of **For Agents**.")
+        )
+
+        lines: list[str] = [
+            "> *AI-authored below this line.*",
+            "",
+            marker,
+            f"<!-- generated-from: {source_label} -->",
+            heading,
+            "",
+            intro,
+        ]
+
+        for kind, payload in blocks:
+            if kind == "rubric":
+                corpus_issue_url = rubric["corpus_issue_url"]
+                corpus_issue_label = rubric.get("corpus_issue_label")
+                if not corpus_issue_label:
+                    tail = corpus_issue_url.rstrip("/").rsplit("/", 1)[-1]
+                    corpus_issue_label = f"#{tail}" if tail.isdigit() else tail
+                corpus_issue_md = _rubric_link(f"`{corpus_issue_label}`", corpus_issue_url)
+                corpus_links = ", ".join(
+                    _rubric_link(f"`{entry['name']}`", entry["url"]) for entry in rubric["corpus"]
+                )
+                lines.extend(
+                    [
+                        "",
+                        "---",
+                        "",
+                        f"### 1. Mergeability Scoring Rubric (0–100, Cutline `>= {rubric['cutline']}`)",
+                        "",
+                        (
+                            "Every candidate (and every commit in `discuss/ssot`) was evaluated by an "
+                            "**isolated fresh Maintainer-Judge** calibrated against upstream review history "
+                            "(`docs/maintainer-review-guide.md`) and verified against pinned real-world OSS "
+                            f"consumers from the {corpus_issue_md} corpus ({corpus_links}):"
+                        ),
+                        "",
+                        "| Axis | Points | Criteria |",
+                        "| :--- | :---: | :--- |",
+                    ]
+                )
+                for axis in rubric["axes"]:
+                    lines.append(
+                        f"| **{axis['code']} — {axis['label']}** | 0–{axis['max_points']} | {axis['criteria']} |"
+                    )
+
+            elif kind == "index":
+                chunk_items: list[tuple[int, dict[str, Any]]] = payload["items"]
+                is_split: bool = payload["split"]
+                if is_split and chunk_items:
+                    start_r, end_r = chunk_items[0][0], chunk_items[-1][0]
+                    span = f"Rank {start_r}" if start_r == end_r else f"Ranks {start_r}–{end_r}"
+                    idx_heading = f"### 2. Full Queue Index ({span})"
+                else:
+                    idx_heading = "### 2. Full Queue Index (Bottom → Top)"
+
+                if is_pr_keyed:
+                    lines.extend(
+                        [
+                            "",
+                            "---",
+                            "",
+                            idx_heading,
+                            "",
+                            "| Rank | Fork PR | Commit(s) | Title | Status | Prod LOC | Score | Parent | Refs |",
+                            "| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+                        ]
+                    )
+                else:
+                    lines.extend(
+                        [
+                            "",
+                            "---",
+                            "",
+                            idx_heading,
+                            "",
+                            "| Rank | Commit | PR | Status | Prod LOC | Score | Parent | Refs |",
+                            "| :---: | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+                        ]
+                    )
+
+                for rank, item in chunk_items:
+                    commits = item_commits(item)
+                    tip_short, tip_full = item_primary_commit(item)
+                    commit_url = _pr_commit_url(pr, tip_full)
+                    commit_cell = registry.link(f"`{tip_short}`", commit_url)
+                    if len(commits) > 1:
+                        commit_cell = f"{commit_cell} *(+{len(commits) - 1})*"
+                    title_label = _escape_md_link_label(item["title"])
+                    fork_pr_num = item.get("fork_pr")
+                    if item.get("upstream_pr") is not None:
+                        pr_url = f"https://github.com/{upstream_repo}/pull/{item['upstream_pr']}"
+                        pr_cell = registry.link(title_label, pr_url)
+                    elif _is_int(fork_pr_num):
+                        pr_cell = registry.link(title_label, _fork_pr_url(pr, fork_pr_num))
+                    else:
+                        pr_cell = registry.link(title_label, commit_url)
+                    parent_cell = _format_parent(
+                        item,
+                        rank_by_key=rank_by_key,
+                        by_key=by_key,
+                        pr=pr,
+                        upstream_repo=upstream_repo,
+                        registry=registry,
+                    )
+                    if is_pr_keyed:
+                        fork_pr_cell = (
+                            registry.link(f"#{fork_pr_num}", _fork_pr_url(pr, fork_pr_num))
+                            if _is_int(fork_pr_num)
+                            else "—"
+                        )
+                        row = [
+                            f"**{rank}**",
+                            fork_pr_cell,
+                            commit_cell,
+                            pr_cell,
+                            _format_status(item, upstream_repo, registry),
+                            _format_prod_loc(item),
+                            _format_score(item["score"]),
+                            parent_cell,
+                            _format_refs(item["refs"], registry),
+                        ]
+                    else:
+                        row = [
+                            f"**{rank}**",
+                            commit_cell,
+                            pr_cell,
+                            _format_status(item, upstream_repo, registry),
+                            _format_prod_loc(item),
+                            _format_score(item["score"]),
+                            parent_cell,
+                            _format_refs(item["refs"], registry),
+                        ]
+                    lines.append("| " + " | ".join(row) + " |")
+
+            elif kind == "follow_ups":
+                lines.extend(["", "---", "", "### 3. Open Follow-Ups", ""])
+                if follow_ups:
+                    def _fu_key(fu: dict[str, Any]) -> ItemKey:
+                        if _is_int(fu.get("fork_pr")) and fu["fork_pr"] in rank_by_key:
+                            return fu["fork_pr"]
+                        c = fu.get("commit", "")
+                        return commit_to_key.get(c, c)
+
+                    ordered_follow_ups = sorted(follow_ups, key=lambda fu: rank_by_key[_fu_key(fu)])
+                    for fu in ordered_follow_ups:
+                        fk = _fu_key(fu)
+                        fu_rank = rank_by_key[fk]
+                        if isinstance(fk, int):
+                            detail = registry.link(f"#{fk}", _fork_pr_url(pr, fk))
+                        else:
+                            detail = f"`{fk}`"
+                        pr_ref = fu.get("pr_ref")
+                        if isinstance(pr_ref, dict):
+                            prefix = pr_ref.get("prefix", "")
+                            detail += f" — {prefix}{registry.link(pr_ref['label'], pr_ref['url'])}"
+                        elif isinstance(pr_ref, str) and pr_ref:
+                            detail += f" — {pr_ref}"
+                        lines.append(f"- **Rank {fu_rank}** ({detail}): {fu['note']}")
+                else:
+                    lines.append("- None.")
+
+            elif kind == "parked":
+                lines.extend(
+                    [
+                        "",
+                        "---",
+                        "",
+                        f"### 4. Parked `discuss/ssot` Scores (Below `< {rubric['cutline']}` Cutline)",
+                        "",
+                        "| Item | Score | Why Parked on `discuss/ssot` |",
+                        "| :--- | :---: | :--- |",
+                    ]
+                )
+                for entry in parked:
+                    item_cell = entry["item"]
+                    issue = entry.get("issue")
+                    if isinstance(issue, dict):
+                        item_cell = f"{item_cell} ({registry.link(issue['label'], issue['url'])})"
+                    lines.append(
+                        f"| {item_cell} | {_format_parked_score(entry['score'])} | {entry['why']} |"
+                    )
+
+            elif kind == "verification":
+                wb_name = DEFAULT_WORKBENCH_REPO.split("/", 1)[1]
+                lines.extend(
+                    [
+                        "",
+                        "---",
+                        "",
+                        "### 5. CI & Sanitizer Checks",
+                        "",
+                        (
+                            "Benchmark summary visual lives in the PR description above; detailed per-platform tables "
+                            "are collapsed below and tracked in "
+                            f"[`{wb_name}#34`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/34) "
+                            f"([`#44`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/44)–"
+                            f"[`#50`](https://github.com/{DEFAULT_WORKBENCH_REPO}/issues/50))."
+                        ),
+                    ]
+                )
+                for receipt in verification:
+                    if receipt.get("note"):
+                        header = f"**`{receipt['target']}` @ `{receipt['sha']}`** — {receipt['note']}"
+                    else:
+                        header = f"**`{receipt['target']}` @ `{receipt['sha']}`**"
+                    lines.extend(
+                        [
+                            "",
+                            header,
+                            "",
+                            "| Check | Scope | Result |",
+                            "| :--- | :--- | :--- |",
+                        ]
+                    )
+                    for chk in receipt["checks"]:
+                        check_cell = f"**{_escape_md_table_cell(chk['label'])}**"
+                        scope_cell = (
+                            _escape_md_table_cell(chk["context"]) if chk.get("context") else "—"
+                        )
+                        result_cell = _escape_md_table_cell(chk["details"])
+                        lines.append(f"| {check_cell} | {scope_cell} | {result_cell} |")
+
+            elif kind == "benchmarks" and bench_raw is not None:
                 bench_md = _deduplicate_inline_links_into_registry(bench_raw, registry)
                 lines.extend(
                     [
@@ -1899,18 +1945,133 @@ def render_agent_comment(
                     ]
                 )
 
-    defs = registry.render_definitions()
-    if defs:
-        lines.append("")
-        lines.extend(defs)
+        defs = registry.render_definitions()
+        if defs:
+            lines.append("")
+            lines.extend(defs)
+        return "\n".join(lines) + "\n"
 
-    rendered = "\n".join(lines) + "\n"
-    if len(rendered) >= GITHUB_COMMENT_MAX_CHARS:
-        raise ValueError(
-            f"Rendered comment length ({len(rendered)} chars) meets or exceeds "
-            f"GitHub limit ({GITHUB_COMMENT_MAX_CHARS} chars)."
+    all_blocks: list[tuple[str, Any]] = [
+        ("rubric", None),
+        ("index", {"items": ranked_items, "split": False}),
+        ("follow_ups", None),
+        ("parked", None),
+        ("verification", None),
+    ]
+    if bench_raw is not None:
+        all_blocks.append(("benchmarks", None))
+
+    base_heading = "## For Agents — Queue Scoring, Commit Metadata & Verification"
+    single = _render_chunk(
+        all_blocks,
+        marker=base_marker,
+        heading=base_heading,
+        is_first_part=True,
+    )
+    if len(single) < max_chars:
+        return [(base_marker, single)]
+
+    probe_marker = _part_comment_marker(base_marker, 99)
+    probe_heading = f"{base_heading} (Part 99/99)"
+
+    def _split_index(
+        chunk_items: list[tuple[int, dict[str, Any]]], *, split_flag: bool
+    ) -> list[tuple[str, Any]]:
+        block = ("index", {"items": chunk_items, "split": split_flag})
+        probe = _render_chunk(
+            [block],
+            marker=probe_marker,
+            heading=probe_heading,
+            is_first_part=True,
         )
-    return rendered
+        if len(probe) < max_chars:
+            return [block]
+        if len(chunk_items) <= 1:
+            raise ValueError(
+                f"Single Queue Index row ({len(probe)} chars) meets or exceeds limit ({max_chars} chars)."
+            )
+        mid = len(chunk_items) // 2
+        return _split_index(chunk_items[:mid], split_flag=True) + _split_index(
+            chunk_items[mid:], split_flag=True
+        )
+
+    atomic_blocks: list[tuple[str, Any]] = []
+    for kind, payload in all_blocks:
+        if kind == "index":
+            atomic_blocks.extend(_split_index(payload["items"], split_flag=False))
+        else:
+            probe = _render_chunk(
+                [(kind, payload)],
+                marker=probe_marker,
+                heading=probe_heading,
+                is_first_part=(kind == "rubric"),
+                part_note="> Continuation of **For Agents** (Part 99/99).",
+            )
+            if len(probe) >= max_chars:
+                raise ValueError(
+                    f"Single For Agents section {kind!r} ({len(probe)} chars) "
+                    f"meets or exceeds GitHub limit ({max_chars} chars)."
+                )
+            atomic_blocks.append((kind, payload))
+
+    grouped: list[list[tuple[str, Any]]] = []
+    for block in atomic_blocks:
+        if grouped:
+            candidate = grouped[-1] + [block]
+            is_first = len(grouped) == 1
+            probe = _render_chunk(
+                candidate,
+                marker=probe_marker,
+                heading=probe_heading,
+                is_first_part=is_first,
+                part_note="> Continuation of **For Agents** (Part 99/99).",
+            )
+            if len(probe) < max_chars:
+                grouped[-1] = candidate
+                continue
+        grouped.append([block])
+
+    total_parts = len(grouped)
+    parts: list[tuple[str, str]] = []
+    for part_idx, blocks in enumerate(grouped, start=1):
+        marker = _part_comment_marker(base_marker, part_idx)
+        heading = (
+            base_heading if total_parts == 1 else f"{base_heading} (Part {part_idx}/{total_parts})"
+        )
+        rendered = _render_chunk(
+            blocks,
+            marker=marker,
+            heading=heading,
+            is_first_part=(part_idx == 1),
+            part_note=f"> Continuation of **For Agents** (Part {part_idx}/{total_parts}).",
+        )
+        if len(rendered) >= max_chars:
+            raise ValueError(
+                f"Rendered agents part {part_idx}/{total_parts} ({len(rendered)} chars) "
+                f"meets or exceeds GitHub limit ({max_chars} chars)."
+            )
+        parts.append((marker, rendered))
+    return parts
+
+
+def render_agent_comment(
+    data: dict[str, Any],
+    *,
+    source_label: str = "queue/upstream-queue.json",
+    queue_dir: Path | str | None = None,
+) -> str:
+    """Deterministically render the single `<!-- for-agents -->` comment (raises if multiple parts needed)."""
+    parts = render_agent_comments(
+        data, source_label=source_label, queue_dir=queue_dir
+    )
+    if len(parts) > 1:
+        total_len = sum(len(body) for _, body in parts)
+        raise ValueError(
+            f"Rendered For Agents comment requires {len(parts)} comments ({total_len} chars total, "
+            f"exceeding GitHub limit {GITHUB_COMMENT_MAX_CHARS} chars); "
+            "use render_agent_comments() instead."
+        )
+    return parts[0][1]
 
 
 def render_merged_comment(
@@ -2709,14 +2870,18 @@ def sync_comment(
                 )
             )
     if target in ("agents", "all"):
-        plan.append(
-            (
-                "agents",
-                agents_marker,
-                pr.get("comment_id"),
-                render_agent_comment(data, source_label=source_label, queue_dir=queue_dir),
-            )
+        agent_parts = render_agent_comments(
+            data, source_label=source_label, queue_dir=queue_dir
         )
+        for part_idx, (part_marker, part_body) in enumerate(agent_parts, start=1):
+            plan.append(
+                (
+                    "agents" if part_idx == 1 else f"agents-part-{part_idx}",
+                    part_marker,
+                    pr.get("comment_id") if part_idx == 1 else None,
+                    part_body,
+                )
+            )
     if target == "merged" or (target == "all" and data.get("merged")):
         plan.append(
             (
