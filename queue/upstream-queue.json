@@ -2656,14 +2656,14 @@
       "branch": "queue/fix-lvalue-to-named-tuple-and-header-bugs",
       "commits": [
         {
-          "commit": "843b7f9e",
-          "full_sha": "843b7f9e1aa348b17b2c3795d95e7308b46373f3"
+          "commit": "bb452396",
+          "full_sha": "bb4523960d442afa986dc640f2728a816f752eb5"
         }
       ],
       "title": "fix(core): fix lvalue to_named_tuple move, tuple::concat const&, Result move-assign, and swapped header guards",
       "status": "Ready",
-      "prod_loc": "+12/-12",
-      "files": 5,
+      "prod_loc": "+16/-12",
+      "files": 6,
       "score": {
         "total": 87,
         "S": 28,
@@ -2691,8 +2691,8 @@
       "branch": "queue/perf-leaf-scalar-processor-dedup",
       "commits": [
         {
-          "commit": "ca203d90",
-          "full_sha": "ca203d9081632ade717abae75ac979ddeef653f1"
+          "commit": "0874c581",
+          "full_sha": "0874c58176e01474708ce83ce1bc146954c96f3a"
         }
       ],
       "title": "perf(parsing): strip ProcessorsType from processor-independent leaf scalar parsers",
@@ -2731,8 +2731,8 @@
       "branch": "queue/perf-always-inline-struct-policy",
       "commits": [
         {
-          "commit": "45ea3445",
-          "full_sha": "45ea34456e0b810182218a7ec90dc832df0adab0"
+          "commit": "d94ad053",
+          "full_sha": "d94ad053c13f09df3352ec6a711eb3ea7eaa0c8d"
         }
       ],
       "title": "perf(parsing): gate NamedTupleParser forced inlining to small structs (<= 4 fields)",
@@ -2770,13 +2770,13 @@
       "branch": "queue/perf-deduce-literal-names-and-unpack-tuple-elem",
       "commits": [
         {
-          "commit": "58fc5a99",
-          "full_sha": "58fc5a99094c13b216c1b510c76a2a8899c756fe"
+          "commit": "44799a11",
+          "full_sha": "44799a113486b846ce88383b8491f6d3b55d5ca0"
         }
       ],
       "title": "perf(parsing): deduce Literal names, unpack tuple_element_t, and use direct std::get in hot tuple paths",
       "status": "Ready",
-      "prod_loc": "+217/-174",
+      "prod_loc": "+243/-175",
       "files": 8,
       "score": {
         "total": 85,
@@ -2814,8 +2814,8 @@
       "branch": "queue/perf-pack-free-no-field-names",
       "commits": [
         {
-          "commit": "40c2a1da",
-          "full_sha": "40c2a1da38a48a155354cc5d1b6d3926526cd518"
+          "commit": "cddbd4b2",
+          "full_sha": "cddbd4b21ed3eaefbc572ecf636152f2fb9ac1d5"
         }
       ],
       "title": "perf(parsing): pack-free dispatch for NoFieldNames view readers",
@@ -2853,8 +2853,8 @@
       "branch": "queue/perf-atomic-is-atomic-apply-to-fields",
       "commits": [
         {
-          "commit": "1c092b4a",
-          "full_sha": "1c092b4ae1426e675463ebf27f3810d64d513a18"
+          "commit": "a48a0109",
+          "full_sha": "a48a010954373e5c1aad52b38d9eae432a8bdbf2"
         }
       ],
       "title": "perf(atomic): lightweight apply_to_fields detection for atomic::is_atomic_v",
@@ -2893,8 +2893,8 @@
       "branch": "queue/perf-schemaful-readers-positional-dispatch",
       "commits": [
         {
-          "commit": "1b05762b",
-          "full_sha": "1b05762bc1e5b7aa95d08e73e06936dee551b123"
+          "commit": "9a28cdf1",
+          "full_sha": "9a28cdf16aeae3832f6bfe2109c18f38af798488"
         }
       ],
       "title": "perf(schemaful): add pack-free ViewReader::read_positional for schemaful readers",
@@ -2934,13 +2934,13 @@
       "branch": "queue/perf-view-reader-field-name-lookup",
       "commits": [
         {
-          "commit": "2000039a",
-          "full_sha": "2000039a9c6f02a9041e1b6a705347ae4eae1b8b"
+          "commit": "df7aa0fd",
+          "full_sha": "df7aa0fd36d966829392324fb4d45a409460c109"
         }
       ],
       "title": "perf(parsing): O(1) cursor-hint and constexpr hash-table field dispatch in ViewReader",
       "status": "Ready",
-      "prod_loc": "+343/-143",
+      "prod_loc": "+347/-143",
       "files": 3,
       "score": {
         "total": 84,
@@ -2973,13 +2973,13 @@
       "branch": "queue/perf-single-pass-tuple-cat-and-flatten",
       "commits": [
         {
-          "commit": "e6d3ba16",
-          "full_sha": "e6d3ba16c0419728b3d49ff48c864c506b84ac96"
+          "commit": "b21e5333",
+          "full_sha": "b21e5333f87c4b8513fffbacdcb0c75c28770d2f"
         }
       ],
       "title": "perf(tuple): single-pass O(N) StorageAccess tuple_cat and direct Flatten splicing",
       "status": "Ready",
-      "prod_loc": "+646/-142",
+      "prod_loc": "+650/-140",
       "files": 6,
       "score": {
         "total": 80,
@@ -3012,13 +3012,13 @@
       "branch": "queue/perf-move-from-tuple-and-wrap-in-fields",
       "commits": [
         {
-          "commit": "8e49353c",
-          "full_sha": "8e49353c04ab9be0168bc3362bf1d2dc70df9a6b"
+          "commit": "a87edc0c",
+          "full_sha": "a87edc0c7fe33efba2f60ceef4e672dd60f61cee"
         }
       ],
       "title": "perf(tuple): O(N) move_from_tuple fast paths, single-pass wrap_in_fields, move_from_named_tuple, and get_meta_fields",
       "status": "Ready",
-      "prod_loc": "+803/-223",
+      "prod_loc": "+812/-223",
       "files": 5,
       "score": {
         "total": 78,
@@ -3052,8 +3052,8 @@
       "branch": "queue/perf-variant-pack-free-and-tagged-writer",
       "commits": [
         {
-          "commit": "4bb4aeb4",
-          "full_sha": "4bb4aeb4434bd6d496dad70992debe3c9691a3f9"
+          "commit": "7f918dcc",
+          "full_sha": "7f918dcc0986e55f385c77a8c20054bb57989018"
         }
       ],
       "title": "perf(variant): pack-free Variant/TaggedUnion construction, O(1) type index map, and single-pass tagged variant I/O",
@@ -3092,8 +3092,8 @@
       "branch": "queue/perf-parser-generic-direct-read",
       "commits": [
         {
-          "commit": "628779ba",
-          "full_sha": "628779ba136f1447811320a4273179b599c85a32"
+          "commit": "d6aeba33",
+          "full_sha": "d6aeba33011d6f1b26d626d0ab43383db75fe757"
         }
       ],
       "title": "perf(generic): add direct ParserGeneric::read fast path for JSON and Generic readers",
@@ -3131,8 +3131,8 @@
       "branch": "queue/perf-enum-literal-bypass-and-log-lookup",
       "commits": [
         {
-          "commit": "d820dbad",
-          "full_sha": "d820dbad8ad9ff8d929ef0b09e9df517d25b560f"
+          "commit": "1158c098",
+          "full_sha": "1158c098f4c69811e85e73f31c0302e811145d05"
         }
       ],
       "title": "perf(enums): bypass Literal round-trip, add O(log E) lookup, and remove quadratic dedup and bitflag allocations",
@@ -3175,8 +3175,8 @@
       "branch": "queue/perf-residual-header-diet-and-concept-cache",
       "commits": [
         {
-          "commit": "5de58001",
-          "full_sha": "5de58001fbe713dccd89c48a90c1b100b741954e"
+          "commit": "795aaa32",
+          "full_sha": "795aaa32afcc36aefc33af9bd084954ed413e875"
         }
       ],
       "title": "perf(headers): trim residual dead includes and cache IsReader/IsWriter base concepts",
@@ -3218,13 +3218,13 @@
       "branch": "queue/perf-hex-oct-zero-alloc-parsing",
       "commits": [
         {
-          "commit": "080691d0",
-          "full_sha": "080691d057f2cd5139d80ac75079b126d7f161dd"
+          "commit": "62573313",
+          "full_sha": "625733134cc4a366b83f3900c2ff3588e40a33ec"
         }
       ],
       "title": "perf(wrappers): replace <sstream> in Hex and Oct with zero-allocation bit-shift helpers",
       "status": "Ready",
-      "prod_loc": "+217/-23",
+      "prod_loc": "+239/-23",
       "files": 2,
       "score": {
         "total": 85,
@@ -3257,8 +3257,8 @@
       "branch": "queue/perf-container-reserve-and-emplace-hint",
       "commits": [
         {
-          "commit": "44a193da",
-          "full_sha": "44a193dacd2d6ce5b782d61d0d06cb61c59d93e3"
+          "commit": "9b1bb360",
+          "full_sha": "9b1bb3600fc0bbeb30f39719ab3f7285c68ad722"
         }
       ],
       "title": "perf(parsing): enable reserve() for hash containers in VectorReader and emplace_hint in VectorReader/TypedMapReader",
@@ -3297,13 +3297,13 @@
       "branch": "queue/perf-map-reader-chars-and-failfast",
       "commits": [
         {
-          "commit": "656759bf",
-          "full_sha": "656759bfbcea5095d67195b38170bc5f48c6a28b"
+          "commit": "ceb2b33a",
+          "full_sha": "ceb2b33a08842b60fb93769f67146284a7756007"
         }
       ],
       "title": "perf(parsing): zero-allocation numeric map keys and FailFast support in MapReader/MapParser",
       "status": "Ready",
-      "prod_loc": "+167/-47",
+      "prod_loc": "+182/-47",
       "files": 2,
       "score": {
         "total": 84,
@@ -3336,14 +3336,14 @@
       "branch": "queue/perf-zero-copy-expected-forward-list-and-stack-init",
       "commits": [
         {
-          "commit": "838e1f51",
-          "full_sha": "838e1f511a0e1b5b3b9b1d6bad2b97b596ab9830"
+          "commit": "218513dd",
+          "full_sha": "218513dd630d8d2af2e883cf4d8cbc552c9d3eb3"
         }
       ],
-      "title": "perf(parsing): zero-copy expected/forward_list/generic writes and avoid redundant struct stack zero-init",
+      "title": "perf(parsing): zero-copy expected/forward_list/generic writes and reserve in wrap_error",
       "status": "Ready",
-      "prod_loc": "+151/-31",
-      "files": 6,
+      "prod_loc": "+148/-27",
+      "files": 5,
       "score": {
         "total": 83,
         "S": 23,
@@ -3379,8 +3379,8 @@
       "branch": "queue/perf-schema-type-out-of-line-ctors",
       "commits": [
         {
-          "commit": "8cd87478",
-          "full_sha": "8cd87478b4c8fd30b8c07adeac0752a8bfcfc18c"
+          "commit": "a0f8f02e",
+          "full_sha": "a0f8f02ee6aaaaad65cacd4787f5c18fcaf9c050"
         }
       ],
       "title": "perf(schema): outline all 26 schema::Type Variant constructors into libreflectcpp",
@@ -3418,8 +3418,8 @@
       "branch": "queue/perf-marker-processors-and-add-struct-name",
       "commits": [
         {
-          "commit": "10d5d5f9",
-          "full_sha": "10d5d5f9effaa220b35c5fda944cc11db18dd4be"
+          "commit": "745022e0",
+          "full_sha": "745022e03e4d6a2a2967dd04325fa34d877363f0"
         }
       ],
       "title": "perf(processors): eliminate marker Processor NamedTuple copies and construct AddStructName directly",
@@ -3461,13 +3461,13 @@
       "branch": "queue/perf-composite-validators-linear-zero-copy",
       "commits": [
         {
-          "commit": "133a1016",
-          "full_sha": "133a10165d1e81fec48a81ec74088e3b0bab9b1a"
+          "commit": "0c0bf37c",
+          "full_sha": "0c0bf37ceb13288098d85e0fb1b32f7eaddecf0e"
         }
       ],
       "title": "perf(validators): O(K) fold composite validators and zero-copy rfl_check protocol",
       "status": "Ready",
-      "prod_loc": "+418/-117",
+      "prod_loc": "+421/-117",
       "files": 7,
       "score": {
         "total": 86,
@@ -3500,8 +3500,8 @@
       "branch": "queue/perf-object-named-tuple-and-visit-tree",
       "commits": [
         {
-          "commit": "b418780b",
-          "full_sha": "b418780bf19fe5622947835ec33f84ddbbf9935a"
+          "commit": "172fdc65",
+          "full_sha": "172fdc6584d6a39e9acf2afb6491bd1aedff922d"
         }
       ],
       "title": "perf(core): fix Object cursor wrap and transparent lookups, NamedTuple rvalue moves, and VisitTree dedup",
@@ -3539,13 +3539,13 @@
       "branch": "queue/perf-single-buffer-format-writes",
       "commits": [
         {
-          "commit": "6fca6243",
-          "full_sha": "6fca62438236eefc92e84d3d05c750cdf4325e47"
+          "commit": "d6c66773",
+          "full_sha": "d6c667730ff3b718984559eb49c9aacf3820c16d"
         }
       ],
       "title": "perf(flexbuf,boost_serialization): single-buffer write() eliminating intermediate buffer copies",
       "status": "Ready",
-      "prod_loc": "+123/-8",
+      "prod_loc": "+134/-8",
       "files": 3,
       "score": {
         "total": 89,
@@ -3579,13 +3579,13 @@
       "branch": "queue/perf-xml-lazy-run-index-and-writer-ref",
       "commits": [
         {
-          "commit": "23f79331",
-          "full_sha": "23f793311a4aeafcc1d87a8fa233e0c292f812ea"
+          "commit": "2b63e5c1",
+          "full_sha": "2b63e5c1ddd8c5e9aae13933dd4e509d6d8dae60"
         }
       ],
       "title": "perf(xml): lazy run-index sibling grouping in xml::Reader and avoid string copies in xml::Writer",
       "status": "Ready",
-      "prod_loc": "+282/-24",
+      "prod_loc": "+306/-24",
       "files": 2,
       "score": {
         "total": 84,
@@ -3622,8 +3622,8 @@
       "branch": "queue/perf-capnp-schema-cache-and-cycle-guard",
       "commits": [
         {
-          "commit": "814ab97d",
-          "full_sha": "814ab97dc208a045ac427b6ab1d6585d4576578c"
+          "commit": "f2a47b14",
+          "full_sha": "f2a47b14ee1f796079bfb7d48fbc8e8be1fb3933"
         }
       ],
       "title": "perf(capnproto): lazy deduplicated schema_holder, cached root StructSchema, and to_schema cycle guard",
@@ -3667,13 +3667,13 @@
       "branch": "queue/perf-env-lazy-environ-snapshot",
       "commits": [
         {
-          "commit": "dffed129",
-          "full_sha": "dffed129e40166afc90899ed19216af57890bbb7"
+          "commit": "148c5a72",
+          "full_sha": "148c5a7281bfce9fe12bb450615d6578ab7c11ce"
         }
       ],
       "title": "perf(env): header-only lazy environ snapshot and single-lookup fast path in env::Reader",
       "status": "Ready",
-      "prod_loc": "+435/-82",
+      "prod_loc": "+436/-82",
       "files": 1,
       "score": {
         "total": 78,
@@ -3710,8 +3710,8 @@
       "branch": "queue/perf-avro-positional-writer-and-schema-fixes",
       "commits": [
         {
-          "commit": "be9e8bfe",
-          "full_sha": "be9e8bfe9d6408524bcc5518d1fb118b7ed0fddd"
+          "commit": "6de5816d",
+          "full_sha": "6de5816d2b5f5d068e354673b93be43a53a44d07"
         }
       ],
       "title": "perf(avro): positional Writer dispatch, single-copy Bytestring/Vectorstring, and to_schema cycle guard",
@@ -3749,8 +3749,8 @@
       "branch": "queue/perf-yaml-non-owning-active-node-guard",
       "commits": [
         {
-          "commit": "b1e5d46d",
-          "full_sha": "b1e5d46d43ea78594496a04a419418fab9db0bad"
+          "commit": "dc8fa1e0",
+          "full_sha": "dc8fa1e083fa4dfe380d655eb14fd5eace962a27"
         }
       ],
       "title": "perf(yaml): non-owning LIFO Mark::pos bucket table in ActiveNodeGuard",
@@ -3999,6 +3999,18 @@
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "dc8fa1e0",
+      "note": "Tracked A/B verification on 2026-12-08 (Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64)",
+      "checks": [
+        {
+          "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `dc8fa1e0`, 2026-12-08, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7506680308) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7506675776), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7506676654), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7506677705), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7506678691), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7506679549)"
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "b1e5d46d",

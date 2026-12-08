@@ -679,4 +679,71 @@ TEST(Track3_PR3c, ViewReaderPositionalSfinaeAndLegacyCompat) {
   }
 }
 
+TEST(Track3_PR3a, ConstQualifiedTuplesAndEmptyStdTupleCopy) {
+  // #292 regression: const std::tuple and const rfl::Tuple fields and direct
+  // Parser/TupleParser/TupleReader/destructor calls must compile and work.
+  {
+    struct WithConstTuples {
+      const std::tuple<int, std::string> s;
+      const rfl::Tuple<int, std::string> r;
+    };
+    const auto parsed = rfl::json::read<WithConstTuples>(
+        R"({"s":[7,"const-std"],"r":[9,"const-rfl"]})");
+    ASSERT_TRUE(parsed.has_value()) << parsed.error().what();
+    EXPECT_EQ(std::get<0>(parsed->s), 7);
+    EXPECT_EQ(std::get<1>(parsed->s), "const-std");
+    EXPECT_EQ(rfl::get<0>(parsed->r), 9);
+    EXPECT_EQ(rfl::get<1>(parsed->r), "const-rfl");
+    EXPECT_EQ(rfl::json::write(*parsed),
+              R"({"s":[7,"const-std"],"r":[9,"const-rfl"]})");
+
+    // Direct Parser<..., const std::tuple<...>> / const rfl::Tuple<...>
+    using ConstStdParser =
+        rfl::parsing::Parser<rfl::json::Reader, rfl::json::Writer,
+                             const std::tuple<int, std::string>,
+                             rfl::Processors<>>;
+    using ConstRflParser =
+        rfl::parsing::Parser<rfl::json::Reader, rfl::json::Writer,
+                             const rfl::Tuple<int, std::string>,
+                             rfl::Processors<>>;
+    auto* doc = yyjson_read(R"([42,"direct"])", 13, 0);
+    ASSERT_NE(doc, nullptr);
+    const rfl::json::Reader jr;
+    const auto r1 =
+        ConstStdParser::read(jr, rfl::json::Reader::InputVarType{yyjson_doc_get_root(doc)});
+    ASSERT_TRUE(r1.has_value()) << r1.error().what();
+    EXPECT_EQ(std::get<0>(*r1), 42);
+    EXPECT_EQ(std::get<1>(*r1), "direct");
+    const auto r2 =
+        ConstRflParser::read(jr, rfl::json::Reader::InputVarType{yyjson_doc_get_root(doc)});
+    ASSERT_TRUE(r2.has_value()) << r2.error().what();
+    EXPECT_EQ(rfl::get<0>(*r2), 42);
+    EXPECT_EQ(rfl::get<1>(*r2), "direct");
+    yyjson_doc_free(doc);
+
+    std::map<std::string, rfl::parsing::schema::Type> defs;
+    EXPECT_TRUE(rfl::holds_alternative<rfl::parsing::schema::Type::Tuple>(
+        ConstStdParser::to_schema(&defs).variant_));
+    EXPECT_TRUE(rfl::holds_alternative<rfl::parsing::schema::Type::Tuple>(
+        ConstRflParser::to_schema(&defs).variant_));
+
+    // Direct TupleReader & call_destructors_on_tuple_where_necessary on const tuple
+    alignas(std::tuple<int, std::string>) unsigned char buf[sizeof(
+        std::tuple<int, std::string>)]{};
+    const auto* cptr = reinterpret_cast<const std::tuple<int, std::string>*>(&buf);
+    const auto tr = rfl::parsing::TupleReader<
+        rfl::json::Reader, rfl::json::Writer, const std::tuple<int, std::string>,
+        false, false, rfl::Processors<>>(&jr, cptr);
+    EXPECT_EQ(tr.num_set(), 0u);
+    rfl::parsing::call_destructors_on_tuple_where_necessary(0, cptr);
+
+    // Empty std::tuple<> in copy_flattened_tuple_to_named_tuple must compile
+    // without -Wunused-parameter.
+    const auto empty_nt =
+        rfl::internal::copy_flattened_tuple_to_named_tuple<rfl::Literal<>>(
+            std::tuple<>{});
+    static_assert(decltype(empty_nt)::size() == 0);
+  }
+}
+
 }  // namespace test_track3

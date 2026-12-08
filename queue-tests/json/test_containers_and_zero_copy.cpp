@@ -364,7 +364,38 @@ TEST(w2_t6_containers, map_wide_char_keys_and_sign_whitespace_tolerance) {
       (rfl::json::read<std::map<double, int>>(R"({"1.5abc":1})")).has_value());
   EXPECT_FALSE(
       (rfl::json::read<std::map<int, int>>(R"({"   ":1})")).has_value());
+
+  // #305 regression: float overflow must be rejected consistently across Linux
+  // (std::from_chars) and macOS (std::stof fallback); long double must compile
+  // and round-trip cleanly.
+  EXPECT_FALSE(
+      (rfl::json::read<std::map<float, int>>(R"({"1e100":1})")).has_value());
+  const auto mf = rfl::json::read<std::map<float, int>>(R"({"1.5":7})");
+  ASSERT_TRUE(mf.has_value()) << mf.error().what();
+  EXPECT_EQ(mf->at(1.5f), 7);
+  const auto mld =
+      rfl::json::read<std::map<long double, int>>(R"({"2.25":9})");
+  ASSERT_TRUE(mld.has_value()) << mld.error().what();
+  EXPECT_EQ(mld->at(2.25L), 9);
 }
+
+#if defined(__cpp_lib_expected) && __cpp_lib_expected >= 202202L && \
+    __has_include(<expected>)
+TEST(w2_t6_containers, expected_pointer_value_with_add_tags_to_variants) {
+  // #306 regression: std::expected<int*, std::string> under AddTagsToVariants
+  // must emit tag "int" (not "int*") so read() round-trips cleanly.
+  int x = 42;
+  std::expected<int*, std::string> e = &x;
+  const auto json_str =
+      rfl::json::write<rfl::AddTagsToVariants, rfl::AllowRawPtrs>(e);
+  EXPECT_EQ(json_str, R"({"int":42})");
+
+  std::expected<int*, std::string> err = std::unexpected(std::string("boom"));
+  const auto err_json =
+      rfl::json::write<rfl::AddTagsToVariants, rfl::AllowRawPtrs>(err);
+  EXPECT_NE(err_json.find(R"("error":"boom")"), std::string::npos);
+}
+#endif
 
 TEST(w2_t6_containers, empty_and_only_skipped_with_add_struct_name) {
   // P1 regression: Empty + AddStructName must check raw_view.size() == 0,

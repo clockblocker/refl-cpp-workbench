@@ -379,4 +379,30 @@ TEST(WrapInFieldsConstAndMixed, const_tuple_and_const_flatten_with_move_only) {
   EXPECT_EQ(rfl::get<1>(wrapped_cstd).value(), "cstd");
 }
 
+TEST(MoveFromTupleAndWrap, FromNamedTupleRvalueMovesNamedTuple) {
+  // #298 regression: rfl::from_named_tuple<NT>(std::move(nt)) must move
+  // (not copy) for both move-only and copyable NamedTuple targets.
+  using MoveOnlyNT = rfl::NamedTuple<rfl::Field<"p", std::unique_ptr<int>>>;
+  MoveOnlyNT nt(rfl::make_field<"p">(std::make_unique<int>(42)));
+  auto nt2 = rfl::from_named_tuple<MoveOnlyNT>(std::move(nt));
+  ASSERT_NE(nt2.get<"p">(), nullptr);
+  EXPECT_EQ(*nt2.get<"p">(), 42);
+
+  struct CopyProbe {
+    int val = 0;
+    int copies = 0;
+    CopyProbe() = default;
+    explicit CopyProbe(int v) : val(v) {}
+    CopyProbe(const CopyProbe& o) : val(o.val), copies(o.copies + 1) {}
+    CopyProbe(CopyProbe&& o) noexcept : val(o.val), copies(o.copies) {}
+    CopyProbe& operator=(const CopyProbe&) = default;
+    CopyProbe& operator=(CopyProbe&&) noexcept = default;
+  };
+  using CopyableNT = rfl::NamedTuple<rfl::Field<"x", CopyProbe>>;
+  CopyableNT cnt(rfl::make_field<"x">(CopyProbe(7)));
+  auto cnt2 = rfl::from_named_tuple<CopyableNT>(std::move(cnt));
+  EXPECT_EQ(cnt2.get<"x">().val, 7);
+  EXPECT_EQ(cnt2.get<"x">().copies, 0);
+}
+
 }  // namespace test_move_and_wrap

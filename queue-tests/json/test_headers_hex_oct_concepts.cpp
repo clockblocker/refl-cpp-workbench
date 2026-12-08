@@ -126,6 +126,22 @@ TEST(w2_t6_headers, hex_oct_overflow_saturation_and_bool_shift) {
             std::numeric_limits<int64_t>::min());
   EXPECT_EQ(rfl::Oct<int>("37777777777").get(), -1);
 
+  // #303 regression: explicit leading '+' on signed types must saturate to
+  // max() instead of wrapping to negative values.
+  EXPECT_EQ(rfl::Hex<int>("+80000000").get(), std::numeric_limits<int>::max());
+  EXPECT_EQ(rfl::Hex<int>("+ffffffff").get(), std::numeric_limits<int>::max());
+  EXPECT_EQ(rfl::Hex<int8_t>("+80").get(), std::numeric_limits<int8_t>::max());
+  EXPECT_EQ(rfl::Hex<int64_t>("+8000000000000000").get(),
+            std::numeric_limits<int64_t>::max());
+  EXPECT_EQ(rfl::Oct<int>("+20000000000").get(),
+            std::numeric_limits<int>::max());
+  EXPECT_EQ(rfl::Oct<int>("+37777777777").get(),
+            std::numeric_limits<int>::max());
+  EXPECT_EQ(rfl::Oct<int8_t>("+200").get(), std::numeric_limits<int8_t>::max());
+  EXPECT_EQ(rfl::Hex<int>("+7fffffff").get(), std::numeric_limits<int>::max());
+  EXPECT_EQ(rfl::Hex<int>("+1a").get(), 0x1a);
+  EXPECT_EQ(rfl::Oct<int>("+77").get(), 077);
+
   // Bool parsing must not shift high non-zero digits off a 32-bit accumulator.
   // (Pass std::string explicitly because const char* converts directly to bool.)
   EXPECT_TRUE(rfl::Hex<bool>(std::string("100000000")).get());

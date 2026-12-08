@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <map>
 #include <optional>
 #include <rfl.hpp>
@@ -172,6 +173,62 @@ TEST(xml_pr7e, variant_vector_fallback_to_scalar_and_writer_roundtrip) {
   EXPECT_EQ(round->flag_t, true);
   EXPECT_EQ(round->flag_f, false);
   EXPECT_EQ(round->items, wp.items);
+}
+
+TEST(xml_pr7e, variant_array_post_read_fallback_preserves_extra_fields) {
+  // #312 regression: when std::variant<std::array<int, 3>, int> reads 2 <x>
+  // siblings in read_array(), fails check_size(), and falls back to int,
+  // duplicate sibling <x>2</x> must NOT stay marked consumed.
+  struct S1 {
+    std::variant<std::array<int, 3>, int> x;
+    std::string xml_content;
+  };
+  struct S2 {
+    std::variant<std::array<int, 3>, int> x;
+    int y;
+    std::string xml_content;
+  };
+  struct SExtra {
+    std::variant<std::array<int, 3>, int> x;
+    rfl::ExtraFields<std::string> extra;
+  };
+
+  // Trailing fast path (ctx.state == 1): NoExtraFields must reject <x>2</x>.
+  const auto r1 = rfl::xml::read<S1, rfl::NoExtraFields>(
+      "<S1><x>1</x><x>2</x></S1>");
+  ASSERT_FALSE(r1.has_value());
+  EXPECT_NE(r1.error().what().find("Value named 'x' not used"),
+            std::string::npos);
+
+  // Indexed contiguous path (ctx.state == 2): NoExtraFields must reject <x>2</x>.
+  const auto r2 = rfl::xml::read<S2, rfl::NoExtraFields>(
+      "<S2><x>1</x><x>2</x><y>9</y></S2>");
+  ASSERT_FALSE(r2.has_value());
+  EXPECT_NE(r2.error().what().find("Value named 'x' not used"),
+            std::string::npos);
+
+  // Indexed interleaved path (ctx.state == 2): NoExtraFields must reject <x>2</x>.
+  const auto r3 = rfl::xml::read<S2, rfl::NoExtraFields>(
+      "<S2><x>1</x><y>9</y><x>2</x></S2>");
+  ASSERT_FALSE(r3.has_value());
+  EXPECT_NE(r3.error().what().find("Value named 'x' not used"),
+            std::string::npos);
+
+  // ExtraFields must capture the second <x>2</x> instead of silently dropping it.
+  const auto r4 =
+      rfl::xml::read<SExtra>("<SExtra><x>1</x><x>2</x></SExtra>");
+  ASSERT_TRUE(r4.has_value()) << r4.error().what();
+  ASSERT_TRUE(std::holds_alternative<int>(r4->x));
+  EXPECT_EQ(std::get<int>(r4->x), 1);
+  ASSERT_TRUE(r4->extra.get("x").has_value());
+  EXPECT_EQ(r4->extra.get("x").value(), "2");
+
+  // When array size DOES match (3 elements), NoExtraFields succeeds cleanly.
+  const auto r5 = rfl::xml::read<S1, rfl::NoExtraFields>(
+      "<S1><x>1</x><x>2</x><x>3</x></S1>");
+  ASSERT_TRUE(r5.has_value()) << r5.error().what();
+  ASSERT_TRUE((std::holds_alternative<std::array<int, 3>>(r5->x)));
+  EXPECT_EQ((std::get<std::array<int, 3>>(r5->x)), (std::array<int, 3>{1, 2, 3}));
 }
 
 }  // namespace test_xml_v2

@@ -216,6 +216,94 @@ TEST(w2_t6_processors_validators, custom_validator_check_collision_and_oneof_tra
   EXPECT_EQ(rt->value(), "xy");
 }
 
+struct ThrowingMoveValue {
+  int v = 0;
+  int throw_on_move_countdown = 0;
+  ThrowingMoveValue() = default;
+  ThrowingMoveValue(int _v, int _countdown)
+      : v(_v), throw_on_move_countdown(_countdown) {}
+  ThrowingMoveValue(const ThrowingMoveValue&) = default;
+  ThrowingMoveValue(ThrowingMoveValue&& _other)
+      : v(_other.v),
+        throw_on_move_countdown(_other.throw_on_move_countdown > 0
+                                    ? _other.throw_on_move_countdown - 1
+                                    : 0) {
+    if (_other.throw_on_move_countdown == 1) {
+      throw std::runtime_error("move failed");
+    }
+  }
+  ThrowingMoveValue& operator=(const ThrowingMoveValue&) = default;
+  ThrowingMoveValue& operator=(ThrowingMoveValue&&) = default;
+};
+
+struct ThrowingMovePassValidator {
+  static rfl::Result<ThrowingMoveValue> validate(const ThrowingMoveValue& _v) {
+    // Construct Result<ThrowingMoveValue> via const& (no move), leaving
+    // countdown == 1 so passed_value.emplace(std::move(*res)) throws inside
+    // OneOf::validate's try/catch block.
+    const ThrowingMoveValue out(_v.v, 1);
+    return rfl::Result<ThrowingMoveValue>(out);
+  }
+  template <class T>
+  static rfl::parsing::schema::ValidationType to_schema() {
+    return rfl::parsing::schema::ValidationType{
+        rfl::parsing::schema::ValidationType::AllOf{}};
+  }
+};
+
+struct AlwaysFailThrowingMoveValidator {
+  static rfl::Result<ThrowingMoveValue> validate(const ThrowingMoveValue&) {
+    return rfl::error("nope");
+  }
+  template <class T>
+  static rfl::parsing::schema::ValidationType to_schema() {
+    return rfl::parsing::schema::ValidationType{
+        rfl::parsing::schema::ValidationType::AllOf{}};
+  }
+};
+
+struct ConstVsMutOverloadValidator {
+  static rfl::Result<int> validate(int& _v) {
+    _v = -999;
+    return rfl::error("mutated");
+  }
+  static rfl::Result<int> validate(const int&) {
+    return rfl::error("const-fail");
+  }
+  template <class T>
+  static rfl::parsing::schema::ValidationType to_schema() {
+    return rfl::parsing::schema::ValidationType{
+        rfl::parsing::schema::ValidationType::AllOf{}};
+  }
+};
+
+TEST(w2_t6_processors_validators, one_of_throwing_move_and_const_passing) {
+  // #309 regression 1: OneOf must not increment passed_count before
+  // passed_value.emplace(), otherwise a throwing move ctor leaves passed_value
+  // empty while passed_count == 1 (UB).
+  using OneThrow = rfl::Validator<
+      ThrowingMoveValue,
+      rfl::OneOf<ThrowingMovePassValidator, AlwaysFailThrowingMoveValidator>>;
+  const auto r = OneThrow::from_value(ThrowingMoveValue(5, 0));
+  EXPECT_FALSE(r.has_value());
+
+  // #309 regression 2: AnyOf / OneOf must pass const T& to sub-validators so a
+  // failing earlier branch cannot mutate _value before a passing later branch.
+  using AnyConst =
+      rfl::Validator<int, rfl::AnyOf<ConstVsMutOverloadValidator,
+                                     rfl::Minimum<0>>>;
+  const auto ra = AnyConst::from_value(42);
+  ASSERT_TRUE(ra.has_value()) << ra.error().what();
+  EXPECT_EQ(ra->value(), 42);
+
+  using OneConst =
+      rfl::Validator<int, rfl::OneOf<ConstVsMutOverloadValidator,
+                                     rfl::Minimum<0>>>;
+  const auto ro = OneConst::from_value(42);
+  ASSERT_TRUE(ro.has_value()) << ro.error().what();
+  EXPECT_EQ(ro->value(), 42);
+}
+
 TEST(w2_t6_processors_validators, schema_type_out_of_line_barrier_ctors) {
   using T = rfl::parsing::schema::Type;
   T t_bool{T::Boolean{}};
