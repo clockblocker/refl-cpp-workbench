@@ -6,12 +6,12 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 <!-- tracked-bench:macos-arm64:start -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=2a0ec2e7-35e38fa4">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg?v=2a0ec2e7-35e38fa4">
-  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue 2a0ec2e7)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=2a0ec2e7-35e38fa4" width="728">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=b1e5d46d-93833fb8">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-light.svg?v=b1e5d46d-93833fb8">
+  <img alt="Tracked A/B benchmark summary (macOS arm64: main 290bdb24 vs upstream-queue b1e5d46d)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-macos-arm64-dark.svg?v=b1e5d46d-93833fb8" width="728">
 </picture>
 
-*Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `290bdb24` → `2a0ec2e7` (2026-12-07) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7493672166) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+*Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `290bdb24` → `b1e5d46d` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7505927316) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:macos-arm64:end -->
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
@@ -28,7 +28,7 @@ Speculative proposals stay on [`discuss/ssot`](https://github.com/clockblocker/r
 
 ### Performance & cross-platform verification
 
-- **Compile time & binary size (`b1e5d46d` Linux x86_64 Clang 23, `2a0ec2e7` macOS arm64, Windows MSVC/`clang-cl`):** OSS single-TU compiles drop **-10.1% to -41.0%** wall (`fanuc-libs` `-41.0%`, `moqx` `-33.5%`, `sqlgen` `-27.7%`, `slang-server` `-26.1%`/`-20.0%`, `wolf` `-10.1%`), **-8.4% to -37.2%** RSS, and **-19.1% to -54.3%** `.o`; `compile_stress_wide` drops **-70.7%** wall / **-69.2%** RSS / **-80.9%** `.o`; `reflect-cpp-self` drops **-59.3%** build (**-91.1%** `.o`), and `libreflectcpp.a` shrinks **-32.5% to -34.0%**.
+- **Compile time & binary size (`b1e5d46d` Linux x86_64 Clang 23 & macOS arm64, Windows MSVC/`clang-cl`):** OSS single-TU compiles drop **-10.1% to -44.6%** wall (`fanuc-libs` `-44.6%`, `moqx` `-33.5%`, `sqlgen` `-27.7%`, `slang-server` `-26.1%`, `wolf` `-10.1%`), **-8.4% to -39.8%** RSS, and **-15.0% to -62.7%** `.o`; `compile_stress_wide` drops **-70.6%** wall / **-69.2%** RSS / **-87.4%** `.o`; `reflect-cpp-self` drops **-59.3%** build (**-95.3%** `.o`), and `libreflectcpp.a` shrinks **-30.9% to -34.8%**.
 - **Runtime & algorithmic scale (0 regressions):** End-to-end JSON improves **+5.11%** `citm_read`, **-4.54%** `BM_canada`, **+2.1%–+3.5%** `BM_parser_inlining`, and **-1.78%** `BM_person_read` (hybrid JSON VM parked as RFC [`#269`](https://github.com/clockblocker/reflect-cpp/pull/269)). Algorithmic sweeps deliver **525.8x** XML (`N=1024`), **66.9x** deep `Generic`, **24.3x** `Wide128` lookup, **20.4x** Cap'n Proto schema cache, **19–34.5x** typed `List<T>`, **22x** `strings::replace_all`/`split`, **12.2x** `EnumNames`, **7.4x** `Hex`/`Oct`, **6.8x** `env`, **5.2x** `NamedTuple` mutators, **2.9–4.4x** `ParserGeneric::read`, and **2.8x** `std::expected`.
 - **Full tables & receipts:** Collapsed in **For Agents** below; tracked in [`refl-cpp-workbench#34`](https://github.com/clockblocker/refl-cpp-workbench/issues/34) ([`#44`](https://github.com/clockblocker/refl-cpp-workbench/issues/44)–[`#50`](https://github.com/clockblocker/refl-cpp-workbench/issues/50), [`#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)–[`#65`](https://github.com/clockblocker/refl-cpp-workbench/issues/65)).
 
