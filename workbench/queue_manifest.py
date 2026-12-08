@@ -3664,7 +3664,8 @@ def fetch_queue_status(
                     if par_item and par_item.get("branch"):
                         expected_base = str(par_item["branch"])
                 elif not parents:
-                    expected_base = str(pr_meta.get("base") or "main")
+                    raw_base = str(pr_meta.get("base") or "main")
+                    expected_base = raw_base.split("/", 1)[1] if raw_base.startswith("origin/") else raw_base
 
                 if f_checks["failed"] > 0:
                     counts["ci_failed"] += 1
