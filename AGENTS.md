@@ -7,9 +7,9 @@ Cross-platform A/B regression, compile-time, and benchmark harness for [`clockbl
 
 ## Agent skills
 
-### Issue tracker
+### Issue tracker & GitHub CLI
 
-GitHub Issues on `clockblocker/refl-cpp-workbench` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Use [`bgh`](https://github.com/clockblocker/better-gh) (`better-gh`) by default for GitHub issues, PRs, CI checks/logs, and Wayfinder maps on `clockblocker/refl-cpp-workbench` and `clockblocker/reflect-cpp` (run `bgh guide` for command syntax; fall back to `gh` only if `bgh` is unavailable or lacks a subcommand). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

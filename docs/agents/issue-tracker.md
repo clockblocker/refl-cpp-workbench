@@ -1,10 +1,24 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues on `clockblocker/refl-cpp-workbench`. Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues on `clockblocker/refl-cpp-workbench`. Use [`bgh`](https://github.com/clockblocker/better-gh) (`better-gh`) by default for all GitHub issue, PR, CI, and Wayfinder operations (run `bgh guide` for full command syntax; fall back to `gh` only when `bgh` is unavailable or lacks a subcommand).
 
 Note: `clockblocker/refl-cpp-workbench` is the mission-control tracker for the new `reflect-cpp` core rewrite + OSS corpus/harness effort. Historical maps (`#84`–`#117`) and library PRs live in `clockblocker/reflect-cpp`; when opening PRs in `clockblocker/reflect-cpp`, reference tickets here as `clockblocker/refl-cpp-workbench#<number>`.
 
-## Conventions
+## Conventions (`bgh` default)
+
+- **Batch-read issues / PRs**: `bgh get <n1>,<n2>` or `bgh get 275..286 -R owner/repo` (supports `--detail index|summary|full`, `--section "..."`, `--max-chars`, `--page`, `--cache 60s`).
+- **Read mega-PR / issue comments**: `bgh comments <n>` (index), then `--marker "..."`, `--section "..."`, `--index <k>`, or `--grep "..."`.
+- **Search / list**: `bgh search "<query>" --type issue --state open --label <label>`.
+- **Create an issue**: `bgh issue create --title "..." --body-file <path>` (or `gh issue create`).
+- **Comment / upsert marker comment**: `bgh issue comment <n> --body-file <path>` (add `--marker "<!-- id -->" --upsert` to update in place).
+- **Apply / remove labels**: `bgh issue edit <n> --add-label "..." --remove-label "..."`.
+- **Sub-issues & blocking**: `bgh issue link <child> --parent <map> --blocked-by <b1>,<b2>`.
+- **Close**: `bgh issue close <n> --comment "..."` (posts comment before closing even on already-closed issues).
+- **PRs & CI**: `bgh pr view <n>`, `bgh pr list --all --stack`, `bgh pr files <n>`, `bgh pr commits <n>`, `bgh pr diff <n>` (auto-handles >20k-line 406), `bgh pr checks <n> --failed-only --dedupe --logs`, `bgh job <id> --logs --grep "..."`, `bgh pr create`, `bgh pr edit`, `bgh pr review`, `bgh pr threads`.
+
+`bgh` infers the repo from `git remote -v` and enforces fork/external-repo write safety automatically (on both `--dry-run` and live runs). Never file issues into `mattpocock/skills` unless the user owns it.
+
+## `gh` CLI fallback conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
@@ -40,13 +54,17 @@ Create a GitHub issue.
 
 Read it as in **Read an issue** above.
 
-## Wayfinding operations
+## Wayfinding operations (`bgh` default)
 
-Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
+Used by `/wayfinder`. The **map** is a single issue (`wayfinder:map`) with **child** sub-issues as tickets.
 
-- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: see **Blocking** under Conventions.
-- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (see **Count open blockers**, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
-- **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
-- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **List maps**: `bgh map list`
+- **Load map (1 GraphQL call)**: `bgh map view <map>` (add `--depth 2` for nested lane maps)
+- **Frontier query**: `bgh map frontier <map>` (open, unassigned, unblocked children in map order; add `--next --claim` to claim atomically)
+- **Claim / Unclaim**: `bgh map claim <n>` / `bgh map unclaim <n>`
+- **Resolve**: `bgh map resolve <n> --gist "<one-liner>" --answer-file <path>` (comment-before-close + idempotent `Decisions so far` update; supports `--out-of-scope`, `--clear-fog "..."`, `--no-map-update`)
+- **Batch resolve a wave**: `bgh map resolve-batch <map> --from decisions.json`
+- **Chart map + tickets + DAG**: `bgh map chart --from plan.json` (dry-run preview), then `--apply`
+- **Audit / graph**: `bgh map audit <map>` / `bgh map graph <map> --graph-format mermaid`
+
+(`gh` fallback: create map with `gh issue create --label wayfinder:map`, link child as sub-issue, claim with `gh issue edit <n> --add-assignee @me`, resolve with `gh issue comment` then `gh issue close`, and update the map's `Decisions so far`.)
