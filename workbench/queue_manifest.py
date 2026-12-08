@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any, Union
 from urllib.parse import urlparse
 
+from .gh_cli import bgh_supports, find_bgh, find_gh, run_bgh_json
+
 DEFAULT_MANIFEST_REL = Path("queue/upstream-queue.json")
 DEFAULT_MIRROR_REL = Path(".work/reflect-cpp/mirror.git")
 DEFAULT_UPSTREAM_REPO = "munich-data-engineering/reflect-cpp"
@@ -2605,8 +2607,29 @@ mutation($subjectId: ID!, $body: String!) {
 """
 
 
+def _queue_gh_transport() -> str:
+    """Choose GitHub transport for queue sync: 'bgh-sync', 'bgh-cli', or 'graphql'."""
+    bgh = find_bgh()
+    if bgh:
+        if bgh_supports("sync", exe=bgh):
+            return "bgh-sync"
+        if not find_gh():
+            return "bgh-cli"
+    return "graphql"
+
+
+def _run_bgh_json(args: list[str], *, input_text: str | None = None) -> Any:
+    return run_bgh_json(args, input_text=input_text)
+
+
 def _run_gh_graphql(query: str, variables: dict[str, Any]) -> dict[str, Any]:
-    cmd = ["gh", "api", "graphql", "-f", f"query={query}"]
+    bgh = find_bgh()
+    if bgh and bgh_supports("api", exe=bgh):
+        cmd = [bgh, "api", "graphql", "-f", f"query={query}"]
+        cli_name = "bgh"
+    else:
+        cmd = ["gh", "api", "graphql", "-f", f"query={query}"]
+        cli_name = "gh"
     for key, val in variables.items():
         if val is None:
             continue
@@ -2614,10 +2637,17 @@ def _run_gh_graphql(query: str, variables: dict[str, Any]) -> dict[str, Any]:
             cmd.extend(["-F", f"{key}={val}"])
         else:
             cmd.extend(["-f", f"{key}={val}"])
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    proc = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip()
-        raise RuntimeError(f"gh api graphql failed (rc={proc.returncode}): {detail}")
+        raise RuntimeError(f"{cli_name} api graphql failed (rc={proc.returncode}): {detail}")
     payload = json.loads(proc.stdout)
     if payload.get("errors"):
         raise RuntimeError(f"GitHub GraphQL errors: {payload['errors']}")
@@ -2629,6 +2659,29 @@ def _normalize_md(text: str) -> str:
 
 
 def _fetch_pr_state(repo: str, number: int) -> tuple[str, str, str, list[dict[str, str]]]:
+    if _queue_gh_transport() == "bgh-cli":
+        pr_node = _run_bgh_json(
+            ["pr", "view", str(number), "-R", repo, "--comments", "all", "--detail", "full"]
+        )
+        if not isinstance(pr_node, dict) or not pr_node.get("id"):
+            raise RuntimeError(f"Pull request {repo}#{number} not found via bgh")
+        comments: list[dict[str, str]] = []
+        for node in pr_node.get("comments") or []:
+            if isinstance(node, dict) and node.get("id"):
+                comments.append(
+                    {
+                        "id": str(node["id"]),
+                        "url": str(node.get("url") or ""),
+                        "body": str(node.get("body") or ""),
+                    }
+                )
+        return (
+            str(pr_node["id"]),
+            str(pr_node.get("url") or ""),
+            str(pr_node.get("body") or ""),
+            comments,
+        )
+
     owner, name = repo.split("/", 1)
     cursor: str | None = None
     pr_id: str | None = None
@@ -2743,6 +2796,18 @@ def _sync_single_comment(
             )
             print(summary)
             return 0, live_url
+        if _queue_gh_transport() == "bgh-cli":
+            updated = _run_bgh_json(
+                ["issue", "comment-edit", target["id"], "-R", repo, "--body-file", "-"],
+                input_text=rendered,
+            )
+            upd_id = (updated.get("id") if isinstance(updated, dict) else None) or target["id"]
+            upd_url = (updated.get("url") if isinstance(updated, dict) else None) or live_url or ""
+            print(
+                f"Updated [{label}] {repo}#{number} comment {upd_id} "
+                f"({len(rendered)} chars): {upd_url}"
+            )
+            return 0, (upd_url or live_url)
         res = _run_gh_graphql(
             _UPDATE_COMMENT_MUTATION,
             {"id": target["id"], "body": rendered},
@@ -2766,6 +2831,18 @@ def _sync_single_comment(
             f"(subjectId={pr_id}, {len(rendered)} chars)."
         )
         return 0, None
+    if _queue_gh_transport() == "bgh-cli":
+        created = _run_bgh_json(
+            ["issue", "comment", str(number), "-R", repo, "--body-file", "-"],
+            input_text=rendered,
+        )
+        c_id = (created.get("id") if isinstance(created, dict) else None) or ""
+        c_url = (created.get("url") if isinstance(created, dict) else None) or ""
+        print(
+            f"Created [{label}] {repo}#{number} comment {c_id} "
+            f"({len(rendered)} chars): {c_url}"
+        )
+        return 0, (c_url or None)
     res = _run_gh_graphql(
         _ADD_COMMENT_MUTATION,
         {"subjectId": pr_id, "body": rendered},
@@ -2809,6 +2886,16 @@ def _sync_pr_body(
         )
         print(summary)
         return 0
+    if _queue_gh_transport() == "bgh-cli":
+        updated = _run_bgh_json(
+            ["pr", "edit", str(number), "-R", repo, "--body-file", "-"],
+            input_text=rendered,
+        )
+        upd_url = (updated.get("url") if isinstance(updated, dict) else None) or pr_url
+        print(
+            f"Updated [body] {repo}#{number} PR description ({len(rendered)} chars): {upd_url}"
+        )
+        return 0
     res = _run_gh_graphql(
         _UPDATE_PR_BODY_MUTATION,
         {"pullRequestId": pr_id, "body": rendered},
@@ -2818,6 +2905,151 @@ def _sync_pr_body(
         f"Updated [body] {repo}#{number} PR description ({len(rendered)} chars): {updated['url']}"
     )
     return 0
+
+
+def _run_bgh_sync_plan(
+    plan_payload: dict[str, Any],
+    *,
+    check_only: bool = False,
+    dry_run: bool = False,
+) -> tuple[int, dict[str, Any]]:
+    """Invoke `bgh sync --from -` and return `(exit_code, parsed_json)`.
+
+    In `--check` mode, `bgh sync` exits 1 when drift is detected while still
+    emitting valid JSON on stdout; other non-zero exits raise RuntimeError.
+    """
+    bgh = find_bgh() or "bgh"
+    cmd = [bgh, "sync", "--from", "-", "--format", "json"]
+    if check_only:
+        cmd.append("--check")
+    if dry_run:
+        cmd.append("--dry-run")
+    proc = subprocess.run(
+        cmd,
+        input=json.dumps(plan_payload),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if proc.returncode == 0 or (check_only and proc.returncode == 1 and proc.stdout.strip().startswith("{")):
+        parsed = json.loads(proc.stdout)
+        if not isinstance(parsed, dict):
+            raise RuntimeError("bgh sync returned unexpected non-object JSON payload")
+        return proc.returncode, parsed
+    detail = (proc.stderr or proc.stdout).strip()
+    raise RuntimeError(f"bgh sync failed (rc={proc.returncode}): {detail}")
+
+
+def _sync_comment_via_bgh_sync(
+    data: dict[str, Any],
+    *,
+    repo: str,
+    number: int,
+    plan: list[tuple[str, str, str | None, str]],
+    include_body: bool,
+    resolved_qdir: Path,
+    source_label: str,
+    check_only: bool,
+    dry_run: bool,
+    manifest_path: Path | str | None,
+) -> int:
+    pr = data["pr"]
+    live_urls: dict[str, str] = {
+        k: v for k, v in (pr.get("comment_urls") or {}).items() if isinstance(v, str) and v
+    }
+    rc = 0
+
+    if plan:
+        comment_spec: list[dict[str, Any]] = []
+        for label, marker, cid, rendered in plan:
+            entry: dict[str, Any] = {
+                "label": label,
+                "marker": marker,
+                "strictMarker": True,
+                "body": rendered,
+            }
+            if cid:
+                entry["commentId"] = cid
+            comment_spec.append(entry)
+        step_rc, payload = _run_bgh_sync_plan(
+            {"repo": repo, "items": [{"number": number, "kind": "pr", "comments": comment_spec}]},
+            check_only=check_only,
+            dry_run=dry_run,
+        )
+        for res in payload.get("results") or []:
+            if not isinstance(res, dict):
+                continue
+            target_name = str(res.get("target") or "")
+            label = target_name.removeprefix("comment:") if target_name.startswith("comment:") else target_name
+            action = str(res.get("action") or "unchanged")
+            url = str(res.get("url") or "")
+            cid_out = str(res.get("id") or "")
+            if url and label:
+                live_urls[label] = url
+            if action == "unchanged":
+                print(f"OK [{label}]: {repo}#{number} comment {cid_out} is up to date {url}".rstrip())
+            elif action == "drifted":
+                print(f"DRIFT [{label}]: {repo}#{number} comment {cid_out} differs from manifest.")
+                if res.get("diff"):
+                    print(res["diff"])
+            elif dry_run:
+                print(f"[dry-run] [{label}] Would {action} comment on {repo}#{number} {url}".rstrip())
+                if res.get("diff"):
+                    print(res["diff"])
+            else:
+                verb = "Created" if action == "created" else "Updated"
+                print(f"{verb} [{label}] {repo}#{number} comment {cid_out}: {url}".rstrip())
+        if step_rc != 0 or (check_only and payload.get("hasDrift")):
+            rc = 1
+
+    if include_body:
+        rendered_body = render_pr_body(
+            data,
+            resolved_qdir,
+            source_label=source_label,
+            comment_urls=live_urls,
+        )
+        body_rc, payload = _run_bgh_sync_plan(
+            {"repo": repo, "items": [{"number": number, "kind": "pr", "body": rendered_body}]},
+            check_only=check_only,
+            dry_run=dry_run,
+        )
+        for res in payload.get("results") or []:
+            if not isinstance(res, dict):
+                continue
+            action = str(res.get("action") or "unchanged")
+            url = str(res.get("url") or "")
+            if action == "unchanged":
+                print(f"OK [body]: {repo}#{number} PR description is up to date {url}".rstrip())
+            elif action == "drifted":
+                print(f"DRIFT [body]: {repo}#{number} PR description differs from local queue files.")
+                if res.get("diff"):
+                    print(res["diff"])
+            elif dry_run:
+                print(f"[dry-run] [body] Would update PR description on {repo}#{number} {url}".rstrip())
+                if res.get("diff"):
+                    print(res["diff"])
+            else:
+                print(f"Updated [body] {repo}#{number} PR description ({len(rendered_body)} chars): {url}".rstrip())
+        if body_rc != 0 or (check_only and payload.get("hasDrift")):
+            rc = 1
+
+    if manifest_path is not None and not check_only and not dry_run and live_urls:
+        existing_urls = dict(pr.get("comment_urls") or {})
+        merged_urls = {**existing_urls, **live_urls}
+        ordered_urls = {
+            k: merged_urls[k] for k in ("agents", "descriptions", "merged") if merged_urls.get(k)
+        }
+        if ordered_urls != existing_urls:
+            updated_data = copy.deepcopy(data)
+            updated_data["pr"]["comment_urls"] = ordered_urls
+            save_manifest(manifest_path, updated_data)
+            print(f"Updated pr.comment_urls in {source_label}")
+
+    return rc
 
 
 def sync_comment(
@@ -2890,6 +3122,20 @@ def sync_comment(
                 pr.get("merged_comment_id"),
                 render_merged_comment(data, source_label=source_label),
             )
+        )
+
+    if _queue_gh_transport() == "bgh-sync":
+        return _sync_comment_via_bgh_sync(
+            data,
+            repo=repo,
+            number=number,
+            plan=plan,
+            include_body=include_body,
+            resolved_qdir=resolved_qdir,
+            source_label=source_label,
+            check_only=check_only,
+            dry_run=dry_run,
+            manifest_path=manifest_path,
         )
 
     pr_id, pr_url, pr_body, comments = _fetch_pr_state(repo, number)
@@ -3085,6 +3331,26 @@ def _fetch_fork_prs_batch(
     repo: str, pr_numbers: list[int], *, batch_size: int = 20
 ) -> dict[int, dict[str, str]]:
     """Fetch id, url, body, baseRefName, and headRefName for multiple PRs in batched GraphQL calls."""
+    if _queue_gh_transport() == "bgh-cli":
+        result: dict[int, dict[str, str]] = {}
+        for start in range(0, len(pr_numbers), batch_size):
+            chunk = pr_numbers[start : start + batch_size]
+            ref_spec = ",".join(str(n) for n in chunk)
+            items = _run_bgh_json(["get", ref_spec, "-R", repo, "--detail", "full"])
+            if isinstance(items, list):
+                for node in items:
+                    if isinstance(node, dict) and node.get("kind") == "pull_request":
+                        num = int(node["number"])
+                        result[num] = {
+                            "id": str(node.get("id") or ""),
+                            "url": str(node.get("url") or ""),
+                            "body": str(node.get("body") or ""),
+                            "baseRefName": str(node.get("baseRefName") or ""),
+                            "headRefName": str(node.get("headRefName") or ""),
+                            "state": str(node.get("state") or ""),
+                        }
+        return result
+
     owner, name = repo.split("/", 1)
     result: dict[int, dict[str, str]] = {}
     for start in range(0, len(pr_numbers), batch_size):
@@ -3158,6 +3424,52 @@ def sync_fork_prs(
         print("No PR-keyed items with fork_pr found in manifest.")
         return 0
 
+    if _queue_gh_transport() == "bgh-sync":
+        sync_items: list[dict[str, Any]] = []
+        item_by_fp: dict[int, dict[str, Any]] = {}
+        for rank, item in targets:
+            fp = int(item["fork_pr"])
+            item_by_fp[fp] = item
+            expected = render_fork_pr_body(
+                data, item, rank, qdir, by_key=by_key, source_label=source_label
+            )
+            sync_items.append({"number": fp, "kind": "pr", "body": expected})
+        step_rc, payload = _run_bgh_sync_plan(
+            {"repo": repo, "items": sync_items},
+            check_only=check_only,
+            dry_run=dry_run,
+        )
+        up_to_date = 0
+        updated_cnt = 0
+        drifted_cnt = 0
+        for res in payload.get("results") or []:
+            if not isinstance(res, dict):
+                continue
+            fp = int(res.get("number") or 0)
+            action = str(res.get("action") or "unchanged")
+            url = str(res.get("url") or "")
+            item = item_by_fp.get(fp, {})
+            if action == "unchanged":
+                up_to_date += 1
+            elif action == "drifted":
+                drifted_cnt += 1
+                print(f"DRIFT [fork-pr #{fp}]: {repo}#{fp} ({item.get('branch', '')}) differs from pr-{fp}.md")
+                if res.get("diff"):
+                    print(res["diff"])
+            elif dry_run:
+                drifted_cnt += 1
+                print(f"[dry-run] Would update {repo}#{fp} {url}".rstrip())
+            else:
+                updated_cnt += 1
+                print(f"Updated [fork-pr #{fp}]: {url}".rstrip())
+        if check_only:
+            print(f"Fork PR check: {up_to_date}/{len(targets)} up to date, {drifted_cnt} drifted.")
+        elif dry_run:
+            print(f"[dry-run] Fork PR sync: {up_to_date}/{len(targets)} up to date, {drifted_cnt} would update.")
+        else:
+            print(f"Fork PR sync: {updated_cnt} updated, {up_to_date} already up to date ({len(targets)} total).")
+        return 1 if (step_rc != 0 or (check_only and (payload.get("hasDrift") or drifted_cnt > 0))) else 0
+
     live_map = _fetch_fork_prs_batch(repo, [it["fork_pr"] for _, it in targets])
 
     rc = 0
@@ -3188,10 +3500,16 @@ def sync_fork_prs(
         elif dry_run:
             print(f"[dry-run] Would update {repo}#{fp} ({len(expected)} chars) {live['url']}")
         else:
-            _run_gh_graphql(
-                _UPDATE_PR_BODY_MUTATION,
-                {"pullRequestId": live["id"], "body": expected},
-            )
+            if _queue_gh_transport() == "bgh-cli":
+                _run_bgh_json(
+                    ["pr", "edit", str(fp), "-R", repo, "--body-file", "-"],
+                    input_text=expected,
+                )
+            else:
+                _run_gh_graphql(
+                    _UPDATE_PR_BODY_MUTATION,
+                    {"pullRequestId": live["id"], "body": expected},
+                )
             updated_cnt += 1
             print(f"Updated [fork-pr #{fp}] ({len(expected)} chars): {live['url']}")
 
@@ -3202,3 +3520,302 @@ def sync_fork_prs(
     else:
         print(f"Fork PR sync: {updated_cnt} updated, {up_to_date} already up to date ({len(targets)} total).")
     return rc
+
+
+# ---------------------------------------------------------------------------
+# Live Queue Status (`bgh get` batched PR health check)
+# ---------------------------------------------------------------------------
+
+
+def _summarize_pr_checks(pr_node: dict[str, Any]) -> dict[str, Any]:
+    checks = pr_node.get("checks")
+    if not isinstance(checks, dict):
+        return {"state": None, "total": 0, "passed": 0, "failed": 0, "cancelled": 0, "pending": 0}
+    pending = (
+        int(checks.get("inProgress") or 0)
+        + int(checks.get("queued") or 0)
+        + int(checks.get("pending") or 0)
+        + int(checks.get("waiting") or 0)
+    )
+    return {
+        "state": checks.get("state"),
+        "total": int(checks.get("total") or 0),
+        "passed": int(checks.get("passed") or 0),
+        "failed": int(checks.get("failed") or 0),
+        "cancelled": int(checks.get("cancelled") or 0),
+        "pending": pending,
+    }
+
+
+def _repo_slug_from_item(node: dict[str, Any]) -> str:
+    repo = node.get("repo")
+    if isinstance(repo, dict):
+        owner = repo.get("owner") or ""
+        name = repo.get("name") or ""
+        if owner and name:
+            return f"{owner}/{name}".lower()
+    if isinstance(repo, str):
+        return repo.lower()
+    return ""
+
+
+def fetch_queue_status(
+    data: dict[str, Any],
+    *,
+    pr_numbers: list[int] | None = None,
+    cache_ttl: str | None = "60s",
+    batch_size: int = 30,
+) -> dict[str, Any]:
+    """Cross-check live GitHub status of queued fork PRs and upstream PRs via batched `bgh get`."""
+    if not find_bgh():
+        raise RuntimeError(
+            "`refl-wb queue status` requires `bgh` (better-gh) on PATH. "
+            "Install from https://github.com/clockblocker/better-gh."
+        )
+
+    pr_meta = data["pr"]
+    fork_repo = str(pr_meta["repo"])
+    upstream_repo = str(pr_meta.get("upstream_repo") or DEFAULT_UPSTREAM_REPO)
+    ranked = assign_ranks(data.get("items", []))
+    by_key = {item_key(it): it for _, it in ranked}
+
+    target_set = set(pr_numbers) if pr_numbers else None
+    selected: list[tuple[int, dict[str, Any]]] = []
+    for rank, item in ranked:
+        fp = item.get("fork_pr")
+        if target_set is not None and (not _is_int(fp) or fp not in target_set):
+            continue
+        selected.append((rank, item))
+
+    if target_set is not None:
+        found = {it.get("fork_pr") for _, it in selected if _is_int(it.get("fork_pr"))}
+        missing = sorted(target_set - found)
+        if missing:
+            raise ValueError(
+                "Requested --pr number(s) not found in manifest items: "
+                + ", ".join(f"#{n}" for n in missing)
+            )
+
+    fork_nums = sorted({int(it["fork_pr"]) for _, it in selected if _is_int(it.get("fork_pr"))})
+    upstream_nums = sorted(
+        {int(it["upstream_pr"]) for _, it in selected if _is_int(it.get("upstream_pr"))}
+    )
+
+    ref_groups: list[tuple[str, list[int]]] = []
+    if fork_nums:
+        ref_groups.append((fork_repo, fork_nums))
+    if upstream_nums:
+        ref_groups.append((upstream_repo, upstream_nums))
+
+    live_by_key: dict[tuple[str, int], dict[str, Any]] = {}
+    for repo_slug, nums in ref_groups:
+        for start in range(0, len(nums), batch_size):
+            chunk = nums[start : start + batch_size]
+            ref_arg = f"{repo_slug}#" + ",".join(str(n) for n in chunk)
+            args = ["get", ref_arg, "--detail", "index"]
+            if cache_ttl:
+                args.extend(["--cache", cache_ttl])
+            fetched = _run_bgh_json(args)
+            if isinstance(fetched, list):
+                for node in fetched:
+                    if isinstance(node, dict) and node.get("number") is not None:
+                        slug = _repo_slug_from_item(node) or repo_slug.lower()
+                        live_by_key[(slug, int(node["number"]))] = node
+
+    rows: list[dict[str, Any]] = []
+    counts = {
+        "total": len(selected),
+        "merged_upstream": 0,
+        "ci_failed": 0,
+        "conflicts": 0,
+        "unresolved_threads": 0,
+        "base_drift": 0,
+        "missing": 0,
+        "green": 0,
+    }
+
+    for rank, item in selected:
+        fp = item.get("fork_pr") if _is_int(item.get("fork_pr")) else None
+        up = item.get("upstream_pr") if _is_int(item.get("upstream_pr")) else None
+        fork_live = live_by_key.get((fork_repo.lower(), fp)) if fp is not None else None
+        up_live = live_by_key.get((upstream_repo.lower(), up)) if up is not None else None
+
+        issues_found: list[str] = []
+        actions: list[str] = []
+
+        fork_info: dict[str, Any] | None = None
+        if fp is not None:
+            if not fork_live or fork_live.get("kind") != "pull_request":
+                counts["missing"] += 1
+                issues_found.append(f"fork PR #{fp} not found")
+                fork_info = {"number": fp, "state": "NOT_FOUND"}
+            else:
+                f_checks = _summarize_pr_checks(fork_live)
+                f_state = str(fork_live.get("state") or "UNKNOWN")
+                f_draft = bool(fork_live.get("isDraft"))
+                f_mergeable = fork_live.get("mergeable")
+                f_threads = int(fork_live.get("unresolvedThreadCount") or 0)
+                f_base = str(fork_live.get("baseRefName") or "")
+
+                expected_base: str | None = None
+                parents = item_parents(item)
+                if len(parents) == 1:
+                    par_item = by_key.get(parents[0])
+                    if par_item and par_item.get("branch"):
+                        expected_base = str(par_item["branch"])
+                elif not parents:
+                    expected_base = str(pr_meta.get("base") or "main")
+
+                if f_checks["failed"] > 0:
+                    counts["ci_failed"] += 1
+                    issues_found.append(f"fork CI failed ({f_checks['failed']})")
+                if f_mergeable == "CONFLICTING":
+                    counts["conflicts"] += 1
+                    issues_found.append("fork conflict")
+                if f_threads > 0:
+                    counts["unresolved_threads"] += 1
+                    issues_found.append(f"{f_threads} unresolved thread(s)")
+                if expected_base and f_base and f_base != expected_base and f_state == "OPEN":
+                    counts["base_drift"] += 1
+                    issues_found.append(f"base={f_base} (expected {expected_base})")
+
+                fork_info = {
+                    "number": fp,
+                    "url": fork_live.get("url") or _fork_pr_url(pr_meta, fp),
+                    "state": f_state,
+                    "is_draft": f_draft,
+                    "mergeable": f_mergeable,
+                    "base": f_base,
+                    "head": fork_live.get("headRefName") or "",
+                    "unresolved_threads": f_threads,
+                    "checks": f_checks,
+                }
+
+        up_info: dict[str, Any] | None = None
+        if up is not None:
+            if not up_live or up_live.get("kind") != "pull_request":
+                counts["missing"] += 1
+                issues_found.append(f"upstream PR #{up} not found")
+                up_info = {"number": up, "state": "NOT_FOUND"}
+            else:
+                u_checks = _summarize_pr_checks(up_live)
+                u_state = str(up_live.get("state") or "UNKNOWN")
+                u_mergeable = up_live.get("mergeable")
+                u_threads = int(up_live.get("unresolvedThreadCount") or 0)
+                if u_state == "MERGED":
+                    counts["merged_upstream"] += 1
+                    issues_found.append(f"upstream #{up} MERGED")
+                    key_arg = str(fp) if fp is not None else str(item.get("commit", ""))
+                    actions.append(f"refl-wb queue mark-merged {key_arg} --upstream-pr {up}")
+                else:
+                    if u_checks["failed"] > 0:
+                        counts["ci_failed"] += 1
+                        issues_found.append(f"upstream CI failed ({u_checks['failed']})")
+                    if u_mergeable == "CONFLICTING":
+                        counts["conflicts"] += 1
+                        issues_found.append("upstream conflict")
+                    if u_threads > 0:
+                        counts["unresolved_threads"] += 1
+                        issues_found.append(f"upstream {u_threads} unresolved thread(s)")
+                up_info = {
+                    "number": up,
+                    "url": up_live.get("url") or f"https://github.com/{upstream_repo}/pull/{up}",
+                    "state": u_state,
+                    "is_draft": bool(up_live.get("isDraft")),
+                    "mergeable": u_mergeable,
+                    "review_decision": up_live.get("reviewDecision"),
+                    "unresolved_threads": u_threads,
+                    "checks": u_checks,
+                }
+
+        if not issues_found:
+            counts["green"] += 1
+
+        rows.append(
+            {
+                "rank": rank,
+                "key": item_key_label(item_key(item)),
+                "branch": item.get("branch") or "",
+                "title": item.get("title") or "",
+                "score": item["score"]["total"],
+                "fork_pr": fork_info,
+                "upstream_pr": up_info,
+                "problems": issues_found,
+                "actions": actions,
+            }
+        )
+
+    return {
+        "fork_repo": fork_repo,
+        "upstream_repo": upstream_repo,
+        "summary": counts,
+        "items": rows,
+    }
+
+
+def _fmt_checks_badge(checks: dict[str, Any]) -> str:
+    if not checks or checks.get("total", 0) == 0:
+        return "-"
+    parts: list[str] = []
+    if checks.get("failed", 0):
+        parts.append(f"{checks['failed']}F")
+    if checks.get("pending", 0):
+        parts.append(f"{checks['pending']}P")
+    if checks.get("cancelled", 0):
+        parts.append(f"{checks['cancelled']}C")
+    if checks.get("passed", 0):
+        parts.append(f"{checks['passed']}ok")
+    return "/".join(parts) or "-"
+
+
+def format_queue_status(report: dict[str, Any], *, problems_only: bool = False) -> str:
+    """Format `fetch_queue_status()` output as a concise terminal table."""
+    s = report["summary"]
+    lines = [
+        f"Queue Live Status ({report['fork_repo']} -> {report['upstream_repo']})",
+        (
+            f"Summary: {s['total']} queued | {s['green']} green | "
+            f"{s['merged_upstream']} merged-upstream | {s['ci_failed']} CI-fail | "
+            f"{s['conflicts']} conflict | {s['unresolved_threads']} threads | "
+            f"{s['base_drift']} base-drift"
+        ),
+        "",
+        f"{'RANK':<5} {'KEY':<8} {'FORK':<18} {'UPSTREAM':<18} {'CI':<12} {'NOTES'}",
+        "-" * 92,
+    ]
+    shown = 0
+    for row in report["items"]:
+        if problems_only and not row["problems"]:
+            continue
+        shown += 1
+        f = row["fork_pr"]
+        u = row["upstream_pr"]
+        if f:
+            f_st = f"{f['state']}{'*' if f.get('is_draft') else ''}"
+            fork_col = f"#{f['number']} {f_st}"
+            ci_col = _fmt_checks_badge(f.get("checks") or {})
+        else:
+            fork_col = "-"
+            ci_col = "-"
+        if u:
+            up_col = f"#{u['number']} {u['state']}"
+            if u.get("checks", {}).get("failed"):
+                ci_col = f"{ci_col} u:{_fmt_checks_badge(u['checks'])}"
+        else:
+            up_col = "-"
+        notes = "; ".join(row["problems"]) if row["problems"] else "ok"
+        lines.append(
+            f"{row['rank']:<5} {row['key']:<8} {fork_col:<18} {up_col:<18} {ci_col:<12} {notes}"
+        )
+
+    if shown == 0:
+        lines.append("(no items matching filter)")
+
+    actions = [a for row in report["items"] for a in row["actions"]]
+    if actions:
+        lines.append("")
+        lines.append("Recommended actions:")
+        for act in actions:
+            lines.append(f"  {act}")
+
+    return "\n".join(lines) + "\n"

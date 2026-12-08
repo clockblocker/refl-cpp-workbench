@@ -53,7 +53,7 @@ Keep high-signal agent reference context out of the human narrative—and includ
   refl-wb queue sync
   ```
   Ranks are computed programmatically from `score` and `parent` commit SHAs—just append new entries to `items` without hand-numbering. Keep only one canonical queue table (the code-generated one in the **For Agents** comment); write `queue/pr-header.md` like release notes (big-ticket measured gains with nested `li` bullets + measurement-issue links, user-facing features, no bugfix laundry lists). Track merged ex-queue PRs in a separate `<!-- merged-upstream -->` comment via `refl-wb queue mark-merged <commit-or-pr>` + `refl-wb queue sync`.
-- **No noisy agent-comment banners:** Keep individual PR bodies free of `> *Agent provenance... live in the For Agents comment below.*` preambles—agents already read `<!-- for-agents -->` comments automatically. Only multi-PR overview PRs with long commit timelines should include a compact clickable `Jump to:` link bar.
+- **No noisy agent-comment banners:** Keep individual PR bodies free of `> *Agent provenance... live in the For Agents comment below.*` preambles—agents already read `<!-- for-agents -->` comments automatically (e.g. `bgh comments <n> --marker "<!-- for-agents -->"`). Only multi-PR overview PRs with long commit timelines should include a compact clickable `Jump to:` link bar.
 - **Alternative for single internal PRs:** place a clearly labeled `<details><summary><strong>For Agents</strong></summary>` block at the bottom of the description.
 - **External upstream PRs:** omit internal agent metadata, queue ranks, mergeability scores, and fork-internal issue references completely.
 
@@ -61,5 +61,5 @@ Keep high-signal agent reference context out of the human narrative—and includ
 
 - Verify every code example, file path, and count against the live branch diff (not just an earlier queue commit).
 - Never use bare `#<N>` for queue ranks (or unlinked cross-repo issue numbers) in GitHub Markdown—GitHub auto-links bare `#8` to fork PR/issue `#8`. Write `Rank 8` / `Ranks 1–11` for queue ranks and explicit links (or backticks) for cross-repo issue/PR numbers.
-- Re-read the target PR immediately before updating so concurrent pushes or edits are never overwritten.
+- Re-read the target PR immediately before updating (`bgh pr view <n>` / `bgh comments <n>`) so concurrent pushes or edits are never overwritten.
 - For multi-PR queue descriptions approaching GitHub size limits, deduplicate repeated URLs with GFM reference-style links and verify `0` undefined/unused links and `0` truncated characters after publishing.

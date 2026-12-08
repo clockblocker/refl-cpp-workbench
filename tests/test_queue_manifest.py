@@ -850,7 +850,10 @@ class TestQueueManifest(unittest.TestCase):
             }
         }
 
-        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=pr_payload) as m_gh:
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=pr_payload) as m_gh,
+        ):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(sync_comment(self.manifest, check_only=True), 0)
             self.assertEqual(m_gh.call_count, 1)
@@ -859,7 +862,10 @@ class TestQueueManifest(unittest.TestCase):
         drifted["repository"]["pullRequest"]["comments"]["nodes"][0]["body"] = (
             "<!-- for-agents -->\nold body\n"
         )
-        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=drifted) as m_gh:
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=drifted) as m_gh,
+        ):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 self.assertEqual(sync_comment(self.manifest, check_only=True), 1)
@@ -876,9 +882,12 @@ class TestQueueManifest(unittest.TestCase):
                 }
             }
         }
-        with mock.patch(
-            "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted, update_reply]
-        ) as m_gh:
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch(
+                "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted, update_reply]
+            ) as m_gh,
+        ):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(sync_comment(self.manifest, check_only=False, dry_run=False), 0)
             self.assertEqual(m_gh.call_count, 2)
@@ -899,9 +908,12 @@ class TestQueueManifest(unittest.TestCase):
             }
             for idx in range(len(agent_parts_bare))
         ]
-        with mock.patch(
-            "workbench.queue_manifest._run_gh_graphql", side_effect=[empty_pr, *add_replies]
-        ) as m_gh:
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch(
+                "workbench.queue_manifest._run_gh_graphql", side_effect=[empty_pr, *add_replies]
+            ) as m_gh,
+        ):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(sync_comment(self.manifest, check_only=False, dry_run=False), 0)
             self.assertEqual(m_gh.call_count, 1 + len(agent_parts_bare))
@@ -966,7 +978,10 @@ class TestQueueManifest(unittest.TestCase):
                 }
             }
         }
-        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=all_payload) as m_gh:
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=all_payload) as m_gh,
+        ):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(
                     sync_comment(self.manifest, check_only=True, target="all", queue_dir=QUEUE_DIR),
@@ -1010,10 +1025,13 @@ class TestQueueManifest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_manifest = Path(tmp) / "upstream-queue.json"
             tmp_manifest.write_text(MANIFEST_PATH.read_text(encoding="utf-8"), encoding="utf-8")
-            with mock.patch(
-                "workbench.queue_manifest._run_gh_graphql",
-                side_effect=[missing_desc_payload, *add_desc_replies, update_pr_ok],
-            ) as m_gh:
+            with (
+                mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+                mock.patch(
+                    "workbench.queue_manifest._run_gh_graphql",
+                    side_effect=[missing_desc_payload, *add_desc_replies, update_pr_ok],
+                ) as m_gh,
+            ):
                 with contextlib.redirect_stdout(io.StringIO()):
                     rc = sync_comment(
                         self.manifest,
@@ -1036,9 +1054,12 @@ class TestQueueManifest(unittest.TestCase):
         drifted_desc["repository"]["pullRequest"]["comments"]["nodes"][0]["body"] = (
             "<!-- pr-descriptions -->\nold descriptions\n"
         )
-        with mock.patch(
-            "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted_desc, update_reply]
-        ) as m_gh:
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch(
+                "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted_desc, update_reply]
+            ) as m_gh,
+        ):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(
                     sync_comment(
@@ -1060,7 +1081,10 @@ class TestQueueManifest(unittest.TestCase):
                 }
             }
         }
-        with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=drifted_body):
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=drifted_body),
+        ):
             buf_body = io.StringIO()
             with contextlib.redirect_stdout(buf_body):
                 self.assertEqual(
@@ -1074,9 +1098,12 @@ class TestQueueManifest(unittest.TestCase):
             self.assertIn("DRIFT [body]:", buf_body.getvalue())
             self.assertIn("[dry-run] [body] Would update PR description", buf_body.getvalue())
 
-        with mock.patch(
-            "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted_body, update_pr_reply]
-        ) as m_gh:
+        with (
+            mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+            mock.patch(
+                "workbench.queue_manifest._run_gh_graphql", side_effect=[drifted_body, update_pr_reply]
+            ) as m_gh,
+        ):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(
                     sync_comment(self.manifest, check_only=False, target="body", queue_dir=QUEUE_DIR),
@@ -1405,12 +1432,18 @@ class TestQueueManifest(unittest.TestCase):
                     }
                 }
             }
-            with mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=batch_resp):
+            with (
+                mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+                mock.patch("workbench.queue_manifest._run_gh_graphql", return_value=batch_resp),
+            ):
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(sync_fork_prs(mini, queue_dir=qdir, check_only=True), 1)
-            with mock.patch(
-                "workbench.queue_manifest._run_gh_graphql", side_effect=[batch_resp, update_resp]
-            ) as m_gh:
+            with (
+                mock.patch("workbench.queue_manifest._queue_gh_transport", return_value="graphql"),
+                mock.patch(
+                    "workbench.queue_manifest._run_gh_graphql", side_effect=[batch_resp, update_resp]
+                ) as m_gh,
+            ):
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(sync_fork_prs(mini, queue_dir=qdir, check_only=False), 0)
                 self.assertEqual(m_gh.call_count, 2)

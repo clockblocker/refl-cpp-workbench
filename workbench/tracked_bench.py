@@ -25,6 +25,7 @@ from .env import (
     find_vcpkg_toolchain,
     resolve_target_jobs,
 )
+from .gh_cli import bgh_supports, find_bgh, run_bgh_json
 from .git_ops import (
     ResolvedVariant,
     _try_resolve_local_ref,
@@ -1675,6 +1676,7 @@ def resolve_baseline_cache(
             gh_error = str(ex).splitlines()[0]
 
         if gh_error is None:
+            matched_targets: list[tuple[TargetConfig, int, str]] = []
             for target in unmatched:
                 iss = _find_consumer_issue_in_list(issues, target.name)
                 if iss is None:
@@ -1683,15 +1685,23 @@ def resolve_baseline_cache(
                 issue_url = str(
                     iss.get("url") or f"https://github.com/{issue_repo}/issues/{issue_number}"
                 )
+                matched_targets.append((target, issue_number, issue_url))
+
+            comments_by_issue: dict[int, list[dict[str, Any]]] = {}
+            if matched_targets:
                 try:
-                    comments = _list_issue_comments(issue_repo, issue_number)
+                    comments_by_issue = _batch_fetch_issue_comments(
+                        issue_repo, [num for _, num, _ in matched_targets]
+                    )
                 except Exception as ex:
                     gh_error = str(ex).splitlines()[0]
-                    continue
+
+            for target, issue_number, issue_url in matched_targets:
+                comments = comments_by_issue.get(issue_number, [])
                 t_matches = []
                 for comment in comments:
                     body = str(comment.get("body") or "")
-                    c_url = comment.get("html_url")
+                    c_url = comment.get("url") or comment.get("html_url")
                     for snap in parse_receipt_snapshots(body):
                         m_list, nm_list = _evaluate_snapshot_for_target(
                             snap,
@@ -3281,6 +3291,14 @@ def run_tracked_bench(
 # ---------------------------------------------------------------------------
 
 
+def _use_bgh() -> bool:
+    return find_bgh() is not None
+
+
+def _run_bgh_json(args: list[str], *, input_text: str | None = None) -> Any:
+    return run_bgh_json(args, input_text=input_text)
+
+
 def _run_gh(args: list[str], *, input_json: dict[str, Any] | None = None) -> str:
     cmd = ["gh", *args]
     stdin_text = json.dumps(input_json) if input_json is not None else None
@@ -3301,6 +3319,17 @@ def _run_gh(args: list[str], *, input_json: dict[str, Any] | None = None) -> str
 
 
 def _list_repo_issues(repo: str) -> list[dict[str, Any]]:
+    if _use_bgh():
+        args = ["issue", "list", "-R", repo, "--state", "all", "--detail", "full"]
+        if bgh_supports("issue-list-all"):
+            args.append("--all")
+        else:
+            args.extend(["--limit", "100"])
+        if bgh_supports("issue-list-marker"):
+            args.extend(["--marker", "<!-- tracked-bench-consumer:"])
+        parsed = _run_bgh_json(args)
+        return parsed if isinstance(parsed, list) else []
+
     raw = _run_gh(
         [
             "issue",
@@ -3330,9 +3359,82 @@ def _find_consumer_issue_in_list(
 
 
 def _list_issue_comments(repo: str, issue_number: int) -> list[dict[str, Any]]:
+    if _use_bgh():
+        parsed = _run_bgh_json(
+            ["comments", str(issue_number), "-R", repo, "--detail", "full"]
+        )
+        if isinstance(parsed, dict) and isinstance(parsed.get("comments"), list):
+            return parsed["comments"]
+        return parsed if isinstance(parsed, list) else []
+
     raw = _run_gh(["api", f"repos/{repo}/issues/{issue_number}/comments?per_page=100"])
     parsed = json.loads(raw)
     return parsed if isinstance(parsed, list) else []
+
+
+def _batch_fetch_issue_comments(
+    repo: str, issue_numbers: list[int]
+) -> dict[int, list[dict[str, Any]]]:
+    """Fetch all paginated comments for multiple issues (1 GraphQL call via `bgh get`)."""
+    unique_nums = sorted({int(n) for n in issue_numbers})
+    if not unique_nums:
+        return {}
+    if _use_bgh():
+        ref_spec = ",".join(str(n) for n in unique_nums)
+        items = _run_bgh_json(
+            [
+                "get",
+                ref_spec,
+                "-R",
+                repo,
+                "--comments",
+                "all",
+                "--detail",
+                "index",
+                "--cache",
+                "60s",
+            ]
+        )
+        out: dict[int, list[dict[str, Any]]] = {n: [] for n in unique_nums}
+        if isinstance(items, list):
+            for it in items:
+                if isinstance(it, dict) and it.get("number") is not None:
+                    comments = it.get("comments")
+                    if isinstance(comments, list):
+                        out[int(it["number"])] = comments
+        return out
+
+    return {n: _list_issue_comments(repo, n) for n in unique_nums}
+
+
+def _create_consumer_issue(repo: str, *, title: str, body: str) -> dict[str, Any]:
+    if _use_bgh():
+        created = _run_bgh_json(
+            ["issue", "create", "-R", repo, "--title", title, "--body-file", "-"],
+            input_text=body,
+        )
+        return created if isinstance(created, dict) else {}
+
+    return json.loads(
+        _run_gh(
+            ["api", "-X", "POST", f"repos/{repo}/issues", "--input", "-"],
+            input_json={"title": title, "body": body},
+        )
+    )
+
+
+def _update_consumer_issue_body(repo: str, issue_number: int, *, body: str) -> None:
+    if _use_bgh():
+        _run_bgh_json(
+            ["issue", "edit", str(issue_number), "-R", repo, "--body-file", "-"],
+            input_text=body,
+        )
+        return
+
+    _run_gh(
+        ["api", "-X", "PATCH", f"repos/{repo}/issues/{issue_number}", "--input", "-"],
+        input_json={"body": body},
+    )
 
 
 def _upsert_issue_comment(
@@ -3342,6 +3444,29 @@ def _upsert_issue_comment(
     marker: str,
     body: str,
 ) -> dict[str, Any]:
+    if _use_bgh():
+        res = _run_bgh_json(
+            [
+                "issue",
+                "comment",
+                str(issue_number),
+                "-R",
+                repo,
+                "--marker",
+                marker,
+                "--upsert",
+                "--body-file",
+                "-",
+            ],
+            input_text=body,
+        )
+        updated_flag = bool(isinstance(res, dict) and res.get("updated"))
+        return {
+            "id": res.get("id") if isinstance(res, dict) else None,
+            "url": (res.get("url") or "") if isinstance(res, dict) else "",
+            "action": "updated" if updated_flag else "created",
+        }
+
     existing = _list_issue_comments(repo, issue_number)
     for c in existing:
         if marker in str(c.get("body") or ""):
@@ -3432,15 +3557,11 @@ def publish_tracked_bench(
         if existing is None:
             title = consumer_issue_title(target_name, consumer.get("kind", "git"))
             init_body = render_consumer_issue_body(consumer, history_rows=[])
-            created_issue = json.loads(
-                _run_gh(
-                    ["api", "-X", "POST", f"repos/{issue_repo}/issues", "--input", "-"],
-                    input_json={"title": title, "body": init_body},
-                )
-            )
+            created_issue = _create_consumer_issue(issue_repo, title=title, body=init_body)
             issue_number = int(created_issue["number"])
             issue_url = str(
-                created_issue.get("html_url")
+                created_issue.get("url")
+                or created_issue.get("html_url")
                 or f"https://github.com/{issue_repo}/issues/{issue_number}"
             )
             current_body = str(created_issue.get("body") or init_body)
@@ -3472,10 +3593,7 @@ def publish_tracked_bench(
             consumer=consumer,
         )
         if new_body != current_body:
-            _run_gh(
-                ["api", "-X", "PATCH", f"repos/{issue_repo}/issues/{issue_number}", "--input", "-"],
-                input_json={"body": new_body},
-            )
+            _update_consumer_issue_body(issue_repo, issue_number, body=new_body)
 
         consumer["published"] = {
             "repo": issue_repo,

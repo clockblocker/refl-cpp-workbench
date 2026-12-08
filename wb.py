@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from datetime import datetime, timezone
@@ -18,6 +19,7 @@ from workbench.env import (
     find_vcpkg_toolchain,
     resolve_target_jobs,
 )
+from workbench.gh_cli import detect_github_cli_status
 from workbench.git_ops import (
     ensure_reflect_cpp_mirror,
     ensure_target_checkout,
@@ -30,6 +32,8 @@ from workbench.queue_manifest import (
     DEFAULT_MANIFEST_REL,
     DEFAULT_MIRROR_REL,
     assign_ranks,
+    fetch_queue_status,
+    format_queue_status,
     load_manifest,
     mark_merged,
     render_agent_comments,
@@ -196,6 +200,22 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     print(f"Cache      : {tc.compiler_launcher or 'none (install ccache or sccache)'}")
     print(f"GNU time   : {tc.gnu_time or 'missing (peak RSS disabled)'}")
     print(f"vcpkg      : {vcpkg_tc or 'not found'}")
+    gh_info = detect_github_cli_status(env)
+    if gh_info["bgh_path"]:
+        bgh_label = gh_info["bgh_version"] or "bgh"
+        fb_txt = f" | fallback: {gh_info['gh_version'] or 'gh'}" if gh_info["gh_path"] else ""
+        print(
+            f"GitHub CLI : {bgh_label} ({gh_info['bgh_path']}){fb_txt} "
+            f"[auth: {gh_info['auth_status']} — {gh_info['auth_detail']}]"
+        )
+    elif gh_info["gh_path"]:
+        gh_label = gh_info["gh_version"] or "gh"
+        print(
+            f"GitHub CLI : {gh_label} ({gh_info['gh_path']}) "
+            f"[install bgh for batched GraphQL; auth: {gh_info['auth_status']} — {gh_info['auth_detail']}]"
+        )
+    else:
+        print("GitHub CLI : not found (install bgh or gh for --publish / queue sync / queue status)")
     missing = [k for k, v in (("git", tc.git), ("cmake", tc.cmake), ("cxx", tc.cxx)) if not v]
     if missing:
         print(f"\nWARNING: Missing required tool(s): {', '.join(missing)}")
@@ -1006,6 +1026,30 @@ def cmd_queue(args: argparse.Namespace) -> int:
             sys.stdout.write(rendered)
         return 0
 
+    if action == "status":
+        pr_filter = getattr(args, "pr", None) or None
+        cache_arg = getattr(args, "cache", "60s")
+        cache_ttl = None if cache_arg in (None, "", "0", "off") else cache_arg
+        try:
+            report = fetch_queue_status(
+                data,
+                pr_numbers=pr_filter,
+                cache_ttl=cache_ttl,
+            )
+        except (RuntimeError, ValueError) as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 1
+        if getattr(args, "json_out", False):
+            print(json.dumps(report, indent=2))
+        else:
+            sys.stdout.write(
+                format_queue_status(
+                    report,
+                    problems_only=bool(getattr(args, "problems_only", False)),
+                )
+            )
+        return 0
+
     if action in ("check", "sync"):
         target = getattr(args, "target", "all")
         pr_filter = getattr(args, "pr", None) or None
@@ -1248,7 +1292,7 @@ def _add_common_build_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--output-dir", help="Override run output directory inside results/")
     p.add_argument(
         "--issue",
-        help="Related GitHub issue number/ref (e.g. 14) for report metadata and gh comment hint",
+        help="Related GitHub issue number/ref (e.g. 14) for report metadata and bgh/gh comment hint",
     )
     p.add_argument(
         "--parallel-targets",
@@ -1332,7 +1376,7 @@ def _add_preset_subparser(
     p.add_argument("--output-dir", help="Override run output directory inside results/")
     p.add_argument(
         "--issue",
-        help="Related GitHub issue number/ref (e.g. 14) for report metadata and gh comment hint",
+        help="Related GitHub issue number/ref (e.g. 14) for report metadata and bgh/gh comment hint",
     )
     p.add_argument(
         "--dry-run",
@@ -1562,7 +1606,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_int.add_argument("--output-dir", help="Override output directory for interleaved report")
     p_int.add_argument(
         "--issue",
-        help="Related GitHub issue number/ref (e.g. 14) for report metadata and gh comment hint",
+        help="Related GitHub issue number/ref (e.g. 14) for report metadata and bgh/gh comment hint",
     )
     p_int.set_defaults(func=cmd_interleaved)
 
@@ -1710,6 +1754,36 @@ def build_parser() -> argparse.ArgumentParser:
     )
     pq_sync.set_defaults(func=cmd_queue)
 
+    pq_status = q_sub.add_parser(
+        "status",
+        description="Cross-check live GitHub status of queued fork PRs and upstream PRs via batched bgh get",
+    )
+    _add_manifest_arg(pq_status)
+    pq_status.add_argument(
+        "--pr",
+        type=int,
+        action="append",
+        default=[],
+        help="Limit status check to specific fork PR number(s) (repeatable)",
+    )
+    pq_status.add_argument(
+        "--problems-only",
+        action="store_true",
+        help="Show only items with merged-upstream actions, CI failures, conflicts, threads, or base drift",
+    )
+    pq_status.add_argument(
+        "--cache",
+        default="60s",
+        help="bgh read cache TTL (e.g. 60s, 5m, or off/0 for live; default: 60s)",
+    )
+    pq_status.add_argument(
+        "--json",
+        dest="json_out",
+        action="store_true",
+        help="Emit machine-readable JSON instead of a table",
+    )
+    pq_status.set_defaults(func=cmd_queue)
+
     p_tb = sub.add_parser(
         "tracked-bench",
         description=(
@@ -1853,7 +1927,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tb.add_argument(
         "--publish",
         action="store_true",
-        help="Publish per-consumer receipt issues/comments (and optional rollup comment) via gh",
+        help="Publish per-consumer receipt issues/comments (and optional rollup comment) via bgh (or gh fallback)",
     )
     p_tb.add_argument(
         "--issue-repo",

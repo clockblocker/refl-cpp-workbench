@@ -6,7 +6,7 @@ Instead of maintaining downstream forks of consumer projects, `refl-cpp-workbenc
 
 ## Install & Usage
 
-Requires Python 3.9+ (3.11+ recommended), `git`, `cmake` (>= 3.23, >= 3.28 for `slang-server`), `ninja` (recommended), and a C++20 compiler (`clang++`, `g++`, or MSVC). Zero Python dependencies.
+Requires Python 3.9+ (3.11+ recommended), `git`, `cmake` (>= 3.23, >= 3.28 for `slang-server`), `ninja` (recommended), and a C++20 compiler (`clang++`, `g++`, or MSVC). Zero Python dependencies. For GitHub publishing and queue commands (`tracked-bench --publish`, `queue sync`, `queue status`), install [`bgh`](https://github.com/clockblocker/better-gh) (`better-gh`, preferred; `gh` works as a fallback for most write paths).
 
 ```bash
 # Editable install (exposes `refl-wb` on PATH; or invoke `python wb.py` directly)
@@ -97,7 +97,11 @@ results/
 ```
 
 ```bash
-gh issue comment <ISSUE_NUMBER> --body-file results/<run-dir>/issue-comment.md
+# Preferred (better-gh); `gh issue comment` has the same syntax as a fallback
+bgh issue comment <ISSUE_NUMBER> --body-file results/<run-dir>/issue-comment.md
+
+# Check live GitHub status (CI, conflicts, merged-upstream PRs) of the upstream queue
+refl-wb queue status --problems-only
 ```
 
 ## Methodology & Standalone Harnesses

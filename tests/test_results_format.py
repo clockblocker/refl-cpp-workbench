@@ -190,14 +190,20 @@ class TestResultsDirectoryAndFormat(unittest.TestCase):
             self.assertLessEqual(len(text), GITHUB_COMMENT_MAX_CHARS)
             self.assertIn("Truncated to fit GitHub", text)
 
-            self.assertEqual(
-                format_issue_post_hint(issue_md, "#14"),
-                f"gh issue comment 14 --body-file {issue_md}",
-            )
-            self.assertEqual(
-                format_issue_post_hint(issue_md, None),
-                f"gh issue comment <ISSUE_NUMBER> --body-file {issue_md}",
-            )
+            with mock.patch("workbench.gh_cli.preferred_gh_cli", return_value=("bgh", "/usr/bin/bgh")):
+                self.assertEqual(
+                    format_issue_post_hint(issue_md, "#14"),
+                    f"bgh issue comment 14 --body-file {issue_md}",
+                )
+                self.assertEqual(
+                    format_issue_post_hint(issue_md, None),
+                    f"bgh issue comment <ISSUE_NUMBER> --body-file {issue_md}",
+                )
+            with mock.patch("workbench.gh_cli.preferred_gh_cli", return_value=("gh", "/usr/bin/gh")):
+                self.assertEqual(
+                    format_issue_post_hint(issue_md, "#14"),
+                    f"gh issue comment 14 --body-file {issue_md}",
+                )
 
     def test_windows_env_vcpkg_and_multiconfig_bench_resolution(self) -> None:
         # _parse_windows_set_output uppercases keys and drops cmd pseudo-vars (=C:)
@@ -228,7 +234,11 @@ class TestResultsDirectoryAndFormat(unittest.TestCase):
             # Hint quotes paths containing spaces
             spaced = root / "dir with spaces" / "issue-comment.md"
             self.assertEqual(
-                format_issue_post_hint(spaced, "14"),
+                format_issue_post_hint(spaced, "14", cli="bgh"),
+                f'bgh issue comment 14 --body-file "{spaced}"',
+            )
+            self.assertEqual(
+                format_issue_post_hint(spaced, "14", cli="gh"),
                 f'gh issue comment 14 --body-file "{spaced}"',
             )
 

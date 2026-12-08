@@ -553,23 +553,9 @@ def find_vcpkg_toolchain(env: dict[str, str] | None = None) -> Path | None:
 
 
 def _detect_gh_token(env: dict[str, str]) -> str | None:
-    if env.get("GH_TOKEN") or env.get("GITHUB_TOKEN"):
-        return None
-    gh = shutil.which("gh", path=env.get("PATH") or env.get("Path"))
-    if not gh:
-        return None
-    try:
-        tok = subprocess.check_output(
-            [gh, "auth", "token"],
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stderr=subprocess.DEVNULL,
-            timeout=5,
-        ).strip()
-        return tok or None
-    except Exception:
-        return None
+    from .gh_cli import detect_auth_token
+
+    return detect_auth_token(env)
 
 
 def build_subprocess_env(

@@ -801,8 +801,11 @@ class TestTrackedBench(unittest.TestCase):
                         return json.dumps(comments_db.get(num, []))
                 raise AssertionError(f"Unexpected gh call: {args}")
 
-            # 1. Dry-run makes ZERO write calls (no POST/PATCH)
-            with mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_run_gh):
+            # 1. Dry-run makes ZERO write calls (no POST/PATCH) via gh fallback
+            with (
+                mock.patch("workbench.tracked_bench._use_bgh", return_value=False),
+                mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_run_gh),
+            ):
                 buf = io.StringIO()
                 with contextlib.redirect_stdout(buf):
                     dry_out = publish_tracked_bench(
@@ -818,7 +821,10 @@ class TestTrackedBench(unittest.TestCase):
 
             # 2. Real publish: reuses #46 (slang-server), creates #47 (synthetic) & #48 (sqlgen), posts comments + rollup #34
             gh_calls.clear()
-            with mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_run_gh):
+            with (
+                mock.patch("workbench.tracked_bench._use_bgh", return_value=False),
+                mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_run_gh),
+            ):
                 pub_out = publish_tracked_bench(
                     payload,
                     summary_issue=34,
@@ -849,7 +855,10 @@ class TestTrackedBench(unittest.TestCase):
             self.assertEqual(reloaded["published"]["summary_issue"]["issue_number"], 34)
 
             # 3. Replaying publish is 100% idempotent (updates comments in place, creates 0 new issues/comments)
-            with mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_run_gh):
+            with (
+                mock.patch("workbench.tracked_bench._use_bgh", return_value=False),
+                mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_run_gh),
+            ):
                 publish_tracked_bench(
                     reloaded,
                     summary_issue=34,
@@ -874,6 +883,7 @@ class TestTrackedBench(unittest.TestCase):
 
             buf = io.StringIO()
             with (
+                mock.patch("workbench.tracked_bench._use_bgh", return_value=False),
                 mock.patch("workbench.tracked_bench._run_gh", return_value="[]"),
                 contextlib.redirect_stdout(buf),
             ):
@@ -1658,7 +1668,10 @@ class TestTrackedBench(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             empty_results = Path(tmp) / "empty-results"
             empty_results.mkdir()
-            with mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_gh):
+            with (
+                mock.patch("workbench.tracked_bench._use_bgh", return_value=False),
+                mock.patch("workbench.tracked_bench._run_gh", side_effect=fake_gh),
+            ):
                 hits, misses = resolve_baseline_cache(
                     targets=[corpus.targets["synthetic"], corpus.targets["slang-server"]],
                     base_sha=cand_sha,

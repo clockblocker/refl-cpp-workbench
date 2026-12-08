@@ -33,13 +33,22 @@ def write_issue_comment(report_dir: Path, markdown: str) -> Path:
     return issue_md
 
 
-def format_issue_post_hint(issue_md: Path, issue: str | None = None) -> str:
-    """Return a ready-to-run `gh issue comment` command for attaching results to a GitHub issue."""
+def format_issue_post_hint(
+    issue_md: Path, issue: str | None = None, *, cli: str | None = None
+) -> str:
+    """Return a ready-to-run `bgh` (or `gh`) `issue comment` command for attaching results."""
+    from .gh_cli import preferred_gh_cli
+
+    if cli is None:
+        detected = preferred_gh_cli()
+        tool = detected[0] if detected is not None else "bgh"
+    else:
+        tool = cli
     ref = issue.lstrip("#").strip() if issue else "<ISSUE_NUMBER>"
     path_str = str(issue_md)
     if " " in path_str:
         path_str = f'"{path_str}"'
-    return f"gh issue comment {ref} --body-file {path_str}"
+    return f"{tool} issue comment {ref} --body-file {path_str}"
 
 
 def _pct(a: float, b: float) -> str:

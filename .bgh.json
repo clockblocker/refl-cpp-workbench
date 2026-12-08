@@ -1,0 +1,6 @@
+{
+  "allowedWriteRepos": [
+    "clockblocker/refl-cpp-workbench",
+    "clockblocker/reflect-cpp"
+  ]
+}

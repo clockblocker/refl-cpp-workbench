@@ -14,9 +14,9 @@ Note: `clockblocker/refl-cpp-workbench` is the mission-control tracker for the n
 - **Apply / remove labels**: `bgh issue edit <n> --add-label "..." --remove-label "..."`.
 - **Sub-issues & blocking**: `bgh issue link <child> --parent <map> --blocked-by <b1>,<b2>`.
 - **Close**: `bgh issue close <n> --comment "..."` (posts comment before closing even on already-closed issues).
-- **PRs & CI**: `bgh pr view <n>`, `bgh pr list --all --stack`, `bgh pr files <n>`, `bgh pr commits <n>`, `bgh pr diff <n>` (auto-handles >20k-line 406), `bgh pr checks <n> --failed-only --dedupe --logs`, `bgh job <id> --logs --grep "..."`, `bgh pr create`, `bgh pr edit`, `bgh pr review`, `bgh pr threads`.
+- **PRs & CI**: `bgh pr view <n>`, `bgh pr fleet -R clockblocker/reflect-cpp --cluster-errors --compare-base`, `bgh pr list --all --stack`, `bgh pr files <n>`, `bgh pr commits <n>`, `bgh pr diff <n>` (auto-handles >20k-line 406), `bgh pr checks <n> --failed-only --dedupe --logs`, `bgh job <id> --logs --grep "..."`, `bgh pr create`, `bgh pr edit`, `bgh pr review`, `bgh pr threads`.
 
-`bgh` infers the repo from `git remote -v` and enforces fork/external-repo write safety automatically (on both `--dry-run` and live runs). Never file issues into `mattpocock/skills` unless the user owns it.
+`bgh` infers the repo from `git remote -v` and enforces fork/external-repo write safety automatically (on both `--dry-run` and live runs; `.bgh.json` scopes allowed write targets to `clockblocker/refl-cpp-workbench` and `clockblocker/reflect-cpp`). Never file issues into `mattpocock/skills` unless the user owns it.
 
 ## `gh` CLI fallback conventions
 
@@ -38,21 +38,21 @@ File issues only into the user's own repo. Never file into `mattpocock/skills` (
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
 
-When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
+When set to `yes`, PRs run through the same labels and states as issues, using `bgh` (`gh` fallback):
 
-- **Read a PR**: `gh pr view <number>`, then `gh pr view <number> --comments` (off a TTY, `--comments` prints only the comments, not the body), and `gh pr diff <number>` for the diff.
-- **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`.
-- **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
+- **Read a PR**: `bgh pr view <number>`, `bgh comments <number>` (index/slice), and `bgh pr diff <number>` (auto-handles >20k-line 406). (`gh` fallback: `gh pr view <number>`, then `gh pr view <number> --comments`, and `gh pr diff <number>`.)
+- **List / triage open PRs**: `bgh pr fleet --cluster-errors --compare-base` or `bgh pr list --all --stack`. (`gh` fallback for external PRs: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`.)
+- **Comment / label / close**: `bgh issue comment <number>`, `bgh pr edit <number> --add-label`/`--remove-label`, `bgh pr review <number>`. (`gh` fallback: `gh pr comment`, `gh pr edit`, `gh pr close`.)
 
-GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
+GitHub shares one number space across issues and PRs, so a bare `#42` may be either: `bgh get 42` resolves both automatically (`gh` fallback: `gh pr view 42`, then `gh issue view 42`).
 
 ## When a skill says "publish to the issue tracker"
 
-Create a GitHub issue.
+Create a GitHub issue (`bgh issue create`).
 
 ## When a skill says "fetch the relevant ticket"
 
-Read it as in **Read an issue** above.
+Read it via `bgh get <number>` (or `bgh get <n1>,<n2>` for multiple tickets; see **Conventions (`bgh` default)** above).
 
 ## Wayfinding operations (`bgh` default)
 
