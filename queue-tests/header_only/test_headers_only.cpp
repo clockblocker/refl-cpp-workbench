@@ -6,7 +6,6 @@
 #include <rfl/Literal.hpp>
 #include <rfl/NamedTuple.hpp>
 #include <rfl/Result.hpp>
-#include <rfl/StringLiteral.hpp>
 #include <rfl/Tuple.hpp>
 #include <rfl/Variant.hpp>
 #include <rfl/fields.hpp>
@@ -17,7 +16,6 @@
 #include <rfl/to_named_tuple.hpp>
 #include <rfl/to_view.hpp>
 #include <rfl/tuple_cat.hpp>
-#include <rfl/type_name.hpp>
 #include <rfl/type_name_t.hpp>
 #include <rfl/visit.hpp>
 #include <string>
@@ -189,22 +187,11 @@ TEST(header_only, result_and_error_contract) {
   EXPECT_EQ(*recovered, 99);
 }
 
-TEST(header_only, string_literal_type_name_and_reflection_helpers) {
-  constexpr rfl::StringLiteral lit_a("hello_");
-  constexpr rfl::StringLiteral lit_b("world");
-  constexpr auto combined = lit_a + lit_b;
-  static_assert(combined.length == 11u);
-  static_assert(combined == rfl::StringLiteral("hello_world"));
-  static_assert(lit_a != lit_b);
-  EXPECT_EQ(combined.string_view(), "hello_world");
-  EXPECT_EQ(combined.str(), "hello_world");
-
-  // rfl::type_name_v / rfl::type_name / rfl::type_name_t
-  constexpr std::string_view point_name = rfl::type_name_v<Point>;
-  static_assert(!point_name.empty());
-  EXPECT_EQ(rfl::type_name<Point>(), point_name);
-  EXPECT_NE(point_name.find("Point"), std::string_view::npos);
-  EXPECT_EQ(rfl::type_name_t<Point>().str(), std::string(point_name));
+TEST(header_only, type_name_t_and_reflection_helpers) {
+  // rfl::type_name_t
+  const auto point_name = rfl::type_name_t<Point>().str();
+  EXPECT_FALSE(point_name.empty());
+  EXPECT_NE(point_name.find("Point"), std::string::npos);
 
   // rfl::num_fields
   static_assert(rfl::num_fields<Point> == 3u);

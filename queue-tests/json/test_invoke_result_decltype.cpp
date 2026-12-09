@@ -30,18 +30,13 @@ struct OuterFlattened {
   double z;
 };
 
-using FlatNt = rfl::NamedTuple<rfl::Field<"k", int>, rfl::Field<"v", std::string>>;
-
-struct OuterFlattenedNt {
-  rfl::Flatten<FlatNt> nt;
-  rfl::Field<"flag", bool> flag;
+struct MoveOnlyInner {
+  std::unique_ptr<int> p;
 };
 
-using MoveOnlyFlatNt = rfl::NamedTuple<rfl::Field<"p", std::unique_ptr<int>>>;
-
-struct OuterMoveOnlyFlattenedNt {
-  rfl::Flatten<MoveOnlyFlatNt> nt;
-  rfl::Field<"tag", int> tag;
+struct OuterMoveOnlyFlattened {
+  rfl::Flatten<MoveOnlyInner> inner;
+  int tag;
 };
 
 struct FieldStruct {
@@ -125,25 +120,16 @@ TEST(json, test_move_from_named_tuple_and_flattened) {
   EXPECT_EQ(out.inner.value_.y, "hi");
   EXPECT_DOUBLE_EQ(out.z, 3.5);
 
-  const auto flat_nt =
-      rfl::make_named_tuple(rfl::make_field<"k">(42),
-                            rfl::make_field<"v">(std::string("ok")),
-                            rfl::make_field<"flag">(true));
-  const auto out_nt = rfl::from_named_tuple<OuterFlattenedNt>(flat_nt);
-  EXPECT_EQ(out_nt.nt.value_.get<"k">(), 42);
-  EXPECT_EQ(out_nt.nt.value_.get<"v">(), "ok");
-  EXPECT_TRUE(out_nt.flag());
-
-  // Move-only flattened NamedTuple proves move_from_named_tuple selects the
-  // non-const nt_to_ptr_named_tuple(T&) overload (mutable pointers).
+  // Move-only flattened struct proves move_from_named_tuple selects the
+  // non-const overload (mutable pointers).
   auto move_nt = rfl::make_named_tuple(
       rfl::make_field<"p">(std::make_unique<int>(123)),
       rfl::make_field<"tag">(9));
   const auto out_move =
-      rfl::from_named_tuple<OuterMoveOnlyFlattenedNt>(std::move(move_nt));
-  ASSERT_NE(out_move.nt.value_.get<"p">(), nullptr);
-  EXPECT_EQ(*out_move.nt.value_.get<"p">(), 123);
-  EXPECT_EQ(out_move.tag(), 9);
+      rfl::from_named_tuple<OuterMoveOnlyFlattened>(std::move(move_nt));
+  ASSERT_NE(out_move.inner.value_.p, nullptr);
+  EXPECT_EQ(*out_move.inner.value_.p, 123);
+  EXPECT_EQ(out_move.tag, 9);
 }
 
 TEST(json, test_result_and_then_and_transform_decltype) {

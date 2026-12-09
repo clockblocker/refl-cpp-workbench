@@ -27,7 +27,7 @@ using ActionLiteral = rfl::Literal<
     "ui.panel.logs.hide", "ui.panel.logs.filter", "ui.panel.trace.show",
     "ui.panel.trace.export">;
 
-template <rfl::StringLiteral Name, class T>
+template <rfl::internal::StringLiteral Name, class T>
 struct NamedAlias {
   using ReflectionType = T;
   T value{};
@@ -58,11 +58,11 @@ TEST(json, test_long_type_name_no_bracket_depth_overflow) {
 
 TEST(json, test_remove_namespaces_and_enum_names) {
   constexpr auto stripped =
-      rfl::internal::remove_namespaces<rfl::StringLiteral("a::b::c::Widget")>();
+      rfl::internal::remove_namespaces<rfl::internal::StringLiteral("a::b::c::Widget")>();
   static_assert(stripped.string_view() == "Widget");
 
   constexpr auto plain =
-      rfl::internal::remove_namespaces<rfl::StringLiteral("Widget")>();
+      rfl::internal::remove_namespaces<rfl::internal::StringLiteral("Widget")>();
   static_assert(plain.string_view() == "Widget");
 
   constexpr auto names =

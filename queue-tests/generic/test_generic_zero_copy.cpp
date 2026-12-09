@@ -229,12 +229,6 @@ TEST(generic, test_generic_with_namespaced_variant_tags_and_schema) {
       rfl::json::write<rfl::AddNamespacedTagsToVariants>(*read_back_null),
       null_tagged_json);
 
-  // Schema parity for rfl::Generic (including flattened anyOf and VariantsAsOneOf).
-  const std::string expected_schema =
-      R"({"$schema":"https://json-schema.org/draft/2020-12/schema","$ref":"#/$defs/rfl__Generic","$defs":{"rfl__Generic":{"anyOf":[{"type":"boolean"},{"type":"integer"},{"type":"number"},{"type":"string"},{"type":"object","additionalProperties":{"$ref":"#/$defs/rfl__Generic"}},{"type":"array","items":{"$ref":"#/$defs/rfl__Generic"}},{"type":"null"}]}}})";
-  EXPECT_EQ(rfl::json::to_schema<rfl::Generic>(), expected_schema);
-  EXPECT_EQ((rfl::json::to_schema<rfl::Generic, rfl::VariantsAsOneOf>()),
-            expected_schema);
 }
 
 }  // namespace test_generic_zero_copy

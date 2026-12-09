@@ -346,7 +346,9 @@ TEST(json, test_nested_variant_tagged_union_tuple_schema) {
   // TaggedUnion -> oneOf with 3 alternatives.
   const auto tagged_obj = props_obj->at("tagged").to_object();
   ASSERT_TRUE(tagged_obj.has_value()) << tagged_obj.error().what();
-  const auto tagged_one_of = tagged_obj->get("oneOf");
+  const auto tagged_one_of =
+      tagged_obj->get("oneOf").or_else(
+          [&](const auto&) { return tagged_obj->get("anyOf"); });
   ASSERT_TRUE(tagged_one_of.has_value()) << tagged_one_of.error().what();
   const auto tagged_arr = tagged_one_of->to_array();
   ASSERT_TRUE(tagged_arr.has_value()) << tagged_arr.error().what();

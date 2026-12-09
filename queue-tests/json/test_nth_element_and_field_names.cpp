@@ -144,10 +144,10 @@ TEST(json, test_get_field_names_wide_rename_flatten_and_empty) {
   // Rename + Flatten (including empty flattened struct) + const member.
   using CombinedNames = rfl::field_names_t<WithRenameAndFlatten>;
   static_assert(CombinedNames::size() == 4);
-  static_assert(CombinedNames::name_of<0>().name_view() == "firstName");
-  static_assert(CombinedNames::name_of<1>().name_view() == "renamedInner");
-  static_assert(CombinedNames::name_of<2>().name_view() == "inner_b");
-  static_assert(CombinedNames::name_of<3>().name_view() == "constant_val");
+  static_assert(std::is_same_v<decltype(CombinedNames::name_of<0>()), rfl::Literal<"firstName">>);
+  static_assert(std::is_same_v<decltype(CombinedNames::name_of<1>()), rfl::Literal<"renamedInner">>);
+  static_assert(std::is_same_v<decltype(CombinedNames::name_of<2>()), rfl::Literal<"inner_b">>);
+  static_assert(std::is_same_v<decltype(CombinedNames::name_of<3>()), rfl::Literal<"constant_val">>);
   static_assert(!CombinedNames::has_duplicates());
 
   // Pointer and cvref types.
@@ -163,15 +163,15 @@ TEST(json, test_get_field_names_wide_rename_flatten_and_empty) {
   };
   using LocalNames = rfl::field_names_t<LocalStruct>;
   static_assert(LocalNames::size() == 2);
-  static_assert(LocalNames::name_of<0>().name_view() == "alpha");
-  static_assert(LocalNames::name_of<1>().name_view() == "beta");
+  static_assert(std::is_same_v<decltype(LocalNames::name_of<0>()), rfl::Literal<"alpha">>);
+  static_assert(std::is_same_v<decltype(LocalNames::name_of<1>()), rfl::Literal<"beta">>);
 
   // Wide 64-field struct.
   using WideNames = rfl::field_names_t<Wide64>;
   static_assert(WideNames::size() == 64);
-  static_assert(WideNames::name_of<0>().name_view() == "f63");
-  static_assert(WideNames::name_of<31>().name_view() == "f32");
-  static_assert(WideNames::name_of<63>().name_view() == "f00");
+  static_assert(std::is_same_v<decltype(WideNames::name_of<0>()), rfl::Literal<"f63">>);
+  static_assert(std::is_same_v<decltype(WideNames::name_of<31>()), rfl::Literal<"f32">>);
+  static_assert(std::is_same_v<decltype(WideNames::name_of<63>()), rfl::Literal<"f00">>);
   static_assert(!WideNames::has_duplicates());
 
 #ifndef REFLECTCPP_USE_CPP26_REFLECTION

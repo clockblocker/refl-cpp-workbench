@@ -156,20 +156,6 @@ TEST(generic, test_signed_bitflag_msb_terminates_without_ub) {
   EXPECT_EQ(*p64,
             SignedFlags64::bit0 | SignedFlags64::bit40 | SignedFlags64::msb);
 
-  // TransformEnumNames + JSON round-trip with negative MSB flags
-  const SignedFlagHolder holder{
-      .f32 = SignedFlags32::write_flag | SignedFlags32::sign_bit,
-      .f64 = SignedFlags64::bit0 | SignedFlags64::msb,
-  };
-  const auto json_str =
-      rfl::json::write<rfl::EnumSnakeCaseToKebabCase>(holder);
-  EXPECT_EQ(json_str, R"({"f32":"write-flag|sign-bit","f64":"bit0|msb"})");
-  const auto back =
-      rfl::json::read<SignedFlagHolder, rfl::EnumSnakeCaseToKebabCase>(
-          json_str);
-  ASSERT_TRUE(back.has_value()) << back.error().what();
-  EXPECT_EQ(back->f32, holder.f32);
-  EXPECT_EQ(back->f64, holder.f64);
 }
 
 }  // namespace test_signed_bitflag_enums

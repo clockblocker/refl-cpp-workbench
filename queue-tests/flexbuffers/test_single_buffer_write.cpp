@@ -2,7 +2,6 @@
 
 #include <rfl.hpp>
 #include <rfl/flexbuf.hpp>
-#include <rfl/internal/VectorOutputStreamBuf.hpp>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -36,39 +35,7 @@ Payload make_payload(const size_t n) {
   return p;
 }
 
-TEST(single_buffer_pr7c_fb, vector_output_stream_buf_edge_cases) {
-  // Empty write
-  {
-    rfl::internal::VectorOutputStreamBuf buf(0);
-    const auto out = std::move(buf).take();
-    EXPECT_TRUE(out.empty());
-  }
-  // Single-byte overflow writes across multiple growths
-  {
-    rfl::internal::VectorOutputStreamBuf buf(4);
-    std::ostream os(&buf);
-    for (int i = 0; i < 1000; ++i) {
-      os.put(static_cast<char>('a' + (i % 26)));
-    }
-    const auto out = std::move(buf).take();
-    ASSERT_EQ(out.size(), 1000u);
-    for (int i = 0; i < 1000; ++i) {
-      EXPECT_EQ(out[static_cast<size_t>(i)], static_cast<char>('a' + (i % 26)));
-    }
-  }
-  // Large xsputn write larger than initial buffer
-  {
-    rfl::internal::VectorOutputStreamBuf buf(8);
-    std::ostream os(&buf);
-    const std::string chunk(10000, 'Z');
-    os.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-    const auto out = std::move(buf).take();
-    ASSERT_EQ(out.size(), chunk.size());
-    EXPECT_EQ(std::string(out.begin(), out.end()), chunk);
-  }
-}
-
-TEST(single_buffer_pr7c, flexbuf_vector_and_stream_identical) {
+TEST(flexbuffers, flexbuf_vector_and_stream_identical) {
   const auto payload = make_payload(128);
   const auto bytes = rfl::flexbuf::write(payload);
   const auto u8_buf = rfl::flexbuf::to_buffer(payload);

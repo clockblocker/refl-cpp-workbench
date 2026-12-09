@@ -117,38 +117,38 @@ Measured on **Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64** with
 | `TupleReader` / `json::to_schema` / `bson::write` | 64f / 128f / 10k nested | **8.0x** / **6.3x** / **1.6x** |
 
 <!-- tracked-bench:linux-x86_64:start -->
-#### Real OSS & synthetic builds — Linux x86_64 verification (`aaa991b54d21` → `696938581747`, 2026-12-08)
+#### Real OSS & synthetic builds — Linux x86_64 verification (`aaa991b54d21` → `7270d0046db4`, 2026-12-09)
 
-Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64** with `clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)`, CMake `4.5.0`, Ninja `1.10.1`, `Release` (`ccache=off`) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7519832147).
+Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64** with `clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)`, CMake `4.5.0`, Ninja `1.10.1`, `Release` (`ccache=off`) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7521236679).
 
 **1. Targeted `reflect-cpp`-heavy TUs (`N=5` interleaved; `control_noop.cpp` noise floor ±1.82% wall, 0.00% `.o`):**
 
 | Consumer | Targeted TU / Lib | Wall A → B (Δ) | Peak RSS Δ | `.o` / Archive Δ | Receipt |
 | :--- | :--- | :--- | ---: | :--- | :--- |
-| `synthetic` | `compile_stress_large.cpp` | 11.71 → 11.14 s (**-4.9%**) | **-7.9%** | 0.0% (1.21 → 1.21 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7519817775) |
-| `synthetic` | `compile_stress_wide.cpp` | 11.41 → 8.37 s (**-26.7%**) | **-33.4%** | **-76.3%** (4.23 → 1.01 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7519817775) |
-| `synthetic` | `citm_bench.cpp` | 3.73 → 3.53 s (**-5.3%**) | **-4.6%** | +0.5% (310 → 311 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7519817775) |
-| `sqlgen` | `test_operations.cpp` | 4.65 → 4.64 s (-0.1%) | **-4.1%** | **-2.5%** (6.31 → 6.15 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7519824067) |
-| `slang-server` | `Config.cpp` | 3.52 → 3.37 s (**-4.2%**) | **-5.3%** | +0.2% (1.83 → 1.84 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7519825584) |
-| `slang-server` | `SlangServer.cpp` | 32.92 → 31.10 s (**-5.5%**) | **-9.6%** | -0.5% (3.99 → 3.97 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7519825584) |
-| `fanuc-libs` | `serialization.cpp` | 4.99 → 4.06 s (**-18.6%**) | **-20.2%** | 0.0% (311 → 311 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7519827293) |
-| `moqx` | `Loader.cpp` | 20.69 → 19.68 s (**-4.9%**) | **-7.0%** | +0.3% (6.19 → 6.21 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7519828874) |
-| `wolf` | `unix_socket_server.cpp` | 13.80 → 12.94 s (**-6.2%**) | **-3.5%** | **-15.2%** (2.18 → 1.85 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7519830420) |
-| `libreflectcpp` | *(shared across consumers)* | — | — | +1.2% to +2.8% (1.58 → 1.60 MiB) | [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7519832147) |
+| `synthetic` | `compile_stress_large.cpp` | 11.71 → 11.14 s (**-4.9%**) | **-7.9%** | 0.0% (1.21 → 1.21 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7521221431) |
+| `synthetic` | `compile_stress_wide.cpp` | 11.41 → 8.37 s (**-26.7%**) | **-33.4%** | **-76.3%** (4.23 → 1.01 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7521221431) |
+| `synthetic` | `citm_bench.cpp` | 3.73 → 3.53 s (**-5.3%**) | **-4.6%** | +0.5% (310 → 311 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7521221431) |
+| `sqlgen` | `test_operations.cpp` | 4.65 → 4.64 s (-0.1%) | **-4.1%** | **-2.5%** (6.31 → 6.15 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7521228467) |
+| `slang-server` | `Config.cpp` | 3.52 → 3.37 s (**-4.2%**) | **-5.3%** | +0.2% (1.83 → 1.84 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7521229945) |
+| `slang-server` | `SlangServer.cpp` | 32.92 → 31.10 s (**-5.5%**) | **-9.6%** | -0.5% (3.99 → 3.97 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7521229945) |
+| `fanuc-libs` | `serialization.cpp` | 4.99 → 4.06 s (**-18.6%**) | **-20.2%** | 0.0% (311 → 311 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7521231624) |
+| `moqx` | `Loader.cpp` | 20.69 → 19.68 s (**-4.9%**) | **-7.0%** | +0.3% (6.19 → 6.21 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7521233468) |
+| `wolf` | `unix_socket_server.cpp` | 13.80 → 12.94 s (**-6.2%**) | **-3.5%** | **-15.2%** (2.18 → 1.85 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7521235080) |
+| `libreflectcpp` | *(shared across consumers)* | — | — | +1.2% to +2.8% (1.58 → 1.60 MiB) | [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7521236679) |
 
 **2. Whole-project end-to-end impact (cold clean builds, `ccache=off`):**
 
 | Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` A → B (Δ) | Key Binary Δ | Tests | Receipt |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `synthetic` | 14.3 → 13.8 s (**-3.2%**) | 1,123 → 746 MiB (**-33.5%**) | 8.06 → 4.77 MiB (**-40.8%**) | `wb_compile_stress_wide` **-79.8%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7519817775) |
-| `reflect-cpp-self` | 97.5 → 108.9 s (+11.7%) | 467 → 402 MiB (**-13.9%**) | 517.9 → 569.2 MiB (+9.9%) | `reflect-cpp-json-tests` +14.8% | PASS (704/705) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7519819387) |
-| `reflect-cpp-bench-json` | 9.3 → 8.9 s (**-4.2%**) | 466 → 410 MiB (**-12.1%**) | 3.19 → 3.20 MiB (+0.5%) | `reflect_cpp_bench_json` +0.6% | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7519821041) |
-| `consumer-runtime` | 23.0 → 22.0 s (**-4.4%**) | 1,194 → 1,075 MiB (**-9.9%**) | 12.9 → 12.8 MiB (-0.6%) | `wb_consumer_runtime` +0.8% | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7519822622) |
-| `sqlgen` | 70.7 → 64.3 s (**-9.1%**) | 416 → 414 MiB (-0.5%) | 330.1 → 329.8 MiB (-0.1%) | `sqlgen-sqlite-tests` -0.2% | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7519824067) |
-| `slang-server` | 317.2 → 316.5 s (-0.2%) | 2,262 → 2,046 MiB (**-9.6%**) | 70.3 → 69.9 MiB (-0.5%) | `slang-server` +0.1% | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7519825584) |
-| `fanuc-libs` | 16.4 → 16.4 s (0.0%) | 542 → 460 MiB (**-15.1%**) | 11.0 → 11.1 MiB (+0.3%) | `rmi` +0.5% | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7519827293) |
-| `moqx` | 236.4 → 250.2 s (+5.8%) | 1,324 → 1,324 MiB (0.0%) | 83.6 → 83.6 MiB (+0.1%) | `moqx` +0.4% | TEST_FAIL (218/220) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7519828874) |
-| `wolf` | 99.1 → 95.9 s (**-3.3%**) | 1,453 → 1,410 MiB (**-3.0%**) | 48.1 → 47.8 MiB (-0.6%) | `wolftests` -1.2% | PASS (10/10) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7519830420) |
+| `synthetic` | 14.3 → 13.8 s (**-3.2%**) | 1,123 → 746 MiB (**-33.5%**) | 8.06 → 4.77 MiB (**-40.8%**) | `wb_compile_stress_wide` **-79.8%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7521221431) |
+| `reflect-cpp-self` | 95.2 → 93.2 s (**-2.0%**) | 467 → 402 MiB (**-13.8%**) | 517.9 → 507.3 MiB (**-2.0%**) | `reflect-cpp-json-tests` **-2.1%** | PASS (618/619) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7521223097) |
+| `reflect-cpp-bench-json` | 9.3 → 8.9 s (**-4.2%**) | 466 → 410 MiB (**-12.1%**) | 3.19 → 3.20 MiB (+0.5%) | `reflect_cpp_bench_json` +0.6% | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7521224773) |
+| `consumer-runtime` | 23.0 → 22.0 s (**-4.4%**) | 1,194 → 1,075 MiB (**-9.9%**) | 12.9 → 12.8 MiB (-0.6%) | `wb_consumer_runtime` +0.8% | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7521226794) |
+| `sqlgen` | 70.7 → 64.3 s (**-9.1%**) | 416 → 414 MiB (-0.5%) | 330.1 → 329.8 MiB (-0.1%) | `sqlgen-sqlite-tests` -0.2% | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7521228467) |
+| `slang-server` | 317.2 → 316.5 s (-0.2%) | 2,262 → 2,046 MiB (**-9.6%**) | 70.3 → 69.9 MiB (-0.5%) | `slang-server` +0.1% | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7521229945) |
+| `fanuc-libs` | 16.4 → 16.4 s (0.0%) | 542 → 460 MiB (**-15.1%**) | 11.0 → 11.1 MiB (+0.3%) | `rmi` +0.5% | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7521231624) |
+| `moqx` | 236.4 → 250.2 s (+5.8%) | 1,324 → 1,324 MiB (0.0%) | 83.6 → 83.6 MiB (+0.1%) | `moqx` +0.4% | TEST_FAIL (218/220) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7521233468) |
+| `wolf` | 99.1 → 95.9 s (**-3.3%**) | 1,453 → 1,410 MiB (**-3.0%**) | 48.1 → 47.8 MiB (-0.6%) | `wolftests` -1.2% | PASS (10/10) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7521235080) |
 
 **3. Real consumer runtime (`N=5` medians):**
 
