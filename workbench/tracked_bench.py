@@ -2612,12 +2612,19 @@ def upsert_pr_header_block(header_text: str, platform_id: str, block_md: str) ->
         _, after = rest.split(end_marker, 1)
         return f"{before}{clean_block}{after}"
 
-    anchor = "\n### New features & ergonomics"
-    idx = header_text.find(anchor)
-    if idx != -1:
-        before = header_text[:idx].rstrip("\n")
-        after = header_text[idx:].lstrip("\n")
-        return f"{before}\n\n{clean_block}\n\n{after}"
+    end_matches = list(re.finditer(r"<!-- tracked-bench:[a-z0-9_-]+:end -->", header_text))
+    if end_matches:
+        end_pos = end_matches[-1].end()
+        before = header_text[:end_pos].rstrip("\n")
+        after = header_text[end_pos:].lstrip("\n")
+        return f"{before}\n\n{clean_block}\n\n{after}" if after else f"{before}\n\n{clean_block}\n"
+
+    for anchor in ("\n> **Draft PR", "\n### New features & ergonomics"):
+        idx = header_text.find(anchor)
+        if idx != -1:
+            before = header_text[:idx].rstrip("\n")
+            after = header_text[idx:].lstrip("\n")
+            return f"{before}\n\n{clean_block}\n\n{after}"
 
     return header_text.rstrip("\n") + "\n\n" + clean_block + "\n"
 
@@ -3749,6 +3756,13 @@ def update_queue_from_tracked_bench(
 
     synced = False
     if sync_queue:
+        if asset_paths:
+            print(
+                "[warn] queue/assets/*.svg updated locally — push refl-cpp-workbench to origin/main "
+                "before syncing PR #209 (or re-run `wb.py queue sync` after pushing with a fresh "
+                "token), otherwise GitHub Camo can cache the previous SVG bytes.",
+                file=sys.stderr,
+            )
         rc = sync_comment(
             updated_data,
             check_only=False,

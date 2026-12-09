@@ -117,8 +117,13 @@ def dashboard_asset_filenames(platform_id: str) -> tuple[str, str, str]:
 
 def dashboard_svg_cache_token(payload: dict[str, Any]) -> str:
     """Return a deterministic short cache-bust token (`<cand8>-<sha8>`) for raw/Camo/browser caches."""
-    cand8 = str((payload.get("provenance") or {}).get("candidate_short_sha") or "head")[:8]
+    prov = payload.get("provenance") or {}
+    cand8 = str(prov.get("candidate_short_sha") or "head")[:8]
+    run_id = str(prov.get("run_id") or "")
     h = hashlib.sha256()
+    if run_id:
+        h.update(run_id.encode("utf-8"))
+        h.update(b"\n")
     h.update(render_dashboard_svg(payload, theme="dark").encode("utf-8"))
     h.update(b"\n")
     h.update(render_dashboard_svg(payload, theme="light").encode("utf-8"))

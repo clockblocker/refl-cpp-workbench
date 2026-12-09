@@ -464,7 +464,10 @@ class TestTrackedBench(unittest.TestCase):
             self.assertEqual(prov["toolchain"]["ccache"], "off")
             self.assertEqual(prov["toolchain"]["vcpkg"], "off (--no-vcpkg)")
             self.assertEqual(prov["queue"]["pr_number"], 209)
-            self.assertEqual(prov["queue"]["active_items"], 99)
+            self.assertEqual(
+                prov["queue"]["active_items"],
+                len(load_manifest(MANIFEST_PATH)["items"]),
+            )
             self.assertIn("GiB RAM", prov["machine"]["summary"])
 
     def test_markdown_receipts_and_history_upsert(self) -> None:
@@ -620,7 +623,7 @@ class TestTrackedBench(unittest.TestCase):
         self.assertIn(start_m, updated_hdr1)
         self.assertIn(end_m, updated_hdr1)
         self.assertIn("<picture>", updated_hdr1)
-        self.assertIn("### New features & ergonomics", updated_hdr1)
+        self.assertIn("## Highlights", updated_hdr1)
         self.assertLess(updated_hdr1.index(end_m), updated_hdr1.index("> **Draft PR"))
 
         # 2. Detailed tables upsert cleanly into agent-benchmarks.md preserving Linux & Windows tables
