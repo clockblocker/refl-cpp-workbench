@@ -805,7 +805,7 @@
         }
       ],
       "agent_notes": [
-        "**Maintainer-Judge:** `91/100 ACCEPT` (0 P0; verified `libbson2.a` disassembly directly — shallow `bson_value_t` points into `iter->raw` with 0 leaks/dangling pointers, `bson_array_builder_destroy` safe on static child builders).",
+        "**Maintainer-Judge:** `91/100 ACCEPT` (0 P0; verified `libbson2.a` disassembly directly \u2014 shallow `bson_value_t` points into `iter->raw` with 0 leaks/dangling pointers, `bson_array_builder_destroy` safe on static child builders).",
         "**Verification (`refl-cpp-workbench#62`):** Reproduced live ASan stack-use-after-return crash on `2a0ec2e7`; `44/44` upstream BSON tests + `354/354` `queue-tests` PASS under ASan+LSan+UBSan (`detect_stack_use_after_return=1:detect_leaks=1`)."
       ],
       "test_files": [
@@ -2420,6 +2420,235 @@
       "agent_notes": [
         "**Maintainer Re-Judge (`#58`):** Standalone on `main` (and integrates `#212` `oneOf` + `#227` flattened `anyOf` on `upstream-queue`); shrinks `libreflectcpp.a` by `-40%` to `-45%`, speeds up `to_schema.cpp` compile `-90%` and runtime `-37%` to `-75%`, and decouples `JSONSchema.hpp`/`Variant.hpp` from `<rfl/json.hpp>`."
       ]
+    },
+    {
+      "fork_pr": 236,
+      "branch": "queue/feat-public-type-name",
+      "commits": [
+        {
+          "commit": "47510784",
+          "full_sha": "47510784118494606e8ac82d3654ea3550bac366"
+        }
+      ],
+      "title": "feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T>",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+28/-0",
+      "files": 2,
+      "score": {
+        "total": 82,
+        "S": 28,
+        "M": 21,
+        "D": 23,
+        "R": 10
+      },
+      "parent_note": "parent merged upstream (`#804`)",
+      "refs": [
+        {
+          "label": "#451",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/451"
+        },
+        {
+          "label": "#465",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/465"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#145`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/145"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_type_name.cpp"
+      ]
+    },
+    {
+      "fork_pr": 243,
+      "branch": "queue/feat-public-string-literal",
+      "commits": [
+        {
+          "commit": "10c57a33",
+          "full_sha": "10c57a33bf40e10a12930e4bffe934928c541031"
+        }
+      ],
+      "title": "feat(reflection): expose public rfl::StringLiteral header and constexpr helpers",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+100/-59",
+      "files": 4,
+      "files_note": ", net `+41`",
+      "score": {
+        "total": 80,
+        "S": 26,
+        "M": 23,
+        "D": 23,
+        "R": 8
+      },
+      "refs": [
+        {
+          "label": "#451",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/451"
+        },
+        {
+          "label": "#465",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/465"
+        },
+        {
+          "label": "#688",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/688"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#174`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/174"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_string_literal.cpp"
+      ]
+    },
+    {
+      "fork_pr": 256,
+      "branch": "queue/build-cmake-subproject-ergonomics",
+      "commits": [
+        {
+          "commit": "02a94842",
+          "full_sha": "02a94842c43acc25a5dd454f6345bf1a2aa3705d"
+        }
+      ],
+      "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+492/-176",
+      "files": 30,
+      "score": {
+        "total": "67+",
+        "note": "post-polish"
+      },
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140"
+        },
+        {
+          "label": "`#142`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/142"
+        },
+        {
+          "label": "`#156`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/156"
+        },
+        {
+          "label": "`#157`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/157"
+        },
+        {
+          "label": "`refl-cpp-workbench#23`",
+          "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/23"
+        }
+      ]
+    },
+    {
+      "fork_pr": 258,
+      "branch": "queue/build-cmake-yyjson-visibility",
+      "commits": [
+        {
+          "commit": "6f76e4b3",
+          "full_sha": "6f76e4b388f5ab75c6f70b3e335c6777a388fe15"
+        }
+      ],
+      "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+143/-19",
+      "files": 3,
+      "score": {
+        "total": "69+",
+        "note": "post-polish"
+      },
+      "parent": 256,
+      "refs": [
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140"
+        },
+        {
+          "label": "`#141`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/141"
+        }
+      ]
+    },
+    {
+      "fork_pr": 241,
+      "branch": "queue/feat-json-schema-integer-bounds",
+      "commits": [
+        {
+          "commit": "e51d907d",
+          "full_sha": "e51d907de73eff2938959470ffb9ca37afbfa593"
+        }
+      ],
+      "title": "feat(json-schema): add rfl::IntegerBounds opt-in processor (#683)",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+150/-6",
+      "files": 12,
+      "score": {
+        "total": 80,
+        "S": 23,
+        "M": 24,
+        "D": 22,
+        "R": 11
+      },
+      "refs": [
+        {
+          "prefix": "Closes ",
+          "label": "#683",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/683"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#180`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/180",
+          "suffix": " *(partial)*"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_integer_bounds_schema.cpp"
+      ]
+    },
+    {
+      "fork_pr": 247,
+      "branch": "queue/feat-variants-as-one-of",
+      "commits": [
+        {
+          "commit": "353566d5",
+          "full_sha": "353566d5effc0205b0f00275e6fb7c4d669567d2"
+        }
+      ],
+      "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
+      "status": "Ready",
+      "status_note": "polished",
+      "prod_loc": "+150/-6",
+      "files": 10,
+      "score": {
+        "total": 74,
+        "S": 28,
+        "M": 14,
+        "D": 22,
+        "R": 10
+      },
+      "parent": 212,
+      "refs": [
+        {
+          "label": "#375",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/375"
+        }
+      ],
+      "test_files": [
+        "queue-tests/json/test_json_schema_one_of.cpp"
+      ]
     }
   ],
   "merged": [
@@ -2460,16 +2689,16 @@
   "follow_ups": [],
   "parked": [
     {
-      "item": "Large TMP / parser / storage refactors (`#250`, `#251`, `#274`, `#297`–`#300`, `#309`, `#313`–`#316`)",
+      "item": "Large TMP / parser / storage refactors (`#250`, `#251`, `#274`, `#297`\u2013`#300`, `#309`, `#313`\u2013`#316`)",
       "issue": {
         "label": "`archive/5bf0c600`",
         "url": "https://github.com/clockblocker/reflect-cpp/tree/archive/upstream-queue-100pr-pre-tighten"
       },
       "score": 68,
-      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved on branch `archive/upstream-queue-100pr-pre-tighten` at `5bf0c600`) to keep `upstream-queue` focused on small, surgical, single-concern PRs. Includes `Tuple` flat-byte storage (`#274`), `NamedTuple` / `Parser` TMP rewrites (`#250`, `#251`, `#297`–`#300`, `#309`), and Wave 2 large parser/schema sweeps (`#313`–`#316`). Revisit in Phase 2 / v2 after small PRs land."
+      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved on branch `archive/upstream-queue-100pr-pre-tighten` at `5bf0c600`) to keep `upstream-queue` focused on small, surgical, single-concern PRs. Includes `Tuple` flat-byte storage (`#274`), `NamedTuple` / `Parser` TMP rewrites (`#250`, `#251`, `#297`\u2013`#300`, `#309`), and Wave 2 large parser/schema sweeps (`#313`\u2013`#316`). Revisit in Phase 2 / v2 after small PRs land."
     },
     {
-      "item": "Speculative new public APIs (`#23`, `#67`, `#236`–`#241`, `#261`, `#264`, `#268`)",
+      "item": "Speculative new public APIs (`#23`, `#67`, `#236`\u2013`#241`, `#261`, `#264`, `#268`)",
       "issue": {
         "label": "`archive/5bf0c600`",
         "url": "https://github.com/clockblocker/reflect-cpp/tree/archive/upstream-queue-100pr-pre-tighten"
@@ -2487,13 +2716,13 @@
       "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved): CMake 3.20 floor & FetchContent ergonomics (`#253`), `reflectcpp::headers` / external `yyjson` (`#254`), static `yyjson` symbol hiding (`#256`), PCH/test build hygiene (`#80`, `#258`). Separate maintainer review track from C++ library PRs."
     },
     {
-      "item": "Medium/niche format & header refactors (`#223`, `#228`, `#230`, `#234`, `#235`, `#243`, `#244`, `#247`, `#248`, `#260`, `#265`, `#267`, `#291`–`#293`, `#295`, `#296`, `#301`, `#306`)",
+      "item": "Medium/niche format & header refactors (`#223`, `#228`, `#230`, `#234`, `#235`, `#243`, `#244`, `#247`, `#248`, `#260`, `#265`, `#267`, `#291`\u2013`#293`, `#295`, `#296`, `#301`, `#306`)",
       "issue": {
         "label": "`archive/5bf0c600`",
         "url": "https://github.com/clockblocker/reflect-cpp/tree/archive/upstream-queue-100pr-pre-tighten"
       },
       "score": 67,
-      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved): Cap'n Proto schema cache (`#223`), schema/JSON emitter refactors (`#243`, `#244`, `#265`), broad multi-header refactors (`#228`, `#230`, `#234`, `#235`, `#247`, `#248`, `#260`, `#267`), and niche/SDK-gated sweeps (`#291`–`#293`, `#295`, `#296`, `#301`, `#306`). Kept clean on Draft branches for follow-up waves."
+      "why": "Deferred during queue tightening (`2026-12-08`, Draft PRs preserved): Cap'n Proto schema cache (`#223`), schema/JSON emitter refactors (`#243`, `#244`, `#265`), broad multi-header refactors (`#228`, `#230`, `#234`, `#235`, `#247`, `#248`, `#260`, `#267`), and niche/SDK-gated sweeps (`#291`\u2013`#293`, `#295`, `#296`, `#301`, `#306`). Kept clean on Draft branches for follow-up waves."
     },
     {
       "item": "JSON engine wave: direct writer (`#320`), hybrid JSON VM (`#269`) & streaming reader (`#321`)",
@@ -2520,7 +2749,7 @@
         "url": "https://github.com/clockblocker/reflect-cpp/pull/262"
       },
       "score": 64,
-      "why": "Reaches 0.76x–1.28x of native `capnpc-c++` (3.3x–60x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (`DirectPlan.cpp`), stacked metadata wrapper unwrapping, nested inline/standalone unions (`variant<optional<T>, ...>`, `optional<variant<...>>`, `optional<optional<T>>`), byte-blob lists, `std::byte` exclusion, and setup-time struct-vs-schema verification (`1d336faa`, 72/72 tests + UBSan + GCC 16 PASS; `refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives."
+      "why": "Reaches 0.76x\u20131.28x of native `capnpc-c++` (3.3x\u201360x over `upstream-queue`) and cuts multi-schema Cap'n Proto TU compile time by -15.8% (`-6.4%` `.o`) with zero public API changes, zero `HoleSet` mirror (`DirectPlan.cpp`), stacked metadata wrapper unwrapping, nested inline/standalone unions (`variant<optional<T>, ...>`, `optional<variant<...>>`, `optional<optional<T>>`), byte-blob lists, `std::byte` exclusion, and setup-time struct-vs-schema verification (`1d336faa`, 72/72 tests + UBSan + GCC 16 PASS; `refl-cpp-workbench#37` Cut 3); parked solely for upstream maintainer sign-off on `capnp::_::` generated-code wire primitives."
     },
     {
       "item": "`rfl::Object<T>` eager open-addressing hash index (`>= 32` entries)",
@@ -2538,7 +2767,7 @@
         "url": "https://github.com/clockblocker/reflect-cpp/pull/317"
       },
       "score": 62,
-      "why": "Wave 2 Discussion RFC (`#280`, `refl-cpp-workbench#62`): **4.3x–8.9x** faster and **0** heap allocations on 16–36-alt variants (`queue-tests/parked/test_variant_lazy_probe.cpp` `6/6` ASan+UBSan PASS); parked for upstream sign-off on `inline thread_local` state across Windows DLL boundaries vs. `reflectcpp::headers` header-only target (zero-TLS `ParserGeneric::read` win extracted into `#300`)."
+      "why": "Wave 2 Discussion RFC (`#280`, `refl-cpp-workbench#62`): **4.3x\u20138.9x** faster and **0** heap allocations on 16\u201336-alt variants (`queue-tests/parked/test_variant_lazy_probe.cpp` `6/6` ASan+UBSan PASS); parked for upstream sign-off on `inline thread_local` state across Windows DLL boundaries vs. `reflectcpp::headers` header-only target (zero-TLS `ParserGeneric::read` win extracted into `#300`)."
     },
     {
       "item": "`rfl::from_generic` pointer-backed `PtrReader` (`const Generic*`)",
@@ -2579,7 +2808,7 @@
         "url": "https://github.com/clockblocker/refl-cpp-workbench/issues/57"
       },
       "score": 55,
-      "why": "Cuts `<rfl/json.hpp>` from 371 to 15 local headers (-96%, 0 third-party headers) and reaches 6.16x faster `Wide128` compile over `#269`'s shared compiled VM with zero duplicate codec, but introduces a parallel restricted JSON API (`rfl::json::fast` — no enums, validators, `Rename`/`Flatten`, processors, or custom `Parser` visibility) better suited for a v2 modularization RFC."
+      "why": "Cuts `<rfl/json.hpp>` from 371 to 15 local headers (-96%, 0 third-party headers) and reaches 6.16x faster `Wide128` compile over `#269`'s shared compiled VM with zero duplicate codec, but introduces a parallel restricted JSON API (`rfl::json::fast` \u2014 no enums, validators, `Rename`/`Flatten`, processors, or custom `Parser` visibility) better suited for a v2 modularization RFC."
     },
     {
       "item": "`rfl::NoDuplicateKeys`",
@@ -2671,13 +2900,24 @@
   "verification": [
     {
       "target": "upstream-queue",
+      "sha": "353566d5",
+      "checks": [
+        {
+          "label": "External queue-tests (macOS arm64, AppleClang 17.0.0, Release, -Werror)",
+          "context": "Apple M1, `aaa991b5` \u2192 `353566d5` (73 PRs), 2026-12-09",
+          "details": "**123/123** tests PASS (`-Wall -Wextra -Wextra-semi -Werror`, 0 warnings) \u2014 includes `#236` `type_name`, `#243` `StringLiteral`, `#256`/`#258` CMake subproject + `yyjson` visibility, `#241` `IntegerBounds`, `#247` `VariantsAsOneOf`."
+        }
+      ]
+    },
+    {
+      "target": "upstream-queue",
       "sha": "a9b6dc20",
       "note": "Tracked A/B verification on 2026-12-08 (Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64)",
       "checks": [
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `aaa991b5` → `a9b6dc20`, 2026-12-08",
-          "details": "**6/6** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7529548184) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7529537073), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7529538718), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7529540583), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7529542231), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7529544228), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7529546198)"
+          "context": "Apple M1, macOS 27.2.1, `aaa991b5` \u2192 `a9b6dc20`, 2026-12-08",
+          "details": "**6/6** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7529548184) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7529537073), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7529538718), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7529540583), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7529542231), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7529544228), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7529546198)"
         }
       ]
     },
@@ -2688,8 +2928,8 @@
       "checks": [
         {
           "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
-          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` → `7270d004`, 2026-12-09",
-          "details": "**8/9** consumers PASS (1 failed), 1 regression — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7521236679) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7521221431), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7521223097), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7521224773), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7521226794), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7521228467), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7521229945), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7521231624), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7521233468), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7521235080)"
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` \u2192 `7270d004`, 2026-12-09",
+          "details": "**8/9** consumers PASS (1 failed), 1 regression \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7521236679) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7521221431), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7521223097), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7521224773), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7521226794), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7521228467), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7521229945), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7521231624), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7521233468), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7521235080)"
         }
       ]
     },
@@ -2705,8 +2945,8 @@
         },
         {
           "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
-          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` → `69693858`, 2026-12-08",
-          "details": "**8/9** consumers PASS (1 failed), 1 regression — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7519832147) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7519817775), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7519819387), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7519821041), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7519822622), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7519824067), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7519825584), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7519827293), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7519828874), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7519830420)"
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` \u2192 `69693858`, 2026-12-08",
+          "details": "**8/9** consumers PASS (1 failed), 1 regression \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7519832147) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7519817775), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7519819387), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7519821041), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7519822622), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7519824067), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7519825584), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7519827293), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7519828874), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7519830420)"
         }
       ]
     },
@@ -2727,8 +2967,8 @@
         },
         {
           "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
-          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` → `08215143`, 2026-12-08",
-          "details": "**8/9** consumers PASS (1 failed), 1 regression — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7515951859) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7515940091), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7515941684), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7515943057), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7515944426), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7515945710), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7515947068), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7515948361), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7515949515), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7515950628)"
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` \u2192 `08215143`, 2026-12-08",
+          "details": "**8/9** consumers PASS (1 failed), 1 regression \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7515951859) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7515940091), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7515941684), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7515943057), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7515944426), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7515945710), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7515947068), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7515948361), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7515949515), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7515950628)"
         }
       ]
     },
@@ -2739,35 +2979,35 @@
       "checks": [
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `dc8fa1e0`, 2026-12-08, reused base 5/5",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7506680308) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7506675776), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7506676654), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7506677705), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7506678691), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7506679549)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `dc8fa1e0`, 2026-12-08, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7506680308) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7506675776), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7506676654), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7506677705), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7506678691), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7506679549)"
         }
       ]
     },
     {
       "target": "upstream-queue",
       "sha": "b1e5d46d",
-      "note": "99 active + 1 merged (`d1f84224`) = 100 commits on branch (+30 Wave 2 PRs `#287`–`#316`, folded GCC 13 fix into `#274`, superseded parked `#249`/`#255`).",
+      "note": "99 active + 1 merged (`d1f84224`) = 100 commits on branch (+30 Wave 2 PRs `#287`\u2013`#316`, folded GCC 13 fix into `#274`, superseded parked `#249`/`#255`).",
       "checks": [
         {
           "label": "Linux `queue-tests/` (all formats, Release & ASan+LSan+UBSan)",
           "context": "AMD Ryzen 5 5600X, Ubuntu 22.04 x86_64, Clang 23.1.6 & GCC 13.4.0 (`QUEUE_TESTS_STRICT_WARNINGS=ON`)",
-          "details": "**354/354** PASS on Clang 23 Release (0 warnings), **354/354** PASS on GCC 13 Release (0 warnings), **354/354** PASS on Clang 23 ASan+LSan+UBSan (`detect_stack_use_after_return=1:detect_leaks=1`, 0 leaks / 0 UB) — [`refl-cpp-workbench#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)."
+          "details": "**354/354** PASS on Clang 23 Release (0 warnings), **354/354** PASS on GCC 13 Release (0 warnings), **354/354** PASS on Clang 23 ASan+LSan+UBSan (`detect_stack_use_after_return=1:detect_leaks=1`, 0 leaks / 0 UB) \u2014 [`refl-cpp-workbench#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)."
         },
         {
           "label": "Linux upstream 9-format suite & standalone headers (`CHECK_HEADERS`)",
           "context": "Clang 23.1.6 & GCC 13.4.0 (`REFLECTCPP_STRICT_WARNINGS=ON`, JSON/YAML/XML/BSON/CBOR/FlexBuffers/UBJSON/Avro/Cap'n Proto)",
-          "details": "**1,045/1,045** upstream `reflect-cpp` tests PASS (1 locale skipped), **480/480** standalone headers 0 warnings on GCC 13 and 0 Wave 2 warnings on Clang 23 — [`refl-cpp-workbench#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)."
+          "details": "**1,045/1,045** upstream `reflect-cpp` tests PASS (1 locale skipped), **480/480** standalone headers 0 warnings on GCC 13 and 0 Wave 2 warnings on Clang 23 \u2014 [`refl-cpp-workbench#62`](https://github.com/clockblocker/refl-cpp-workbench/issues/62)."
         },
         {
           "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
-          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `290bdb24` → `b1e5d46d`, 2026-12-08",
-          "details": "**8/9** consumers PASS + `moqx` 218/220 *(2 expected upstream bugfix diffs: negative-to-unsigned YAML `#217` & `TaggedUnion` `oneOf`/`anyOf` schema `#132`/`#236`)*, 0 real regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7500184016) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7500175839), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7500176768), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7500177968), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7506071834), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7500178846), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7500179795), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7500180714), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7500182021), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7500183187)"
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `290bdb24` \u2192 `b1e5d46d`, 2026-12-08",
+          "details": "**8/9** consumers PASS + `moqx` 218/220 *(2 expected upstream bugfix diffs: negative-to-unsigned YAML `#217` & `TaggedUnion` `oneOf`/`anyOf` schema `#132`/`#236`)*, 0 real regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7500184016) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7500175839), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7500176768), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7500177968), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7506071834), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7500178846), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7500179795), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7500180714), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7500182021), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7500183187)"
         },
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `b1e5d46d`, 2026-12-08, reused base 5/5",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7505927316) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7505922993), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7505923949), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7505924815), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7505925605), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7505926414)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `b1e5d46d`, 2026-12-08, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7505927316) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7505922993), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7505923949), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7505924815), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7505925605), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7505926414)"
         }
       ]
     },
@@ -2778,15 +3018,15 @@
       "checks": [
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `2a0ec2e7`, 2026-12-07, reused base 5/5",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7493672166) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7493668237), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7493669102), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7493669863), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7493670662), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7493671413)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `2a0ec2e7`, 2026-12-07, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7493672166) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7493668237), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7493669102), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7493669863), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7493670662), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7493671413)"
         }
       ]
     },
     {
       "target": "upstream-queue",
       "sha": "6143b7c2",
-      "note": "68 active + 1 merged (`d1f84224`) = 69 commits on branch; adds `#270`–`#272` over tracked A/B tip `d0f7d3d0`.",
+      "note": "68 active + 1 merged (`d1f84224`) = 69 commits on branch; adds `#270`\u2013`#272` over tracked A/B tip `d0f7d3d0`.",
       "checks": [
         {
           "label": "macOS arm64 `queue-tests/` + Cap'n Proto suite + strict headers",
@@ -2802,8 +3042,8 @@
       "checks": [
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `d0f7d3d0`, 2026-12-06, reused base 5/5",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459562992) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459559912), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7459560465), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7459561080), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7459561643), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459562371)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `d0f7d3d0`, 2026-12-06, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459562992) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459559912), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7459560465), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7459561080), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7459561643), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459562371)"
         }
       ]
     },
@@ -2814,8 +3054,8 @@
       "checks": [
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `c36b498d`, 2026-12-06, reused base 5/5",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459218357) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459215489), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7459216064), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7459216641), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7459217293), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459217853)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `c36b498d`, 2026-12-06, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7459218357) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7459215489), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7459216064), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7459216641), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7459217293), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7459217853)"
         }
       ]
     },
@@ -2826,8 +3066,8 @@
       "checks": [
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `347ce8c8`, 2026-12-06, reused base 5/5",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7457744893) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7457742730), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7457743252), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7457743843), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7457744374)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `347ce8c8`, 2026-12-06, reused base 5/5",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7457744893) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7457742229), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7457742730), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7457743252), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7457743843), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7457744374)"
         },
         {
           "label": "macOS arm64 `queue-tests/` + sanitizers + visibility",
@@ -2849,7 +3089,7 @@
         {
           "label": "Windows `queue-tests/` + CMake + 4 OSS consumers",
           "context": "Ninja MSVC & `clang-cl`, CMake 3.22 / 4.4",
-          "details": "**231/231** PASS each, install/B1–B5 PASS, `sqlgen` **96/96**, `cppcheck` PASS, `ccache` **297/297**, `slang-server` **557/563** (baseline parity)."
+          "details": "**231/231** PASS each, install/B1\u2013B5 PASS, `sqlgen` **96/96**, `cppcheck` PASS, `ccache` **297/297**, `slang-server` **557/563** (baseline parity)."
         },
         {
           "label": "Linux `queue-tests/` (12 formats) & header checks",
@@ -2868,8 +3108,8 @@
         },
         {
           "label": "Tracked A/B (macOS arm64, AppleClang 17.0.0, Release)",
-          "context": "Apple M1, macOS 27.2.1, `290bdb24` → `3d33e721`, 2026-12-06",
-          "details": "**5/5** consumers PASS, 0 regressions — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7452525321) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7452523143), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7452523688), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7452524215), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7452524817)"
+          "context": "Apple M1, macOS 27.2.1, `290bdb24` \u2192 `3d33e721`, 2026-12-06",
+          "details": "**5/5** consumers PASS, 0 regressions \u2014 [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7452525321) \u00b7 [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7452522570), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7452523143), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7452523688), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7452524215), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7452524817)"
         }
       ]
     }

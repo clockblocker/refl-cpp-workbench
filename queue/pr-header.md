@@ -1,8 +1,8 @@
 # Upstream PR Queue (`upstream-queue`)
 
-Single-branch queue of **67 small, prod-only PRs** on `upstream/main` (`aaa991b5`) for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp) — **60 standalone + 7 one-hop**, `+597` net prod LOC (`+4,912 / -4,315`), opened **1–2 PRs at a time** in easiest-first, dependency-safe order.
+Single-branch queue of **73 small, prod-only PRs** on `upstream/main` (`aaa991b5`) for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp) — **64 standalone + 9 one-hop**, `+913` net prod LOC (`+5,304 / -4,391`), opened **1–2 PRs at a time** in easiest-first, dependency-safe order.
 
-Design-heavy proposals (JSON I/O engine wave, large TMP refactors, speculative public APIs, CMake packaging) stay parked on [`discuss/ssot`](https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot) so this branch stays small, low-bloat, and easy to review.
+Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrapper/default rewrites, dev-only `vcpkg` submodule removal) stay parked on [`discuss/ssot`](https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot) so this branch stays small, low-bloat, and easy to review.
 
 <!-- tracked-bench:macos-arm64:start -->
 <picture>
@@ -14,7 +14,7 @@ Design-heavy proposals (JSON I/O engine wave, large TMP refactors, speculative p
 *Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `aaa991b5` → `a9b6dc20` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7529548184) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:macos-arm64:end -->
 
-*Linux x86_64 (`Clang 23`) chart pending rerun on `a9b6dc20`; previous `7270d004` tables remain in the **For Agents** comment below.*
+*Linux x86_64 (`Clang 23`) chart pending rerun on `353566d5`; macOS chart above is from `a9b6dc20` (pre-CMake/reflection/schema additions); detailed tables remain in the **For Agents** comment below.*
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
@@ -40,8 +40,9 @@ Design-heavy proposals (JSON I/O engine wave, large TMP refactors, speculative p
 - **Allocation & copy reductions:** `VectorOutputStreamBuf` for Boost.Serialization (**2.58×**), single-buffer FlexBuffers writes, Cap'n Proto numeric-list fast path, zero-alloc `Hex`/`Oct` and `string_to_enum`, and `MapReader`/`VectorReader` reserve + `from_chars`.
 - **Zero-copy containers:** `NamedTuple` rvalue moves (**3.58×**), `rfl::Generic` moves, and transparent `std::string_view` lookups in `rfl::Object`.
 
-### Correctness, schema & compiler hygiene
+### Correctness, ergonomics & CMake packaging
 
 - **5 open upstream PRs (fresh on `aaa991b5`):** MSVC 14.52 `decltype` fix (`176/176` CI), public-header `-Wall -Wextra -Wsign-conversion -Wextra-semi` cleanup, XML array/indent fix, YAML recursive-alias guard, and zero-alloc `string_to_enum`.
 - **UB, safety & portability fixes:** `rfl::to_named_tuple` lvalue move bug, `rfl::Object` moved-from cursor reset, `rfl::OneOf` validation composition, JSON `uint64` wrap guard, `std::byte` enum exclusion, signed bitflag MSB UB, BSON UB/leaks, Cap'n Proto `kj::Exception` → `rfl::Error`, YAML integer bounds & non-scalar keys, `noexcept` boundaries, `ExtraFields` key collisions, swapped header guards, and MSVC `STL4038`/`getenv_s`/64-bit enum fixes.
-- **JSON Schema & packaging:** `oneOf` for `rfl::TaggedUnion`, flattened `anyOf` for optional variants, Avro/Cap'n Proto `Description`/`Deprecated` unwrapping, and `THIRD_PARTY_NOTICES.md`.
+- **Public reflection & JSON Schema:** Thin public `rfl::type_name<T>()` and `rfl::StringLiteral` headers (replacing `rfl::internal::*` reach-ins), `oneOf` for `rfl::TaggedUnion`, flattened `anyOf` for optional variants, opt-in `rfl::IntegerBounds` and `rfl::VariantsAsOneOf`, and Avro/Cap'n Proto `Description`/`Deprecated` unwrapping.
+- **CMake subproject & packaging:** CMake 3.20 floor, target-scoped `cxx_std_20` and `SYSTEM` includes, warning/linter/install/vcpkg isolation under `FetchContent`/`add_subdirectory`, hidden bundled `yyjson` visibility + external `yyjson` support, `reflectcpp::headers` interface target, and `THIRD_PARTY_NOTICES.md`.
