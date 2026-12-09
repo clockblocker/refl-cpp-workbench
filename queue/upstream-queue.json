@@ -2311,13 +2311,13 @@
       "branch": "queue/perf-always-inline-struct-policy",
       "commits": [
         {
-          "commit": "0263b9ba",
-          "full_sha": "0263b9ba2f956366db1971d3bc4fe04fb7172d02"
+          "commit": "7485d451",
+          "full_sha": "7485d4514ab390995fcabf578d0a658e48036e8c"
         }
       ],
       "title": "perf(parsing): gate NamedTupleParser forced inlining to small structs (<= 4 fields)",
       "status": "Ready",
-      "prod_loc": "+68/-16",
+      "prod_loc": "+141/-52",
       "files": 1,
       "score": {
         "total": 87,
@@ -2349,8 +2349,8 @@
       "branch": "queue/perf-outline-cold-errors-and-schema",
       "commits": [
         {
-          "commit": "9dacc245",
-          "full_sha": "9dacc24540d455e601d587ff74b3add150e8d3a4"
+          "commit": "6ebf7743",
+          "full_sha": "6ebf77430cf59ec2ca0a65f643953bdc825df9fe"
         }
       ],
       "title": "perf(parsing): outline cold error formatters and schema wrapper helpers",
@@ -2388,8 +2388,8 @@
       "branch": "queue/perf-direct-yyjson-schema",
       "commits": [
         {
-          "commit": "a9b6dc20",
-          "full_sha": "a9b6dc20a4ff509c07222d2d192b06fda2fceb63"
+          "commit": "3fe26da3",
+          "full_sha": "3fe26da399add8923cd05184777e4c6455629963"
         }
       ],
       "title": "perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp",
@@ -2426,8 +2426,8 @@
       "branch": "queue/feat-public-type-name",
       "commits": [
         {
-          "commit": "47510784",
-          "full_sha": "47510784118494606e8ac82d3654ea3550bac366"
+          "commit": "9350d9b2",
+          "full_sha": "9350d9b2a924f6b1f353d896af087a018a76d4fb"
         }
       ],
       "title": "feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T>",
@@ -2467,8 +2467,8 @@
       "branch": "queue/feat-public-string-literal",
       "commits": [
         {
-          "commit": "10c57a33",
-          "full_sha": "10c57a33bf40e10a12930e4bffe934928c541031"
+          "commit": "af07f2b8",
+          "full_sha": "af07f2b8f81d5a615fb56330e42af3f117746839"
         }
       ],
       "title": "feat(reflection): expose public rfl::StringLiteral header and constexpr helpers",
@@ -2512,8 +2512,8 @@
       "branch": "queue/build-cmake-subproject-ergonomics",
       "commits": [
         {
-          "commit": "02a94842",
-          "full_sha": "02a94842c43acc25a5dd454f6345bf1a2aa3705d"
+          "commit": "5a30ed4d",
+          "full_sha": "5a30ed4df1dae5e55c5f7eb1880f56c2cfebb55a"
         }
       ],
       "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
@@ -2554,8 +2554,8 @@
       "branch": "queue/build-cmake-yyjson-visibility",
       "commits": [
         {
-          "commit": "6f76e4b3",
-          "full_sha": "6f76e4b388f5ab75c6f70b3e335c6777a388fe15"
+          "commit": "4088d5af",
+          "full_sha": "4088d5af7c4278b0b1e6b44b8ad7feb5c4a8b604"
         }
       ],
       "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
@@ -2585,8 +2585,8 @@
       "branch": "queue/feat-json-schema-integer-bounds",
       "commits": [
         {
-          "commit": "e51d907d",
-          "full_sha": "e51d907de73eff2938959470ffb9ca37afbfa593"
+          "commit": "cf10a62c",
+          "full_sha": "cf10a62c4cc02393027329923b8ebca0b024ccf4"
         }
       ],
       "title": "feat(json-schema): add rfl::IntegerBounds opt-in processor (#683)",
@@ -2623,8 +2623,8 @@
       "branch": "queue/feat-variants-as-one-of",
       "commits": [
         {
-          "commit": "353566d5",
-          "full_sha": "353566d5effc0205b0f00275e6fb7c4d669567d2"
+          "commit": "c73e8a58",
+          "full_sha": "c73e8a580b55b354e0c69f5b0bb452337ac25b18"
         }
       ],
       "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
@@ -2898,6 +2898,18 @@
     }
   ],
   "verification": [
+    {
+      "target": "upstream-queue",
+      "sha": "c73e8a58",
+      "note": "Tracked A/B verification on 2026-12-09 (AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64)",
+      "checks": [
+        {
+          "label": "Tracked A/B (Linux x86_64, Clang 23.1.6, Release)",
+          "context": "AMD Ryzen 5 5600X 6-Core Processor, Linux Ubuntu 22.04.1 LTS, `aaa991b5` → `c73e8a58`, 2026-12-09",
+          "details": "**8/9** consumers PASS (1 failed), 1 regression — [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7549557170) · [`synthetic`](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7549544751), [`reflect-cpp-self`](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7549546063), [`reflect-cpp-bench-json`](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7549547446), [`consumer-runtime`](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7549548816), [`sqlgen`](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7549550077), [`slang-server`](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7549551539), [`fanuc-libs`](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7549552841), [`moqx`](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7549554251), [`wolf`](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7549555686)"
+        }
+      ]
+    },
     {
       "target": "upstream-queue",
       "sha": "353566d5",

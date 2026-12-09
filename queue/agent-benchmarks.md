@@ -130,68 +130,68 @@ Measured on **Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64** with
 | `TupleReader` / `json::to_schema` / `bson::write` | 64f / 128f / 10k nested | **8.0x** / **6.3x** / **1.6x** |
 
 <!-- tracked-bench:linux-x86_64:start -->
-#### Real OSS & synthetic builds — Linux x86_64 verification (`aaa991b54d21` → `353566d5effc`, 2026-12-09)
+#### Real OSS & synthetic builds — Linux x86_64 verification (`aaa991b54d21` → `c73e8a580b55`, 2026-12-09)
 
-Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64** with `clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)`, CMake `4.5.0`, Ninja `1.10.1`, `Release` (`ccache=off`) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7546877474).
+Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64** with `clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)`, CMake `4.5.0`, Ninja `1.10.1`, `Release` (`ccache=off`) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7549557170).
 
-**1. Targeted `reflect-cpp`-heavy TUs (`N=3` interleaved; `control_noop.cpp` noise floor ±3.03% wall, 0.00% `.o`):**
+**1. Targeted `reflect-cpp`-heavy TUs (`N=3` interleaved; `control_noop.cpp` noise floor ±3.39% wall, 0.00% `.o`):**
 
 | Consumer | Targeted TU / Lib | Wall A → B (Δ) | Peak RSS Δ | `.o` / Archive Δ | Receipt |
 | :--- | :--- | :--- | ---: | :--- | :--- |
-| `synthetic` | `compile_stress_large.cpp` | 12.15 → 5.43 s (**-55.3%**) | **-18.5%** | **-55.9%** (1.21 → 0.54 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7546865217) |
-| `synthetic` | `compile_stress_wide.cpp` | 11.69 → 7.43 s (**-36.4%**) | **-34.0%** | **-2.7%** (4.23 → 4.12 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7546865217) |
-| `synthetic` | `citm_bench.cpp` | 3.86 → 3.21 s (**-16.9%**) | **-7.1%** | **-17.3%** (310 → 256 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7546865217) |
-| `sqlgen` | `test_operations.cpp` | 4.16 → 3.92 s (**-5.7%**) | **-4.6%** | **-3.5%** (6.31 → 6.08 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7546870820) |
-| `slang-server` | `Config.cpp` | 3.44 → 3.20 s (**-7.0%**) | **-6.5%** | -1.5% (1.83 → 1.80 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7546872268) |
-| `slang-server` | `SlangServer.cpp` | 32.14 → 29.58 s (**-7.9%**) | **-9.6%** | **-2.2%** (3.99 → 3.90 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7546872268) |
-| `fanuc-libs` | `serialization.cpp` | 4.85 → 3.87 s (**-20.3%**) | **-21.2%** | -0.5% (311 → 309 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7546873638) |
-| `moqx` | `Loader.cpp` | 19.58 → 17.83 s (**-9.0%**) | **-7.8%** | +4.1% (6.19 → 6.44 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7546874846) |
-| `wolf` | `unix_socket_server.cpp` | 13.95 → 13.19 s (**-5.5%**) | **-4.0%** | **-15.5%** (2.18 → 1.84 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7546876262) |
-| `libreflectcpp` | *(shared across consumers)* | — | — | **-44.9% to -49.0%** (1.50 → 0.76 MiB) | [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7546877474) |
+| `synthetic` | `compile_stress_large.cpp` | 11.72 → 5.35 s (**-54.3%**) | **-18.4%** | **-57.2%** (1.21 → 0.52 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7549544751) |
+| `synthetic` | `compile_stress_wide.cpp` | 11.41 → 6.93 s (**-39.2%**) | **-34.2%** | **-82.0%** (4.23 → 0.76 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7549544751) |
+| `synthetic` | `citm_bench.cpp` | 3.74 → 3.05 s (**-18.5%**) | **-7.0%** | **-23.4%** (310 → 237 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7549544751) |
+| `sqlgen` | `test_operations.cpp` | 4.06 → 3.92 s (**-3.4%**) | **-4.6%** | **-3.5%** (6.31 → 6.08 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7549550077) |
+| `slang-server` | `Config.cpp` | 3.48 → 3.25 s (**-6.8%**) | **-6.5%** | -1.5% (1.83 → 1.80 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7549551539) |
+| `slang-server` | `SlangServer.cpp` | 32.38 → 29.89 s (**-7.7%**) | **-9.7%** | **-4.7%** (3.99 → 3.80 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7549551539) |
+| `fanuc-libs` | `serialization.cpp` | 4.87 → 3.89 s (**-20.1%**) | **-21.1%** | -0.5% (311 → 309 KiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7549552841) |
+| `moqx` | `Loader.cpp` | 19.62 → 17.88 s (**-8.9%**) | **-8.1%** | -1.4% (6.19 → 6.10 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7549554251) |
+| `wolf` | `unix_socket_server.cpp` | 13.91 → 12.99 s (**-6.6%**) | **-4.0%** | **-15.5%** (2.18 → 1.84 MiB) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7549555686) |
+| `libreflectcpp` | *(shared across consumers)* | — | — | **-44.9% to -49.0%** (1.50 → 0.76 MiB) | [rollup](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7549557170) |
 
 **2. Whole-project end-to-end impact (cold clean builds, `ccache=off`):**
 
 | Consumer | Build A → B (Δ) | Peak RSS A → B (Δ) | Total `.o` A → B (Δ) | Key Binary Δ | Tests | Receipt |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `synthetic` | 15.2 → 8.8 s (**-42.0%**) | 1,122 → 741 MiB (**-34.0%**) | 8.06 → 6.42 MiB (**-20.3%**) | `wb_compile_stress_wide` +0.1% | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7546865217) |
-| `reflect-cpp-self` | 95.6 → 76.1 s (**-20.4%**) | 467 → 352 MiB (**-24.5%**) | 517.9 → 430.2 MiB (**-16.9%**) | `reflect-cpp-json-tests` **-18.9%** | PASS (618/619) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7546866572) |
-| `reflect-cpp-bench-json` | 9.7 → 5.9 s (**-39.7%**) | 467 → 403 MiB (**-13.7%**) | 3.19 → 2.47 MiB (**-22.4%**) | `reflect_cpp_bench_json` **-15.9%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7546868072) |
-| `consumer-runtime` | 23.6 → 20.6 s (**-12.7%**) | 1,196 → 1,072 MiB (**-10.4%**) | 12.9 → 12.1 MiB (**-5.9%**) | `wb_consumer_runtime` **-6.1%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7546869472) |
-| `sqlgen` | 58.6 → 58.2 s (-0.6%) | 416 → 407 MiB (-2.0%) | 330.1 → 327.8 MiB (-0.7%) | `sqlgen-sqlite-tests` -0.9% | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7546870820) |
-| `slang-server` | 306.2 → 291.4 s (**-4.9%**) | 2,262 → 2,044 MiB (**-9.6%**) | 70.3 → 68.8 MiB (**-2.1%**) | `slang-server` **-3.0%** | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7546872268) |
-| `fanuc-libs` | 16.6 → 15.7 s (**-5.7%**) | 543 → 450 MiB (**-17.0%**) | 11.0 → 10.3 MiB (**-6.4%**) | `rmi` **-19.3%** | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7546873638) |
-| `moqx` | 231.4 → 234.8 s (+1.5%) | 1,324 → 1,324 MiB (0.0%) | 83.6 → 83.2 MiB (-0.5%) | `moqx` -0.9% | TEST_FAIL (218/220) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7546874846) |
-| `wolf` | 94.6 → 89.9 s (**-5.0%**) | 1,452 → 1,401 MiB (**-3.5%**) | 48.1 → 47.3 MiB (-1.7%) | `wolftests` **-4.5%** | PASS (10/10) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7546876262) |
+| `synthetic` | 14.5 → 8.7 s (**-40.0%**) | 1,122 → 739 MiB (**-34.1%**) | 8.06 → 2.98 MiB (**-63.1%**) | `wb_compile_stress_wide` **-83.3%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/46#issuecomment-7549544751) |
+| `reflect-cpp-self` | 92.3 → 73.3 s (**-20.5%**) | 467 → 353 MiB (**-24.4%**) | 517.9 → 425.0 MiB (**-17.9%**) | `reflect-cpp-json-tests` **-20.7%** | PASS (618/619) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/47#issuecomment-7549546063) |
+| `reflect-cpp-bench-json` | 9.5 → 6.0 s (**-36.5%**) | 466 → 403 MiB (**-13.4%**) | 3.19 → 2.34 MiB (**-26.7%**) | `reflect_cpp_bench_json` **-18.5%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/63#issuecomment-7549547446) |
+| `consumer-runtime` | 23.3 → 20.3 s (**-12.7%**) | 1,194 → 1,074 MiB (**-10.0%**) | 12.9 → 11.7 MiB (**-9.0%**) | `wb_consumer_runtime` **-9.0%** | PASS (1/1) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/66#issuecomment-7549548816) |
+| `sqlgen` | 56.7 → 56.1 s (-1.0%) | 416 → 407 MiB (**-2.1%**) | 330.1 → 327.9 MiB (-0.7%) | `sqlgen-sqlite-tests` -0.9% | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7549550077) |
+| `slang-server` | 301.3 → 289.4 s (**-3.9%**) | 2,262 → 2,042 MiB (**-9.7%**) | 70.3 → 68.6 MiB (**-2.4%**) | `slang-server` **-3.5%** | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7549551539) |
+| `fanuc-libs` | 16.4 → 15.7 s (**-4.3%**) | 542 → 454 MiB (**-16.3%**) | 11.0 → 10.0 MiB (**-9.1%**) | `rmi` **-29.0%** | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7549552841) |
+| `moqx` | 226.9 → 229.6 s (+1.2%) | 1,324 → 1,324 MiB (0.0%) | 83.6 → 82.8 MiB (-0.9%) | `moqx` -1.6% | TEST_FAIL (218/220) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7549554251) |
+| `wolf` | 93.1 → 89.3 s (**-4.0%**) | 1,453 → 1,402 MiB (**-3.5%**) | 48.1 → 46.8 MiB (**-2.8%**) | `wolftests` **-6.5%** | PASS (10/10) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7549555686) |
 
 **3. Real consumer runtime (`N=3` medians):**
 
 | Metric | Kind | Median A → B (Δ) | Main (`N=3`) | Candidate (`N=3`) |
 | :--- | :--- | :--- | :--- | :--- |
-| `slang_config_schema` | slang-server · JSON schema · µs | 41.1 → 10.8 µs (**-73.7%**) | ±0.7% (41.0–41.3) | ±0.3% (10.8–10.8) |
-| `moqx_json_schema` | moqx · JSON schema · µs | 434 → 131 µs (**-69.7%**) | ±1.0% (431–435) | ±3.0% (130–134) |
-| `slang_lsp_read` | slang-server · JSON read · µs | 112.9 → 84.3 µs (**-25.4%**) | ±4.0% (112.1–116.7) | ±3.0% (82.4–84.9) |
-| `slang_config_read` | slang-server · JSON read · µs | 10.41 → 8.80 µs (**-15.5%**) | ±4.1% (10.30–10.72) | ±2.9% (8.60–8.85) |
-| `wolf_toml_write` | wolf · TOML write · µs | 83.8 → 80.6 µs (**-3.8%**) | ±8.7% (76.5–83.8) | ±8.3% (77.4–84.1) |
-| `fanuc_rmi_write` | fanuc_libs · JSON write · µs | 1.67 → 1.64 µs (-2.1%) | ±24.6% (1.55–1.97) | ±9.4% (1.50–1.66) |
-| `moqx_yaml_read` | moqx · YAML read · µs | 393 → 389 µs (-0.9%) | ±2.4% (391–401) | ±1.1% (388–392) |
-| `slang_lsp_write` | slang-server · JSON write · µs | 69.4 → 68.8 µs (-0.9%) | ±5.9% (68.6–72.6) | ±0.4% (68.7–69.0) |
-| `fanuc_gpio_yaml` | fanuc_libs · YAML read · µs | 86.1 → 85.5 µs (-0.8%) | ±0.3% (86.1–86.3) | ±1.5% (85.0–86.2) |
-| `wolf_toml_read` | wolf · TOML read · µs | 256 → 256 µs (+0.1%) | ±0.6% (255–256) | ±0.3% (256–257) |
-| `fanuc_rmi_read` | fanuc_libs · JSON read · µs | 1.48 → 1.67 µs (+12.8%) | ±3.1% (1.45–1.50) | ±5.2% (1.62–1.71) |
+| `slang_config_schema` | slang-server · JSON schema · µs | 42.6 → 11.1 µs (**-74.0%**) | ±5.4% (40.7–43.0) | ±0.6% (11.0–11.1) |
+| `moqx_json_schema` | moqx · JSON schema · µs | 436 → 133 µs (**-69.5%**) | ±1.4% (436–442) | ±1.2% (133–134) |
+| `slang_lsp_read` | slang-server · JSON read · µs | 111.8 → 81.5 µs (**-27.1%**) | ±1.9% (111.6–113.7) | ±0.6% (81.5–82.0) |
+| `slang_config_read` | slang-server · JSON read · µs | 10.56 → 9.08 µs (**-14.0%**) | ±3.9% (10.54–10.95) | ±2.4% (8.89–9.11) |
+| `fanuc_gpio_yaml` | fanuc_libs · YAML read · µs | 88.0 → 85.6 µs (-2.7%) | ±1.3% (87.8–89.0) | ±0.4% (85.5–85.9) |
+| `moqx_yaml_read` | moqx · YAML read · µs | 402 → 392 µs (-2.4%) | ±3.1% (398–411) | ±2.6% (390–401) |
+| `slang_lsp_write` | slang-server · JSON write · µs | 69.8 → 68.8 µs (-1.4%) | ±3.6% (67.4–69.9) | ±6.4% (67.1–71.5) |
+| `fanuc_rmi_write` | fanuc_libs · JSON write · µs | 1.56 → 1.56 µs (-0.4%) | ±4.0% (1.51–1.57) | ±1.7% (1.54–1.57) |
+| `wolf_toml_read` | wolf · TOML read · µs | 257 → 257 µs (-0.4%) | ±2.3% (256–262) | ±2.3% (251–257) |
+| `fanuc_rmi_read` | fanuc_libs · JSON read · µs | 1.46 → 1.50 µs (+2.5%) | ±3.7% (1.46–1.51) | ±3.7% (1.45–1.51) |
+| `wolf_toml_write` | wolf · TOML write · µs | 76.3 → 82.8 µs (+8.6%) | ±5.9% (73.5–78.0) | ±1.3% (82.8–83.9) |
 
 **4. JSON runtime (`N=3` medians):**
 
 | Metric | Kind | Median A → B (Δ) | Main (`N=3`) | Candidate (`N=3`) |
 | :--- | :--- | :--- | :--- | :--- |
-| `citm_write` | throughput · MB/s | 1039 → 1033 MB/s (-0.7%) | ±2.2% (1020–1043) | ±0.4% (1032–1035) |
-| `json_write` | latency · µs | 2.37 → 2.37 µs (0.0%) | ±2.3% (2.36–2.42) | ±6.7% (2.36–2.52) |
-| `citm_read` | throughput · MB/s | 1874 → 1995 MB/s (+6.4%) | ±1.7% (1855–1887) | ±1.1% (1977–2000) |
-| `json_read` | latency · µs | 2.42 → 2.44 µs (+0.6%) | ±0.7% (2.41–2.43) | ±0.8% (2.44–2.46) |
-| `BM_canada` | official · latency · ms | 2.74 → 2.63 ms (**-3.9%**) | ±1.9% (2.73–2.78) | ±3.4% (2.57–2.66) |
-| `BM_licenses` | official · latency · µs | 85.6 → 87.2 µs (+1.8%) | ±1.5% (85.2–86.4) | ±1.7% (87.1–88.5) |
-| `BM_person_read` | official · latency · ns | 398 → 401 ns (+0.8%) | ±1.4% (392–398) | ±1.1% (401–405) |
-| `Record2 (strict)` | official · throughput · MB/s | 1068 → 1070 MB/s (+0.2%) | ±3.6% (1036–1074) | ±0.8% (1068–1077) |
-| `Record2 (flex)` | official · throughput · MB/s | 1092 → 1095 MB/s (+0.2%) | ±1.0% (1087–1098) | ±0.5% (1091–1096) |
-| `Record16 (strict)` | official · throughput · MB/s | 484 → 472 MB/s (-2.6%) | ±3.2% (473–489) | ±1.4% (466–473) |
-| `Record16 (flex)` | official · throughput · MB/s | 482 → 477 MB/s (-1.1%) | ±9.4% (439–484) | ±2.7% (464–477) |
+| `citm_write` | throughput · MB/s | 1035 → 1051 MB/s (+1.6%) | ±4.1% (1009–1052) | ±3.5% (1016–1052) |
+| `json_write` | latency · µs | 2.40 → 2.39 µs (-0.4%) | ±1.4% (2.37–2.40) | ±0.5% (2.38–2.40) |
+| `citm_read` | throughput · MB/s | 1884 → 2001 MB/s (+6.2%) | ±1.4% (1860–1887) | ±1.4% (1972–2001) |
+| `json_read` | latency · µs | 2.46 → 2.40 µs (-2.5%) | ±17.2% (2.38–2.81) | ±13.4% (2.39–2.71) |
+| `BM_canada` | official · latency · ms | 2.75 → 2.58 ms (**-6.3%**) | ±0.6% (2.75–2.76) | ±1.3% (2.56–2.60) |
+| `BM_licenses` | official · latency · µs | 86.3 → 83.8 µs (-2.9%) | ±1.9% (85.6–87.3) | ±1.0% (83.4–84.2) |
+| `BM_person_read` | official · latency · ns | 397 → 388 ns (-2.4%) | ±1.9% (393–401) | ±0.2% (387–388) |
+| `Record2 (strict)` | official · throughput · MB/s | 1077 → 1080 MB/s (+0.3%) | ±1.0% (1067–1078) | ±1.4% (1066–1081) |
+| `Record2 (flex)` | official · throughput · MB/s | 1093 → 1087 MB/s (-0.5%) | ±0.4% (1093–1097) | ±0.2% (1086–1088) |
+| `Record16 (strict)` | official · throughput · MB/s | 492 → 496 MB/s (+0.7%) | ±0.5% (492–494) | ±4.4% (475–497) |
+| `Record16 (flex)` | official · throughput · MB/s | 498 → 501 MB/s (+0.6%) | ±0.5% (496–498) | ±1.5% (501–508) |
 <!-- tracked-bench:linux-x86_64:end -->

@@ -2603,10 +2603,38 @@ def render_agent_benchmark_section(payload: dict[str, Any]) -> str:
     return render_pr_header_section(payload, include_picture=False)
 
 
-def upsert_pr_header_block(header_text: str, platform_id: str, block_md: str) -> str:
-    """Idempotently replace or insert a platform's tracked-bench block in queue/pr-header.md."""
-    start_marker, end_marker = pr_header_markers(platform_id)
+def upsert_pr_header_block(
+    header_text: str,
+    platform_id: str,
+    block_md: str,
+    *,
+    replace_all: bool = False,
+) -> str:
+    """Idempotently replace or insert a platform's tracked-bench block.
+
+    When replace_all=True (used for queue/pr-header.md), replaces every existing
+    tracked-bench block so the PR description always shows only the single most
+    recent SVG chart.
+    """
     clean_block = block_md.strip()
+    if replace_all:
+        block_re = re.compile(
+            r"<!-- tracked-bench:[a-z0-9_-]+:start -->.*?<!-- tracked-bench:[a-z0-9_-]+:end -->",
+            re.DOTALL,
+        )
+        matches = list(block_re.finditer(header_text))
+        if matches:
+            before = header_text[: matches[0].start()].rstrip("\n")
+            after = header_text[matches[-1].end() :].lstrip("\n")
+            parts = []
+            if before:
+                parts.append(before)
+            parts.append(clean_block)
+            if after:
+                parts.append(after)
+            return "\n\n".join(parts) + "\n"
+
+    start_marker, end_marker = pr_header_markers(platform_id)
     if start_marker in header_text and end_marker in header_text:
         before, rest = header_text.split(start_marker, 1)
         _, after = rest.split(end_marker, 1)
@@ -3696,13 +3724,17 @@ def update_queue_from_tracked_bench(
     if has_agent_bench and orig_agent_bench is not None:
         header_block = render_pr_header_visual_section(payload)
         agent_bench_block = render_agent_benchmark_section(payload)
-        updated_header = upsert_pr_header_block(orig_header, platform_id, header_block)
+        updated_header = upsert_pr_header_block(
+            orig_header, platform_id, header_block, replace_all=True
+        )
         updated_agent_bench: str | None = upsert_pr_header_block(
             orig_agent_bench, platform_id, agent_bench_block
         )
     else:
         header_block = render_pr_header_section(payload)
-        updated_header = upsert_pr_header_block(orig_header, platform_id, header_block)
+        updated_header = upsert_pr_header_block(
+            orig_header, platform_id, header_block, replace_all=True
+        )
         updated_agent_bench = None
 
     # Validate against schema invariants and render check BEFORE mutating files on disk.

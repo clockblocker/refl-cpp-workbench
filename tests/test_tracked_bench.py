@@ -619,12 +619,22 @@ class TestTrackedBench(unittest.TestCase):
         start_m, end_m = pr_header_markers("macos-arm64")
 
         # 1. Visual block upserts cleanly into pr-header.md right after intro paragraphs
-        updated_hdr1 = upsert_pr_header_block(orig_header, "macos-arm64", visual1)
+        updated_hdr1 = upsert_pr_header_block(orig_header, "macos-arm64", visual1, replace_all=True)
         self.assertIn(start_m, updated_hdr1)
         self.assertIn(end_m, updated_hdr1)
-        self.assertIn("<picture>", updated_hdr1)
+        self.assertEqual(updated_hdr1.count("<picture>"), 1)
         self.assertIn("## Highlights", updated_hdr1)
         self.assertLess(updated_hdr1.index(end_m), updated_hdr1.index("> **Draft PR"))
+
+        # Replacing with another platform keeps only the single latest SVG in pr-header.md
+        linux_start, linux_end = pr_header_markers("linux-x86_64")
+        linux_visual = f"{linux_start}\n<picture>linux</picture>\n{linux_end}"
+        updated_hdr2 = upsert_pr_header_block(
+            updated_hdr1, "linux-x86_64", linux_visual, replace_all=True
+        )
+        self.assertEqual(updated_hdr2.count("<picture>"), 1)
+        self.assertIn(linux_start, updated_hdr2)
+        self.assertNotIn(start_m, updated_hdr2)
 
         # 2. Detailed tables upsert cleanly into agent-benchmarks.md preserving Linux & Windows tables
         updated1 = upsert_pr_header_block(orig_bench, "macos-arm64", tables1)

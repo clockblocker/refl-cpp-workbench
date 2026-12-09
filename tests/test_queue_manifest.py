@@ -484,8 +484,9 @@ class TestQueueManifest(unittest.TestCase):
         draft_idx = body.index("> **Draft PR")
         self.assertLess(intro_end, pic_idx)
         self.assertLess(pic_idx, draft_idx)
-        self.assertRegex(body, r"tracked-bench-macos-arm64-dark\.svg\?v=[0-9a-f]{8}-[0-9a-f]{8}")
-        self.assertRegex(body, r"tracked-bench-macos-arm64-light\.svg\?v=[0-9a-f]{8}-[0-9a-f]{8}")
+        self.assertEqual(body.count("<picture>"), 1)
+        self.assertRegex(body, r"tracked-bench-[a-z0-9_-]+-dark\.svg\?v=[0-9a-f]{8}-[0-9a-f]{8}")
+        self.assertRegex(body, r"tracked-bench-[a-z0-9_-]+-light\.svg\?v=[0-9a-f]{8}-[0-9a-f]{8}")
         self.assertIn("## Highlights", body)
         # Detailed benchmark tables are folded into the For Agents comment, not the PR body.
         self.assertNotIn("| Consumer |", body)
