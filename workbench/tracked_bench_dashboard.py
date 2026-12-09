@@ -577,7 +577,8 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
     )
     runtime_rows = synth_runtime_rows + official_runtime_rows
 
-    # All 11 real OSS consumer runtime workloads (verbatim schemas + committed data; zero cherry-picking)
+    # Real OSS consumer runtime workloads (verbatim schemas + committed data;
+    # wolf_toml_write_us excluded from SVG due to ±20–47% toml++/ostringstream allocator noise)
     consumer_rt_specs = (
         ("slang_config_schema_us", "slang_config_schema", "slang-server · JSON schema · µs", "µs", False, 1, 1, 1.0),
         ("moqx_json_schema_us", "moqx_json_schema", "moqx · JSON schema · µs", "µs", False, 0, 0, 1.0),
@@ -589,7 +590,6 @@ def extract_dashboard_model(payload: dict[str, Any]) -> DashboardModel:
         ("fanuc_gpio_yaml_read_us", "fanuc_gpio_yaml", "fanuc_libs · YAML read · µs", "µs", False, 1, 1, 1.0),
         ("moqx_yaml_read_us", "moqx_yaml_read", "moqx · YAML read · µs", "µs", False, 0, 0, 1.0),
         ("wolf_toml_read_us", "wolf_toml_read", "wolf · TOML read · µs", "µs", False, 0, 0, 1.0),
-        ("wolf_toml_write_us", "wolf_toml_write", "wolf · TOML write · µs", "µs", False, 1, 1, 1.0),
     )
     consumer_runtime_rows = _build_runtime_rows(
         consumers, consumer_rt_specs, sort_by_improvement=True

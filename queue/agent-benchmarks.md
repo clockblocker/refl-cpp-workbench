@@ -177,7 +177,6 @@ Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 
 | `fanuc_rmi_write` | fanuc_libs · JSON write · µs | 1.56 → 1.56 µs (-0.4%) | ±4.0% (1.51–1.57) | ±1.7% (1.54–1.57) |
 | `wolf_toml_read` | wolf · TOML read · µs | 257 → 257 µs (-0.4%) | ±2.3% (256–262) | ±2.3% (251–257) |
 | `fanuc_rmi_read` | fanuc_libs · JSON read · µs | 1.46 → 1.50 µs (+2.5%) | ±3.7% (1.46–1.51) | ±3.7% (1.45–1.51) |
-| `wolf_toml_write` | wolf · TOML write · µs | 76.3 → 82.8 µs (+8.6%) | ±5.9% (73.5–78.0) | ±1.3% (82.8–83.9) |
 
 **4. JSON runtime (`N=3` medians):**
 

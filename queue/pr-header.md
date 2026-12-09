@@ -6,9 +6,9 @@ Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrap
 
 <!-- tracked-bench:linux-x86_64:start -->
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=c73e8a58-4f51b707">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=c73e8a58-4f51b707">
-  <img alt="Tracked A/B benchmark summary (Linux x86_64: main aaa991b5 vs upstream-queue c73e8a58)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=c73e8a58-4f51b707" width="728">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=c73e8a58-be83ba7d">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=c73e8a58-be83ba7d">
+  <img alt="Tracked A/B benchmark summary (Linux x86_64: main aaa991b5 vs upstream-queue c73e8a58)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=c73e8a58-be83ba7d" width="728">
 </picture>
 
 *AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64 · `Clang 23.1.6`, `Release` (`ccache=off`) · `aaa991b5` → `c73e8a58` (2026-12-09) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7549557170) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
@@ -44,4 +44,5 @@ Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrap
 - **UB, safety & portability fixes:** `rfl::to_named_tuple` lvalue move bug, `rfl::Object` moved-from cursor reset, `rfl::OneOf` validation composition, JSON `uint64` wrap guard, `std::byte` enum exclusion, signed bitflag MSB UB, BSON UB/leaks, Cap'n Proto `kj::Exception` → `rfl::Error`, YAML integer bounds & non-scalar keys, `noexcept` boundaries, `ExtraFields` key collisions, swapped header guards, and MSVC `STL4038`/`getenv_s`/64-bit enum fixes.
 - **Public reflection & JSON Schema:** Thin public `rfl::type_name<T>()` and `rfl::StringLiteral` headers (replacing `rfl::internal::*` reach-ins), `oneOf` for `rfl::TaggedUnion`, flattened `anyOf` for optional variants, opt-in `rfl::IntegerBounds` and `rfl::VariantsAsOneOf`, and Avro/Cap'n Proto `Description`/`Deprecated` unwrapping.
 - **CMake subproject & packaging:** CMake 3.20 floor, target-scoped `cxx_std_20` and `SYSTEM` includes, warning/linter/install/vcpkg isolation under `FetchContent`/`add_subdirectory`, hidden bundled `yyjson` visibility + external `yyjson` support, `reflectcpp::headers` interface target, and `THIRD_PARTY_NOTICES.md`.
+
 
