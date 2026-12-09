@@ -14,7 +14,17 @@ Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrap
 *Apple M1 (8 cores, 16 GiB RAM), macOS 27.2.1 (26B131) arm64 · `AppleClang 17.0.0`, `Release` (`ccache=off`) · `aaa991b5` → `a9b6dc20` (2026-12-08) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7529548184) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
 <!-- tracked-bench:macos-arm64:end -->
 
-*Linux x86_64 (`Clang 23`) chart pending rerun on `353566d5`; macOS chart above is from `a9b6dc20` (pre-CMake/reflection/schema additions); detailed tables remain in the **For Agents** comment below.*
+<!-- tracked-bench:linux-x86_64:start -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=353566d5-7193c6f5">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-light.svg?v=353566d5-7193c6f5">
+  <img alt="Tracked A/B benchmark summary (Linux x86_64: main aaa991b5 vs upstream-queue 353566d5)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/main/queue/assets/tracked-bench-linux-x86_64-dark.svg?v=353566d5-7193c6f5" width="728">
+</picture>
+
+*AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 22.04.1 LTS (kernel 6.18.33.2-microsoft-standard-WSL2) x86_64 · `Clang 23.1.6`, `Release` (`ccache=off`) · `aaa991b5` → `353566d5` (2026-12-09) — [rollup receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/34#issuecomment-7546877474) · detailed cross-platform tables collapsed in the **For Agents** comment below.*
+<!-- tracked-bench:linux-x86_64:end -->
+
+*Note: the macOS arm64 chart above is from `a9b6dc20` (pre-CMake/reflection/schema additions); detailed cross-platform tables remain in the **For Agents** comment below.*
 
 > **Draft PR — do not merge wholesale.** Cherry-pick commits bottom-up onto `upstream/main`.
 >
