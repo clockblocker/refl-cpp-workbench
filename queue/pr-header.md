@@ -1,6 +1,6 @@
 # Upstream PR Queue (`upstream-queue`)
 
-Single-branch queue of **73 small, prod-only PRs** on `upstream/main` (`aaa991b5`) for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp) — **64 standalone + 9 one-hop**, `+941` net prod LOC (`+5,349 / -4,408`), opened **1–2 PRs at a time** in easiest-first, dependency-safe order.
+Single-branch queue of **73 small, prod-only PRs** on `upstream/main` (`aaa991b5`) for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp) — **64 standalone + 9 one-hop**, opened **1–2 PRs at a time** in easiest-first, dependency-safe order.
 
 Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrapper/default rewrites, dev-only `vcpkg` submodule removal) stay parked on [`discuss/ssot`](https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot) so this branch stays small, low-bloat, and easy to review.
 
