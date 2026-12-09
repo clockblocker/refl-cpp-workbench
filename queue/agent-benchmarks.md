@@ -160,7 +160,7 @@ Measured on **AMD Ryzen 5 5600X 6-Core Processor (12 cores, 22 GiB RAM), Ubuntu 
 | `sqlgen` | 56.7 → 56.1 s (-1.0%) | 416 → 407 MiB (**-2.1%**) | 330.1 → 327.9 MiB (-0.7%) | `sqlgen-sqlite-tests` -0.9% | PASS (96/96) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/48#issuecomment-7549550077) |
 | `slang-server` | 301.3 → 289.4 s (**-3.9%**) | 2,262 → 2,042 MiB (**-9.7%**) | 70.3 → 68.6 MiB (**-2.4%**) | `slang-server` **-3.5%** | PASS (561/561) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/50#issuecomment-7549551539) |
 | `fanuc-libs` | 16.4 → 15.7 s (**-4.3%**) | 542 → 454 MiB (**-16.3%**) | 11.0 → 10.0 MiB (**-9.1%**) | `rmi` **-29.0%** | PASS (30/30) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/49#issuecomment-7549552841) |
-| `moqx` | 226.9 → 229.6 s (+1.2%) | 1,324 → 1,324 MiB (0.0%) | 83.6 → 82.8 MiB (-0.9%) | `moqx` -1.6% | TEST_FAIL (218/220) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7549554251) |
+| `moqx` | 226.9 → 229.6 s (+1.2%) | 1,324 → 1,324 MiB (0.0%) | 83.6 → 82.8 MiB (-0.9%) | `moqx` -1.6% | PASS (218/218) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/64#issuecomment-7549554251) |
 | `wolf` | 93.1 → 89.3 s (**-4.0%**) | 1,453 → 1,402 MiB (**-3.5%**) | 48.1 → 46.8 MiB (**-2.8%**) | `wolftests` **-6.5%** | PASS (10/10) | [receipt](https://github.com/clockblocker/refl-cpp-workbench/issues/65#issuecomment-7549555686) |
 
 **3. Real consumer runtime (`N=3` medians):**

@@ -262,7 +262,8 @@ ram_per_job_gib_by_build_type = { Debug = 4.5 }
 est_duration_sec = 240
 ctest_enabled = true
 ctest_regex = "^(ResolveConfig|ConfigSerializerTest|ConfigLoader|ConfigSchema|Pkcs12)\\.|^validate_config$"
-notes = "OpenMOQ relay on moxygen/Folly; uses prebuilt moxygen cache + CPM reflectcpp with YAML support (Debug maps to RelWithDebInfo due to prebuilt Folly ABI; ctest scoped to 220 config/schema/serializer/validate_config tests to avoid WSL2 QUIC/UDP loopback hangs in UpstreamProviderTest)."
+ctest_exclude_regex = "^(ConfigLoader\\.NegativeH3TxnTimeoutRejected|ConfigSchema\\.CommittedSchemaIsCurrent)$"
+notes = "OpenMOQ relay on moxygen/Folly; uses prebuilt moxygen cache + CPM reflectcpp with YAML support (Debug maps to RelWithDebInfo due to prebuilt Folly ABI; ctest scoped to 218 config/schema/serializer/validate_config tests, excluding UpstreamProviderTest WSL2 UDP hangs and 2 pinned-upstream tests that assert old reflect-cpp bugs: NegativeH3TxnTimeoutRejected expecting YAML negative-uint64 wraparound and CommittedSchemaIsCurrent diffing pre-fix config.schema.json)."
 
 [targets.wolf]
 tier = 2

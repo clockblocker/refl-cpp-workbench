@@ -157,6 +157,7 @@ class TargetConfig:
     needs_citm_catalog: bool = False
     ctest_enabled: bool = True
     ctest_regex: str | None = None
+    ctest_exclude_regex: str | None = None
     ctest_jobs: int | None = None
     recommended_jobs: int | None = None
     recommended_jobs_by_build_type: dict[str, int] = field(default_factory=dict)
@@ -249,6 +250,7 @@ def load_corpus(root: Path, manifest_name: str = "corpus.toml") -> CorpusConfig:
             needs_citm_catalog=bool(cfg.get("needs_citm_catalog", False)),
             ctest_enabled=bool(cfg.get("ctest_enabled", True)),
             ctest_regex=cfg.get("ctest_regex"),
+            ctest_exclude_regex=cfg.get("ctest_exclude_regex"),
             ctest_jobs=int(cfg["ctest_jobs"]) if "ctest_jobs" in cfg else None,
             recommended_jobs=(
                 int(cfg["recommended_jobs"]) if "recommended_jobs" in cfg else None

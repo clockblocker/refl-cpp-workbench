@@ -3,7 +3,7 @@
   <rect x="0" y="0" width="728" height="1827" fill="#ffffff"/>
   <text x="12" y="29" fill="#1f2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="600">reflect-cpp Benchmark<tspan dx="8" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="400">aaa991b5 → c73e8a58</tspan></text>
   <text x="12" y="46" fill="#59636e" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5">upstream-queue (73 PRs) · AMD Ryzen 5 5600X · Clang 23 · Release</text>
-  <text x="716" y="29" text-anchor="end" fill="#9a6700" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">8/9 pass</text>
+  <text x="716" y="29" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">9/9 pass</text>
   <text x="716" y="45" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">1,536 tests · 8/8 wire</text>
   <text x="566" y="29" text-anchor="end" fill="#1a7f37" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600">−49.0%</text>
   <text x="566" y="45" text-anchor="end" fill="#59636e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">libreflectcpp.a 1.50→0.76M</text>

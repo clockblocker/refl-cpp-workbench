@@ -553,6 +553,8 @@ def run_target_variant(
         ]
         if target.ctest_regex:
             test_cmd.extend(["-R", target.ctest_regex])
+        if target.ctest_exclude_regex:
+            test_cmd.extend(["-E", target.ctest_exclude_regex])
 
         print(f"[{target.name}][{variant.label}:{variant.rev}][{comp_slug}] ctest...")
         rc, elapsed, out, _ = _run_logged(
