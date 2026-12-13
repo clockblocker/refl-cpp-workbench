@@ -1,24 +1,70 @@
 > *AI-authored below this line.*
 
-> **Measurement receipt:** [`clockblocker/refl-cpp-workbench#68`](https://github.com/clockblocker/refl-cpp-workbench/issues/68) — 30-round cyclic-interleaved runs pinned to core 0, Clang 23.1.6 (`-O3 -march=native`), single-threaded suite builds (`--compile-jobs 1`), exact squashed tree `a6ac145b3a21` stacked on `upstream-queue` (`c73e8a580b55`) vs `upstream/main` (`aaa991b54d21`).
+## An alternative engine for `yyjson`
 
-## Problem
+Replaces the hot path of `rfl::json::read`, `rfl::json::write`, and `rfl::Generic` with a single-pass compile-time-specialized zero-DOM engine (`DirectJsonCodec`, `DirectGeneric`) that falls back automatically to `yyjson` for non-default flags, syntax errors, and exotic shapes while preserving exact byte-for-byte wire parity (`40/40` + `12/12`).
 
-`rfl::json::read` and `rfl::json::write` currently route every payload through `yyjson`'s generic DOM (`yyjson_doc` / `yyjson_mut_doc`).
+![Overall performance vs main and Glaze](https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/59f2dfc1956d158f2b6b1db93d0bab209720a131/benchmarks/json-maxxing/charts/overall_perf.png)
 
-Even when the C++ schema is known at compile time, every read allocates a full DOM arena and walks the data twice, while every write builds a linked list of 24-byte `yyjson_mut_val` nodes, copies every field name and string into `yyjson`'s pool, serializes a second time, and copies into `std::string`.
+![Consumer workflow performance](https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/59f2dfc1956d158f2b6b1db93d0bab209720a131/benchmarks/json-maxxing/charts/consumer_workflows.png)
 
-Dynamic `rfl::Generic` pipelines pay an even steeper tax: `main` deserializes `rfl::Generic` through `std::variant` reflection probing (allocating heap `rfl::Error` strings on every failed alternative), linearly scans `rfl::Object` keys on lookups, and deep-copies subtrees across `from_generic` / `to_generic`.
+- **Benchmarks & chart script (`plot_pr_charts.py`):** [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69)
+- **Stacked unit & concurrency tests (21 GTests):** [`clockblocker/reflect-cpp#336`](https://github.com/clockblocker/reflect-cpp/pull/336)
+- **30-round measurement receipt:** [`clockblocker/refl-cpp-workbench#68`](https://github.com/clockblocker/refl-cpp-workbench/issues/68)
+- **Speculative packet probing (`rfl::NoExtraFields`):** default `rfl::json::read` ignores unknown keys (`10.27×` vs `main` on `fanuc_rmi_probe_miss`); opt-in `rfl::NoExtraFields` rejects the first unexpected key zero-DOM (`71.54 us → 0.884 us`, **80.9×** vs `main`; documented in `docs/content/processors.md`).
 
-Across 40 real-consumer, official, and published JSON workloads (exact 40/40 byte-for-byte golden parity), replacing the hot path with a single-pass compile-time-monomorphized zero-DOM engine (`DirectJsonCodec`, `DirectGeneric`, `DirectJsonPrimitives`) speeds up `reflect-cpp` by:
+<details>
+<summary><strong>Q&amp;A: Is <code>yyjson</code> still needed? Why is this faster than <code>yyjson</code>?</strong></summary>
 
-- **2.68× geomean overall** vs `upstream/main` (**2.25×** vs `upstream-queue`) across all 40 workloads (`2.31×` reads, `3.16×` writes) — with **zero regressions** (`1.15×`–`12.44×`).
-- **3.33× geomean** across 22 real OSS consumer workloads (`holoscan` **4.88×**, `moqx` **4.24×**, `slang-server` **3.45×**, `fanuc-libs` **3.37×**, `wolf` **2.16×**).
-- **2.56× geomean** across 12 held-out potential-adopter workloads (`transmission`, `solidity`, `obs-websocket`, `osmium-tool`; **12/12 exact golden parity**, zero regressions, **-10.1% faster compile** than `main`).
-- **1.25×–1.26× faster than `stephenberry/glaze`** (`v9.1.0-64-gbc55f19d`, strict config) across both the 30-workload cross-library main suite (**26/30 wins** vs strict / **27/30** vs default, 14/14 writes, **1.34×** excl. `fanuc_rmi_probe_miss`) and Glaze's own 21-workload In-Repo Suite (**16/21 wins**, **27% faster compile**, **37% smaller `.o`**).
-- **Modest compile/binary cost** across the 8-TU benchmark suite (`--compile-jobs 1`): `+4.3%` compile time (`83.59s → 87.20s`), `+5.9%` `.o` size (`14.13 MiB → 14.97 MiB`, smaller than `main` on 4/8 TUs), and `+0.4%` `libreflectcpp.a` size (`1,498 KiB → 1,504 KiB`).
+### Q1: If this JSON engine lands, is `yyjson` still needed?
 
-### Concrete structural before / after
+**TL;DR:** Yes — **not for hot-path JSON I/O**, which `DirectJsonCodec` and `DirectGeneric` completely bypass, but for **100% backwards-compatible public API surface** (`yyjson_read_flag` / `yyjson_write_flag`, `rfl::json::pretty`, `yyjson_val*` in `Reader::InputVarType` / `from_json_obj`, `yyjson_mut_doc*` in `Writer::doc()`) and **cold fallback paths** (syntax/complex schema error diagnostics, non-zero read/write flags, exotic processors/shapes, and `to_schema`). Because `DirectJsonPrimitives` already replaces all of `yyjson`'s hot-path algorithms, removing `yyjson` later is technically feasible in a breaking major release — keeping it here makes this PR drop-in and zero-risk.
+
+1. **Public API compatibility (breaking changes if removed):**
+   - `yyjson_read_flag` and `yyjson_write_flag` are part of the public signatures of `rfl::json::read`, `write`, `load`, `save`, and `to_schema`, and `rfl::json::pretty` aliases `YYJSON_WRITE_PRETTY`. Callers can pass any `YYJSON_READ_*` / `YYJSON_WRITE_*` flag (comments, trailing commas, `NaN`/`Inf`, 2-space pretty-printing, slash escaping, etc.).
+   - `rfl::json::Reader::InputVarType` / `InputObjectType` / `InputArrayType` wrap `yyjson_val*`, which is exposed through `rfl::json::read<T>(const InputVarType&)`, custom `T::from_json_obj(InputVarType)` constructors, and user `rfl::parsing::Parser<rfl::json::Reader, rfl::json::Writer, ...>` specializations.
+   - `rfl::json::Writer::doc()` publicly returns `yyjson_mut_doc*`.
+
+2. **Cold / fallback paths delegated to `yyjson`:**
+   - **Error diagnostics:** `DirectJsonReader` and `DirectGeneric` are speculative fast paths. On syntax errors or complex schema failures, they fall back to `yyjson` + `Parser` to produce exact upstream diagnostic messages (common valid-JSON missing-required-field and `rfl::NoExtraFields` unexpected-key errors are formatted zero-DOM via lazy `rfl::Error`).
+   - **Non-zero flags:** `rfl::json::pretty` and all non-default `yyjson` read/write flags.
+   - **Non-direct shapes & processors:** `FailFast`, `NoFieldNames`, `AddTagsToVariants`, `AddNamespacedTagsToVariants`, wide structs (`> 128` fields), `rfl::Field<...>` / `rfl::NamedTuple`, and embedded custom-`Parser` fields (parsed per-slice via `read_fallback_slice`).
+   - **JSON Schema emission:** `rfl::json::to_schema` builds and formats schemas via `yyjson_mut_doc`.
+
+3. **Path to dropping `yyjson` in a future major release (optional):**
+   - `DirectJsonPrimitives` already implements the hard algorithmic pieces (AVX2/SSE2/SWAR string scanning and escaping, strict UTF-8 & UTF-16 surrogate-pair validation, full-range Eisel-Lemire float/double parsing, and SSE2 16-digit BCD exact-parity Schubfach double formatting).
+   - Removing `yyjson` completely would require:
+     1. Extending the direct codec with native error formatting plus `NoFieldNames`, `FailFast`, `> 128`-field, `AddTagsToVariants`, and `NamedTuple` support.
+     2. Adding a small pretty-printer on `DirectJsonBuf` and emitting `to_schema` directly into `DirectJsonBuf`.
+     3. Taking a breaking API change to replace `yyjson_*_flag` with `rfl::json` option enums and remove `yyjson_val*` / `yyjson_mut_doc*` from `Reader`, `Writer`, and `from_json_obj`.
+
+---
+
+### Q2: `yyjson` is already extremely fast — how is the custom engine this much faster?
+
+**TL;DR:** We aren't out-parsing `yyjson`'s low-level C routines — we reuse the **same SOTA algorithms** (SIMD/SWAR string scanning, Eisel-Lemire float parsing, SSE2 Schubfach double formatting, 4-digit branchless `itoa`) while eliminating **everything a generic C DOM library is forced to do**: the entire intermediate `yyjson_doc` / `yyjson_mut_doc` allocation and second pass, runtime key scanning/copying/hashing on writes and in-order reads, dynamic token tag dispatch, and (for `rfl::Generic`) variant-probing error allocations. On typed C++ serde, single-pass compile-time specialization beats any two-pass generic DOM by **2×–6×** (and up to **12.4×** on `Generic` writes and **10.3× / 80.9×** on speculative packet probing).
+
+1. **Eliminating the intermediate DOM round-trip (two passes → one pass):**
+   - **Writes (`main` vs direct):** With `yyjson`, `rfl::json::write` builds a `ptr_named_tuple` view, allocates a `yyjson_mut_doc` arena and 24-byte linked-list `yyjson_mut_val` nodes, copies every field name and string into `yyjson`'s pool (`yyjson_mut_strncpy`), walks the linked list a *second time* in `yyjson_mut_write_opts` to format into a `malloc`'d buffer, copies into `std::string`, and frees both. `DirectJsonWriter` walks the C++ struct **once** into a re-entrancy-safe stack/TLS raw scratch buffer (`DirectJsonBuf`, avoiding C++20 `std::string` zero-fill overhead) and moves/copies out once at the exact final length.
+   - **Reads (`main` vs direct):** With `yyjson`, `rfl::json::read` allocates a DOM arena (16 B/token + string buffer) and builds a full AST in `yyjson_read_opts`, then walks the AST a *second time* in `reflect-cpp` checking `yyjson_is_*` tags, looking up field names, wrapping `Result<T>` per field, and copying strings *again* into `std::string`. `DirectJsonReader` streams bytes directly from `std::string_view` into C++ fields in **one pass** with zero DOM nodes and zero extra copies.
+
+2. **Compile-time schema knowledge (skipping work a generic C parser cannot skip):**
+   - **Baked field keys on write:** Instead of scanning, escaping, quoting, and copying `"seatCategoryId"` on every struct instance at runtime, `DirectJsonWriter` bakes `,"seatCategoryId":` at `consteval` and emits a single fixed-length `memcpy`.
+   - **Declaration-order straight-line matching on read:** When JSON keys arrive in struct order (the overwhelmingly common case — including structs with optional/default fields, `ExtraFields`, and `TaggedUnion`), `DirectJsonReader` matches keys with a single fixed-length `memcmp(p, "\"field0\":", 9)` — no key lexing, no string allocation, no hash table lookup. Out-of-order keys fall through to a `consteval` O(1) word-hash `switch`.
+   - **Type-directed parsing & token-mask pruning:** `yyjson` must run a generic token dispatcher and full int/uint/float number state machine on every value. Knowing the target C++ type lets `DirectJsonReader` jump directly to inline integer parsing, 1-shot SSE2 string scanning, or a 1-cycle leading-byte token mask (`{`, `[`, `"`, `t`/`f`, `0-9`) that prunes impossible untagged `std::variant` / `rfl::Variant` alternatives without probing.
+   - **Upfront bounds checks & register pointers:** For bounded numeric/flat structs, arrays, and high-escape strings, buffer headroom is ensured once per struct or chunk instead of once per token, keeping the write pointer in a register.
+   - **Grammar-only skipping & zero-alloc fail-fast errors:** Unknown fields are skipped without converting numbers or allocating strings, and `rfl::NoExtraFields` rejects the first unexpected key immediately with a lazy zero-alloc `rfl::Error`.
+
+3. **Same algorithmic floor (no primitive handicap) + fixing `rfl::Generic` reflection overhead:**
+   - Naive custom JSON codecs typically lose to `yyjson` on floats and strings. By combining `yyjson`/Glaze-class primitives (AVX2/SSE2/SWAR string scanning & escaping, SSE2 16-digit BCD Schubfach, 4-digit branchless `u64` LUT, full-range Eisel-Lemire + SWAR digit parsing) with zero-DOM compile-time monomorphization, we keep `yyjson`'s per-token speed without the DOM tax.
+   - On `rfl::Generic` workloads specifically, `main` also deserialized `Generic` through `Generic::ReflectionType` (probing `std::variant` alternatives sequentially with heap-allocated `rfl::Error` strings on misses) and deep-copied on write; `DirectGeneric`, `generic::PtrReader`, `generic::FastWriter`, and flat lazy-indexed `rfl::Object` remove all three bottlenecks.
+
+</details>
+
+<details>
+<summary><strong>Real-world OSS consumer citations &amp; full per-workload tables</strong></summary>
+
+### Structural before / after
 
 ```text
 // Before (upstream/main — two-pass generic DOM + heap-allocating errors):
@@ -37,43 +83,23 @@ read:  json_sv -> DirectJsonReader (straight-line memcmp or consteval word-hash 
                -> cold yyjson fallback only for syntax/exotic errors or non-zero flags
 ```
 
-For speculative JSON-RPC / controller packet probing with disjoint schemas (such as `fanuc-libs`), callers can also opt into fail-fast unknown-key rejection via `rfl::NoExtraFields`:
-
-```cpp
-// Before (default rfl::json::read<T> ignores unknown keys, so mismatched packets
-// must still scan the full JSON payload before reporting missing required fields):
-auto r = rfl::json::read<InstructionResponse>(packet);        // 21.50 us on main -> 2.11 us here
-
-// After (rfl::NoExtraFields fails fast on the first unexpected key zero-DOM):
-auto r = rfl::json::read<InstructionResponse, rfl::NoExtraFields>(packet);
-// 71.54 us on main -> 0.884 us here (80.9x faster; error: "Value named 'Command' not used.")
-```
-
-## Real-world OSS consumer motivation
+### Real-world OSS consumer citations
 
 | Project | Kind | Location | Concrete pain solved |
 | :--- | :--- | :--- | :--- |
-| `hudson-trading/slang-server` | Existing consumer | [`JsonRpcServer.h#L53-L132`](https://github.com/hudson-trading/slang-server/blob/1b413a4655877a55b3f8a450c23e4ba6c2bf4267/include/lsp/JsonRpcServer.h#L53-L132) | Every LSP request/response runs a 2-stage pipeline (`json::read<RpcRequest>` → `from_generic<P>`, `to_generic` → `json::write<RpcResponse>`, twice per keystroke for `DidChange`) with heavy untagged `rfl::Variant`s; sped up **6.00×** on RPC reads and **4.32×** on RPC writes. |
-| `FANUC-CORPORATION/fanuc_driver` | Existing consumer | [`rmi.cpp#L290-L344`](https://github.com/FANUC-CORPORATION/fanuc_driver/blob/da5db3f611cdc9dffe687e056c4e79bea584bf5c/fanuc_libs/rmi/src/rmi.cpp#L290-L344) | Probes every incoming TCP JSON reply against `InstructionResponse` and queued response types until one matches; sped up **10.19×** under default semantics and **80.9×** with `rfl::NoExtraFields` fail-fast probing. |
-| `games-on-whales/wolf` | Existing consumer | [`openapi.cpp#L41-L103`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/openapi.cpp#L41-L103), [`endpoints.cpp#L25-L163`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/endpoints.cpp#L25-L163) | Assembles OpenAPI specs via `to_schema<T>` → `json::read<JSONSchema>` → `json::write` and serves 17–25 field REST/config structs containing `TaggedUnion` runners; sped up **3.21×** on OpenAPI builds and **2.79×** on API writes. |
-| `openmoq/moqx` | Existing consumer | [`Loader.cpp#L78-L79`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/src/config/Loader.cpp#L78-L79), [`LoaderTest.cpp#L368-L392`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/test/config/LoaderTest.cpp#L368-L392) | Parses 84 KiB JSON schemas (`50`-key `$defs`) into `rfl::Generic` and validates typed `ParsedConfig` with `DefaultIfMissing`; sped up **5.38×** on schema reads and **4.88×** on config reads. |
-| `nvidia-holoscan/holoscan-sdk` | Existing consumer | [`reflect_backend.cpp#L16-L31`](https://github.com/nvidia-holoscan/holoscan-sdk/blob/358c772f2d2e88d117651a961d6f6bf9b650cf8d/src/config/reflect_backend.cpp#L16-L31) | Loads 79–82 key dynamic JSON execution plans into `rfl::Generic` and queries nested `rfl::Object` maps; sped up **12.41×** on writes, **3.77×** on reads, and **2.43×** on lookups. |
+| `hudson-trading/slang-server` | Existing consumer | [`JsonRpcServer.h#L53-L132`](https://github.com/hudson-trading/slang-server/blob/1b413a4655877a55b3f8a450c23e4ba6c2bf4267/include/lsp/JsonRpcServer.h#L53-L132) | Every LSP request/response runs a 2-stage pipeline (`json::read<RpcRequest>` → `from_generic<P>`, `to_generic` → `json::write<RpcResponse>`, twice per keystroke for `DidChange`) with heavy untagged `rfl::Variant`s; sped up **6.03×** on RPC reads and **4.37×** on RPC writes. |
+| `FANUC-CORPORATION/fanuc_driver` | Existing consumer | [`rmi.cpp#L290-L344`](https://github.com/FANUC-CORPORATION/fanuc_driver/blob/da5db3f611cdc9dffe687e056c4e79bea584bf5c/fanuc_libs/rmi/src/rmi.cpp#L290-L344) | Probes every incoming TCP JSON reply against `InstructionResponse` and queued response types until one matches; sped up **10.27×** under default semantics and **80.9×** with `rfl::NoExtraFields` fail-fast probing. |
+| `games-on-whales/wolf` | Existing consumer | [`openapi.cpp#L41-L103`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/openapi.cpp#L41-L103), [`endpoints.cpp#L25-L163`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/endpoints.cpp#L25-L163) | Assembles OpenAPI specs via `to_schema<T>` → `json::read<JSONSchema>` → `json::write` and serves 17–25 field REST/config structs containing `TaggedUnion` runners; sped up **3.26×** on OpenAPI builds and **2.69×** on API writes. |
+| `openmoq/moqx` | Existing consumer | [`Loader.cpp#L78-L79`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/src/config/Loader.cpp#L78-L79), [`LoaderTest.cpp#L368-L392`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/test/config/LoaderTest.cpp#L368-L392) | Parses 84 KiB JSON schemas (`50`-key `$defs`) into `rfl::Generic` and validates typed `ParsedConfig` with `DefaultIfMissing`; sped up **5.49×** on schema reads and **5.26×** on config reads. |
+| `nvidia-holoscan/holoscan-sdk` | Existing consumer | [`reflect_backend.cpp#L16-L31`](https://github.com/nvidia-holoscan/holoscan-sdk/blob/358c772f2d2e88d117651a961d6f6bf9b650cf8d/src/config/reflect_backend.cpp#L16-L31) | Loads 79–82 key dynamic JSON execution plans into `rfl::Generic` and queries nested `rfl::Object` maps; sped up **12.44×** on writes, **3.76×** on reads, and **2.48×** on lookups. |
 
-## Summary of changes
-
-- **Zero-DOM typed & generic codecs (`DirectJsonCodec`, `DirectGeneric`, `DirectJsonPrimitives`):** Compile-time monomorphized single-pass reader and writer for structs up to 128 fields (`DirectFieldMask`), vectors (including `std::array<double, 2>` GeoJSON rings), string maps, enums, `rfl::Literal` (with `noexcept` default ctor), `TaggedUnion`, and untagged `Variant`, backed by SIMD string scanning/escaping, SSE2 16-digit BCD exact-parity Schubfach float emission, a 4-digit branchless `u64` LUT, SWAR full-range Eisel-Lemire float parsing, and a re-entrancy-safe thread-local `DirectJsonBuf` scratch arena.
-- **Zero-copy `rfl::Generic` & fast `rfl::Object` / lazy `rfl::Error`:** Pointer-based `generic::PtrReader` and `generic::FastWriter` eliminate subtree copies across two-stage JSON-RPC pipelines; `rfl::Object` builds a single-allocation flat open-addressing hash index lazily for `N >= 9` keys with lock-free moves; `rfl::internal::Error` keeps `sizeof(Error) == 40` while deferring string formatting on `MissingFields`, `KeyNotFound`, and `UnusedField` until `.what()`/`.details()` is read.
-- **Consolidated parked perf PRs & `rfl::NoExtraFields` docs:** Consolidates the queued JSON-adjacent perf improvements (zero-alloc untagged variant probing, hybrid `TableVm`, `ViewReader` cursor hints, enum/tuple/validator/casing speedups) while preserving 100% `yyjson` fallback compatibility for syntax errors, exotic processors, and non-zero flags, and documents `rfl::NoExtraFields` speculative probing in `docs/content/processors.md` and `include/rfl/NoExtraFields.hpp`.
-
----
-
-## Benchmark results
+### Methodology
 
 All runs use Clang 23.1.6 (`-O3 -march=native`), 30 cyclic-interleaved rounds pinned to core 0, and single-threaded suite compilation (`--compile-jobs 1`) on Linux x86-64.
 
 - `V0_main`: `upstream/main` (`aaa991b54d21`)
 - `V1_uq`: `origin/upstream-queue` (`c73e8a580b55`)
-- `V_json_max`: `perf/json-maxxing` (`a6ac145b3a21`, squashed single commit on `upstream-queue`)
+- `V_json_max`: `perf/json-maxxing` (benchmarked on `a6ac145b3a21`; current HEAD `0324a8e941dc` adds only a compile-time custom-`Parser` forwarding fix in `FastWriter.hpp`/`Parser_default.hpp`, squashed single commit on `upstream-queue`)
 - `Glaze_strict` / `Glaze_default`: `stephenberry/glaze` `v9.1.0-64-gbc55f19d` (`bc55f19d`, C++23; `Glaze_strict` sets `error_on_missing_keys=true`, `skip_null_members=true` to match `reflect-cpp` required-field/optional semantics)
 
 ### 1. 40-workload `reflect-cpp` strict golden-parity suite (`40/40` exact FNV-1a parity)
@@ -100,9 +126,9 @@ All runs use Clang 23.1.6 (`-O3 -march=native`), 30 cyclic-interleaved rounds pi
 
 | Variant | Commit | `libreflectcpp.a` | Total `.o` | `.so` | Total Compile |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `V0_main` | `aaa991b54d21` | 1,498.2 KiB | 14,133.0 KiB | 8,479.9 KiB | 83.59 s |
-| `V1_uq` | `c73e8a580b55` | 782.3 KiB | 12,769.7 KiB | 7,375.7 KiB | 73.20 s |
-| `V_json_max` | `a6ac145b3a21` | 1,503.7 KiB (+0.4%) | 14,973.2 KiB (+5.9%) | 9,323.5 KiB (+9.9%) | 87.20 s (+4.3%) |
+| `V0_main` | `aaa991b54d21` | 1,498.2 KiB | 13.80 MiB (14,133.0 KiB) | 8,479.9 KiB | 83.59 s |
+| `V1_uq` | `c73e8a580b55` | 782.3 KiB | 12.47 MiB (12,769.7 KiB) | 7,375.7 KiB | 73.20 s |
+| `V_json_max` | `a6ac145b3a21` | 1,503.7 KiB (+0.4%) | 14.62 MiB (+5.9%) | 9,323.5 KiB (+9.9%) | 87.20 s (+4.3%) |
 
 Per-TU `.o` vs `V0_main`: `official` `-20.8%`, `glaze_pub` `-22.4%`, `wolf` `-12.3%`, `fanuc` `-7.5%`, `slang` `+16.9%`, `moqx` `+18.3%`, `holoscan` `+28.8%`.
 
@@ -153,23 +179,25 @@ Per-TU `.o` vs `V0_main`: `official` `-20.8%`, `glaze_pub` `-22.4%`, `wolf` `-12
 
 ### 2. Speculative packet probing & `rfl::NoExtraFields` (`fanuc-libs`)
 
-Production `fanuc-libs` ([`RMIConnection::checkForPacketInJSONResponses`](https://github.com/FANUC-CORPORATION/fanuc_driver/blob/da5db3f611cdc9dffe687e056c4e79bea584bf5c/fanuc_libs/rmi/src/rmi.cpp#L290-L344)) probes every incoming TCP JSON message against `InstructionResponse` first and then loops over queued response types until one matches.
+```cpp
+// Default rfl::json::read<T> ignores unknown keys (21.59 us on main -> 2.10 us here, 10.27x):
+auto r = rfl::json::read<InstructionResponse>(packet);
 
-On the exact 20-probe workload (4 non-instruction RMI responses, 3,130 bytes per iter, core 0, 30 rounds):
+// Opt-in rfl::NoExtraFields fails fast zero-DOM on the first unexpected key
+// (71.54 us on main -> 0.884 us here, 80.9x faster; error: "Value named 'Command' not used."):
+auto r = rfl::json::read<InstructionResponse, rfl::NoExtraFields>(packet);
+```
 
 | Mode | `V0_main` | `V1_uq` | `V_json_max` (pre-fix `7b3dacb5`) | `V_json_max` (`a6ac145b`) | Speedup vs `main` | `Glaze_strict` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Default `rfl::json::read<T>` (ignores unknown keys) | 21.59 us (145.0 MB/s) | 14.00 us (223.5 MB/s) | 7.37 us (424.4 MB/s) | **2.10 us** (1,488.7 MB/s) | **10.27×** | — |
 | Fail-fast `rfl::json::read<T, rfl::NoExtraFields>` (apples-to-apples) | 71.54 us (43.8 MB/s) | 42.96 us (72.9 MB/s) | — | **0.884 us** (3,539.6 MB/s) | **80.9×** | 0.30 us (10,094 MB/s) |
 
-- **Why the two modes differ:** Under default `rfl::json::read<T>`, unknown keys are ignored, so a mismatched struct must still skip/validate all fields before noticing missing required fields. With `rfl::NoExtraFields`, `DirectJsonReader` now aborts zero-DOM on the very first unexpected key (e.g. `"Command"` at byte ~11) and returns a lazy zero-alloc `rfl::Error` whose message matches upstream's end-user-facing wording (`"Value named 'Command' not used."`).
-- **Docs updated:** Added a *Speculative type probing and fail-fast dispatch* subsection in `docs/content/processors.md` and expanded `include/rfl/NoExtraFields.hpp` doc comments contrasting `rfl::NoExtraFields` (disjoint schemas) with `rfl::TaggedUnion` (shared discriminator key).
-
 ### 3. Cross-library comparison vs `stephenberry/glaze` (`v9.1.0-64-gbc55f19d`)
 
 #### 30-workload cross-library main suite (Tier 1 + Tier 2 + `stephenberry/json_performance`)
 
-`V_json_max` wins **26/30 workloads** vs `Glaze_strict` (**27/30** vs `Glaze_default`, **14/14 writes**; e.g., `wolf_config_read` `9.66 us` vs `11.97 us` = `1.24×` faster, `wolf_api_read` `20.95 us` vs `22.01 us` = `1.05×` faster, `telemetry_read` `1.54 us` vs `1.71 us` = `1.11×` faster; tied on `holoscan_generic_lookup` `3.82 vs 3.80 us` and `fanuc_rmi_read` `1.04 vs 1.01 us`).
+`V_json_max` wins **26/30 workloads** vs `Glaze_strict` (**27/30** vs `Glaze_default`, **14/14 writes**).
 
 | Bucket | Count | `V0_main` | `V1_uq` | `V_json_max` | `Glaze_strict` | `Glaze_default` | `V_json_max` / `Glaze_strict` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -183,22 +211,22 @@ On the exact 20-probe workload (4 non-instruction RMI responses, 3,130 bytes per
 
 #### 21-workload Glaze In-Repo Suite (`tests/json_performance/` + `benchmarks/generic_benchmark.cpp`)
 
-`V_json_max` wins **16/21 workloads** vs `Glaze_strict` and `Glaze_default` (**1.263× faster overall**) while compiling **27% faster** with a **37% smaller `.o`** (`13.22s` / `1,175.6 KiB` vs Glaze's `18.10s` / `1,871.8 KiB`).
+`V_json_max` wins **16/21 workloads** vs `Glaze_strict` and `Glaze_default` (**1.263× faster overall**) while compiling **27% faster** with a **37% smaller `.o`** (`13.22 s` / `1.15 MiB` vs Glaze's `18.10 s` / `1.83 MiB`).
 
 | Bucket | Count | `V0_main` | `V1_uq` | `V_json_max` | `Glaze_strict` | `Glaze_default` | `V_json_max` / `Glaze_strict` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **All** | 21 | 1.000× | 1.216× | **2.180×** | 1.726× | 1.736× | **1.263× faster** |
-| **Reads** | 11 | 1.000× | 1.113× | **1.787×** | 1.627× | 1.646× | **1.097× faster** |
-| **Writes** | 10 | 1.000× | 1.340× | **2.715×** | 1.842× | 1.839× | **1.475× faster** |
+| **Reads** | 11 | 1.000× | 1.113× | **1.787×** | 1.627× | 1.646× | **1.098× faster** |
+| **Writes** | 10 | 1.000× | 1.340× | **2.715×** | 1.842× | 1.839× | **1.472× faster** |
 | `InRepo:strings` | 4 | 1.000× | 1.027× | **1.830×** | 1.334× | 1.342× | **1.371× faster** (`6.15 GB/s` basic write) |
-| `InRepo:discord` (56-field guild) | 2 | 1.000× | 1.022× | **1.960×** | 1.435× | 1.450× | **1.366× faster** (both read & write won) |
-| `InRepo:generic` | 7 | 1.000× | 1.736× | **3.906×** | 2.450× | 2.474× | **1.594× faster** (7/7 sweep) |
-| `InRepo:big_mixed` | 2 | 1.000× | 1.074× | 1.279× | **1.291×** | 1.308× | 0.990× (won read, +9.2% write) |
+| `InRepo:discord` (56-field guild) | 2 | 1.000× | 1.022× | **1.960×** | 1.435× | 1.450× | **1.367× faster** (both read & write won) |
+| `InRepo:generic` | 7 | 1.000× | 1.736× | **3.906×** | 2.450× | 2.474× | **1.595× faster** (7/7 sweep) |
+| `InRepo:big_mixed` | 2 | 1.000× | 1.074× | 1.279× | **1.291×** | 1.308× | 0.988× (won read, +9.2% write) |
 | `InRepo:numbers` | 6 | 1.000× | 0.992× | 1.537× | **1.596×** | 1.589× | 0.963× (Note: `float` casts to `double` to preserve `V0_main` wire parity, emitting +52% bytes) |
 
 ### 4. Held-out potential-adopter ("guinea-pig") suite (12 workloads, `12/12` exact golden parity)
 
-Benchmarked on 4 held-out migration PoCs (`transmission`, `solidity`, `obs-websocket`, `osmium-tool`, 30 rounds, core 0, `--jobs 1`). Overall geomean vs `V0_main`: **`2.556×`** (`Reads: 2.187×`, `Writes: 2.986×`; `V1_uq`: `1.044×`) while compiling **10.1% faster** than `V0_main` (`31.94s` vs `35.51s`, `4,837.9 KiB` vs `4,657.1 KiB` `.o`).
+Benchmarked on 4 held-out migration PoCs (`transmission`, `solidity`, `obs-websocket`, `osmium-tool`, 30 rounds, core 0, `--jobs 1`). Overall geomean vs `V0_main`: **`2.556×`** (`Reads: 2.187×`, `Writes: 2.986×`; `V1_uq`: `1.044×`) while compiling **10.1% faster** than `V0_main` (`31.94 s` vs `35.51 s`, `4.72 MiB` vs `4.55 MiB` `.o`).
 
 | Workload | Guinea Pig | Dir | Bytes | `V0_main` us | `V1_uq` vs `main` | `V_json_max` us (MB/s) | `V_json_max` vs `main` |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -217,64 +245,7 @@ Benchmarked on 4 held-out migration PoCs (`transmission`, `solidity`, `obs-webso
 
 *\*`transmission_torrent_get_write`: `V0_main` allocates a 196 KiB output buffer per call, which crosses glibc's default 128 KiB `M_MMAP_THRESHOLD` (`419.87 us` with `mmap`/`munmap`; `144.96 us` when glibc raises its threshold). `V_json_max` writes into its retained TLS `DirectJsonBuf` scratch arena (`53.33 us`, `0.8%` IQR — **7.88×** faster on cold `mmap` and **2.72×** faster even when `V0_main` avoids `mmap`).*
 
----
-
-## Q&A
-
-### Q1: If this JSON engine lands, is `yyjson` still needed?
-
-**TL;DR:** Yes — **not for hot-path JSON I/O**, which `DirectJsonCodec` and `DirectGeneric` completely bypass, but for **100% backwards-compatible public API surface** (`yyjson_read_flag` / `yyjson_write_flag`, `rfl::json::pretty`, `yyjson_val*` in `Reader::InputVarType` / `from_json_obj`, `yyjson_mut_doc*` in `Writer::doc()`) and **cold fallback paths** (syntax/complex schema error diagnostics, non-zero read/write flags, exotic processors/shapes, and `to_schema`). Because `DirectJsonPrimitives` already replaces all of `yyjson`'s hot-path algorithms, removing `yyjson` later is technically feasible in a breaking major release — keeping it here makes this PR drop-in and zero-risk.
-
-<details>
-<summary><strong>Full answer: exact breakdown of what still uses <code>yyjson</code> and what dropping it would take</strong></summary>
-
-1. **Public API compatibility (breaking changes if removed):**
-   - `yyjson_read_flag` and `yyjson_write_flag` are part of the public signatures of `rfl::json::read`, `write`, `load`, `save`, and `to_schema`, and `rfl::json::pretty` aliases `YYJSON_WRITE_PRETTY`. Callers can pass any `YYJSON_READ_*` / `YYJSON_WRITE_*` flag (comments, trailing commas, `NaN`/`Inf`, 2-space pretty-printing, slash escaping, etc.).
-   - `rfl::json::Reader::InputVarType` / `InputObjectType` / `InputArrayType` wrap `yyjson_val*`, which is exposed through `rfl::json::read<T>(const InputVarType&)`, custom `T::from_json_obj(InputVarType)` constructors, and user `rfl::parsing::Parser<rfl::json::Reader, rfl::json::Writer, ...>` specializations.
-   - `rfl::json::Writer::doc()` publicly returns `yyjson_mut_doc*`.
-
-2. **Cold / fallback paths delegated to `yyjson`:**
-   - **Error diagnostics:** `DirectJsonReader` and `DirectGeneric` are speculative fast paths. On syntax errors or complex schema failures, they fall back to `yyjson` + `Parser` to produce exact upstream diagnostic messages (common valid-JSON missing-required-field and `rfl::NoExtraFields` unexpected-key errors are formatted zero-DOM via lazy `rfl::Error`).
-   - **Non-zero flags:** `rfl::json::pretty` and all non-default `yyjson` read/write flags.
-   - **Non-direct shapes & processors:** `FailFast`, `NoFieldNames`, `AddTagsToVariants`, `AddNamespacedTagsToVariants`, wide structs (`> 128` fields), `rfl::Field<...>` / `rfl::NamedTuple`, and embedded custom-`Parser` fields (parsed per-slice via `read_fallback_slice`).
-   - **JSON Schema emission:** `rfl::json::to_schema` builds and formats schemas via `yyjson_mut_doc`.
-
-3. **Path to dropping `yyjson` in a future major release (optional):**
-   - `DirectJsonPrimitives` already implements the hard algorithmic pieces (AVX2/SSE2/SWAR string scanning and escaping, strict UTF-8 & UTF-16 surrogate-pair validation, full-range Eisel-Lemire float/double parsing, and SSE2 16-digit BCD exact-parity Schubfach double formatting).
-   - Removing `yyjson` completely would require:
-     1. Extending the direct codec with native error formatting plus `NoFieldNames`, `FailFast`, `> 128`-field, `AddTagsToVariants`, and `NamedTuple` support.
-     2. Adding a small pretty-printer on `DirectJsonBuf` and emitting `to_schema` directly into `DirectJsonBuf`.
-     3. Taking a breaking API change to replace `yyjson_*_flag` with `rfl::json` option enums and remove `yyjson_val*` / `yyjson_mut_doc*` from `Reader`, `Writer`, and `from_json_obj`.
-
 </details>
-
----
-
-### Q2: `yyjson` is already extremely fast — how is the custom engine this much faster?
-
-**TL;DR:** We aren't out-parsing `yyjson`'s low-level C routines — we reuse the **same SOTA algorithms** (SIMD/SWAR string scanning, Eisel-Lemire float parsing, SSE2 Schubfach double formatting, 4-digit branchless `itoa`) while eliminating **everything a generic C DOM library is forced to do**: the entire intermediate `yyjson_doc` / `yyjson_mut_doc` allocation and second pass, runtime key scanning/copying/hashing on writes and in-order reads, dynamic token tag dispatch, and (for `rfl::Generic`) variant-probing error allocations. On typed C++ serde, single-pass compile-time specialization beats any two-pass generic DOM by **2×–6×** (and up to **12.4×** on `Generic` writes and **10.2× / 80.9×** on speculative packet probing).
-
-<details>
-<summary><strong>Full answer: the three architectural advantages over a generic C DOM</strong></summary>
-
-1. **Eliminating the intermediate DOM round-trip (two passes → one pass):**
-   - **Writes (`main` vs direct):** With `yyjson`, `rfl::json::write` builds a `ptr_named_tuple` view, allocates a `yyjson_mut_doc` arena and 24-byte linked-list `yyjson_mut_val` nodes, copies every field name and string into `yyjson`'s pool (`yyjson_mut_strncpy`), walks the linked list a *second time* in `yyjson_mut_write_opts` to format into a `malloc`'d buffer, copies into `std::string`, and frees both. `DirectJsonWriter` walks the C++ struct **once** into a re-entrancy-safe stack/TLS raw scratch buffer (`DirectJsonBuf`, avoiding C++20 `std::string` zero-fill overhead) and moves/copies out once at the exact final length.
-   - **Reads (`main` vs direct):** With `yyjson`, `rfl::json::read` allocates a DOM arena (16 B/token + string buffer) and builds a full AST in `yyjson_read_opts`, then walks the AST a *second time* in `reflect-cpp` checking `yyjson_is_*` tags, looking up field names, wrapping `Result<T>` per field, and copying strings *again* into `std::string`. `DirectJsonReader` streams bytes directly from `std::string_view` into C++ fields in **one pass** with zero DOM nodes and zero extra copies.
-
-2. **Compile-time schema knowledge (skipping work a generic C parser cannot skip):**
-   - **Baked field keys on write:** Instead of scanning, escaping, quoting, and copying `"seatCategoryId"` on every struct instance at runtime, `DirectJsonWriter` bakes `,"seatCategoryId":` at `consteval` and emits a single fixed-length `memcpy`.
-   - **Declaration-order straight-line matching on read:** When JSON keys arrive in struct order (the overwhelmingly common case — including structs with optional/default fields, `ExtraFields`, and `TaggedUnion`), `DirectJsonReader` matches keys with a single fixed-length `memcmp(p, "\"field0\":", 9)` — no key lexing, no string allocation, no hash table lookup. Out-of-order keys fall through to a `consteval` O(1) word-hash `switch`.
-   - **Type-directed parsing & token-mask pruning:** `yyjson` must run a generic token dispatcher and full int/uint/float number state machine on every value. Knowing the target C++ type lets `DirectJsonReader` jump directly to inline integer parsing, 1-shot SSE2 string scanning, or a 1-cycle leading-byte token mask (`{`, `[`, `"`, `t`/`f`, `0-9`) that prunes impossible untagged `std::variant` / `rfl::Variant` alternatives without probing.
-   - **Upfront bounds checks & register pointers:** For bounded numeric/flat structs, arrays, and high-escape strings, buffer headroom is ensured once per struct or chunk instead of once per token, keeping the write pointer in a register.
-   - **Grammar-only skipping & zero-alloc fail-fast errors:** Unknown fields are skipped without converting numbers or allocating strings, and `rfl::NoExtraFields` rejects the first unexpected key immediately with a lazy zero-alloc `rfl::Error`.
-
-3. **Same algorithmic floor (no primitive handicap) + fixing `rfl::Generic` reflection overhead:**
-   - Naive custom JSON codecs typically lose to `yyjson` on floats and strings. By combining `yyjson`/Glaze-class primitives (AVX2/SSE2/SWAR string scanning & escaping, SSE2 16-digit BCD Schubfach, 4-digit branchless `u64` LUT, full-range Eisel-Lemire + SWAR digit parsing) with zero-DOM compile-time monomorphization, we keep `yyjson`'s per-token speed without the DOM tax.
-   - On `rfl::Generic` workloads specifically, `main` also deserialized `Generic` through `Generic::ReflectionType` (probing `std::variant` alternatives sequentially with heap-allocated `rfl::Error` strings on misses) and deep-copied on write; `DirectGeneric`, `generic::PtrReader`, `generic::FastWriter`, and flat lazy-indexed `rfl::Object` remove all three bottlenecks.
-
-</details>
-
----
 
 <details>
 <summary><strong>For Agents</strong></summary>
@@ -282,18 +253,22 @@ Benchmarked on 4 held-out migration PoCs (`transmission`, `solidity`, `obs-webso
 ### Branch & Commit Stack
 
 - **Worktree:** `/root/refl-cpp-workbench/.work/reflect-cpp/wt-json-max`
-- **Branch:** `perf/json-maxxing` (`a6ac145b3a21`, single squashed commit on `origin/upstream-queue` `c73e8a580b55`), benchmarked against `upstream/main` (`aaa991b54d21`).
-- **Measurement issue:** [`clockblocker/refl-cpp-workbench#68`](https://github.com/clockblocker/refl-cpp-workbench/issues/68)
-- **Diffstat vs `c73e8a58`:** 143 files changed, +26,584 / -3,767 lines.
+- **Branch:** `perf/json-maxxing` (`0324a8e941dc`, single squashed commit on `origin/upstream-queue` `c73e8a580b55`; 30-round benchmark receipts captured on pre-amend `a6ac145b3a21`, differing only by the compile-time custom-`Parser` forwarding fix in `FastWriter.hpp`/`Parser_default.hpp`), benchmarked against `upstream/main` (`aaa991b54d21`).
+- **Companion PRs & receipt:**
+  - Benchmark harnesses, JSON receipts & chart script PR: [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69) (charts committed at `59f2dfc1956d`)
+  - Stacked GTest unit-test PR (21 tests): [`clockblocker/reflect-cpp#336`](https://github.com/clockblocker/reflect-cpp/pull/336)
+  - Measurement issue: [`clockblocker/refl-cpp-workbench#68`](https://github.com/clockblocker/refl-cpp-workbench/issues/68)
+- **Diffstat vs `c73e8a58`:** 143 files changed, +26,639 / -3,768 lines.
 - **Consolidated parked fork PRs** (all from `clockblocker/reflect-cpp`; pure API additions like `rfl::json::Raw`, `json-flags`, `EnumNames`, `TransformEnumNames` intentionally excluded):
   - Core JSON-adjacent batch: `#228`, `#234`, `#237`, `#239`, `#240`, `#244`, `#248`, `#250`, `#251`, `#254`, `#260`, `#264` (Part B), `#265`, `#274`, `#292`, `#293`, `#296`, `#297`, `#298`, `#299`, `#300`, `#301` (perf-only), `#306`, `#309` (preserving upstream `#775` `StringMapKey`).
   - Parked RFCs & engine foundations: `#317` (zero-alloc variant probe), `#269`/`#320`/`#321` (hybrid `TableVm`, `DirectJsonBuf`, `DirectJsonScanner` + hardening), `#318` (zero-copy `generic::PtrReader`), `#319` (lazy atomic flat `rfl::Object` hash index).
 
-### Verification Receipt (exact tree `a6ac145b3a21`)
+### Verification Receipt (`a6ac145b3a21` + post-amend `0324a8e941dc`)
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Clang 23.1.6 static (`-DREFLECTCPP_STRICT_WARNINGS=ON`) | **619/619 PASS** | 0 warnings |
+| Clang 23.1.6 static (`-DREFLECTCPP_STRICT_WARNINGS=ON`) | **619/619 PASS** | 0 warnings (re-verified on HEAD `0324a8e941dc`) |
+| Stacked GTest PR [`clockblocker/reflect-cpp#336`](https://github.com/clockblocker/reflect-cpp/pull/336) (21 new unit & concurrency tests) | **21/21 PASS** | Verified on HEAD `0324a8e941dc` across Clang 23 (`-Werror -Wsign-conversion -Wextra-semi`), GCC 13.4, ASan+UBSan+LSan, and TSan |
 | Clang 23.1.6 shared (`-DBUILD_SHARED_LIBS=ON -fvisibility=hidden`, strict warnings) | **619/619 PASS** | 0 warnings; verifies `RFL_API` symbol exports (`kDigits40000`, primitives, scratch) |
 | GCC 13.4.0 static (`-DREFLECTCPP_STRICT_WARNINGS=ON -Wno-maybe-uninitialized`) | **619/619 PASS** | 0 warnings (`-Wno-maybe-uninitialized` for libstdc++ PR105329 in `optional<string>`) |
 | Standalone public headers (`-Wall -Wextra -Werror -Wsign-conversion -Wextra-semi`) | **10/10 PASS** | Both Clang 23 & GCC 13 (`rfl.hpp`, `rfl/json.hpp`, `rfl/Literal.hpp`, `rfl/Object.hpp`, `rfl/Variant.hpp`, `rfl/NoExtraFields.hpp`, `rfl/from_generic.hpp`, `rfl/to_generic.hpp`, `rfl/json/read.hpp`, `rfl/json/write.hpp`) |
@@ -305,14 +280,18 @@ Benchmarked on 4 held-out migration PoCs (`transmission`, `solidity`, `obs-webso
 | OSS consumer `fanuc-libs` (Clang 23) | **27/27 non-UDP PASS** | All 12 RMI JSON ser/deser tests pass (3 timeouts are UDP hardware `StreamMotionConnectionTest.*`) |
 | OSS consumer `moqx` (Clang 23) | **1,566/1,603 PASS** | **219/219** `moqx_config_test` & **81/81** `moqx_admin_stats_test` PASS (37 failures/timeouts are WSL2 QUIC networking tests) |
 
-### Saved Local Benchmark Receipts & Reproduction Commands
+### Committed Benchmark Receipts & Reproduction Commands
 
-- **Suite A (40w strict parity):** `/root/refl-cpp-workbench/.work/json-maxxing-build/final_40w_30r_results.json`
-- **Held-Out Guinea-Pig Suite (12w strict parity):** `/root/refl-cpp-workbench/.work/json-guinea-pigs-build/ab_main_vs_json_max.json`
-- **Suite B (30w vs Glaze):** `/root/refl-cpp-workbench/.work/json-maxxing-glaze-build/final_glaze_main30_30r.json`
-- **Suite C (21w Glaze In-Repo):** `/root/refl-cpp-workbench/.work/json-maxxing-glaze-build/final_glaze_inrepo21_30r.json`
+Committed in [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69) under `benchmarks/json-maxxing/results/`:
+- `main_40w_30r.json` (40w strict parity)
+- `glaze_main30_30r.json` (30w cross-lib vs Glaze)
+- `glaze_inrepo21_30r.json` (21w Glaze In-Repo)
+- `guinea_pigs_12w_30r.json` (12w held-out potential adopters)
 
 ```bash
+# Regenerate both PNG charts directly from the committed JSON receipts
+python3 benchmarks/json-maxxing/plot_pr_charts.py
+
 # Suite A: 40-workload reflect-cpp strict golden-parity
 python3 /root/refl-cpp-workbench/benchmarks/json-maxxing/run_bench.py \
   --build-dir /root/refl-cpp-workbench/.work/json-maxxing-build \
