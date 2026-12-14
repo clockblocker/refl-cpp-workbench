@@ -793,7 +793,7 @@ def plot_consumer_workflows(
             "opt-in rfl::NoExtraFields+FailFast rejects unknown keys zero-DOM (Glaze strict marker omitted on this row)."
         )
     footnote = (
-        f"*transmission_torrent_get_write: {trans_write_x:.2f}× vs main cold mmap (2.72× warm).   "
+        f"*transmission_torrent_get_write: {trans_write_x:.2f}× vs main (V0_main crosses glibc 128 KiB M_MMAP_THRESHOLD).   "
         f"†fanuc_rmi_probe_miss: default rfl::json::read ignores unknown keys ({fanuc_miss_x:.2f}× vs main);\n"
         f"{probe_note}"
     )
