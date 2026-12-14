@@ -542,9 +542,9 @@ void init_glaze_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.citm_ser.size()), citm_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(g_fix.citm_obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(g_fix.citm_obj, buf);
              }
              return sink;
            });
@@ -564,9 +564,9 @@ void init_glaze_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.canada_ser.size()), can_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(g_fix.canada_obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(g_fix.canada_obj, buf);
              }
              return sink;
            });
@@ -586,9 +586,9 @@ void init_glaze_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.licenses_ser.size()), lic_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(g_fix.licenses_obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(g_fix.licenses_obj, buf);
              }
              return sink;
            });
@@ -608,9 +608,9 @@ void init_glaze_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.person_ser.size()), per_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(g_fix.person_obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(g_fix.person_obj, buf);
              }
              return sink;
            });
@@ -630,9 +630,9 @@ void init_glaze_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.rec2_ser.size()), rec2_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(g_fix.rec2_obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(g_fix.rec2_obj, buf);
              }
              return sink;
            });
@@ -652,9 +652,9 @@ void init_glaze_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.rec16_ser.size()), rec16_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(g_fix.rec16_obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(g_fix.rec16_obj, buf);
              }
              return sink;
            });
@@ -674,9 +674,9 @@ void init_glaze_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.tel_ser.size()), tel_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(*g_fix.tel_obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(*g_fix.tel_obj, buf);
              }
              return sink;
            });

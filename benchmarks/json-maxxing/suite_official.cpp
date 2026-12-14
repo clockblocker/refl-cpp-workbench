@@ -394,9 +394,9 @@ void init_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.citm_ser.size()), citm_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_fix.citm_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_fix.citm_obj, buf);
              }
              return sink;
            });
@@ -415,9 +415,9 @@ void init_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.canada_ser.size()), can_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_fix.canada_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_fix.canada_obj, buf);
              }
              return sink;
            });
@@ -436,9 +436,9 @@ void init_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.licenses_ser.size()), lic_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_fix.licenses_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_fix.licenses_obj, buf);
              }
              return sink;
            });
@@ -457,9 +457,9 @@ void init_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.person_ser.size()), per_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_fix.person_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_fix.person_obj, buf);
              }
              return sink;
            });
@@ -479,9 +479,9 @@ void init_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.rec2_ser.size()), rec2_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_fix.rec2_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_fix.rec2_obj, buf);
              }
              return sink;
            });
@@ -501,9 +501,9 @@ void init_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.rec16_ser.size()), rec16_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_fix.rec16_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_fix.rec16_obj, buf);
              }
              return sink;
            });
@@ -522,9 +522,9 @@ void init_official(const SuitePaths& paths) {
            static_cast<double>(g_fix.tel_ser.size()), tel_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(*g_fix.tel_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(*g_fix.tel_obj, buf);
              }
              return sink;
            });

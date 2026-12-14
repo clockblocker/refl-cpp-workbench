@@ -95,10 +95,11 @@ void init_glaze_inrepo_generic(const SuitePaths&) {
            static_cast<double>(g_gen.small_ser.size()), small_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto res = glz::write<kWriteOpts>(g_gen.small_obj);
-               if (!res) [[unlikely]] return 0;
-               sink += res->size();
+               const std::size_t n = bench_glz_write_len(g_gen.small_obj, buf);
+               if (n == 0) [[unlikely]] return 0;
+               sink += n;
              }
              return sink;
            });
@@ -128,10 +129,11 @@ void init_glaze_inrepo_generic(const SuitePaths&) {
            static_cast<double>(g_gen.med_ser.size()), med_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto res = glz::write<kWriteOpts>(g_gen.med_obj);
-               if (!res) [[unlikely]] return 0;
-               sink += res->size();
+               const std::size_t n = bench_glz_write_len(g_gen.med_obj, buf);
+               if (n == 0) [[unlikely]] return 0;
+               sink += n;
              }
              return sink;
            });
@@ -152,10 +154,11 @@ void init_glaze_inrepo_generic(const SuitePaths&) {
            static_cast<double>(g_gen.large_ser.size()), large_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto res = glz::write<kWriteOpts>(g_gen.large_obj);
-               if (!res) [[unlikely]] return 0;
-               sink += res->size();
+               const std::size_t n = bench_glz_write_len(g_gen.large_obj, buf);
+               if (n == 0) [[unlikely]] return 0;
+               sink += n;
              }
              return sink;
            });

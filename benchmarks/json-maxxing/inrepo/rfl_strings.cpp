@@ -72,9 +72,9 @@ void init_inrepo_strings(const SuitePaths&) {
            static_cast<double>(g_str.esc_ser.size()), esc_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_str.esc_vec);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_str.esc_vec, buf);
              }
              return sink;
            });
@@ -93,9 +93,9 @@ void init_inrepo_strings(const SuitePaths&) {
            static_cast<double>(g_str.basic_ser.size()), basic_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_str.basic_vec);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_str.basic_vec, buf);
              }
              return sink;
            });

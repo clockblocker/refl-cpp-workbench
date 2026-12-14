@@ -183,6 +183,26 @@ inline uint64_t summarize_generic(const rfl::Generic& g) noexcept {
       var);
 }
 
+template <class Obj>
+inline uint64_t lookup_summary(const Obj& obj, const char* k) {
+  if constexpr (requires { obj.find_ptr(k); }) {
+    const auto* res = obj.find_ptr(k);
+    return res ? (0x100ULL | summarize_generic(*res)) : 0xFFULL;
+  } else {
+    auto res = obj.get(k);
+    return res ? (0x100ULL | summarize_generic(*res)) : 0xFFULL;
+  }
+}
+
+template <class Obj>
+inline uint64_t lookup_absent_flag(const Obj& obj, const char* k) {
+  if constexpr (requires { obj.find_ptr(k); }) {
+    return obj.find_ptr(k) ? 1ULL : 0x55ULL;
+  } else {
+    return obj.get(k) ? 1ULL : 0x55ULL;
+  }
+}
+
 uint64_t run_holoscan_lookup_once() {
   uint64_t h = 14695981039346656037ULL;
 
@@ -211,10 +231,10 @@ uint64_t run_holoscan_lookup_once() {
     for (const char* nk : kPartNestedKeys) {
       mix_fnv(h, summarize_generic(part.at(nk)));
     }
-    // get(const char*) across present scalars, version-optional keys, and absent keys
+    // Zero-copy find_ptr(const char*) where available (matches Glaze obj.find()),
+    // falling back to get(const char*) on pre-find_ptr baselines (V0_main / V1_uq).
     for (const char* k : kHoloscanGetKeys) {
-      auto res = obj.get(k);
-      mix_fnv(h, res ? (0x100ULL | summarize_generic(*res)) : 0xFFULL);
+      mix_fnv(h, lookup_summary(obj, k));
     }
     // count(const char*) across present and absent keys
     for (const char* k : kHoloscanCountKeys) {
@@ -239,8 +259,7 @@ uint64_t run_holoscan_lookup_once() {
     mix_fnv(h, static_cast<uint64_t>(defs.count(k)));
   }
   for (const char* k : kMoqxGetAbsentKeys) {
-    auto res = defs.get(k);
-    mix_fnv(h, res ? 1ULL : 0x55ULL);
+    mix_fnv(h, lookup_absent_flag(defs, k));
   }
 
   return h;
@@ -319,11 +338,11 @@ void init_holoscan(const SuitePaths& paths) {
   add_case("holoscan_generic_write", "consumer", "holoscan", "write", ser_bytes, holoscan_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s0 = rfl::json::write(g_holoscan.objs[0]);
-               auto s1 = rfl::json::write(g_holoscan.objs[1]);
-               auto s2 = rfl::json::write(g_holoscan.objs[2]);
-               sink += s0.size() + s1.size() + s2.size();
+               sink += RFL_BENCH_WRITE_LEN(g_holoscan.objs[0], buf) +
+                       RFL_BENCH_WRITE_LEN(g_holoscan.objs[1], buf) +
+                       RFL_BENCH_WRITE_LEN(g_holoscan.objs[2], buf);
              }
              return sink;
            });

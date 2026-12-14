@@ -75,9 +75,9 @@ void init_glaze_pub(const SuitePaths&) {
            static_cast<double>(g_pub.obj_ser.size()), obj_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_pub.obj_val);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_pub.obj_val, buf);
              }
              return sink;
            });
@@ -96,9 +96,9 @@ void init_glaze_pub(const SuitePaths&) {
            static_cast<double>(g_pub.abc_ser.size()), abc_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_pub.abc_val);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_pub.abc_val, buf);
              }
              return sink;
            });

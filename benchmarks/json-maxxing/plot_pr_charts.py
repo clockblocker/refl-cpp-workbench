@@ -149,7 +149,9 @@ def place_paired_labels(
 def plot_overall_perf(
     main_40w: dict[str, Any],
     glaze_30w: dict[str, Any],
+    glaze_30w_reuse: dict[str, Any] | None,
     glaze_21w: dict[str, Any],
+    glaze_21w_reuse: dict[str, Any] | None,
     guinea_12w: dict[str, Any],
     out_path: Path,
 ) -> None:
@@ -171,20 +173,22 @@ def plot_overall_perf(
     g30_all_margin = (1.0 / glaze_30w["geomeans_vs_v2"]["All"]["Glaze_strict"] - 1.0) * 100.0
     g30_wins, g30_total = count_wins(glaze_30w["cases"], "V_json_max", "Glaze_strict")
 
-    g30_r_d = glaze_30w["geomeans"]["Reads"]["V_json_max"]
-    g30_r_g = glaze_30w["geomeans"]["Reads"]["Glaze_strict"]
-    g30_r_margin = (1.0 / glaze_30w["geomeans_vs_v2"]["Reads"]["Glaze_strict"] - 1.0) * 100.0
-    g30_r_total = sum(1 for c in glaze_30w["cases"] if c["direction"] == "read")
-
-    g30_w_d = glaze_30w["geomeans"]["Writes"]["V_json_max"]
-    g30_w_g = glaze_30w["geomeans"]["Writes"]["Glaze_strict"]
-    g30_w_margin = (1.0 / glaze_30w["geomeans_vs_v2"]["Writes"]["Glaze_strict"] - 1.0) * 100.0
-    g30_w_wins, g30_w_total = count_wins(glaze_30w["cases"], "V_json_max", "Glaze_strict", "write")
+    g30r_src = glaze_30w_reuse if glaze_30w_reuse is not None else glaze_30w
+    g30r_all_d = g30r_src["geomeans"]["All"]["V_json_max"]
+    g30r_all_g = g30r_src["geomeans"]["All"]["Glaze_strict"]
+    g30r_all_margin = (1.0 / g30r_src["geomeans_vs_v2"]["All"]["Glaze_strict"] - 1.0) * 100.0
+    g30r_wins, g30r_total = count_wins(g30r_src["cases"], "V_json_max", "Glaze_strict")
 
     g21_all_d = glaze_21w["geomeans"]["All"]["V_json_max"]
     g21_all_g = glaze_21w["geomeans"]["All"]["Glaze_strict"]
     g21_all_margin = (1.0 / glaze_21w["geomeans_vs_v2"]["All"]["Glaze_strict"] - 1.0) * 100.0
     g21_wins, g21_total = count_wins(glaze_21w["cases"], "V_json_max", "Glaze_strict")
+
+    g21r_src = glaze_21w_reuse if glaze_21w_reuse is not None else glaze_21w
+    g21r_all_d = g21r_src["geomeans"]["All"]["V_json_max"]
+    g21r_all_g = g21r_src["geomeans"]["All"]["Glaze_strict"]
+    g21r_all_margin = (1.0 / g21r_src["geomeans_vs_v2"]["All"]["Glaze_strict"] - 1.0) * 100.0
+    g21r_wins, g21r_total = count_wins(g21r_src["cases"], "V_json_max", "Glaze_strict")
 
     # Build metrics (exact seconds and MiB = bytes / 1024^2)
     b40_main_s = main_40w["build"]["V0_main"]["suite"]["total_compile_s"]
@@ -266,7 +270,7 @@ def plot_overall_perf(
             "y": 1.92,
         },
         {
-            "label": f"{g30_total}w Cross-Lib Suite",
+            "label": f"{g30_total}w Cross-Lib (1-arg write)",
             "direct": g30_all_d,
             "glaze": g30_all_g,
             "sub": f"(+{g30_all_margin:.0f}% vs Glaze, {g30_wins}/{g30_total})",
@@ -275,32 +279,28 @@ def plot_overall_perf(
             "y": 3.28,
         },
         {
-            "label": f"{g30_total}w Cross-Lib Reads ({g30_r_total}w)",
-            "direct": g30_r_d,
-            "glaze": g30_r_g,
-            "sub": f"(+{g30_r_margin:.0f}% vs Glaze)",
+            "label": f"{g30r_total}w Cross-Lib (reused buf)",
+            "direct": g30r_all_d,
+            "glaze": g30r_all_g,
+            "sub": f"(+{g30r_all_margin:.0f}% vs Glaze, {g30r_wins}/{g30r_total})",
             "sub_color": COLOR_POS_DELTA,
             "sub_weight": "bold",
             "y": 4.38,
         },
         {
-            "label": f"{g30_total}w Cross-Lib Writes ({g30_w_total}w)",
-            "direct": g30_w_d,
-            "glaze": g30_w_g,
-            "sub": (
-                f"(+{g30_w_margin:.0f}%, {g30_w_wins}/{g30_w_total} sweep)"
-                if g30_w_wins == g30_w_total
-                else f"(+{g30_w_margin:.0f}%, {g30_w_wins}/{g30_w_total})"
-            ),
+            "label": f"{g21_total}w In-Repo (1-arg write)",
+            "direct": g21_all_d,
+            "glaze": g21_all_g,
+            "sub": f"(+{g21_all_margin:.0f}% vs Glaze, {g21_wins}/{g21_total})",
             "sub_color": COLOR_POS_DELTA,
             "sub_weight": "bold",
             "y": 5.48,
         },
         {
-            "label": f"{g21_total}w Glaze In-Repo Suite",
-            "direct": g21_all_d,
-            "glaze": g21_all_g,
-            "sub": f"(+{g21_all_margin:.0f}% vs Glaze, {g21_wins}/{g21_total})",
+            "label": f"{g21r_total}w In-Repo (reused buf)",
+            "direct": g21r_all_d,
+            "glaze": g21r_all_g,
+            "sub": f"(+{g21r_all_margin:.0f}% vs Glaze, {g21r_wins}/{g21r_total})",
             "sub_color": COLOR_POS_DELTA,
             "sub_weight": "bold",
             "y": 6.58,
@@ -641,7 +641,7 @@ def plot_consumer_workflows(
         mlines.Line2D(
             [], [], color="none", marker="D", markersize=6.8,
             markerfacecolor=COLOR_DIAMOND, markeredgecolor="#FFFFFF", markeredgewidth=1.0,
-            label="Glaze (strict) speedup vs main (where run)",
+            label="Glaze (strict, reused buf) speedup vs main (where run)",
         ),
         mlines.Line2D(
             [], [], color=REF_LINE, linestyle="--", linewidth=1.2,
@@ -831,7 +831,11 @@ def main() -> None:
 
     main_40w = load_json(args.results_dir / "main_40w_30r.json")
     glaze_30w = load_json(args.results_dir / "glaze_main30_30r.json")
+    glaze_30w_reuse_p = args.results_dir / "glaze_main30_reuse_30r.json"
+    glaze_30w_reuse = load_json(glaze_30w_reuse_p) if glaze_30w_reuse_p.exists() else None
     glaze_21w = load_json(args.results_dir / "glaze_inrepo21_30r.json")
+    glaze_21w_reuse_p = args.results_dir / "glaze_inrepo21_reuse_30r.json"
+    glaze_21w_reuse = load_json(glaze_21w_reuse_p) if glaze_21w_reuse_p.exists() else None
     guinea_12w = load_json(args.results_dir / "guinea_pigs_12w_30r.json")
     fanuc_probe_path = args.results_dir / "fanuc_probe_miss_30r.json"
     fanuc_probe = load_json(fanuc_probe_path) if fanuc_probe_path.exists() else None
@@ -839,8 +843,16 @@ def main() -> None:
     out_overall = args.out_dir / "overall_perf.png"
     out_consumers = args.out_dir / "consumer_workflows.png"
 
-    plot_overall_perf(main_40w, glaze_30w, glaze_21w, guinea_12w, out_overall)
-    plot_consumer_workflows(main_40w, glaze_30w, guinea_12w, out_consumers, fanuc_probe)
+    plot_overall_perf(
+        main_40w, glaze_30w, glaze_30w_reuse, glaze_21w, glaze_21w_reuse, guinea_12w, out_overall
+    )
+    plot_consumer_workflows(
+        main_40w,
+        glaze_30w_reuse if glaze_30w_reuse is not None else glaze_30w,
+        guinea_12w,
+        out_consumers,
+        fanuc_probe,
+    )
 
     print(f"Wrote {out_overall}")
     print(f"Wrote {out_consumers}")

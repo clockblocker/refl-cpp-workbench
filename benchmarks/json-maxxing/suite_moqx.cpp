@@ -114,9 +114,9 @@ void init_moqx(const SuitePaths& paths) {
            static_cast<double>(g_moqx.cfg_ser.size()), cfg_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(*g_moqx.cfg_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(*g_moqx.cfg_obj, buf);
              }
              return sink;
            });

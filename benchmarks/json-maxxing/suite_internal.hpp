@@ -11,6 +11,24 @@
 #include <utility>
 #include <vector>
 
+#ifndef BENCH_WRITE_REUSE
+#define BENCH_WRITE_REUSE 0
+#endif
+
+#if BENCH_WRITE_REUSE
+#define RFL_BENCH_WRITE_LEN(obj, buf)                                \
+  ([&](const auto& _o, std::string& _b) -> std::size_t {             \
+    if constexpr (requires { rfl::json::write(_o, _b); }) {          \
+      rfl::json::write(_o, _b);                                      \
+    } else {                                                         \
+      _b = rfl::json::write(_o);                                     \
+    }                                                                \
+    return _b.size();                                                \
+  }((obj), (buf)))
+#else
+#define RFL_BENCH_WRITE_LEN(obj, buf) ((void)(buf), rfl::json::write(obj).size())
+#endif
+
 namespace json_maxxing {
 
 struct CaseEntry {

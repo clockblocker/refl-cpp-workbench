@@ -113,12 +113,13 @@ void init_fanuc(const SuitePaths&) {
   add_case("fanuc_rmi_write", "consumer", "fanuc", "write", fanuc_bytes, fanuc_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               sink += rfl::json::write(g_fanuc.batch.linear_req).size() +
-                       rfl::json::write(g_fanuc.batch.status_resp).size() +
-                       rfl::json::write(g_fanuc.batch.joints_resp).size() +
-                       rfl::json::write(g_fanuc.batch.ext_status_resp).size() +
-                       rfl::json::write(g_fanuc.batch.error_resp).size();
+               sink += RFL_BENCH_WRITE_LEN(g_fanuc.batch.linear_req, buf) +
+                       RFL_BENCH_WRITE_LEN(g_fanuc.batch.status_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(g_fanuc.batch.joints_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(g_fanuc.batch.ext_status_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(g_fanuc.batch.error_resp, buf);
              }
              return sink;
            });

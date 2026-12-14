@@ -29,7 +29,27 @@ from typing import Any
 
 SUITE_DIR = Path(__file__).resolve().parent
 WORKBENCH_ROOT = SUITE_DIR.parents[1]
-WORK_DIR = WORKBENCH_ROOT / ".work"
+
+
+def _resolve_work_dir() -> Path:
+    local = WORKBENCH_ROOT / ".work"
+    if local.exists():
+        return local
+    try:
+        common = subprocess.check_output(
+            ["git", "-C", str(WORKBENCH_ROOT), "rev-parse", "--git-common-dir"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        cand = (WORKBENCH_ROOT / common).resolve().parent / ".work"
+        if cand.exists():
+            return cand
+    except Exception:
+        pass
+    return local
+
+
+WORK_DIR = _resolve_work_dir()
 REPOS_DIR = WORK_DIR / "repos"
 STUBS_DIR = WORKBENCH_ROOT / "targets" / "consumer-runtime" / "stubs"
 DATA_DIR = SUITE_DIR / "data"
@@ -278,6 +298,7 @@ def compile_single_tu(
     tu_name: str,
     tu_file: str,
     obj_path: Path,
+    write_reuse: bool = False,
 ) -> tuple[str, float, int]:
     cmd = [
         cxx,
@@ -286,6 +307,7 @@ def compile_single_tu(
         "-std=c++20",
         "-fPIC",
         "-fvisibility=hidden",
+        f"-DBENCH_WRITE_REUSE={1 if write_reuse else 0}",
         f"-I{SUITE_DIR}",
         f"-I{src_checkout / 'include'}",
         f"-I{lib_bdir / 'include'}",
@@ -314,6 +336,7 @@ def build_variant_so(
     cxx: str,
     compile_jobs: int,
     tu_specs: list[tuple[str, str]] = TU_SPECS,
+    write_reuse: bool = False,
 ) -> tuple[Path, dict[str, Any]]:
     obj_dir = out_dir / f"objs_{label}"
     obj_dir.mkdir(parents=True, exist_ok=True)
@@ -325,7 +348,9 @@ def build_variant_so(
     if compile_jobs <= 1:
         for tu_name, tu_file in tu_specs:
             obj_path = obj_dir / f"{tu_name}.o"
-            _, elapsed, sz = compile_single_tu(cxx, src, lib_bdir, tu_name, tu_file, obj_path)
+            _, elapsed, sz = compile_single_tu(
+                cxx, src, lib_bdir, tu_name, tu_file, obj_path, write_reuse=write_reuse
+            )
             tu_metrics[tu_name] = {"compile_s": round(elapsed, 3), "obj_bytes": sz}
             obj_paths.append(obj_path)
     else:
@@ -334,7 +359,18 @@ def build_variant_so(
             for tu_name, tu_file in tu_specs:
                 obj_path = obj_dir / f"{tu_name}.o"
                 obj_paths.append(obj_path)
-                futs[pool.submit(compile_single_tu, cxx, src, lib_bdir, tu_name, tu_file, obj_path)] = tu_name
+                futs[
+                    pool.submit(
+                        compile_single_tu,
+                        cxx,
+                        src,
+                        lib_bdir,
+                        tu_name,
+                        tu_file,
+                        obj_path,
+                        write_reuse,
+                    )
+                ] = tu_name
             for fut in concurrent.futures.as_completed(futs):
                 tu_name, elapsed, sz = fut.result()
                 tu_metrics[tu_name] = {"compile_s": round(elapsed, 3), "obj_bytes": sz}
@@ -383,6 +419,7 @@ def compile_single_glaze_tu(
     tu_name: str,
     tu_file: str,
     obj_path: Path,
+    write_reuse: bool = False,
 ) -> tuple[str, float, int]:
     cmd = [
         cxx,
@@ -392,6 +429,7 @@ def compile_single_glaze_tu(
         "-fPIC",
         "-fvisibility=hidden",
         f"-DGLAZE_BENCH_STRICT={1 if strict else 0}",
+        f"-DBENCH_WRITE_REUSE={1 if write_reuse else 0}",
         f"-I{SUITE_DIR}",
         f"-I{SUITE_DIR / 'glaze'}",
         f"-I{glaze_checkout / 'include'}",
@@ -418,6 +456,7 @@ def build_glaze_variant_so(
     cxx: str,
     compile_jobs: int,
     tu_specs: list[tuple[str, str]] = GLAZE_TU_SPECS,
+    write_reuse: bool = False,
 ) -> tuple[Path, dict[str, Any]]:
     obj_dir = out_dir / f"objs_{label}"
     obj_dir.mkdir(parents=True, exist_ok=True)
@@ -429,7 +468,9 @@ def build_glaze_variant_so(
     if compile_jobs <= 1:
         for tu_name, tu_file in tu_specs:
             obj_path = obj_dir / f"{tu_name}.o"
-            _, elapsed, sz = compile_single_glaze_tu(cxx, src, strict, tu_name, tu_file, obj_path)
+            _, elapsed, sz = compile_single_glaze_tu(
+                cxx, src, strict, tu_name, tu_file, obj_path, write_reuse=write_reuse
+            )
             tu_metrics[tu_name] = {"compile_s": round(elapsed, 3), "obj_bytes": sz}
             obj_paths.append(obj_path)
     else:
@@ -438,7 +479,18 @@ def build_glaze_variant_so(
             for tu_name, tu_file in tu_specs:
                 obj_path = obj_dir / f"{tu_name}.o"
                 obj_paths.append(obj_path)
-                futs[pool.submit(compile_single_glaze_tu, cxx, src, strict, tu_name, tu_file, obj_path)] = tu_name
+                futs[
+                    pool.submit(
+                        compile_single_glaze_tu,
+                        cxx,
+                        src,
+                        strict,
+                        tu_name,
+                        tu_file,
+                        obj_path,
+                        write_reuse,
+                    )
+                ] = tu_name
             for fut in concurrent.futures.as_completed(futs):
                 tu_name, elapsed, sz = fut.result()
                 tu_metrics[tu_name] = {"compile_s": round(elapsed, 3), "obj_bytes": sz}
@@ -715,7 +767,15 @@ def main() -> int:
         action="store_true",
         help="Shorthand for --allow-subset --allow-golden-diff (auto-enabled when mixing libraries)",
     )
+    parser.add_argument(
+        "--write-mode",
+        choices=("alloc", "reuse"),
+        default="alloc",
+        help="Write API mode: 'alloc' (1-arg write(obj), default) or 'reuse' (2-arg write(obj, buf) reusing capacity)",
+    )
     args = parser.parse_args()
+
+    write_reuse = args.write_mode == "reuse"
 
     variants = [parse_variant_arg(v) for v in args.variants]
     variant_labels = [lbl for lbl, _, _ in variants]
@@ -735,9 +795,11 @@ def main() -> int:
     build_dir = args.build_dir.expanduser().resolve()
     build_dir.mkdir(parents=True, exist_ok=True)
     suite_out_dir = (build_dir / "inrepo") if args.suite == "glaze-inrepo" else build_dir
+    if write_reuse:
+        suite_out_dir = suite_out_dir / "reuse"
     suite_out_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"Suite: {args.suite}")
+    print(f"Suite: {args.suite} (write_mode={args.write_mode})")
     print(f"Compiler: {cxx_version}")
     print(f"Build dir: {build_dir}" + (f" (suite objs: {suite_out_dir})" if suite_out_dir != build_dir else ""))
     print(f"Datasets: citm={citm_json.name}, canada={canada_json.name}, licenses={licenses_json.name}, data_dir={DATA_DIR}")
@@ -771,6 +833,7 @@ def main() -> int:
                 cxx=args.cxx,
                 compile_jobs=args.compile_jobs,
                 tu_specs=rfl_tu_specs,
+                write_reuse=write_reuse,
             )
         else:
             strict = (kind == "glaze-strict")
@@ -793,6 +856,7 @@ def main() -> int:
                 cxx=args.cxx,
                 compile_jobs=args.compile_jobs,
                 tu_specs=glaze_tu_specs,
+                write_reuse=write_reuse,
             )
 
         print(
@@ -864,6 +928,7 @@ def main() -> int:
 
     full_results: dict[str, Any] = {
         "suite": args.suite,
+        "write_mode": args.write_mode,
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "host": {
             "platform": platform.platform(),

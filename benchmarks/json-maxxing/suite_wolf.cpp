@@ -870,9 +870,9 @@ void init_wolf(const SuitePaths& paths) {
            static_cast<double>(g_wolf.ser_json.size()), wolf_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(*g_wolf.obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(*g_wolf.obj, buf);
              }
              return sink;
            });
@@ -986,17 +986,18 @@ void init_wolf(const SuitePaths& paths) {
            [](int iters) -> uint64_t {
              const auto& b = *g_wolf.api_obj;
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               sink += rfl::json::write(b.start_req).size() +
-                       rfl::json::write(b.sessions_resp).size() +
-                       rfl::json::write(b.create_lobby_req).size() +
-                       rfl::json::write(b.apps_resp).size() +
-                       rfl::json::write(b.profiles_resp).size() +
-                       rfl::json::write(b.lobbies_resp).size() +
-                       rfl::json::write(b.clients_resp).size() +
-                       rfl::json::write(b.update_client_req).size() +
-                       rfl::json::write(b.join_lobby_ev).size() +
-                       rfl::json::write(b.runner_start_req).size();
+               sink += RFL_BENCH_WRITE_LEN(b.start_req, buf) +
+                       RFL_BENCH_WRITE_LEN(b.sessions_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(b.create_lobby_req, buf) +
+                       RFL_BENCH_WRITE_LEN(b.apps_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(b.profiles_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(b.lobbies_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(b.clients_resp, buf) +
+                       RFL_BENCH_WRITE_LEN(b.update_client_req, buf) +
+                       RFL_BENCH_WRITE_LEN(b.join_lobby_ev, buf) +
+                       RFL_BENCH_WRITE_LEN(b.runner_start_req, buf);
              }
              return sink;
            });

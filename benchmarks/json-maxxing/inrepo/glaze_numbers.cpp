@@ -92,10 +92,11 @@ void init_glaze_inrepo_numbers(const SuitePaths&) {
            static_cast<double>(g_num.ints_ser.size()), ints_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto res = glz::write<kWriteOpts>(g_num.ints_vec);
-               if (!res) [[unlikely]] return 0;
-               sink += res->size();
+               const std::size_t n = bench_glz_write_len(g_num.ints_vec, buf);
+               if (n == 0) [[unlikely]] return 0;
+               sink += n;
              }
              return sink;
            });
@@ -116,10 +117,11 @@ void init_glaze_inrepo_numbers(const SuitePaths&) {
            static_cast<double>(g_num.u64_ser.size()), u64_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto res = glz::write<kWriteOpts>(g_num.u64_vec);
-               if (!res) [[unlikely]] return 0;
-               sink += res->size();
+               const std::size_t n = bench_glz_write_len(g_num.u64_vec, buf);
+               if (n == 0) [[unlikely]] return 0;
+               sink += n;
              }
              return sink;
            });
@@ -140,10 +142,11 @@ void init_glaze_inrepo_numbers(const SuitePaths&) {
            static_cast<double>(g_num.flt_ser.size()), flt_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto res = glz::write<kWriteOpts>(g_num.flt_vec);
-               if (!res) [[unlikely]] return 0;
-               sink += res->size();
+               const std::size_t n = bench_glz_write_len(g_num.flt_vec, buf);
+               if (n == 0) [[unlikely]] return 0;
+               sink += n;
              }
              return sink;
            });

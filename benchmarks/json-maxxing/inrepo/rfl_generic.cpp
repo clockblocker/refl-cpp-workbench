@@ -105,9 +105,9 @@ void init_inrepo_generic(const SuitePaths&) {
            static_cast<double>(g_gen.small_ser.size()), small_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_gen.small_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_gen.small_obj, buf);
              }
              return sink;
            });
@@ -135,9 +135,9 @@ void init_inrepo_generic(const SuitePaths&) {
            static_cast<double>(g_gen.med_ser.size()), med_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_gen.med_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_gen.med_obj, buf);
              }
              return sink;
            });
@@ -156,9 +156,9 @@ void init_inrepo_generic(const SuitePaths&) {
            static_cast<double>(g_gen.large_ser.size()), large_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_gen.large_obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_gen.large_obj, buf);
              }
              return sink;
            });

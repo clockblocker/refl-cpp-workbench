@@ -93,9 +93,9 @@ void init_inrepo_numbers(const SuitePaths&) {
            static_cast<double>(g_num.ints_ser.size()), ints_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_num.ints_vec);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_num.ints_vec, buf);
              }
              return sink;
            });
@@ -114,9 +114,9 @@ void init_inrepo_numbers(const SuitePaths&) {
            static_cast<double>(g_num.u64_ser.size()), u64_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_num.u64_vec);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_num.u64_vec, buf);
              }
              return sink;
            });
@@ -135,9 +135,9 @@ void init_inrepo_numbers(const SuitePaths&) {
            static_cast<double>(g_num.flt_ser.size()), flt_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_num.flt_vec);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_num.flt_vec, buf);
              }
              return sink;
            });

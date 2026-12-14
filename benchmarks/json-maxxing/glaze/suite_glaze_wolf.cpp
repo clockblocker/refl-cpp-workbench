@@ -1070,9 +1070,9 @@ void init_glaze_wolf(const SuitePaths& paths) {
            static_cast<double>(g_wolf.ser_json.size()), wolf_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = glz::write_json(*g_wolf.obj);
-               if (s) sink += s->size();
+               sink += bench_glz_write_len(*g_wolf.obj, buf);
              }
              return sink;
            });
@@ -1222,17 +1222,18 @@ void init_glaze_wolf(const SuitePaths& paths) {
            [](int iters) -> uint64_t {
              const auto& b = *g_wolf.api_obj;
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               sink += glz::write_json(b.start_req)->size() +
-                       glz::write_json(b.sessions_resp)->size() +
-                       glz::write_json(b.create_lobby_req)->size() +
-                       glz::write_json(b.apps_resp)->size() +
-                       glz::write_json(b.profiles_resp)->size() +
-                       glz::write_json(b.lobbies_resp)->size() +
-                       glz::write_json(b.clients_resp)->size() +
-                       glz::write_json(b.update_client_req)->size() +
-                       glz::write_json(b.join_lobby_ev)->size() +
-                       glz::write_json(b.runner_start_req)->size();
+               sink += bench_glz_write_len(b.start_req, buf) +
+                       bench_glz_write_len(b.sessions_resp, buf) +
+                       bench_glz_write_len(b.create_lobby_req, buf) +
+                       bench_glz_write_len(b.apps_resp, buf) +
+                       bench_glz_write_len(b.profiles_resp, buf) +
+                       bench_glz_write_len(b.lobbies_resp, buf) +
+                       bench_glz_write_len(b.clients_resp, buf) +
+                       bench_glz_write_len(b.update_client_req, buf) +
+                       bench_glz_write_len(b.join_lobby_ev, buf) +
+                       bench_glz_write_len(b.runner_start_req, buf);
              }
              return sink;
            });

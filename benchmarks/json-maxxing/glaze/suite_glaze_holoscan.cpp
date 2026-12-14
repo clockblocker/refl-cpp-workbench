@@ -310,13 +310,11 @@ void init_glaze_holoscan(const SuitePaths& paths) {
   add_case("holoscan_generic_write", "consumer", "holoscan", "write", ser_bytes, holoscan_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s0 = glz::write_json(g_holoscan.objs[0]);
-               auto s1 = glz::write_json(g_holoscan.objs[1]);
-               auto s2 = glz::write_json(g_holoscan.objs[2]);
-               if (s0 && s1 && s2) {
-                 sink += s0->size() + s1->size() + s2->size();
-               }
+               sink += bench_glz_write_len(g_holoscan.objs[0], buf) +
+                       bench_glz_write_len(g_holoscan.objs[1], buf) +
+                       bench_glz_write_len(g_holoscan.objs[2], buf);
              }
              return sink;
            });

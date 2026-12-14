@@ -47,9 +47,9 @@ void init_inrepo_discord(const SuitePaths&) {
            static_cast<double>(g_disc.ser.size()), h,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               auto s = rfl::json::write(g_disc.obj);
-               sink += s.size();
+               sink += RFL_BENCH_WRITE_LEN(g_disc.obj, buf);
              }
              return sink;
            });

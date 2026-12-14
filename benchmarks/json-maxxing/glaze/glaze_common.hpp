@@ -66,6 +66,18 @@ inline std::string write_checked(const T& obj, const char* label) {
   return std::move(*res);
 }
 
+template <auto Opts = kWriteOpts, class T>
+inline std::size_t bench_glz_write_len(const T& obj, std::string& reuse_buf) {
+#if BENCH_WRITE_REUSE
+  auto ec = glz::write<Opts>(obj, reuse_buf);
+  return ec ? 0 : reuse_buf.size();
+#else
+  (void)reuse_buf;
+  auto res = glz::write<Opts>(obj);
+  return res ? res->size() : 0;
+#endif
+}
+
 template <auto Opts = kReadOpts, class T>
 inline T read_checked(const std::string& buf, const char* label) {
   T obj{};

@@ -133,12 +133,13 @@ void init_glaze_fanuc(const SuitePaths&) {
   add_case("fanuc_rmi_write", "consumer", "fanuc", "write", fanuc_bytes, fanuc_hash,
            [](int iters) -> uint64_t {
              uint64_t sink = 0;
+             std::string buf;
              for (int i = 0; i < iters; ++i) {
-               sink += glz::write_json(g_fanuc.batch.linear_req)->size() +
-                       glz::write_json(g_fanuc.batch.status_resp)->size() +
-                       glz::write_json(g_fanuc.batch.joints_resp)->size() +
-                       glz::write_json(g_fanuc.batch.ext_status_resp)->size() +
-                       glz::write_json(g_fanuc.batch.error_resp)->size();
+               sink += bench_glz_write_len(g_fanuc.batch.linear_req, buf) +
+                       bench_glz_write_len(g_fanuc.batch.status_resp, buf) +
+                       bench_glz_write_len(g_fanuc.batch.joints_resp, buf) +
+                       bench_glz_write_len(g_fanuc.batch.ext_status_resp, buf) +
+                       bench_glz_write_len(g_fanuc.batch.error_resp, buf);
              }
              return sink;
            });
