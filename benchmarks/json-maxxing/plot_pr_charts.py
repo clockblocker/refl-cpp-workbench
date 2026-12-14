@@ -230,7 +230,7 @@ def plot_overall_perf(
     parity_str = f"{n_40_exact}/{n_40_total} + {n_gp}/{n_gp}" if gp_parity_ok else f"{n_40_exact}/{n_40_total}"
     fig.text(
         0.024, 0.903,
-        f"Clang 23.1.6 (-O3 -march=native) · {rounds} cyclic rounds · core {core} · {parity_str} exact golden FNV-1a parity",
+        f"Clang 23.1.6 (-O3 -DNDEBUG, portable SSE2) · {rounds} cyclic rounds · core {core} · {parity_str} exact golden FNV-1a parity",
         fontsize=9.6, color=TEXT_SECONDARY, va="top",
     )
 
@@ -287,7 +287,11 @@ def plot_overall_perf(
             "label": f"{g30_total}w Cross-Lib Writes ({g30_w_total}w)",
             "direct": g30_w_d,
             "glaze": g30_w_g,
-            "sub": f"(+{g30_w_margin:.0f}%, {g30_w_wins}/{g30_w_total} sweep)",
+            "sub": (
+                f"(+{g30_w_margin:.0f}%, {g30_w_wins}/{g30_w_total} sweep)"
+                if g30_w_wins == g30_w_total
+                else f"(+{g30_w_margin:.0f}%, {g30_w_wins}/{g30_w_total})"
+            ),
             "sub_color": COLOR_POS_DELTA,
             "sub_weight": "bold",
             "y": 5.48,
@@ -460,7 +464,7 @@ def plot_overall_perf(
         ax.set_yticks(y_pos)
         ax.set_yticklabels(["Compile\ntime", "Total .o\nsize"], fontsize=9.1, fontweight="medium")
         ax.tick_params(axis="y", length=0, pad=6)
-        ax.set_xlim(0, 178)
+        ax.set_xlim(0, 198)
         ax.set_xticks([0, 50, 100, 150])
         ax.set_xticklabels(["0%", "50%", "100%", "150%"], fontsize=8.5)
         ax.set_ylim(1.78, -0.60)
@@ -515,6 +519,7 @@ def plot_consumer_workflows(
     glaze_30w: dict[str, Any],
     guinea_12w: dict[str, Any],
     out_path: Path,
+    fanuc_probe: dict[str, Any] | None = None,
 ) -> None:
     """Chart 2: Detailed consumer workflow speedups (22 OSS + 12 held-out PoCs)."""
     # Glaze strict speedup map (excluding fanuc_rmi_probe_miss which rejects unknown keys at ~72x)
@@ -648,7 +653,7 @@ def plot_consumer_workflows(
         ncol=4, frameon=False, fontsize=8.9, handlelength=1.5, columnspacing=1.5,
     )
 
-    xmax = 15.6
+    xmax = 16.8
     pending_labels: list[dict[str, Any]] = []
 
     def render_panel(
@@ -766,11 +771,31 @@ def plot_consumer_workflows(
         show_xlabel=True,
     )
 
+    if fanuc_probe is not None and "results" in fanuc_probe:
+        fp_res = fanuc_probe["results"]
+        ff_entry = fp_res.get("V_json_max:no_extra_fields_fail_fast", fp_res.get("V_json_max:no_extra_fields"))
+        v0_ne_entry = fp_res.get("V0_main:no_extra_fields")
+        glz_entry = fp_res.get("Glaze_strict:strict")
+        ff_x = ff_entry["speedup_vs_v0"]
+        ff_us = ff_entry["med_us"]
+        glz_us = glz_entry["med_us"]
+        vs_ne_str = (
+            f"; {v0_ne_entry['med_us'] / ff_us:.1f}× vs main NoExtraFields"
+            if v0_ne_entry is not None
+            else ""
+        )
+        probe_note = (
+            f"opt-in rfl::NoExtraFields+FailFast runs in {ff_us:.2f} us ({ff_x:.2f}× vs main FailFast{vs_ne_str}; "
+            f"Glaze strict {glz_us:.2f} us omitted — rejects unknown keys at byte ~11)."
+        )
+    else:
+        probe_note = (
+            "opt-in rfl::NoExtraFields+FailFast rejects unknown keys zero-DOM (Glaze strict marker omitted on this row)."
+        )
     footnote = (
         f"*transmission_torrent_get_write: {trans_write_x:.2f}× vs main cold mmap (2.72× warm).   "
-        f"†fanuc_rmi_probe_miss: default rfl::json::read ignores unknown keys ({fanuc_miss_x:.2f}×); "
-        f"opt-in rfl::NoExtraFields\n"
-        f"reaches 80.9× (0.88 us vs Glaze strict 0.30 us; Glaze strict marker omitted on this row because Glaze rejects unknown keys by default at ~72×)."
+        f"†fanuc_rmi_probe_miss: default rfl::json::read ignores unknown keys ({fanuc_miss_x:.2f}× vs main);\n"
+        f"{probe_note}"
     )
     fig.text(
         0.024, 0.015,
@@ -808,12 +833,14 @@ def main() -> None:
     glaze_30w = load_json(args.results_dir / "glaze_main30_30r.json")
     glaze_21w = load_json(args.results_dir / "glaze_inrepo21_30r.json")
     guinea_12w = load_json(args.results_dir / "guinea_pigs_12w_30r.json")
+    fanuc_probe_path = args.results_dir / "fanuc_probe_miss_30r.json"
+    fanuc_probe = load_json(fanuc_probe_path) if fanuc_probe_path.exists() else None
 
     out_overall = args.out_dir / "overall_perf.png"
     out_consumers = args.out_dir / "consumer_workflows.png"
 
     plot_overall_perf(main_40w, glaze_30w, glaze_21w, guinea_12w, out_overall)
-    plot_consumer_workflows(main_40w, glaze_30w, guinea_12w, out_consumers)
+    plot_consumer_workflows(main_40w, glaze_30w, guinea_12w, out_consumers, fanuc_probe)
 
     print(f"Wrote {out_overall}")
     print(f"Wrote {out_consumers}")

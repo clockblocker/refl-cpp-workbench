@@ -1,0 +1,111 @@
+{
+  "timestamp_utc": "2026-12-14T07:42:10.764777+00:00",
+  "rounds": 30,
+  "host": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "cxx": "clang++",
+    "cxx_version": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+    "flags": "-O3 -DNDEBUG (portable SSE2)",
+    "core": 0
+  },
+  "commits": {
+    "V0_main": "aaa991b54d21",
+    "V1_uq": "c73e8a580b55",
+    "V_json_max": "4b62bf791b4a",
+    "Glaze_strict": "bc55f19d8d55"
+  },
+  "results": {
+    "V0_main:default": {
+      "bytes": 3130,
+      "med_us": 22.4053,
+      "med_mb_s": 139.7,
+      "iqr_pct": 0.57,
+      "min_us": 22.3027,
+      "max_us": 22.9036,
+      "speedup_vs_v0": 1.0
+    },
+    "V0_main:no_extra_fields": {
+      "bytes": 3130,
+      "med_us": 70.7053,
+      "med_mb_s": 44.3,
+      "iqr_pct": 0.34,
+      "min_us": 70.406,
+      "max_us": 71.2737,
+      "speedup_vs_v0": 1.0
+    },
+    "V0_main:no_extra_fields_fail_fast": {
+      "bytes": 3130,
+      "med_us": 9.0127,
+      "med_mb_s": 347.3,
+      "iqr_pct": 0.49,
+      "min_us": 8.9648,
+      "max_us": 9.1238,
+      "speedup_vs_v0": 1.0
+    },
+    "V1_uq:default": {
+      "bytes": 3130,
+      "med_us": 14.3897,
+      "med_mb_s": 217.5,
+      "iqr_pct": 0.92,
+      "min_us": 14.291,
+      "max_us": 15.0166,
+      "speedup_vs_v0": 1.56
+    },
+    "V1_uq:no_extra_fields": {
+      "bytes": 3130,
+      "med_us": 42.9325,
+      "med_mb_s": 72.9,
+      "iqr_pct": 0.55,
+      "min_us": 42.4769,
+      "max_us": 44.5936,
+      "speedup_vs_v0": 1.65
+    },
+    "V1_uq:no_extra_fields_fail_fast": {
+      "bytes": 3130,
+      "med_us": 5.7457,
+      "med_mb_s": 544.8,
+      "iqr_pct": 0.62,
+      "min_us": 5.7155,
+      "max_us": 5.8265,
+      "speedup_vs_v0": 1.57
+    },
+    "V_json_max:default": {
+      "bytes": 3130,
+      "med_us": 1.916,
+      "med_mb_s": 1633.6,
+      "iqr_pct": 0.25,
+      "min_us": 1.9065,
+      "max_us": 1.9709,
+      "speedup_vs_v0": 11.69
+    },
+    "V_json_max:no_extra_fields": {
+      "bytes": 3130,
+      "med_us": 47.3062,
+      "med_mb_s": 66.2,
+      "iqr_pct": 0.27,
+      "min_us": 47.1398,
+      "max_us": 48.7186,
+      "speedup_vs_v0": 1.49
+    },
+    "V_json_max:no_extra_fields_fail_fast": {
+      "bytes": 3130,
+      "med_us": 2.018,
+      "med_mb_s": 1551.0,
+      "iqr_pct": 0.29,
+      "min_us": 2.0077,
+      "max_us": 2.0577,
+      "speedup_vs_v0": 4.47
+    },
+    "Glaze_strict:strict": {
+      "bytes": 3060,
+      "med_us": 0.2984,
+      "med_mb_s": 10254.7,
+      "iqr_pct": 0.91,
+      "min_us": 0.2962,
+      "max_us": 0.402,
+      "speedup_vs_v0_default": 75.08,
+      "speedup_vs_v0_no_extra": 236.95
+    }
+  }
+}
