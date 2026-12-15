@@ -2,33 +2,40 @@
 
 ## An alternative engine for `yyjson`
 
-Replaces the hot path of `rfl::json::read`, `rfl::json::write`, and (via Stack +1 [`#351`](https://github.com/clockblocker/reflect-cpp/pull/351)) `rfl::Generic` with a single-pass compile-time-specialized zero-DOM engine (`DirectJsonReader`, `DirectJsonWriter`, `DirectJsonPrimitives`, `DirectJsonBuf`) that falls back automatically to `yyjson` for non-default flags, syntax/complex-schema diagnostics, and exotic shapes while preserving exact byte-for-byte wire parity (`40/40` + `12/12` golden FNV-1a hashes).
+Replaces the hot path of `rfl::json::read`, `rfl::json::write`, and (via Stack +1 [`#351`](https://github.com/clockblocker/reflect-cpp/pull/351)) `rfl::Generic` with a single-pass compile-time-specialized zero-DOM engine (`DirectJsonReader`, `DirectJsonWriter`, `DirectJsonPrimitives`, `DirectJsonBuf`) built atop a format-agnostic Layer A reflection foundation ([`#354`](https://github.com/clockblocker/reflect-cpp/pull/354)), falling back automatically to `yyjson` for non-default flags, syntax/complex-schema diagnostics, and exotic shapes while preserving exact byte-for-byte wire parity (`40/40` + `12/12` golden FNV-1a hashes).
 
-![Overall performance vs main and Glaze](https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/474dd5e4b5dbbee47187704725b17cd64dc713b5/benchmarks/json-maxxing/charts/overall_perf.png)
+![Overall performance vs main and Glaze](https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/bfafc0f1a19e5781a34901b95e4b153951fcea5d/benchmarks/json-maxxing/charts/overall_perf.png)
 
-![Consumer workflow performance](https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/474dd5e4b5dbbee47187704725b17cd64dc713b5/benchmarks/json-maxxing/charts/consumer_workflows.png)
+![Consumer workflow performance](https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/bfafc0f1a19e5781a34901b95e4b153951fcea5d/benchmarks/json-maxxing/charts/consumer_workflows.png)
 
-> **Decomposed 11-PR Stack (Round 5):** Core PR [`clockblocker/reflect-cpp#335`](https://github.com/clockblocker/reflect-cpp/pull/335) (`perf/json-maxxing`, HEAD `4b95baeda1a2`) is slimmed to **15 files / `+6,365 / -51` raw engine LOC** (`+2,798` tests, `+48` docs; **0 lines modified** in pre-existing `rfl/*.hpp`, `Writer.hpp`, `Writer.cpp`, or `is_atomic.hpp`; `DirectJsonReader.hpp` at `1,523` raw / `1,602` `clang-format` LOC) and alone delivers **`2.343×`** on the 40-workload suite (`2.611×` real consumers, **`-42.0%`** `libreflectcpp.a` vs `main`) and **`2.616×`** on the 12-workload held-out adopter suite. Format-agnostic prerequisites live below in Layer 2 ([`#339`](https://github.com/clockblocker/reflect-cpp/pull/339)–[`#342`](https://github.com/clockblocker/reflect-cpp/pull/342), [`#348`](https://github.com/clockblocker/reflect-cpp/pull/348)–[`#350`](https://github.com/clockblocker/reflect-cpp/pull/350)), and 3 cleanly isolated opt-in accelerators stack above ([`#351`](https://github.com/clockblocker/reflect-cpp/pull/351) `DirectGeneric` → [`#352`](https://github.com/clockblocker/reflect-cpp/pull/352) `DirectJsonFastWriters` → [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353) `DirectJsonFastError` zero-DOM `NoExtraFields`/`FailFast` & micro-fast-paths, full-stack tip `3cd9b35e4077`), bringing the full stack to **`2.773×`** on 40w (`3.531×` real consumers), **`2.828×`** on 12w held-out adopters, and **`1.23×–1.32×`** faster overall than `stephenberry/glaze` across both 1-arg and 2-arg reused-buffer modes (**`29/30`** wins vs `Glaze_strict` in 2-arg reuse mode, sweeping **`14/14` writes**).
+> **Decomposed 12-PR Main Stack + 1 Optional Side Compat PR (Round 6 Two-Layer Split):**
+> - **Layer A ([`clockblocker/reflect-cpp#354`](https://github.com/clockblocker/reflect-cpp/pull/354), `perf-queue/8-direct-core-foundation`, HEAD `52b92a3aeb78`):** Format-agnostic `rfl::internal::direct::{TypeTraits,StructMeta,KeyHash}` (`+1,966` engine LOC, 0 JSON, 0 `Parser_default.hpp`), replacing recursive `std::tie` / `std::tuple<std::optional<...>...>` with flat `DirectFieldPtrs` & depth-1 `DirectFlatSlots` — cutting `wide128` Clang `-O2` compile time **`5.72 s → 3.85 s` (`-32.7%`, faster than `V1_uq` `3.95 s`!)** and Peak RSS **`750 → 429 MB` (`-42.8%`)**.
+> - **Layer B Core ([`clockblocker/reflect-cpp#335`](https://github.com/clockblocker/reflect-cpp/pull/335), `perf/json-maxxing`, HEAD `3f03f21cc893`):** Slimmed from `6,365` to **15 files / `+4,706 / -58` raw engine LOC** (`+2,599` tests, `+48` docs; **0 lines modified** in pre-existing `rfl/*.hpp`, `Writer.hpp`, `Writer.cpp`, or `is_atomic.hpp`; `DirectJsonTraits.hpp` decoupled from `Parser_default.hpp` via a 12-line `DirectJsonLegacyHooks` seam; `<immintrin.h>` isolated in `.cpp` cutting `-mavx2` header bloat by `-27.1K` PP LOC; `DirectJsonBuf::to_string_large` eliminates the x86-64 ERMS 4K-aliasing cliff on `>= 64 KiB` outputs). Standalone Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) delivers **`2.254×`** on 40w (`2.536×` real consumers, **`-41.2%`** `libreflectcpp.a` vs `main`) and **`2.220×`** on 12w held-out adopters.
+> - **Stack +1/+2/+3 ([`#351`](https://github.com/clockblocker/reflect-cpp/pull/351) → [`#352`](https://github.com/clockblocker/reflect-cpp/pull/352) → [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353), full-stack tip `aba328e2af25`):** Brings the full stack to **`2.802×`** on 40w (`3.531×` real consumers), **`2.459×`** on 12w held-out adopters (compiling faster than `upstream/main`: `33.84 s` vs `34.71 s`), and **`1.291×`–`1.340×`** faster overall than `stephenberry/glaze` (**`29/30`** wins vs `Glaze_strict` in **both** 1-arg alloc and 2-arg reuse, sweeping **`14/14` writes** in both modes, and **`18/21`** on Glaze's In-Repo suite sweeping **`11/11` reads**!).
+> - **Optional Side Compat PR ([`clockblocker/reflect-cpp#355`](https://github.com/clockblocker/reflect-cpp/pull/355), `compat/json-legacy-dom-parser-hooks`, HEAD `0bcd827fc3e9`):** Self-contained `+319` engine LOC opt-in compatibility header for v0.x users specializing legacy DOM `rfl::parsing::Parser<rfl::json::Reader, rfl::json::Writer, BuiltinOrAgg>` or relying on speculative destructor/move-count detection.
 
 ### Stack Navigation & Exact LOC Breakdown
 
 | Layer | PR | Branch | HEAD | Files | Engine LOC (`+`/`-`) | Test LOC | Doc LOC | Scope |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
-| Layer 2 (base) | [`clockblocker/reflect-cpp#339`](https://github.com/clockblocker/reflect-cpp/pull/339) | `perf-queue/1-lazy-zero-alloc-error` | `35b9981e8bd1` | 3 | `+372 / -70` | `+0` | `+0` | Lazy zero-alloc `rfl::Error` |
-| Layer 2 | [`clockblocker/reflect-cpp#340`](https://github.com/clockblocker/reflect-cpp/pull/340) | `perf-queue/2-flat-lazy-object-index` | `94ff6c03afb1` | 2 | `+324 / -42` | `+61` | `+0` | Flat lazy open-addressing `rfl::Object` index + `find_ptr` |
-| Layer 2 | [`clockblocker/reflect-cpp#341`](https://github.com/clockblocker/reflect-cpp/pull/341) | `perf-queue/3-generic-ptr-reader-fast-writer` | `4b55de3cf349` | 6 | `+433 / -7` | `+226` | `+0` | `generic::PtrReader` + `FastWriter` |
-| Layer 2 | [`clockblocker/reflect-cpp#342`](https://github.com/clockblocker/reflect-cpp/pull/342) | `perf-queue/4-variant-lazy-probe-errors` | `537d2812994e` | 18 | `+456 / -143` | `+364` | `+0` | `VariantProbeGuard` zero-alloc variant probing |
-| Layer 2 | [`clockblocker/reflect-cpp#348`](https://github.com/clockblocker/reflect-cpp/pull/348) | `perf-queue/5-fast-field-names` | `b08066a9373d` | 4 | `+1,031 / -67` | `+222` | `+0` | Value-level `DirectFieldNames` + single-NTTP `FieldNameCache` (incl. `[[no_unique_address]]`/empty-field C++20 fix) |
-| Layer 2 | [`clockblocker/reflect-cpp#349`](https://github.com/clockblocker/reflect-cpp/pull/349) | `perf-queue/6-noexcept-and-json-io` | `0ea099a320a6` | 21 | `+326 / -85` | `+356` | `+0` | Conditional `noexcept` wrappers, `ViewReaderWithDefault` const fix, live wired chunked JSON stream I/O |
-| Layer 2 | [`clockblocker/reflect-cpp#350`](https://github.com/clockblocker/reflect-cpp/pull/350) | `perf-queue/7-fast-numconv` | `a1b1a9aea5d9` | 4 | `+1,772 / -0` | `+265` | `+0` | Format-agnostic `rfl::internal::numconv` (Schubfach, Eisel-Lemire, `strtod_l` locale-safe fallback, branchless itoa, SWAR atoi) |
-| **Core Engine** | **[`clockblocker/reflect-cpp#335`](https://github.com/clockblocker/reflect-cpp/pull/335)** | **`perf/json-maxxing`** | **`4b95baeda1a2`** | **15** | **`+6,365 / -51`** | **`+2,798`** | **`+48 / -0`** | **Slim zero-DOM Direct JSON Engine (`DirectJsonTraits`/`KeyHash`/`Primitives`/`Buf`/`Reader`/`ReaderVariants`/`Writer`) + differential/hardening tests** |
-| Stack +1 | [`clockblocker/reflect-cpp#351`](https://github.com/clockblocker/reflect-cpp/pull/351) | `perf/json-direct-generic` | `312bbd967a93` | 8 | `+631 / -4` | `+391` | `+0` | Zero-DOM `DirectGeneric` reader & writer (with `rfl::Generic` / `rfl::Object` / `rfl::ExtraFields` fast path) |
-| Stack +2 | [`clockblocker/reflect-cpp#352`](https://github.com/clockblocker/reflect-cpp/pull/352) | `perf/json-fast-struct-writers` | `e10128d6fc34` | 3 | `+867 / -55` | `+221` | `+0` | `DirectJsonFastWriters` single-ensure register-pointer flat-struct & bounded-vector writers |
-| Stack +3 | [`clockblocker/reflect-cpp#353`](https://github.com/clockblocker/reflect-cpp/pull/353) | `perf/json-fast-error-and-micro` | `3cd9b35e4077` | 5 | `+452 / -15` | `+223` | `+33` | `DirectJsonFastError`: zero-DOM `NoExtraFields`/`FailFast`, leaf straight-line reader, GeoJSON `[double,double]` pair fast path |
+| Layer 2 (base) | [`clockblocker/reflect-cpp#339`](https://github.com/clockblocker/reflect-cpp/pull/339) | `perf-queue/1-lazy-zero-alloc-error` | `09e8a0cab885` | 3 | `+376 / -71` | `+0` | `+0` | Lazy zero-alloc `rfl::Error` (drops `<memory>`/`<ostream>` from 233 headers via `MatGuard`) |
+| Layer 2 | [`clockblocker/reflect-cpp#340`](https://github.com/clockblocker/reflect-cpp/pull/340) | `perf-queue/2-flat-lazy-object-index` | `0d3bea9afa8e` | 2 | `+324 / -42` | `+61` | `+0` | Flat lazy open-addressing `rfl::Object` index + zero-copy `find_ptr` |
+| Layer 2 | [`clockblocker/reflect-cpp#341`](https://github.com/clockblocker/reflect-cpp/pull/341) | `perf-queue/3-generic-ptr-reader-fast-writer` | `22c49e39ccae` | 6 | `+433 / -7` | `+226` | `+0` | `generic::PtrReader` + `FastWriter` |
+| Layer 2 | [`clockblocker/reflect-cpp#342`](https://github.com/clockblocker/reflect-cpp/pull/342) | `perf-queue/4-variant-lazy-probe-errors` | `c6985cb53d19` | 18 | `+456 / -143` | `+364` | `+0` | `VariantProbeGuard` zero-alloc variant probing |
+| Layer 2 | [`clockblocker/reflect-cpp#348`](https://github.com/clockblocker/reflect-cpp/pull/348) | `perf-queue/5-fast-field-names` | `0b545c2f48de` | 5 | `+1,099 / -100` | `+260` | `+0` | Value-level `DirectFieldNames` + standalone `FieldNameCache.hpp` split (incl. Clang `operator<<`/`>>`/`->` local-struct field-name parsing fix) |
+| Layer 2 | [`clockblocker/reflect-cpp#349`](https://github.com/clockblocker/reflect-cpp/pull/349) | `perf-queue/6-noexcept-and-json-io` | `e96b41ffd140` | 21 | `+478 / -156` | `+475` | `+0` | Conditional `noexcept` wrappers, P0 `rfl::Variant` valueless double-free/`swap()` fix, `Writer.hpp` empty `string_view` & `Deprecated.hpp` header trim, live wired chunked JSON stream I/O & `write(obj, std::string&)` |
+| Layer 2 | [`clockblocker/reflect-cpp#350`](https://github.com/clockblocker/reflect-cpp/pull/350) | `perf-queue/7-fast-numconv` | `f010dca3a422` | 4 | `+1,768 / -0` | `+312` | `+0` | Format-agnostic `rfl::internal::numconv` (Schubfach, Eisel-Lemire, `strtod_l` locale-safe fallback, branchless itoa, SWAR atoi) |
+| **Layer A** | **[`clockblocker/reflect-cpp#354`](https://github.com/clockblocker/reflect-cpp/pull/354)** | **`perf-queue/8-direct-core-foundation`** | **`52b92a3aeb78`** | **4** | **`+1,966 / -0`** | **`+219`** | **`+0`** | **Format-agnostic `rfl::internal::direct::{TypeTraits,StructMeta,KeyHash}` (`DirectFieldPtrs`, depth-1 `DirectFlatSlots`, `nth_element_t`; 0 JSON, 0 `Parser_default.hpp`)** |
+| **Layer B (Core)** | **[`clockblocker/reflect-cpp#335`](https://github.com/clockblocker/reflect-cpp/pull/335)** | **`perf/json-maxxing`** | **`3f03f21cc893`** | **15** | **`+4,706 / -58`** | **`+2,599`** | **`+48`** | **Lean zero-DOM Direct JSON Engine (`DirectJsonTraits`/`KeyHash`/`Primitives`/`Buf`/`Reader`/`ReaderVariants`/`Writer`; 12L `DirectJsonLegacyHooks` seam, 0 `<immintrin.h>` in headers, 4K-alias-free `to_string_large`)** |
+| Stack +1 | [`clockblocker/reflect-cpp#351`](https://github.com/clockblocker/reflect-cpp/pull/351) | `perf/json-direct-generic` | `8c239d8ab6f2` | 8 | `+651 / -8` | `+393` | `+0` | Zero-DOM `DirectGeneric` reader & writer (forward-declared `DirectJsonBuf`, `34.8K` PP LOC, 0 banned headers) |
+| Stack +2 | [`clockblocker/reflect-cpp#352`](https://github.com/clockblocker/reflect-cpp/pull/352) | `perf/json-fast-struct-writers` | `92d04ae10a59` | 3 | `+760 / -55` | `+226` | `+0` | `DirectJsonFastWriters` single-ensure flat-struct & bounded-vector writers ($O(1)$ `dyn_rem`, inline float `kInlineF64`, cold rewind fallback) |
+| Stack +3 | [`clockblocker/reflect-cpp#353`](https://github.com/clockblocker/reflect-cpp/pull/353) | `perf/json-fast-error-and-micro` | `aba328e2af25` | 5 | `+510 / -24` | `+221` | `+33` | `DirectJsonFastError` zero-DOM `NoExtraFields`/`FailFast`, direct-target `read_leaf_struct_seq`, GeoJSON `[double,double]` pair reader |
+| *Optional Compat* | [`clockblocker/reflect-cpp#355`](https://github.com/clockblocker/reflect-cpp/pull/355) | `compat/json-legacy-dom-parser-hooks` | `0bcd827fc3e9` | 4 | `+319 / -0` | `+561` | `+0` | *Optional v0.x side PR*: `DirectJsonLegacyHooks.hpp` for legacy `Parser<json::Reader, json::Writer, BuiltinOrAgg>` & speculative user-dtor/move-count detection |
 
-- **Benchmarks, 9 JSON receipts & chart script (`plot_pr_charts.py`):** [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69)
+- **Upstream queue prerequisite:** [`clockblocker/reflect-cpp#209`](https://github.com/clockblocker/reflect-cpp/pull/209) (`origin/upstream-queue` @ `c53e99613fb0`, including the `include/rfl/atomic/is_atomic.hpp` `ExtraFields`/reflector `PROBE-NEW1` fix also applied to [`clockblocker/reflect-cpp#294`](https://github.com/clockblocker/reflect-cpp/pull/294) @ `2864331cc0ba`).
+- **Benchmarks, 3-tier `#103` conformance suite, 9 JSON receipts & chart script (`plot_pr_charts.py`):** [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69)
 - **30-round measurement receipt:** [`clockblocker/refl-cpp-workbench#68`](https://github.com/clockblocker/refl-cpp-workbench/issues/68)
-- **Speculative packet probing (`rfl::NoExtraFields` + `rfl::FailFast`, Stack +3 [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353)):** default `rfl::json::read` ignores unknown keys (`22.41 us → 2.01 us`, **11.17×** vs `main`); plain `rfl::NoExtraFields` validates full syntax and collects all unexpected/missing-field errors zero-DOM (`70.78 us → 13.66 us`, **5.18×** vs `main` / **3.13×** vs `V1_uq`); adding `rfl::FailFast` aborts immediately on the first unexpected key without scanning the remaining payload on the default `flag == 0` direct JSON fast path for eligible root structs (`9.12 us → 0.89 us`, **10.29×** vs `main` `FailFast` and **79.8×** vs `main` `NoExtraFields`; documented in `docs/content/processors.md`).
+- **Speculative packet probing (`rfl::NoExtraFields` + `rfl::FailFast`, Stack +3 [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353)):** default `rfl::json::read` ignores unknown keys (`22.64 us → 2.07 us`, **`10.93×`** vs `main`); plain `rfl::NoExtraFields` validates full syntax and collects all unexpected/missing-field errors zero-DOM (`71.10 us → 13.94 us`, **`5.10×`** vs `main` / **`3.10×`** vs `V1_uq`); adding `rfl::FailFast` aborts immediately on the first unexpected key without scanning the remaining payload on the default `flag == 0` direct JSON fast path for eligible root structs (`9.04 us → 0.88 us`, **`10.27×`** vs `main` `FailFast` and **`80.8×`** vs `main` `NoExtraFields`; documented in `docs/content/processors.md`).
 
 <details open>
 <summary><strong>Q&amp;A: Is <code>yyjson</code> still needed? Why is this faster than <code>yyjson</code>?</strong></summary>
@@ -38,23 +45,23 @@ Replaces the hot path of `rfl::json::read`, `rfl::json::write`, and (via Stack +
 **Not really** — it is kept here for public API compatibility and cold fallbacks, but it could be removed.
 
 - **Public API (breaking change to drop):** `yyjson_read_flag` / `yyjson_write_flag` (`rfl::json::pretty`), `yyjson_val*` (`Reader::InputVarType`, `from_json_obj`, custom `Parser` specializations), and `Writer::doc()`.
-- **Cold fallbacks:** non-zero flags (`pretty`, comments, trailing commas), syntax and complex-schema diagnostics, `to_schema`, and non-direct shapes (`> 128` fields, `NoFieldNames`, `AddTagsToVariants`, `AddNamespacedTagsToVariants`, `AllowRawPtrs` on reads — supported directly on writes, `rfl::NamedTuple`, and embedded custom-`Parser` fields).
-- **Future removal:** `rfl::internal::numconv` ([`#350`](https://github.com/clockblocker/reflect-cpp/pull/350)) and `DirectJsonPrimitives` ([`#335`](https://github.com/clockblocker/reflect-cpp/pull/335)) already replace `yyjson`'s hot-path algorithms (AVX2/SSE2/NEON/SWAR string scan/escape, strict UTF-8/surrogates, Eisel-Lemire float parse, exact-parity Schubfach float format); dropping `yyjson` in a future major release only needs a pretty-printer, direct `to_schema`, native syntax/multi-error diagnostics, and replacing the `yyjson_*` API types.
+- **Cold fallbacks:** non-zero flags (`pretty`, comments, trailing commas), syntax and complex-schema diagnostics, `to_schema`, and non-direct shapes (`> 128` fields, `NoFieldNames`, `AddTagsToVariants`, `AddNamespacedTagsToVariants`, `AllowRawPtrs` on reads — supported directly on writes, `rfl::NamedTuple`, and embedded custom-`Parser` fields; legacy aggregate `Parser<json::Reader, json::Writer, BuiltinOrAgg>` overrides are supported via optional side PR [`#355`](https://github.com/clockblocker/reflect-cpp/pull/355)).
+- **Future removal:** `rfl::internal::numconv` ([`#350`](https://github.com/clockblocker/reflect-cpp/pull/350)), Layer A `rfl::internal::direct` ([`#354`](https://github.com/clockblocker/reflect-cpp/pull/354)), and `DirectJsonPrimitives` ([`#335`](https://github.com/clockblocker/reflect-cpp/pull/335)) already replace `yyjson`'s hot-path algorithms (AVX2/SSE2/NEON/SWAR string scan/escape, strict UTF-8/surrogates, Eisel-Lemire float parse, exact-parity Schubfach float format); dropping `yyjson` in a future major release only needs a pretty-printer, direct `to_schema`, native syntax/multi-error diagnostics, and replacing the `yyjson_*` API types.
 
 ### `yyjson` is already fast — why is this 2×–13× faster?
 
 Same algorithmic floor (SIMD/SWAR string scan/escape, Eisel-Lemire, compact scalar `kDigits200` Schubfach, 4-digit `itoa`), minus everything a generic C DOM is forced to do:
 
-- **One pass, zero DOM:** `yyjson` allocates a full DOM (`yyjson_doc` / 24 B `yyjson_mut_val` nodes), copies keys and strings into its pool, then walks everything a second time. `DirectJsonReader` reads directly from `std::string_view` into C++ fields, and `DirectJsonWriter` formats once into a single-frame `DirectJsonBuf`: `rfl::json::write(obj, out)` writes **directly** into reused non-aliasing `out.data()` when `out.size() >= 4096` (with capped incremental growth, spilling out-of-capacity growth to raw TLS scratch and finalizing once via legal C++23 `resize_and_overwrite` / C++20 `assign` or a 2-instruction iterator-range `erase`, eliminating both the staging copy and libstdc++ 2× doubling bloat), while 1-arg `write(obj)` and small (`< 4096 B`), empty, or directly-aliased (`write(s, s)`) outputs stage in `alignas(64) stack_[4096]` or a re-entrancy-safe TLS scratch buffer (`+2048 B` offset to avoid 4K-aliasing on `memcpy`).
+- **One pass, zero DOM:** `yyjson` allocates a full DOM (`yyjson_doc` / 24 B `yyjson_mut_val` nodes), copies keys and strings into its pool, then walks everything a second time. `DirectJsonReader` reads directly from `std::string_view` into C++ fields, and `DirectJsonWriter` formats once into a single-frame `DirectJsonBuf`: `rfl::json::write(obj, out)` writes **directly** into reused non-aliasing `out.data()` when `out.size() >= 4096` (spilling out-of-capacity growth to TLS scratch and finalizing once via legal C++23 `resize_and_overwrite` / C++20 `assign` or a 2-instruction iterator-range `erase`), while 1-arg `write(obj)` stages in `alignas(64) stack_[4096]` or a re-entrancy-safe TLS scratch buffer (`+2048 B` offset + out-of-line 1 KiB chunked `to_string_large()` for `>= 64 KiB` outputs, eliminating the 10×–15× x86-64 ERMS 4K-aliasing cliff on `brk`-heap copies).
 - **Compile-time schema knowledge:**
   - *Writes:* `consteval`-baked `,"key":` `memcpy` + upfront headroom checks per flat struct/array ([`#352`](https://github.com/clockblocker/reflect-cpp/pull/352)).
-  - *Reads:* declaration-order `memcmp` fast path (falling back to a `consteval` open-addressed `.rodata` hash table `kHashTable` in `DirectJsonKeyHash` when out of order), type-directed scalar parsing, 1-cycle leading-byte token masks to prune untagged `Variant` alternatives, grammar-only skipping of unknown fields, and immediate zero-DOM unknown-key rejection under `rfl::NoExtraFields, rfl::FailFast` ([`#353`](https://github.com/clockblocker/reflect-cpp/pull/353), on the default `flag == 0` direct JSON fast path for eligible root structs).
+  - *Reads:* declaration-order `memcmp` fast path (falling back to a `consteval` open-addressed `.rodata` hash table `kHashTable` in Layer A `KeyHash` when out of order), type-directed scalar parsing, 1-cycle leading-byte token masks to prune untagged `Variant` alternatives, grammar-only skipping of unknown fields, and immediate zero-DOM unknown-key rejection under `rfl::NoExtraFields, rfl::FailFast` ([`#353`](https://github.com/clockblocker/reflect-cpp/pull/353), on the default `flag == 0` direct JSON fast path for eligible root structs).
 - **`rfl::Generic` without reflection tax:** `main` deserialized `Generic` by probing `std::variant` alternatives with heap-allocated `Error` strings on misses and linearly scanned `rfl::Object` keys; `DirectGeneric` ([`#351`](https://github.com/clockblocker/reflect-cpp/pull/351)) + [`#339`](https://github.com/clockblocker/reflect-cpp/pull/339)–[`#342`](https://github.com/clockblocker/reflect-cpp/pull/342) eliminate both.
 
 </details>
 
 <details>
-<summary><strong>Core <code>#335</code> Standalone vs Full Stack +3 + Real-World Citations &amp; Full Per-Workload Tables</strong></summary>
+<summary><strong>Core <code>#335</code> Standalone vs Full Stack +3, Compile-Time &amp; <code>bssan</code> Audit, Real-World Citations &amp; Full Tables</strong></summary>
 
 ### Structural before / after
 
@@ -66,361 +73,286 @@ write: struct -> ptr_named_tuple -> yyjson_mut_doc (24B/node + strncpy keys/vals
 read:  json_sv -> yyjson_read_opts (16B/token DOM + strbuf) -> Parser/ViewReader
                -> key lookup + Result<T> per field + string copy -> free DOM
 
-// After (perf/json-maxxing stack — single-pass zero-DOM split headers):
-write: struct -> DirectJsonWriter (+ DirectJsonFastWriters in #352: consteval baked ,"key":
-               memcpy + SIMD/SWAR escaper + kDigits200 Schubfach / 4-digit itoa into DirectJsonBuf:
-               directly into reused non-aliasing std::string& >= 4 KiB, or stack/TLS scratch)
+// After (Round 6 Two-Layer Direct Engine — Layer A #354 + Layer B #335 + Stack +1..+3):
+write: struct -> Layer A DirectFieldPtrs/StructMeta -> DirectJsonWriter (+ #352 DirectJsonFastWriters:
+               consteval baked ,"key": memcpy + SIMD/SWAR escaper + Schubfach / 4-digit itoa into
+               DirectJsonBuf: direct into reused std::string& >= 4 KiB, stack/TLS scratch, or
+               4K-alias-free 1 KiB chunked to_string_large() for >= 64 KiB)
 
-read:  json_sv -> DirectJsonReader (+ DirectJsonReaderVariants + DirectGeneric in #351 +
-               DirectJsonFastError in #353: straight-line memcmp or consteval open-addressed
-               .rodata hash table kHashTable + 1-shot SIMD/SWAR string scan + Eisel-Lemire/SWAR
-               numbers directly into fields)
+read:  json_sv -> Layer A DirectFieldPtrs/DirectFlatSlots/KeyHash -> DirectJsonReader (+ #351 DirectGeneric
+               + #353 DirectJsonFastError: straight-line memcmp or consteval open-addressed .rodata
+               kHashTable + 1-shot SIMD/SWAR string scan + Eisel-Lemire/SWAR numbers directly into fields)
                -> cold yyjson fallback only for syntax/complex-schema diagnostics or non-zero flags
 ```
 
-### Core `#335` Standalone (`4b95baeda1a2`) vs Full Stack +3 (`3cd9b35e4077`)
+### Core `#335` Standalone (`3f03f21cc893`) vs Full Stack +3 (`aba328e2af25`)
 
 Measured side-by-side (30 cyclic rounds, core 0, `results/core335_vs_stack3_40w_30r.json` and `results/core335_vs_stack3_gp12_30r.json`):
 
-| Bucket | `V0_main` (`aaa991b54d21`) | Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) Standalone (`4b95baeda1a2`) | Full Stack +3 [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353) (`3cd9b35e4077`) | Primary Delta Drivers (`#351`–`#353`) |
+| Bucket | `V0_main` (`aaa991b54d21`) | Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) Standalone (`3f03f21cc893`) | Full Stack +3 [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353) (`aba328e2af25`) | Primary Delta Drivers (`#351`–`#353`) |
 | :--- | ---: | ---: | ---: | :--- |
-| **40w All** | 1.000× | **2.343×** | **2.792×** | `#351` `DirectGeneric` (`Generic` reads/writes), `#352` flat/bounded writers, `#353` GeoJSON/leaf readers |
-| 40w Reads | 1.000× | **1.999×** | **2.386×** | `#351` (`slang_lsp_rpc_read`, `moqx_schema`, `holoscan`), `#353` (`citm_read`, `canada_read`, `record16_read`) |
-| 40w Writes | 1.000× | **2.792×** | **3.320×** | `#351` (`slang_lsp_rpc_write`, `holoscan`, `wolf_openapi`), `#352` (`licenses`/`record2`/`record16`/`glaze_abc`/`slang_lsp`) |
-| 40w Real-Consumers | 1.000× | **2.611×** | **3.548×** | `#351` `DirectGeneric` drives `2.2×–3.1×` on `slang`/`moqx`/`holoscan`/`wolf_openapi` |
-| 40w Official (+ synthetic) | 1.000× | **2.058×** | **2.098×** | `#352` + `#353` |
-| 40w Glaze-Published | 1.000× | **2.034×** | **2.027×** | Core `#335` hits `1.75×` `glaze_abc_read` / `2.94×` `glaze_abc_write`; Stack +2 reaches `3.11×` `glaze_abc_write` |
-| **12w Held-Out Adopters (All)** | 1.000× | **2.616×** | **2.816×** | `#351` (`obs_ws_frames_read` `8.74× -> 12.98×`), `#352` + `#353` (`transmission`, `solidity`, `osmium`) |
-| 12w Held-Out Adopters (Reads) | 1.000× | **2.379×** | **2.569×** | `#351` + `#353` |
-| 12w Held-Out Adopters (Writes) | 1.000× | **2.877×** | **3.086×** | `#351` + `#352` |
-| `libreflectcpp.a` (`.text`) | 1,498.2 KiB (698.2 KiB) | **868.4 KiB (473.5 KiB, −42.0%)** | **931.6 KiB (500.0 KiB, −37.8%)** | Both dramatically smaller than `V0_main` |
+| **40w All** | 1.000× | **2.254×** | **2.772×** | `#351` `DirectGeneric`, `#352` flat/bounded writers, `#353` leaf straight-line & GeoJSON pair reader |
+| 40w Reads | 1.000× | **1.958×** | **2.416×** | `#351` (`slang_lsp_rpc_read`, `moqx_schema`, `holoscan`), `#353` (`record16_read`, `canada_read`, `citm_read`) |
+| 40w Writes | 1.000× | **2.634×** | **3.228×** | `#351` (`slang_lsp_rpc_write`, `holoscan`, `wolf_openapi`), `#352` (`canada_write`, `record16_write`, `glaze_abc_write`) |
+| 40w Real-Consumers | 1.000× | **2.536×** | **3.529×** | `#351` `DirectGeneric` drives `2.2×–3.1×` on `slang`/`moqx`/`holoscan`/`wolf_openapi` |
+| 40w Official (+ synthetic) | 1.000× | **1.934×** | **2.072×** | `#352` + `#353` |
+| 40w Glaze-Published | 1.000× | **2.016×** | **2.038×** | Core `#335` + Stack +2/`+3` |
+| **12w Held-Out Adopters (All)** | 1.000× | **2.220×** | **2.442×** | `#351` (`obs_ws_frames_read` `8.74× → 12.52×`), `#352` + `#353` (`osmium`, `transmission`, `solidity`) |
+| 12w Held-Out Adopters (Reads) | 1.000× | **2.222×** | **2.424×** | `#351` + `#353` |
+| 12w Held-Out Adopters (Writes) | 1.000× | **2.218×** | **2.461×** | `#351` + `#352` |
+| `libreflectcpp.a` | 1,498.2 KiB | **881.6 KiB (-41.2%)** | **945.3 KiB (-36.9%)** | Both dramatically smaller than `V0_main` |
+
+### Compile-Time & `bssan` Header-Weight Overhaul (Round 5 → Round 6)
+
+- **`bssan` Pass 1 (`-H -E -P`, `--no-cache`, default & `--preset avx2`):**
+  - **`-mavx2` `<immintrin.h>` blowup eliminated:** `rfl/json.hpp` stays identical at `121,294` PP LOC under both default and `-mavx2` (down from `148,395` in R5, **`-27,101` PP LOC**); `DirectJsonPrimitives.hpp` drops `74,579 → 25,944` PP LOC under `-mavx2` (`-65.2%`); `DirectJsonBuf.hpp` drops `92,114 → 26,112` PP LOC (`-71.7%`); `DirectGeneric.hpp` drops `92,717 → 34,826` PP LOC (`-62.4%`, `clean` — 0 banned headers).
+  - **`DirectJsonTraits.hpp` decoupled from `Parser_default.hpp`:** `107,280 → 85,258` PP LOC (`-22,022`, zero `<codecvt>`, `<filesystem>`, `<format>`, `<iomanip>`, `<istream>`, `<locale>`, `<sstream>`).
+  - **`rfl/internal/Error.hpp` (`#339`):** `42,681 → 32,215` PP LOC (`clean` — drops `<memory>` / `<ostream>` from 233 headers).
+- **Single-TU `-j1` Compile-Time & Peak-RSS A/B (Clang 23.1.6 & GCC 13.4.0, `V1_uq` `c53e9961` vs Round 5 vs Round 6):**
+
+| Single-TU Case | `V1_uq` (`c53e9961`) | R5 `Stack +3` | R6 `Core #335` | R6 `Stack +3` | R6 `Stack +3` vs `V1_uq` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `minimal_hdr` Clang `-O2 -mavx2` | 1.21 s / 213 M | 1.42 s / 243 M | 1.41 s / 221 M | **1.35 s / 223 M** | +11.5% (0 AVX2 RSS blowup) |
+| `minimal_hdr` GCC `-O2 -mavx2` | 1.52 s / 279 M | 2.05 s / 361 M | 1.65 s / 313 M | **1.69 s / 315 M** | +11.1% (`-360 ms` vs R5) |
+| `wide64` Clang `-O2` | 2.49 s / 326 M / 177 K | 3.34 s / 408 M / 307 K | 2.56 s / 316 M / 203 K | **2.74 s / 320 M / 239 K** | +10.3% (**`-6 M` RSS below `V1_uq`**) |
+| `wide64` GCC `-O2` | 3.75 s / 395 M / 210 K | 5.93 s / 470 M / 391 K | 4.00 s / 411 M / 218 K | **4.45 s / 431 M / 261 K** | +18.6% (`-25.0%` time vs R5) |
+| `wide128` Clang `-O2` | 3.95 s / 490 M / 318 K | 5.72 s / 750 M / 381 K | 3.90 s / 426 M / 334 K | **3.85 s / 429 M / 334 K** | **-2.5% faster & `-61 M` RSS below `V1_uq`!** |
+| `wide128` GCC `-O2` | 6.18 s / 487 M / 359 K | 9.71 s / 647 M / 515 K | 6.90 s / 537 M / 399 K | **6.63 s / 552 M / 399 K** | +7.3% (`-31.7%` time vs R5) |
+| `inrepo_discord` Clang `-O3` | 5.02 s / 469 M / 596 K | 6.26 s / 542 M / 790 K | 5.55 s / 439 M / 751 K | **5.79 s / 444 M / 784 K** | +15.4% (**`-25 M` below `V1_uq`, `-54 M` below Glaze**) |
+| `inrepo_discord` GCC `-O2` | 8.03 s / 577 M / 555 K | 11.97 s / 675 M / 812 K | 10.14 s / 643 M / 743 K | **11.01 s / 650 M / 801 K** | +37.1% (`-0.96 s` vs R5) |
 
 ### Real-world OSS consumer citations
 
 | Project | Kind | Location | Concrete pain solved |
 | :--- | :--- | :--- | :--- |
-| `hudson-trading/slang-server` | Existing consumer | [`JsonRpcServer.h#L53-L132`](https://github.com/hudson-trading/slang-server/blob/1b413a4655877a55b3f8a450c23e4ba6c2bf4267/include/lsp/JsonRpcServer.h#L53-L132) | Every LSP request/response runs a 2-stage pipeline (`json::read<RpcRequest>` → `from_generic<P>`, `to_generic` → `json::write<RpcResponse>`, twice per keystroke for `DidChange`) with heavy untagged `rfl::Variant`s; sped up **6.03×** on RPC reads and **4.18×** on RPC writes. |
-| `FANUC-CORPORATION/fanuc_driver` | Existing consumer | [`rmi.cpp#L290-L344`](https://github.com/FANUC-CORPORATION/fanuc_driver/blob/da5db3f611cdc9dffe687e056c4e79bea584bf5c/fanuc_libs/rmi/src/rmi.cpp#L290-L344) | Probes every incoming TCP JSON reply against `InstructionResponse` and queued response types until one matches; sped up **11.18×** (`11.17×` in dedicated probe harness) under default semantics, **5.18×** under `rfl::NoExtraFields`, and **10.29×** (`79.8×` vs `main` `NoExtraFields`) with `rfl::NoExtraFields, rfl::FailFast`. |
-| `games-on-whales/wolf` | Existing consumer | [`openapi.cpp#L41-L103`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/openapi.cpp#L41-L103), [`endpoints.cpp#L25-L163`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/endpoints.cpp#L25-L163) | Assembles OpenAPI specs via `to_schema<T>` → `json::read<JSONSchema>` → `json::write` and serves 17–25 field REST/config structs containing `TaggedUnion` runners; sped up **3.10×** on OpenAPI builds and **2.66×** on API writes. |
-| `openmoq/moqx` | Existing consumer | [`Loader.cpp#L78-L79`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/src/config/Loader.cpp#L78-L79), [`LoaderTest.cpp#L368-L392`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/test/config/LoaderTest.cpp#L368-L392) | Parses 84 KiB JSON schemas (`50`-key `$defs`) into `rfl::Generic` and validates typed `ParsedConfig` with `rfl::NoExtraFields`; sped up **5.15×** on schema reads and **7.49×** on config reads. |
-| `nvidia-holoscan/holoscan-sdk` | Existing consumer | [`reflect_backend.cpp#L16-L31`](https://github.com/nvidia-holoscan/holoscan-sdk/blob/358c772f2d2e88d117651a961d6f6bf9b650cf8d/src/config/reflect_backend.cpp#L16-L31) | Loads 79–82 key dynamic JSON execution plans into `rfl::Generic` and queries nested `rfl::Object` maps via zero-copy `find_ptr`; sped up **12.12×** on writes, **3.73×** on reads, and **3.60×** on lookups. |
+| `hudson-trading/slang-server` | Existing consumer | [`JsonRpcServer.h#L53-L132`](https://github.com/hudson-trading/slang-server/blob/1b413a4655877a55b3f8a450c23e4ba6c2bf4267/include/lsp/JsonRpcServer.h#L53-L132) | Every LSP request/response runs a 2-stage pipeline (`json::read<RpcRequest>` → `from_generic<P>`, `to_generic` → `json::write<RpcResponse>`, twice per keystroke for `DidChange`) with heavy untagged `rfl::Variant`s; sped up **6.07×** on RPC reads and **4.38×** on RPC writes. |
+| `FANUC-CORPORATION/fanuc_driver` | Existing consumer | [`rmi.cpp#L290-L344`](https://github.com/FANUC-CORPORATION/fanuc_driver/blob/da5db3f611cdc9dffe687e056c4e79bea584bf5c/fanuc_libs/rmi/src/rmi.cpp#L290-L344) | Probes every incoming TCP JSON reply against `InstructionResponse` and queued response types until one matches; sped up **11.29×** (`10.93×` in dedicated probe harness) under default semantics, **5.10×** under `rfl::NoExtraFields`, and **10.27×** (`80.8×` vs `main` `NoExtraFields`) with `rfl::NoExtraFields, rfl::FailFast`. |
+| `games-on-whales/wolf` | Existing consumer | [`openapi.cpp#L41-L103`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/openapi.cpp#L41-L103), [`endpoints.cpp#L25-L163`](https://github.com/games-on-whales/wolf/blob/ac2461f68feda41fdc7a7c8e812b9ab4b80520b7/src/moonlight-server/api/endpoints.cpp#L25-L163) | Assembles OpenAPI specs via `to_schema<T>` → `json::read<JSONSchema>` → `json::write` and serves 17–25 field REST/config structs containing `TaggedUnion` runners; sped up **3.17×** on OpenAPI builds and **2.67×** on API writes. |
+| `openmoq/moqx` | Existing consumer | [`Loader.cpp#L78-L79`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/src/config/Loader.cpp#L78-L79), [`LoaderTest.cpp#L368-L392`](https://github.com/openmoq/moqx/blob/60bab7f13925acbaf578670223e660d71e891547/test/config/LoaderTest.cpp#L368-L392) | Parses 84 KiB JSON schemas (`50`-key `$defs`) into `rfl::Generic` and validates typed `ParsedConfig` with `rfl::NoExtraFields`; sped up **5.39×** on schema reads and **6.99×** on config reads. |
+| `nvidia-holoscan/holoscan-sdk` | Existing consumer | [`reflect_backend.cpp#L16-L31`](https://github.com/nvidia-holoscan/holoscan-sdk/blob/358c772f2d2e88d117651a961d6f6bf9b650cf8d/src/config/reflect_backend.cpp#L16-L31) | Loads 79–82 key dynamic JSON execution plans into `rfl::Generic` and queries nested `rfl::Object` maps via zero-copy `find_ptr`; sped up **11.71×** on writes, **3.86×** on reads, and **3.67×** on lookups. |
 
 ### Methodology
 
-All runs use **Clang 23.1.6 (`-O3 -DNDEBUG`, portable SSE2 — no `-march=native` / no AVX2)**, 30 cyclic-interleaved rounds pinned to core 0, and single-threaded suite compilation (`--compile-jobs 1` / `--jobs 1`) on Linux x86-64. Every receipt below was captured fresh on the exact pushed full-stack HEAD `3cd9b35e4077` (and Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) standalone HEAD `4b95baeda1a2` above):
+All runs use **Clang 23.1.6 (`-O3 -DNDEBUG`, portable SSE2 — no `-march=native` / no AVX2)**, 30 cyclic-interleaved rounds pinned to core 0, glibc `mallopt(M_MMAP_THRESHOLD, 16M)` + `M_TRIM_THRESHOLD=-1` at driver startup (eliminating `> 128 KiB` `mmap`/`munmap` threshold oscillation across `dlopen`'d variants), and single-threaded suite compilation (`--compile-jobs 1` / `--jobs 1`) on Linux x86-64. Every receipt below was captured fresh on the exact pushed full-stack HEAD `aba328e2af25` (and Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) standalone HEAD `3f03f21cc893`):
 
 - `V0_main`: `upstream/main` (`aaa991b54d21`, C++20)
-- `V1_uq`: `upstream-queue` benchmark checkout (`c73e8a580b55`, C++20) — pre-Layer-2 baseline (the git branch stack begins at `origin/upstream-queue` → Layer 2 [`#339`](https://github.com/clockblocker/reflect-cpp/pull/339)–[`#342`](https://github.com/clockblocker/reflect-cpp/pull/342), [`#348`](https://github.com/clockblocker/reflect-cpp/pull/348)–[`#350`](https://github.com/clockblocker/reflect-cpp/pull/350) → Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) → Stack +1/+2/+3 [`#351`](https://github.com/clockblocker/reflect-cpp/pull/351)–[`#353`](https://github.com/clockblocker/reflect-cpp/pull/353), so `V_json_max` vs `V1_uq` reflects the combined Layer 2 + Direct Engine + Stack +1/+2/+3 speedup, and footprint deltas are shown against both `V0_main` and `V1_uq`).
-- `V_json_max`: full JSON-Maxxing stack tip `perf/json-fast-error-and-micro` (`3cd9b35e4077`, C++20)
-- `Glaze_strict` / `Glaze_default`: `stephenberry/glaze` `v9.1.0-64-gbc55f19d` (`bc55f19d8d55`, **C++23** header-only, no `yyjson` fallback; `Glaze_strict` sets `error_on_missing_keys=true`, `skip_null_members=true` to match `reflect-cpp` required-field/optional semantics). Both **1-arg** (`rfl::json::write(obj)` vs `glz::write<Opts>(obj)`) and **2-arg reused-buffer** (`rfl::json::write(obj, buf)` vs `glz::write<Opts>(obj, buf)`) modes are reported below to eliminate Glaze's 1-arg `return {buffer};` extra copy distortion (`glaze/core/write.hpp:126`), and `holoscan_generic_lookup` uses zero-copy `obj.find_ptr(k)` to match Glaze's `obj.find(k)` (falling back to `obj.get(k)` on `V0_main`/`V1_uq` where `find_ptr` does not exist).
+- `V1_uq`: `origin/upstream-queue` (`c53e99613fb0`, C++20) — exact git base of the 12-PR stack
+- `V_core335`: Layer B Core `perf/json-maxxing` (`3f03f21cc893`, C++20)
+- `V_json_max`: Full stack tip `perf/json-fast-error-and-micro` (`aba328e2af25`, C++20)
+- `Glaze_strict` / `Glaze_default`: `stephenberry/glaze` `v9.1.0-64-gbc55f19d` (`bc55f19d8d55`, **C++23** header-only, no `yyjson` fallback; `Glaze_strict` sets `error_on_missing_keys=true`, `skip_null_members=true`). Both **1-arg** (`write(obj)`) and **2-arg reused-buffer** (`write(obj, buf)`) modes are reported below.
 
 ### 1. 40-workload `reflect-cpp` strict golden-parity suite (`40/40` exact FNV-1a parity)
 
-Zero regressions vs `V0_main` or `V1_uq` across all 40 workloads (minimum speedup: `canada_write` `1.14×` vs `V0_main`, `1.13×` vs `V1_uq`; median `V_json_max` IQR `0.7%`, max `2.7%` on `holoscan_generic_write`).
+Zero regressions vs `V0_main` or `V1_uq` across all 40 workloads (minimum speedup: `canada_write` `1.28×` vs `V0_main`; median `V_json_max` IQR `0.8%`, max `2.8%` on `glaze_obj_write`).
 
 #### Speedup geomeans (vs `V0_main` and vs `V1_uq`)
 
 | Bucket | Count | `V0_main` | `V1_uq` | `V_json_max` (vs `main`) | `V_json_max` (vs `uq`) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **All** | 40 | **1.000×** | **1.180×** | **2.773×** | **2.351×** |
-| **Reads** | 21 | **1.000×** | **1.130×** | **2.396×** | **2.119×** |
-| **Writes** | 19 | **1.000×** | **1.236×** | **3.260×** | **2.638×** |
-| **Real-Consumers** | 22 | **1.000×** | **1.352×** | **3.531×** | **2.611×** |
-| **Official (+ synthetic)** | 14 | **1.000×** | **1.001×** | **2.071×** | **2.071×** |
-| **Glaze-Published** | 4 | **1.000×** | **0.989×** | **2.039×** | **2.061×** |
-| *Orig 29 (comparable w/ earlier runs)* | 29 | 1.000× | 1.136× | **2.628×** | **2.314×** |
-| *New 7 (real-world consumer paths)* | 7 | 1.000× | 1.522× | **4.130×** | **2.711×** |
-| `Consumer:holoscan` | 3 | 1.000× | 2.277× | **5.456×** | **2.396×** |
-| `Consumer:moqx` | 3 | 1.000× | 1.378× | **4.560×** | **3.305×** |
-| `Consumer:fanuc` | 3 | 1.000× | 1.149× | **3.869×** | **3.364×** |
-| `Consumer:slang` | 8 | 1.000× | 1.314× | **3.625×** | **2.758×** |
-| `Consumer:wolf` | 5 | 1.000× | 1.128× | **2.117×** | **1.876×** |
+| **All** | 40 | 1.000× | 1.191× | **2.802×** | **2.352×** |
+| **Reads** | 21 | 1.000× | 1.145× | **2.404×** | **2.099×** |
+| **Writes** | 19 | 1.000× | 1.244× | **3.318×** | **2.666×** |
+| **Real-Consumers** | 22 | 1.000× | 1.360× | **3.531×** | **2.596×** |
+| **Official (+ synthetic)** | 14 | 1.000× | 1.015× | **2.079×** | **2.048×** |
+| **Glaze-Published** | 4 | 1.000× | 1.007× | **2.231×** | **2.215×** |
+| `Consumer:holoscan` | 3 | 1.000× | 2.315× | **5.493×** | **2.373×** |
+| `Consumer:moqx` | 3 | 1.000× | 1.372× | **4.592×** | **3.347×** |
+| `Consumer:fanuc` | 3 | 1.000× | 1.151× | **3.910×** | **3.397×** |
+| `Consumer:slang` | 8 | 1.000× | 1.321× | **3.567×** | **2.699×** |
+| `Consumer:wolf` | 5 | 1.000× | 1.137× | **2.140×** | **1.882×** |
 
 #### Build & binary footprint (`--compile-jobs 1`, 8 TUs)
 
-| Variant | Commit | `libreflectcpp.a` (`.text`) | Total `.o` | `.so` (`.text`) | Total Compile |
+| Variant | Commit | `libreflectcpp.a` | Total `.o` | `.so` | Total Compile |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `V0_main` | `aaa991b54d21` | 1,498.2 KiB (698.2 KiB) | 13.81 MiB (14,136.5 KiB) | 8,480.1 KiB (5,041.9 KiB) | 84.68 s |
-| `V1_uq` | `c73e8a580b55` | 782.3 KiB (425.2 KiB) | 12.47 MiB (12,773.1 KiB) | 7,376.0 KiB (4,097.9 KiB) | 75.07 s |
-| `V_core335` (Core `#335`) | `4b95baeda1a2` | **868.4 KiB (473.5 KiB)** | 17.21 MiB (17,623.1 KiB) | 9,904.5 KiB (5,965.1 KiB) | 98.75 s |
-| `V_json_max` (Full Stack) | `3cd9b35e4077` | **931.6 KiB (500.0 KiB)** | 17.50 MiB (17,922.9 KiB) | 10,177.6 KiB (6,173.5 KiB) | 101.63 s |
-| Δ Full Stack vs `V0_main` | — | **-37.8%** (-28.4%) | +26.8% | +20.0% (+22.4%) | +20.0% |
-| Δ Full Stack vs `V1_uq` | — | +19.1% (+17.6%) | +40.3% | +38.0% (+50.7%) | +35.4% |
-
-*Footprint note:* Dropping the 5.5k-LOC `TableVm` subsystem cut `libreflectcpp.a` by **-42.0%** on Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) (`868.4 KiB`) and **-37.8%** on the full stack (`931.6 KiB` vs `V0_main` `1,498.2 KiB`). On the apples-to-apples 21-workload In-Repo suite, `V_json_max` compiles in `15.87 s` / `1.51 MiB .o` (`+0.3%` compile vs `V0_main`; `-12.1%` compile / `-4.0%` `.o` vs `Glaze_strict`). Per-TU `.o` vs `V0_main`: `official` `+15.0%`, `glaze_pub` `+11.9%`, `holoscan` `-3.5%`, `wolf` `+5.6%`, `fanuc` `+26.1%`, `moqx` `+40.0%`, `slang` `+36.4%`. Per-TU `.o` vs `V1_uq`: `official` `+43.0%`, `glaze_pub` `+39.8%`, `holoscan` `+17.7%`, `wolf` `+25.7%`, `fanuc` `+64.4%`, `moqx` `+49.7%`, `slang` `+42.0%`.
+| `V0_main` | `aaa991b54d21` | 1,498.2 KiB | 13.81 MiB (14,136.5 KiB) | 8,480.1 KiB | 83.10 s |
+| `V1_uq` | `c53e99613fb0` | 781.3 KiB | 12.47 MiB (12,773.1 KiB) | 7,376.0 KiB | 74.12 s |
+| `V_core335` (Core `#335`) | `3f03f21cc893` | **881.6 KiB** | 17.62 MiB (18,047.8 KiB) | 10,057.4 KiB | 90.62 s |
+| `V_json_max` (Full Stack) | `aba328e2af25` | **945.3 KiB** | 17.78 MiB (18,210.5 KiB) | 10,236.3 KiB | 92.17 s |
+| Δ Full Stack vs `V0_main` | — | **-36.9%** | +28.8% | +20.7% | +10.9% |
+| Δ Full Stack vs `V1_uq` | — | +21.0% | +42.6% | +38.8% | +24.4% |
 
 #### Per-workload results (all 40 workloads, median of 30 rounds)
 
 | Workload | Group | Dir | Bytes | `V0_main` us | `V0_main` MB/s | `V1_uq` us | `V1_uq` vs `main` | `V_json_max` us | `V_json_max` MB/s | `V_json_max` vs `main` | `V_json_max` vs `uq` | IQR% |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `citm_read` | official | read | 1,727,204 | 906.57 | 1905.2 | 878.56 | 1.03× | 626.83 | 2755.4 | **1.45×** | **1.40×** | 0.7% |
-| `citm_write` | official | write | 479,887 | 452.50 | 1060.5 | 453.07 | 1.00× | 116.79 | 4109.0 | **3.90×** | **3.90×** | 1.4% |
-| `canada_read` | official | read | 2,251,060 | 2746.60 | 819.6 | 2658.83 | 1.03× | 1602.90 | 1404.4 | **1.71×** | **1.66×** | 1.1% |
-| `canada_write` | official | write | 2,090,326 | 2743.00 | 762.1 | 2726.35 | 1.01× | 2405.06 | 869.1 | **1.14×** | **1.13×** | 0.4% |
-| `licenses_read` | official | read | 91,245 | 80.69 | 1130.8 | 77.54 | 1.04× | 61.68 | 1479.4 | **1.31×** | **1.26×** | 0.8% |
-| `licenses_write` | official | write | 39,934 | 34.18 | 1168.3 | 34.17 | 1.00× | 8.92 | 4479.4 | **3.83×** | **3.83×** | 1.2% |
-| `person_read` | official | read | 523 | 0.37 | 1427.5 | 0.36 | 1.02× | 0.23 | 2314.2 | **1.62×** | **1.60×** | 0.6% |
-| `person_write` | official | write | 233 | 0.29 | 802.9 | 0.30 | 0.98× | 0.08 | 2995.3 | **3.74×** | **3.82×** | 0.6% |
-| `record2_read` | official | read | 348,353 | 292.83 | 1189.6 | 296.39 | 0.99× | 232.34 | 1499.4 | **1.26×** | **1.28×** | 0.8% |
-| `record2_write` | official | write | 348,353 | 503.09 | 692.4 | 510.54 | 0.98× | 219.93 | 1583.9 | **2.28×** | **2.32×** | 0.3% |
-| `record16_read` | official | read | 2,288,353 | 2379.39 | 961.7 | 2443.56 | 0.97× | 1442.64 | 1586.2 | **1.64×** | **1.69×** | 1.2% |
-| `record16_write`* | official | write | 2,288,353 | 7140.81 | 320.5 | 7397.84 | 0.98× | 1839.48 | 1244.0 | **3.88×** | **4.03×** | 0.6% |
-| `telemetry_read` | synthetic | read | 1,850 | 2.29 | 807.4 | 2.29 | 1.00× | 1.46 | 1266.0 | **1.57×** | **1.57×** | 0.5% |
-| `telemetry_write` | synthetic | write | 1,850 | 2.28 | 812.6 | 2.30 | 0.99× | 0.82 | 2249.9 | **2.77×** | **2.79×** | 0.6% |
-| `slang_lsp_read` | slang | read | 55,210 | 80.87 | 682.7 | 80.70 | 1.00× | 46.56 | 1185.9 | **1.74×** | **1.73×** | 0.4% |
-| `slang_lsp_write` | slang | write | 55,210 | 64.03 | 862.3 | 64.79 | 0.99× | 14.60 | 3782.2 | **4.38×** | **4.43×** | 0.4% |
-| `slang_config_read` | slang | read | 1,754 | 10.29 | 170.5 | 8.41 | 1.22× | 3.00 | 585.1 | **3.44×** | **2.81×** | 0.3% |
-| `slang_config_write` | slang | write | 1,495 | 3.41 | 438.9 | 1.55 | 2.20× | 0.58 | 2587.2 | **5.90×** | **2.68×** | 0.5% |
-| `slang_wcp_read` | slang | read | 1,274 | 2.32 | 548.8 | 2.29 | 1.01× | 1.16 | 1094.9 | **2.00×** | **1.97×** | 0.5% |
-| `slang_wcp_write` | slang | write | 1,274 | 1.75 | 728.1 | 1.76 | 0.99× | 0.46 | 2794.6 | **3.84×** | **3.87×** | 0.6% |
-| `slang_lsp_rpc_read` | slang | read | 11,249 | 369.40 | 30.4 | 275.34 | 1.34× | 61.27 | 183.6 | **6.03×** | **4.50×** | 1.1% |
-| `slang_lsp_rpc_write` | slang | write | 28,449 | 275.01 | 103.5 | 111.09 | 2.47× | 65.84 | 432.1 | **4.18×** | **1.69×** | 1.1% |
-| `fanuc_rmi_read` | fanuc | read | 992 | 1.41 | 702.1 | 1.41 | 1.00× | 0.89 | 1110.6 | **1.58×** | **1.58×** | 0.4% |
-| `fanuc_rmi_write` | fanuc | write | 992 | 1.47 | 674.4 | 1.52 | 0.97× | 0.45 | 2205.8 | **3.27×** | **3.38×** | 0.7% |
-| `fanuc_rmi_probe_miss` | fanuc | read | 3,130 | 21.44 | 146.0 | 13.70 | 1.57× | 1.92 | 1631.5 | **11.18×** | **7.14×** | 1.6% |
-| `wolf_config_read` | wolf | read | 15,046 | 19.19 | 784.2 | 18.68 | 1.03× | 9.36 | 1608.3 | **2.05×** | **2.00×** | 0.6% |
-| `wolf_config_write` | wolf | write | 15,046 | 9.20 | 1635.8 | 9.24 | 0.99× | 4.60 | 3267.8 | **1.99×** | **2.00×** | 0.8% |
-| `wolf_openapi_build` | wolf | write | 25,059 | 1082.35 | 23.1 | 602.21 | 1.80× | 348.86 | 71.8 | **3.10×** | **1.72×** | 0.9% |
-| `wolf_api_read` | wolf | read | 17,677 | 27.73 | 637.5 | 27.51 | 1.01× | 21.93 | 806.0 | **1.26×** | **1.25×** | 1.0% |
-| `wolf_api_write` | wolf | write | 17,677 | 14.36 | 1231.1 | 14.54 | 0.99× | 5.40 | 3272.9 | **2.66×** | **2.69×** | 0.6% |
-| `moqx_config_read` | moqx | read | 942 | 11.84 | 79.5 | 8.13 | 1.46× | 1.58 | 595.6 | **7.49×** | **5.14×** | 0.6% |
-| `moqx_config_write` | moqx | write | 942 | 1.30 | 725.9 | 1.29 | 1.00× | 0.53 | 1782.0 | **2.46×** | **2.44×** | 0.5% |
-| `moqx_schema_generic_read` | moqx | read | 84,620 | 519.25 | 163.0 | 290.37 | 1.79× | 101.04 | 837.5 | **5.15×** | **2.87×** | 0.7% |
-| `holoscan_generic_read` | holoscan | read | 90,144 | 808.12 | 111.5 | 516.82 | 1.56× | 217.23 | 415.0 | **3.73×** | **2.38×** | 0.8% |
-| `holoscan_generic_write` | holoscan | write | 63,098 | 376.43 | 167.6 | 56.27 | 6.69× | 31.04 | 2032.9 | **12.12×** | **1.81×** | 2.7% |
-| `holoscan_generic_lookup` | holoscan | read | 6,168 | 9.81 | 628.5 | 8.68 | 1.13× | 2.73 | 2261.9 | **3.60×** | **3.19×** | 0.9% |
-| `glaze_obj_read` | glaze_pub | read | 671 | 1.25 | 536.0 | 1.20 | 1.04× | 0.68 | 987.3 | **1.84×** | **1.77×** | 0.7% |
-| `glaze_obj_write` | glaze_pub | write | 748 | 1.06 | 702.7 | 1.07 | 0.99× | 0.62 | 1200.4 | **1.71×** | **1.73×** | 1.6% |
-| `glaze_abc_read` | glaze_pub | read | 101,297 | 141.89 | 713.9 | 150.98 | 0.94× | 82.19 | 1232.4 | **1.73×** | **1.83×** | 0.5% |
-| `glaze_abc_write` | glaze_pub | write | 101,297 | 119.88 | 845.0 | 121.51 | 0.99× | 37.78 | 2681.1 | **3.17×** | **3.21×** | 0.8% |
-
-*\*`record16_write`: `V0_main` and `V1_uq` allocate a 2.29 MB `yyjson_mut_write_opts` output buffer + `std::string` copy per call (`7.14 ms`, with glibc `mmap`/`munmap` overhead when crossing `M_MMAP_THRESHOLD`); `V_json_max` formats into its retained TLS `DirectJsonBuf` scratch arena (`1.84 ms` / `3.88×` in 1-arg `alloc`, and `0.80 ms` in 2-arg `reuse` mode — note 1-arg `> 128 KiB` writes are sensitive to glibc's dynamic `M_MMAP_THRESHOLD` across `dlopen`'d variants).*
+| `citm_read` | official | read | 1,727,204 | 907.75 | 1902.7 | 873.57 | 1.04× | 623.76 | 2769.0 | **1.46×** | **1.40×** | 1.2% |
+| `citm_write` | official | write | 479,887 | 453.28 | 1058.7 | 457.03 | 0.99× | 116.07 | 4134.5 | **3.91×** | **3.94×** | 1.1% |
+| `canada_read` | official | read | 2,251,060 | 2750.64 | 818.4 | 2650.82 | 1.04× | 1612.93 | 1395.6 | **1.71×** | **1.64×** | 0.7% |
+| `canada_write` | official | write | 2,090,326 | 2740.45 | 762.8 | 2737.54 | 1.00× | 2138.96 | 977.3 | **1.28×** | **1.28×** | 0.7% |
+| `licenses_read` | official | read | 91,245 | 80.71 | 1130.5 | 77.11 | 1.05× | 61.74 | 1477.8 | **1.31×** | **1.25×** | 0.5% |
+| `licenses_write` | official | write | 39,934 | 33.84 | 1180.2 | 34.03 | 0.99× | 9.44 | 4229.9 | **3.58×** | **3.60×** | 0.9% |
+| `person_read` | official | read | 523 | 0.37 | 1414.7 | 0.35 | 1.07× | 0.23 | 2300.5 | **1.63×** | **1.52×** | 0.6% |
+| `person_write` | official | write | 233 | 0.30 | 786.1 | 0.30 | 1.00× | 0.08 | 3050.5 | **3.88×** | **3.89×** | 0.8% |
+| `record2_read` | official | read | 348,353 | 298.36 | 1167.5 | 296.79 | 1.01× | 229.63 | 1517.0 | **1.30×** | **1.29×** | 0.6% |
+| `record2_write` | official | write | 348,353 | 505.28 | 689.4 | 506.24 | 1.00× | 226.03 | 1541.2 | **2.24×** | **2.24×** | 0.3% |
+| `record16_read` | official | read | 2,288,353 | 2359.01 | 970.0 | 2287.91 | 1.03× | 1302.88 | 1756.4 | **1.81×** | **1.76×** | 0.6% |
+| `record16_write` | official | write | 2,288,353 | 2696.08 | 848.8 | 2713.56 | 0.99× | 813.54 | 2812.8 | **3.31×** | **3.34×** | 1.2% |
+| `telemetry_read` | synthetic | read | 1,850 | 2.34 | 791.4 | 2.30 | 1.02× | 1.43 | 1289.5 | **1.63×** | **1.60×** | 0.8% |
+| `telemetry_write` | synthetic | write | 1,850 | 2.35 | 787.8 | 2.36 | 1.00× | 0.87 | 2133.2 | **2.71×** | **2.72×** | 0.9% |
+| `slang_lsp_read` | slang | read | 55,210 | 81.69 | 675.9 | 82.25 | 0.99× | 49.68 | 1111.2 | **1.64×** | **1.66×** | 0.9% |
+| `slang_lsp_write` | slang | write | 55,210 | 57.41 | 961.7 | 57.61 | 1.00× | 15.20 | 3632.5 | **3.78×** | **3.79×** | 0.6% |
+| `slang_config_read` | slang | read | 1,754 | 10.20 | 171.9 | 8.33 | 1.23× | 2.83 | 619.1 | **3.60×** | **2.94×** | 0.8% |
+| `slang_config_write` | slang | write | 1,495 | 3.54 | 422.7 | 1.55 | 2.28× | 0.57 | 2634.8 | **6.23×** | **2.74×** | 0.8% |
+| `slang_wcp_read` | slang | read | 1,274 | 2.30 | 554.3 | 2.30 | 1.00× | 1.28 | 992.0 | **1.79×** | **1.79×** | 0.8% |
+| `slang_wcp_write` | slang | write | 1,274 | 1.79 | 713.0 | 1.78 | 1.01× | 0.45 | 2817.9 | **3.95×** | **3.93×** | 0.6% |
+| `slang_lsp_rpc_read` | slang | read | 11,249 | 366.31 | 30.7 | 272.47 | 1.34× | 60.37 | 186.3 | **6.07×** | **4.51×** | 1.0% |
+| `slang_lsp_rpc_write` | slang | write | 28,449 | 274.37 | 103.7 | 109.85 | 2.50× | 62.64 | 454.1 | **4.38×** | **1.75×** | 1.2% |
+| `fanuc_rmi_read` | fanuc | read | 992 | 1.41 | 703.8 | 1.42 | 0.99× | 0.95 | 1048.4 | **1.49×** | **1.50×** | 0.7% |
+| `fanuc_rmi_write` | fanuc | write | 992 | 1.47 | 672.7 | 1.50 | 0.98× | 0.41 | 2390.7 | **3.55×** | **3.63×** | 1.3% |
+| `fanuc_rmi_probe_miss` | fanuc | read | 3,130 | 21.59 | 145.0 | 13.81 | 1.56× | 1.91 | 1636.2 | **11.29×** | **7.22×** | 0.6% |
+| `wolf_config_read` | wolf | read | 15,046 | 19.08 | 788.5 | 18.99 | 1.00× | 9.79 | 1536.2 | **1.95×** | **1.94×** | 2.0% |
+| `wolf_config_write` | wolf | write | 15,046 | 9.11 | 1651.0 | 9.12 | 1.00× | 4.66 | 3225.4 | **1.95×** | **1.96×** | 0.5% |
+| `wolf_openapi_build` | wolf | write | 25,059 | 1098.13 | 22.8 | 603.34 | 1.82× | 346.52 | 72.3 | **3.17×** | **1.74×** | 1.0% |
+| `wolf_api_read` | wolf | read | 17,677 | 27.77 | 636.5 | 27.13 | 1.02× | 19.93 | 887.0 | **1.39×** | **1.36×** | 1.0% |
+| `wolf_api_write` | wolf | write | 17,677 | 14.61 | 1209.5 | 14.37 | 1.02× | 5.47 | 3231.2 | **2.67×** | **2.63×** | 0.6% |
+| `moqx_config_read` | moqx | read | 942 | 11.78 | 80.0 | 8.03 | 1.47× | 1.69 | 558.5 | **6.99×** | **4.76×** | 0.6% |
+| `moqx_config_write` | moqx | write | 942 | 1.32 | 713.6 | 1.36 | 0.97× | 0.51 | 1833.9 | **2.57×** | **2.64×** | 1.5% |
+| `moqx_schema_generic_read` | moqx | read | 84,620 | 525.15 | 161.1 | 290.60 | 1.81× | 97.34 | 869.3 | **5.39×** | **2.99×** | 1.2% |
+| `holoscan_generic_read` | holoscan | read | 90,144 | 813.84 | 110.8 | 516.11 | 1.58× | 210.90 | 427.4 | **3.86×** | **2.45×** | 0.9% |
+| `holoscan_generic_write` | holoscan | write | 63,098 | 378.04 | 166.9 | 58.00 | 6.52× | 32.27 | 1955.2 | **11.71×** | **1.80×** | 2.8% |
+| `holoscan_generic_lookup` | holoscan | read | 6,168 | 9.90 | 623.2 | 8.20 | 1.21× | 2.70 | 2284.6 | **3.67×** | **3.04×** | 0.7% |
+| `glaze_obj_read` | glaze_pub | read | 671 | 1.25 | 537.3 | 1.23 | 1.02× | 0.69 | 965.5 | **1.80×** | **1.77×** | 0.8% |
+| `glaze_obj_write` | glaze_pub | write | 748 | 1.49 | 502.1 | 1.49 | 1.00× | 0.61 | 1223.2 | **2.44×** | **2.44×** | 2.8% |
+| `glaze_abc_read` | glaze_pub | read | 101,297 | 144.71 | 700.0 | 142.61 | 1.01× | 82.06 | 1234.4 | **1.76×** | **1.74×** | 0.5% |
+| `glaze_abc_write` | glaze_pub | write | 101,297 | 122.64 | 826.0 | 122.83 | 1.00× | 38.24 | 2649.1 | **3.21×** | **3.21×** | 0.7% |
 
 ### 2. Speculative packet probing & `rfl::NoExtraFields` (`fanuc-libs`, 30-round receipt)
 
-Measured via `bench_fanuc_probe_miss.py` (`results/fanuc_probe_miss_30r.json`, 30 cyclic rounds, core 0, 20 mismatched probes across 4 non-instruction FANUC RMI replies; `reflect-cpp` parses 3,130 bytes, while `Glaze_strict` parses 3,060 bytes due to minor whitespace/field differences in its Glaze struct fixture):
+Measured via `bench_fanuc_probe_miss.py` (`results/fanuc_probe_miss_30r.json`, 30 cyclic rounds, core 0, 20 mismatched probes across 4 non-instruction FANUC RMI replies; `reflect-cpp` parses 3,130 bytes, while `Glaze_strict` parses 3,060 bytes):
 
 ```cpp
-// Default rfl::json::read<T> ignores unknown keys (22.41 us -> 2.01 us, 11.17x):
+// Default rfl::json::read<T> ignores unknown keys (22.64 us -> 2.07 us, 10.93x):
 auto r = rfl::json::read<InstructionResponse>(packet);
 
-// Plain rfl::NoExtraFields validates full syntax and collects all errors zero-DOM (70.78 us -> 13.66 us, 5.18x vs main / 3.13x vs V1_uq):
+// Plain rfl::NoExtraFields validates full syntax and collects all errors zero-DOM (71.10 us -> 13.94 us, 5.10x vs main):
 auto r = rfl::json::read<InstructionResponse, rfl::NoExtraFields>(packet);
 
-// Opt-in rfl::NoExtraFields + rfl::FailFast aborts immediately on the first unexpected key
-// without scanning the remaining payload on the default flag==0 direct JSON fast path
-// (9.12 us -> 0.89 us, 10.29x vs main FailFast; 79.8x vs main NoExtraFields):
+// Opt-in rfl::NoExtraFields + rfl::FailFast aborts immediately on the 1st unexpected key
+// (9.04 us -> 0.88 us, 10.27x vs main FailFast; 80.8x vs main NoExtraFields):
 auto r = rfl::json::read<InstructionResponse, rfl::NoExtraFields, rfl::FailFast>(packet);
 ```
 
-| Mode | `V0_main` | `V1_uq` | `V_json_max` (`3cd9b35e4077`) | Speedup vs `main` | `Glaze_strict` (3,060 B) |
+| Mode | `V0_main` | `V1_uq` | `V_json_max` (`aba328e2af25`) | Speedup vs `main` | `Glaze_strict` (3,060 B) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Default `rfl::json::read<T>` (ignores unknown keys) | 22.41 us (139.7 MB/s) | 14.29 us (219.0 MB/s) | **2.01 us** (1,560.0 MB/s) | **11.17×** | — |
-| `rfl::NoExtraFields` (single-pass zero-DOM multi-error + full syntax) | 70.78 us (44.2 MB/s) | 42.69 us (73.3 MB/s) | **13.66 us** (229.1 MB/s) | **5.18×** (`3.13×` vs `uq`) | — |
-| `rfl::NoExtraFields, rfl::FailFast` (immediate abort on 1st unexpected key) | 9.12 us (343.3 MB/s) | 5.81 us (538.6 MB/s) | **0.89 us** (3,532.6 MB/s) | **10.29×** (`6.55×` vs `uq`, `79.8×` vs `NoExtraFields`) | 0.30 us (10,231.5 MB/s)* |
-
-*\*Both `rfl::NoExtraFields, rfl::FailFast` (on the default `flag == 0` direct JSON fast path for eligible root structs) and `Glaze_strict` return on the first unexpected key without scanning the rest of the payload. `rfl::json::read` additionally constructs a lazy `rfl::Error` / `rfl::Result<T>` carrying the unexpected key name and matches upstream `NamedTupleParser` semantics (`"Value named '<key>' not used."`), whereas `Glaze_strict` returns a numeric `error_ctx` code.*
+| Default `rfl::json::read<T>` (ignores unknown keys) | 22.64 us (138.3 MB/s) | 14.65 us (213.6 MB/s) | **2.07 us** (1,511.1 MB/s) | **10.93×** | — |
+| `rfl::NoExtraFields` (single-pass zero-DOM multi-error + full syntax) | 71.10 us (44.0 MB/s) | 43.16 us (72.5 MB/s) | **13.94 us** (224.6 MB/s) | **5.10×** (`3.10×` vs `uq`) | — |
+| `rfl::NoExtraFields, rfl::FailFast` (immediate abort on 1st unexpected key) | 9.04 us (346.3 MB/s) | 5.93 us (527.8 MB/s) | **0.88 us** (3,557.2 MB/s) | **10.27×** (`6.74×` vs `uq`, `80.8×` vs `NoExtraFields`) | 0.30 us (10,215.0 MB/s)* |
 
 ### 3. Cross-library comparison vs `stephenberry/glaze` (`v9.1.0-64-gbc55f19d`)
 
 #### 3A. 30-workload cross-library main suite — 1-arg `write(obj)` (`glaze_main30_30r.json`)
 
-`V_json_max` wins **27/30 workloads** vs `Glaze_strict` (**27/30** vs `Glaze_default`; **14/16 reads**, **13/14 writes**, **`1.318×` faster overall**). Notably, `V_json_max` beats `Glaze_strict` on `glaze_abc_read` (`82.05 us` vs `92.92 us`, `1.13×`), `glaze_abc_write` (`37.87 us` vs `64.09 us`, `1.69×`), `licenses_write` (`9.04 us` vs `20.31 us`, `2.25×`), `wolf_config_write` (`4.62 us` vs `5.19 us`, `1.12×`), and `holoscan_generic_lookup` (`2.67 us` vs `3.70 us`, `1.38×`). The only 3 workloads where `Glaze_strict` edges out `V_json_max` are `fanuc_rmi_probe_miss` (`1.91 us` vs `0.29 us`, `0.15×`), `canada_write` (`2386.17 us` vs `2378.14 us`, `0.997×`, −0.3%), and `wolf_api_read` (`21.95 us` vs `21.79 us`, `0.992×`, −0.8%).
+`V_json_max` wins **29/30 workloads** vs `Glaze_strict` (**28/30** vs `Glaze_default`; **15/16 reads**, **14/14 writes sweep**, **`1.340×` faster overall**, **`1.444×`** excl. probe miss, **`1.668×`** on writes). With `DirectJsonBuf::to_string_large` (eliminating the 4K-aliasing cliff) + inline float bounded writers (`#352`), `V_json_max` now beats `Glaze_strict` on **`canada_write`** (`2133.82 us` vs `2371.09 us`, `1.11×`), **`citm_write`** (`115.20 us` vs `210.29 us`, `1.83×`), **`record16_write`** (`812.26 us` vs `2793.30 us`, `3.44×`), **`record16_read`** (`1307.43 us` vs `2973.96 us`, `2.27×`), and **`wolf_api_read`** (`20.17 us` vs `22.04 us`). The sole workload where `Glaze_strict` leads is default-mode `fanuc_rmi_probe_miss` (`1.91 us` vs `0.29 us`, `0.155×`).
 
 | Bucket | Count | `V0_main` | `V1_uq` | `V_json_max` | `Glaze_strict` | `Glaze_default` | `V_json_max` / `Glaze_strict` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All** | 30 | 1.000× | 1.165× | **2.530×** | 1.920× | 1.968× | **1.317× faster** |
-| **All (excl. `fanuc_rmi_probe_miss`)** | 29 | 1.000× | 1.153× | **2.403×** | 1.693× | 1.739× | **1.419× faster** |
-| **Reads** | 16 | 1.000× | 1.149× | **2.195×** | 2.004× | 2.061× | **1.095× faster** (`1.250×` excl. probe miss) |
-| **Writes** | 14 | 1.000× | 1.184× | **2.976×** | 1.829× | 1.867× | **1.627× faster** (13/14 wins) |
-| **Real-Consumers** | 12 | 1.000× | 1.406× | **3.374×** | 3.021× | 3.103× | **1.117× faster** |
-| **Official (+ synthetic)** | 14 | 1.000× | 1.040× | **2.098×** | 1.385× | 1.420× | **1.514× faster** |
-| **Glaze-Published (`json_performance`)** | 4 | 1.000× | 0.984× | **2.054×** | 1.549× | 1.575× | **1.326× faster** |
+| **All** | 30 | 1.000× | 1.157× | **2.535×** | 1.891× | 1.920× | **1.340× faster** |
+| **All (excl. `fanuc_rmi_probe_miss`)** | 29 | 1.000× | 1.144× | **2.405×** | 1.666× | 1.693× | **1.444× faster** |
+| **Reads** | 16 | 1.000× | 1.129× | **2.165×** | 1.956× | 1.992× | **1.107× faster** (`1.262×` excl. probe miss) |
+| **Writes** | 14 | 1.000× | 1.190× | **3.036×** | 1.820× | 1.842× | **1.668× faster** (14/14 sweep) |
+| **Real-Consumers** | 12 | 1.000× | 1.414× | **3.414×** | 3.043× | 3.068× | **1.122× faster** |
+| **Official (+ synthetic)** | 14 | 1.000× | 1.014× | **2.075×** | 1.328× | 1.361× | **1.563× faster** |
+| **Glaze-Published (`json_performance`)** | 4 | 1.000× | 1.007× | **2.091×** | 1.567× | 1.573× | **1.335× faster** |
 
 #### 3B. 30-workload cross-library main suite — apples-to-apples 2-arg reused-buffer `write(obj, buf)` (`glaze_main30_reuse_30r.json`)
 
-Glaze's 1-arg `glz::write<Opts>(obj)` ends with `return {buffer};` (`glaze/core/write.hpp:126`), which forces an extra heap allocation + deep copy on every write call. Comparing 2-arg `rfl::json::write(obj, buf)` against `glz::write<Opts>(obj, buf)` eliminates that copy distortion — and with our zero-copy, zero-bloat direct-to-`std::string&` write path, `V_json_max` wins **29/30 workloads** vs `Glaze_strict` (**28/30** vs `Glaze_default`; **15/16 reads**, **14/14 writes sweep**, **`1.293×` faster overall**, **`1.607×` faster on writes**), beating `Glaze_strict` on **every single workload except default-mode `fanuc_rmi_probe_miss`** (`1.90 us` vs `0.29 us`, `0.16×`) — including `canada_write` (`2146.32 us` vs `2231.74 us`, `1.04×`), `wolf_config_write` (`4.29 us` vs `4.66 us`, `1.09×`), `wolf_api_read` (`21.88 us` vs `22.46 us`, `1.03×`), `licenses_write` (`8.00 us` vs `17.92 us`, `2.24×`), `glaze_abc_read` (`79.31 us` vs `98.13 us`, `1.24×`), and `glaze_abc_write` (`35.34 us` vs `55.80 us`, `1.58×`).
+Eliminating Glaze's 1-arg `return {buffer};` extra copy via 2-arg `write(obj, buf)`, `V_json_max` still wins **29/30 workloads** vs `Glaze_strict` (**28/30** vs `Glaze_default`; **15/16 reads**, **14/14 writes sweep**, **`1.291×` faster overall**, **`1.566×`** on writes), beating `Glaze_strict` on every single workload except default-mode `fanuc_rmi_probe_miss` (`1.94 us` vs `0.30 us`, `0.153×`).
 
 | Bucket | Count | `V0_main` | `V1_uq` | `V_json_max` | `Glaze_strict` | `Glaze_default` | `V_json_max` / `Glaze_strict` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All** | 30 | 1.000× | 1.181× | **2.636×** | 2.038× | 2.047× | **1.293× faster** |
-| **All (excl. `fanuc_rmi_probe_miss`)** | 29 | 1.000× | 1.170× | **2.507×** | 1.802× | 1.810× | **1.392× faster** |
-| **Reads** | 16 | 1.000× | 1.165× | **2.189×** | 2.047× | 2.070× | **1.069× faster** (`1.216×` excl. probe miss) |
-| **Writes** | 14 | 1.000× | 1.200× | **3.259×** | 2.028× | 2.020× | **1.607× faster** (14/14 sweep) |
-| **Real-Consumers** | 12 | 1.000× | 1.425× | **3.461×** | 3.198× | 3.228× | **1.082× faster** |
-| **Official (+ synthetic)** | 14 | 1.000× | 1.048× | **2.195×** | 1.463× | 1.464× | **1.501× faster** |
-| **Glaze-Published (`json_performance`)** | 4 | 1.000× | 1.022× | **2.207×** | 1.683× | 1.684× | **1.313× faster** |
-
-*Build note (30w cross-lib):* Glaze compiles as header-only **C++23** covering only the 30 common workloads (`35.50 s`, `4.57 MiB` `.o`, `2,469.2 KiB` `.so`, `1,534.5 KiB` `.text`), whereas the `reflect-cpp` `.so` (`10,177.6 KiB`, `6,173.5 KiB` `.text`) compiles **C++20**, links `libreflectcpp.a` + `yyjson` fallback, and includes all 40 workloads (including the large `slang` LSP & `moqx_config` TUs). See the apples-to-apples 21-workload In-Repo suite below where both libraries compile the exact same 21 workloads.
+| **All** | 30 | 1.000× | 1.156× | **2.590×** | 2.006× | 2.021× | **1.291× faster** |
+| **All (excl. `fanuc_rmi_probe_miss`)** | 29 | 1.000× | 1.145× | **2.462×** | 1.772× | 1.787× | **1.389× faster** |
+| **Reads** | 16 | 1.000× | 1.124× | **2.138×** | 1.962× | 1.991× | **1.090× faster** (`1.242×` excl. probe miss) |
+| **Writes** | 14 | 1.000× | 1.193× | **3.223×** | 2.059× | 2.057× | **1.566× faster** (14/14 sweep) |
+| **Real-Consumers** | 12 | 1.000× | 1.426× | **3.459×** | 3.208× | 3.241× | **1.078× faster** |
+| **Official (+ synthetic)** | 14 | 1.000× | 1.005× | **2.140×** | 1.425× | 1.432× | **1.502× faster** |
+| **Glaze-Published (`json_performance`)** | 4 | 1.000× | 1.005× | **2.118×** | 1.626× | 1.639× | **1.303× faster** |
 
 #### 3C. 21-workload Glaze In-Repo Suite — 1-arg `write(obj)` (`glaze_inrepo21_30r.json`)
 
-`V_json_max` wins **17/21 workloads** vs `Glaze_strict` (**17/21** vs `Glaze_default`, **`1.241×` faster overall**, **10/11 reads**, **7/10 writes**). The 4 workloads where `Glaze_strict` edges out `V_json_max` are `glaze_num_u64_write` (`73.06 us` vs `35.45 us`, `0.49×` — 1-arg `> 128 KiB` glibc `M_MMAP_THRESHOLD` artifact; drops to `43.58 us` in 2-arg reuse), `glaze_num_float_write` (`197.89 us` vs `126.11 us`, `0.64×`), `glaze_big_mixed_write` (`1451.63 us` vs `1285.82 us`, `0.89×`), and `glaze_generic_small_lookup` (`0.05 us` vs `0.05 us`, `0.91×`).
+`V_json_max` wins **18/21 workloads** vs `Glaze_strict` (**18/21** vs `Glaze_default`, **`1.303×` faster overall**, **11/11 reads sweep**, **7/10 writes**). Losses: `glaze_big_mixed_write` (`1381.49 us` vs `1273.50 us`, `0.922×`), `glaze_num_u64_write` (`45.03 us` vs `36.51 us`, `0.811×`), `glaze_num_float_write` (`200.14 us` vs `125.42 us`, `0.627×`).
 
 | Bucket | Count | `V0_main` | `V1_uq` | `V_json_max` | `Glaze_strict` | `Glaze_default` | `V_json_max` / `Glaze_strict` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All** | 21 | 1.000× | 1.175× | **2.146×** | 1.730× | 1.746× | **1.241× faster** |
-| **Reads** | 11 | 1.000× | 1.052× | **1.831×** | 1.563× | 1.576× | **1.171× faster** (10/11 wins) |
-| **Writes** | 10 | 1.000× | 1.327× | **2.554×** | 1.933× | 1.954× | **1.323× faster** (7/10 wins) |
-| `InRepo:strings` | 4 | 1.000× | 1.025× | **1.931×** | 1.459× | 1.464× | **1.324× faster** |
-| `InRepo:discord` (56-field guild) | 2 | 1.000× | 1.005× | **2.042×** | 1.420× | 1.454× | **1.444× faster** (both read & write won) |
-| `InRepo:generic` | 7 | 1.000× | 1.611× | **3.600×** | 2.374× | 2.386× | **1.518× faster** |
-| `InRepo:big_mixed` | 2 | 1.000× | 1.016× | 1.234× | **1.258×** | 1.263× | 0.980× |
-| `InRepo:numbers` | 6 | 1.000× | 0.986× | 1.538× | **1.591×** | 1.614× | 0.967× (`float`→`double` parity emits +52% bytes) |
+| **All** | 21 | 1.000× | 1.178× | **2.294×** | 1.761× | 1.776× | **1.303× faster** |
+| **Reads** | 11 | 1.000× | 1.050× | **1.940×** | 1.627× | 1.646× | **1.192× faster** (11/11 wins) |
+| **Writes** | 10 | 1.000× | 1.337× | **2.759×** | 1.922× | 1.931× | **1.436× faster** (7/10 wins) |
+| `InRepo:strings` | 4 | 1.000× | 0.903× | **2.032×** | 1.405× | 1.410× | **1.446× faster** |
+| `InRepo:discord` (56-field guild) | 2 | 1.000× | 1.010× | **1.953×** | 1.394× | 1.467× | **1.401× faster** (both read & write won) |
+| `InRepo:generic` | 7 | 1.000× | 1.754× | **3.922×** | 2.554× | 2.555× | **1.536× faster** |
+| `InRepo:numbers` | 6 | 1.000× | 0.987× | **1.704×** | 1.605× | 1.620× | **1.062× faster** (despite `float`→`double` +52% bytes) |
+| `InRepo:big_mixed` | 2 | 1.000× | 0.987× | **1.282×** | 1.257× | 1.258× | **1.020× faster** |
 
 #### 3D. 21-workload Glaze In-Repo Suite — apples-to-apples 2-arg reused-buffer `write(obj, buf)` (`glaze_inrepo21_reuse_30r.json`)
 
-Eliminating Glaze's 1-arg `return {buffer};` copy via 2-arg `write(obj, buf)`, `V_json_max` wins **17/21 workloads** vs `Glaze_strict` (**16/21** vs `Glaze_default`, **`1.230×` faster overall**, **10/11 reads**, **7/10 writes**, zero regressions vs `V0_main` min `1.06×`), winning `glaze_strings_basic_write` (`267.52 us` / **`9,640 MB/s`** vs Glaze `290.21 us`, `1.08×`), `glaze_strings_escaped_read` (`2596.08 us` vs Glaze `2621.09 us`, `1.01×`), `glaze_discord_write` (`7.66 us` vs Glaze `12.13 us`, `1.58×`), and even the **`InRepo:numbers` geomean (`1.705×` vs Glaze `1.613×`, `1.057×` faster)**. The 4 workloads where `Glaze_strict` is faster are `glaze_num_float_write` (`194.26 us` vs `124.11 us`, `0.64×`), `glaze_num_u64_write` (`43.58 us` vs `34.78 us`, `0.80×`), `glaze_big_mixed_write` (`1352.60 us` vs `1176.41 us`, `0.87×`), and `glaze_generic_small_lookup` (`0.05 us` vs `0.05 us`, `0.90×`).
+`V_json_max` wins **17/21 workloads** vs `Glaze_strict` (**17/21** vs `Glaze_default`, **`1.276×` faster overall**, beating `Glaze_strict` in **all 5/5 In-Repo bucket geomeans**, including `InRepo:numbers` and `InRepo:big_mixed`). Losses: `glaze_strings_escaped_read` (`2629.26 us` vs `2621.93 us`, `0.997×`), `glaze_big_mixed_write` (`1366.68 us` vs `1288.42 us`, `0.943×`), `glaze_num_u64_write` (`42.99 us` vs `35.56 us`, `0.827×`), `glaze_num_float_write` (`195.76 us` vs `123.25 us`, `0.630×`).
 
 | Bucket | Count | `V0_main` | `V1_uq` | `V_json_max` | `Glaze_strict` | `Glaze_default` | `V_json_max` / `Glaze_strict` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **All** | 21 | 1.000× | 1.192× | **2.273×** | 1.848× | 1.861× | **1.230× faster** |
-| **Reads** | 11 | 1.000× | 1.086× | **1.848×** | 1.611× | 1.621× | **1.147× faster** (10/11 wins) |
-| **Writes** | 10 | 1.000× | 1.319× | **2.853×** | 2.148× | 2.167× | **1.329× faster** (7/10 wins) |
-| `InRepo:strings` | 4 | 1.000× | 1.027× | **1.980×** | 1.671× | 1.672× | **1.185× faster** |
-| `InRepo:discord` (56-field guild) | 2 | 1.000× | 1.000× | **2.076×** | 1.462× | 1.504× | **1.421× faster** (both read & write won) |
-| `InRepo:generic` | 7 | 1.000× | 1.694× | **3.834×** | 2.601× | 2.615× | **1.474× faster** |
-| `InRepo:numbers` | 6 | 1.000× | 0.979× | **1.705×** | 1.613× | 1.626× | **1.057× faster** (despite `float`→`double` +52% bytes) |
-| `InRepo:big_mixed` | 2 | 1.000× | 1.006× | 1.244× | **1.299×** | 1.298× | 0.959× |
+| **All** | 21 | 1.000× | 1.191× | **2.358×** | 1.848× | 1.867× | **1.276× faster** |
+| **Reads** | 11 | 1.000× | 1.075× | **1.931×** | 1.636× | 1.652× | **1.180× faster** (10/11 wins) |
+| **Writes** | 10 | 1.000× | 1.333× | **2.939×** | 2.112× | 2.135× | **1.391× faster** (7/10 wins) |
+| `InRepo:strings` | 4 | 1.000× | 0.905× | **2.045×** | 1.609× | 1.610× | **1.271× faster** |
+| `InRepo:discord` (56-field guild) | 2 | 1.000× | 1.003× | **2.029×** | 1.471× | 1.511× | **1.379× faster** (both read & write won) |
+| `InRepo:generic` | 7 | 1.000× | 1.752× | **4.041×** | 2.614× | 2.647× | **1.546× faster** |
+| `InRepo:numbers` | 6 | 1.000× | 1.024× | **1.777×** | 1.649× | 1.667× | **1.078× faster** (despite `float`→`double` +52% bytes) |
+| `InRepo:big_mixed` | 2 | 1.000× | 0.996× | **1.294×** | 1.280× | 1.284× | **1.011× faster** |
 
-*Apples-to-apples 21w build footprint (`--compile-jobs 1`, 6 TUs):* `V_json_max` compiles in **`15.87 s`** (`-12.1%` vs `Glaze_strict` `18.05 s`; `+0.3%` vs `V0_main` `15.82 s`; `+20.9%` vs `V1_uq` `13.13 s`) with **`1.51 MiB`** `.o` (`-4.0%` vs Glaze `1.58 MiB`; `+4.4%` vs `V0_main`; `+28.6%` vs `V1_uq`) and **`1,321.3 KiB`** `.so` / **`1,020.1 KiB`** `.text` (`-14.9%` `.so` vs `V0_main` `1,553.2 KiB`; vs header-only C++23 `Glaze_strict` `868.7 KiB` `.so` / `539.5 KiB` `.text` which carries no `yyjson` fallback).
+*Apples-to-apples 21w build footprint (`--compile-jobs 1`, 6 TUs):* `V_json_max` compiles in **`14.19 s`** (**`-19.7%`** vs `Glaze_strict` `17.67 s`; **`-8.5%`** vs `V0_main` `15.51 s`; `+9.9%` vs `V1_uq` `12.91 s`) with **`1.52 MiB`** `.o` (`-3.7%` vs Glaze `1.58 MiB`) and **`1,328.9 KiB`** `.so` (`-14.4%` vs `V0_main` `1,553.2 KiB`).
 
 ### 4. Held-out potential-adopter ("guinea-pig") suite (12 workloads, `12/12` exact golden parity)
 
-Benchmarked on 4 held-out migration PoCs (`transmission`, `solidity`, `obs-websocket`, `osmium-tool`, 30 rounds, core 0, `--jobs 1`). Overall geomean: **`2.828×` vs `V0_main`** (`Reads: 2.577×`, `Writes: 3.104×`) and **`2.690×` vs `V1_uq`** (`Reads: 2.388×`, `Writes: 3.030×`), zero regressions (min `1.42×` vs `V0_main` and `1.41×` vs `V1_uq`; max `V_json_max` IQR `1.2%` on `solidity_yul_ast_write`, max `V1_uq` IQR `2.0%`). Build footprint: `39.02 s` (`+11.5%` vs `V0_main` `34.99 s`, `+33.1%` vs `V1_uq` `29.32 s`), `6.05 MiB` `.o` (`+33.1%` vs `V0_main`, `+44.0%` vs `V1_uq`), `3,950.5 KiB` `.so` / `2,639.0 KiB` `.text` (`+7.9%` `.text` vs `V0_main` `2,445.0 KiB`, `+46.2%` vs `V1_uq` `1,805.3 KiB`).
+Benchmarked on 4 held-out migration PoCs (`transmission`, `solidity`, `obs-websocket`, `osmium-tool`, 30 rounds, core 0, `--jobs 1`, glibc `mallopt` stabilized). Overall geomean: **`2.459×` vs `V0_main`** (`Reads: 2.428×`, `Writes: 2.489×`) and **`2.347×` vs `V1_uq`** (`Reads: 2.237×`, `Writes: 2.462×`), zero regressions (min `1.35×` on `osmium_extract_write`; max `V_json_max` IQR `1.2%`). **Compile time beats `upstream/main`:** `33.84 s` (`-2.5%` vs `V0_main` `34.71 s`; Core `#335` `33.08 s`, `-4.7%`).
 
-| Workload | Guinea Pig | Dir | Bytes | `V0_main` us | `V1_uq` vs `main` | `V_json_max` us (MB/s) | `V_json_max` vs `main` | `V_json_max` vs `uq` |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `transmission_torrent_get_read` | transmission | read | 195,959 | 233.75 | 1.00× | **128.89** (1,520.4) | **1.81×** | **1.81×** |
-| `transmission_torrent_get_write` | transmission | write | 195,959 | 423.82* | 1.00× | **54.30** (3,608.8) | **7.76×*** | **7.75×** |
-| `transmission_session_rpc_read` | transmission | read | 2,970 | 3.83 | 1.01× | **1.63** (1,818.7) | **2.35×** | **2.33×** |
-| `transmission_session_rpc_write` | transmission | write | 2,970 | 2.68 | 1.09× | **0.83** (3,591.8) | **3.24×** | **2.98×** |
-| `solidity_yul_ast_read` | solidity | read | 89,002 | 406.66 | 1.00× | **196.19** (453.7) | **2.07×** | **2.07×** |
-| `solidity_yul_ast_write` | solidity | write | 89,002 | 105.66 | 1.00× | **37.88** (2,349.3) | **2.78×** | **2.78×** |
-| `obs_ws_frames_read` | obs-websocket | read | 2,026 | 79.18 | 1.51× | **6.03** (335.9) | **13.12×** | **8.70×** |
-| `obs_ws_frames_write` | obs-websocket | write | 2,026 | 3.15 | 1.06× | **0.88** (2,293.6) | **3.56×** | **3.36×** |
-| `obs_ws_rpc_read` | obs-websocket | read | 2,560 | 3.16 | 1.04× | **2.05** (1,249.2) | **1.54×** | **1.47×** |
-| `obs_ws_rpc_write` | obs-websocket | write | 2,560 | 1.96 | 1.00× | **0.77** (3,311.0) | **2.54×** | **2.54×** |
-| `osmium_extract_read` | osmium-tool | read | 13,063 | 18.09 | 0.99× | **11.04** (1,183.6) | **1.64×** | **1.66×** |
-| `osmium_extract_write` | osmium-tool | write | 13,063 | 17.09 | 1.00× | **12.09** (1,080.8) | **1.42×** | **1.41×** |
-
-*\*`transmission_torrent_get_write`: `V0_main` allocates a 196 KiB output buffer per call, crossing glibc's default 128 KiB `M_MMAP_THRESHOLD` (`423.82 us` with `mmap`/`munmap`; `~145 us` when glibc raises its threshold). `V_json_max` formats into its retained TLS `DirectJsonBuf` scratch arena (`54.30 us` — **7.76×** faster on cold `mmap` and `~2.7×` faster even when `V0_main` avoids `mmap`).*
+| Workload | Guinea Pig | Dir | Bytes | `V0_main` us | `V1_uq` vs `main` | `V_json_max` us (MB/s) | `V_json_max` vs `main` | `V_json_max` vs `uq` | IQR% |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `transmission_torrent_get_read` | transmission | read | 195,959 | 234.58 | 0.98× | **142.08** (1,379.2) | **1.65×** | **1.68×** | 1.2% |
+| `transmission_torrent_get_write` | transmission | write | 195,959 | 143.07 | 1.00× | **59.13** (3,314.3) | **2.42×** | **2.43×** | 0.7% |
+| `transmission_session_rpc_read` | transmission | read | 2,970 | 3.83 | 1.00× | **1.90** (1,559.1) | **2.01×** | **2.01×** | 0.7% |
+| `transmission_session_rpc_write` | transmission | write | 2,970 | 2.54 | 1.02× | **0.95** (3,123.4) | **2.67×** | **2.63×** | 0.7% |
+| `solidity_yul_ast_read` | solidity | read | 89,002 | 409.57 | 1.02× | **209.67** (424.5) | **1.95×** | **1.91×** | 0.8% |
+| `solidity_yul_ast_write` | solidity | write | 89,002 | 105.53 | 1.01× | **37.32** (2,385.1) | **2.83×** | **2.80×** | 1.1% |
+| `obs_ws_frames_read` | obs-websocket | read | 2,026 | 78.81 | 1.57× | **6.28** (322.8) | **12.56×** | **7.98×** | 0.8% |
+| `obs_ws_frames_write` | obs-websocket | write | 2,026 | 3.13 | 1.05× | **0.93** (2,179.5) | **3.37×** | **3.20×** | 1.2% |
+| `obs_ws_rpc_read` | obs-websocket | read | 2,560 | 3.15 | 1.02× | **2.08** (1,232.5) | **1.52×** | **1.49×** | 0.5% |
+| `obs_ws_rpc_write` | obs-websocket | write | 2,560 | 2.02 | 1.00× | **0.70** (3,632.6) | **2.86×** | **2.85×** | 0.9% |
+| `osmium_extract_read` | osmium-tool | read | 13,063 | 18.22 | 1.02× | **10.96** (1,191.9) | **1.66×** | **1.64×** | 0.6% |
+| `osmium_extract_write` | osmium-tool | write | 13,063 | 17.07 | 0.99× | **12.65** (1,032.7) | **1.35×** | **1.37×** | 0.4% |
 
 </details>
 
 <details>
 <summary><strong>For Agents</strong></summary>
 
-### Branch & Commit Stack
+### Branch & Commit Stack (Round 6 Final)
 
-- **Core PR worktree:** `/root/refl-cpp-workbench/.work/reflect-cpp/wt-json-max` (`perf/json-maxxing`, `4b95baeda1a2`, stacked on `origin/perf-queue/7-fast-numconv` `a1b1a9aea5d9`)
-- **Full-stack tip worktree:** `/root/refl-cpp-workbench/.work/reflect-cpp/wt-stack-work` (`perf/json-fast-error-and-micro`, `3cd9b35e4077`, stacked on `#335` → `#351` → `#352` → `#353`)
-- **Base chain:** `upstream/main` (`aaa991b54d21`) → `origin/upstream-queue` (`82ee76220940`; benchmark checkout `V1_uq` `c73e8a580b55`) → Layer 2 [`#339`](https://github.com/clockblocker/reflect-cpp/pull/339) → [`#340`](https://github.com/clockblocker/reflect-cpp/pull/340) → [`#341`](https://github.com/clockblocker/reflect-cpp/pull/341) → [`#342`](https://github.com/clockblocker/reflect-cpp/pull/342) → [`#348`](https://github.com/clockblocker/reflect-cpp/pull/348) → [`#349`](https://github.com/clockblocker/reflect-cpp/pull/349) → [`#350`](https://github.com/clockblocker/reflect-cpp/pull/350) → Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) → Stack +1 [`#351`](https://github.com/clockblocker/reflect-cpp/pull/351) → Stack +2 [`#352`](https://github.com/clockblocker/reflect-cpp/pull/352) → Stack +3 [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353)
-- **Wayfinder hardening maps completed:**
-  - **Round 1 ([`clockblocker/refl-cpp-workbench#70`](https://github.com/clockblocker/refl-cpp-workbench/issues/70), `#71`–`#77` resolved):** decoupled `DirectJsonCodec`, dropped 5.5k-LOC `TableVm`, hardened against crashes/OOM/UB, split monolithic codec into `DirectJsonTraits`/`KeyHash`/`Reader`/`Writer`, added wrapper `noexcept`, compact scalar `kDigits200` Schubfach + `+2048 B` TLS offset, `write(obj, std::string&)`, chunked stream I/O, and folded [`clockblocker/reflect-cpp#336`](https://github.com/clockblocker/reflect-cpp/pull/336).
-  - **Round 2 ([`clockblocker/refl-cpp-workbench#78`](https://github.com/clockblocker/refl-cpp-workbench/issues/78), `#79`–`#83` resolved):** closed `const char*` lifetime & null `Writer::doc()` custom-parser crashes, TLS-teardown UAF / `noexcept` / `deque` / trailing-`\` / `istream` parity, zero-DOM `NoExtraFields` / `NoExtraFields+FailFast`, `Reflector` precedence parity, and 2-arg reused-buffer Glaze comparison.
-  - **Round 3 ([`clockblocker/refl-cpp-workbench#84`](https://github.com/clockblocker/refl-cpp-workbench/issues/84), `#85`–`#87` resolved):** hardened custom `Parser` / `Reflector` hook precedence across nested structs/containers/variants and `rfl::Rename`, `const char*` / `string_view` write-only reflectors, `NoExtraFields` `>16`-key unescaped spill, `std::deque` allocator & `std::chrono::system_clock` `libc++` portability, `DirectGeneric` post-teardown parity, trailing-comma skipped fields, `istream` empty-read `eofbit` parity, direct-to-`std::string&` single-frame `DirectJsonBuf`, and 15-target verification.
-  - **Round 4 ([`clockblocker/refl-cpp-workbench#94`](https://github.com/clockblocker/refl-cpp-workbench/issues/94), `#95`–`#102` resolved):** closed all P0/P1 audit & OSS golden-audit findings (`DirectJsonBuf` legal C++23 `resize_and_overwrite` + zero-bloat spill-and-commit, expanded `direct_output_may_alias`, dropped `Writer(&buf)` from `Writer.hpp`, bare `"-0"` `+0.0` parity, strict RFC 8259 `is_json_ws`, nested `ExtraFields` default restoration, `DirectBailoutGuard` RAII, `read_yyjson_fallback` `_flag == 0` differential oracle), extracted Layer 2 [`#348`](https://github.com/clockblocker/reflect-cpp/pull/348)–[`#350`](https://github.com/clockblocker/reflect-cpp/pull/350) and Stack +1/+2/+3 [`#351`](https://github.com/clockblocker/reflect-cpp/pull/351)–[`#353`](https://github.com/clockblocker/reflect-cpp/pull/353).
-  - **Round 5 ([`clockblocker/refl-cpp-workbench#104`](https://github.com/clockblocker/refl-cpp-workbench/issues/104), `#105`–`#111` resolved):**
-    - Layer 2 hardening: fixed `[[no_unique_address]]` / empty-field pointer collision in `FieldNameCache` (`#348`), wired `stream_io` live into `read.hpp`/`write.hpp` + `rfl::Variant` self-move/copy-assign safety (`#349`), added `strtod_l` locale-safe fallback & `>128`-char subnormal handling in `numconv.cpp` (`#350`).
-    - Core `#335` (`4b95baeda1a2`): fixed incomplete types inside `rfl::Skip<...>` (`LR-1`), zero-field aggregates (`W2-R1`), empty-string `TaggedUnion` discriminators via 8-byte `const std::string_view*` register ABI (`W2-R2`), `NEW-1` `direct_is_atomic_v<T>` avoiding `ExtraFields` aggregate decomposition, standalone `vector<numeric|bool|string>` reuse guards, capped `DirectJsonBuf::grow()` slack resize (eliminating 25× zero-fill cliff), `write_string_slow` 8-byte tail staging, `RFL_API RFL_COLD RFL_NOINLINE write_{u64,i64,double}_slow` split (recovering `wolf_config_write` & `wolf_api_write`), un-jammed 16-way binary-split `dispatch_read_field_range` + `DirectJsonReaderVariants.hpp` (`DirectJsonReader.hpp` `1,523` raw / `1,602` CF LOC), reverted `json.md` hunk-2 corruption, and restored all 6 dropped R8 regression tests.
-    - Stack +1 (`#351`): `is_direct_processor_pack_v` root `Generic` guard + `valueless_by_exception()` throws `std::bad_variant_access` (live-tested on `-stdlib=libc++`).
-    - Stack +2 (`#352`): restored exact `rem_need` + cold per-field fallback in `write_struct_flat_str`, unified single-loop `write_bounded_vector` with `RFL_ALWAYS_INLINE write_bounded_raw` and zero out-of-line `write_bounded_*` symbols (recovering `glaze_abc_write` `53.3 → 37.8 us`, `canada_write` beating Glaze in reuse `1.04×`, `licenses_write` `13.0 → 8.9 us`).
-    - Stack +3 (`#353`): extracted `DirectJsonFastError.hpp` (`349` L), kept `DirectJsonReader.hpp` at `1,597` raw / `1,677` CF LOC with zero-spill cold escaped-key locals (`fanuc_rmi_probe_miss` `NoExtraFields+FailFast` `0.89 us`).
-- **Companion PRs & receipts:**
-  - Benchmark harnesses, 9 JSON receipts & chart script PR: [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69) (charts committed at `474dd5e4b5dbbee47187704725b17cd64dc713b5`)
-  - Measurement issue: [`clockblocker/refl-cpp-workbench#68`](https://github.com/clockblocker/refl-cpp-workbench/issues/68)
-  - Superseded stacked test PR: [`clockblocker/reflect-cpp#336`](https://github.com/clockblocker/reflect-cpp/pull/336) (folded & closed)
+- **Upstream base:** `upstream/main` (`aaa991b54d21`) → `origin/upstream-queue` (`c53e99613fb0`, incl. `is_atomic.hpp` `PROBE-NEW1` fix also pushed to [`#294`](https://github.com/clockblocker/reflect-cpp/pull/294) @ `2864331cc0ba`)
+- **Layer 2 prerequisites:** [`#339`](https://github.com/clockblocker/reflect-cpp/pull/339) (`09e8a0cab885`) → [`#340`](https://github.com/clockblocker/reflect-cpp/pull/340) (`0d3bea9afa8e`) → [`#341`](https://github.com/clockblocker/reflect-cpp/pull/341) (`22c49e39ccae`) → [`#342`](https://github.com/clockblocker/reflect-cpp/pull/342) (`c6985cb53d19`) → [`#348`](https://github.com/clockblocker/reflect-cpp/pull/348) (`0b545c2f48de`) → [`#349`](https://github.com/clockblocker/reflect-cpp/pull/349) (`e96b41ffd140`) → [`#350`](https://github.com/clockblocker/reflect-cpp/pull/350) (`f010dca3a422`)
+- **Layer A foundation:** [`#354`](https://github.com/clockblocker/reflect-cpp/pull/354) (`perf-queue/8-direct-core-foundation` @ `52b92a3aeb78`)
+- **Layer B Core PR:** [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) (`perf/json-maxxing` @ `3f03f21cc893`)
+- **Stack +1..+3:** [`#351`](https://github.com/clockblocker/reflect-cpp/pull/351) (`8c239d8ab6f2`) → [`#352`](https://github.com/clockblocker/reflect-cpp/pull/352) (`92d04ae10a59`) → [`#353`](https://github.com/clockblocker/reflect-cpp/pull/353) (`aba328e2af25`)
+- **Optional Side Compat PR:** [`#355`](https://github.com/clockblocker/reflect-cpp/pull/355) (`compat/json-legacy-dom-parser-hooks` @ `0bcd827fc3e9`)
+- **Wayfinder convergence maps completed:** `#70` (R1), `#78` (R2), `#84` (R3), `#94` (R4), `#104` (R5), **`#112` (R6 — v1.0 Two-Layer Split, P0 `Variant` valueless ASan double-free fix, `is_atomic.hpp` `PROBE-NEW1` fix, `Error.hpp` `<memory>`/`<ostream>` removal, `FieldNameCache.hpp` split, `DirectJsonTraits.hpp` decoupling + optional side PR `#355`, `<immintrin.h>` isolation, `DirectJsonBuf::to_string_large` 4K-aliasing fix, `DirectJsonFastWriters` $O(1)$ `dyn_rem` + `kInlineF64`, direct-target `read_leaf_struct_seq`, GCC 13 `-O3 -Werror` set fix, narrowed `kCoreNeedExactReserve`, `M_MMAP_THRESHOLD` + `-gline-tables-only` harness polish)**
+- **Companion workbench PR & issue:** [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69) (charts committed at `bfafc0f1a19e5781a34901b95e4b153951fcea5d`), [`clockblocker/refl-cpp-workbench#68`](https://github.com/clockblocker/refl-cpp-workbench/issues/68)
 
-### Verification Receipt (exact full-stack HEAD `3cd9b35e4077` & Core `#335` `4b95baeda1a2`)
-
-> Note: GitHub Actions is disabled at the repository level on `clockblocker/reflect-cpp` (`actions/permissions: enabled=false`), so `checks:none` on fork PRs; all 15 local compiler/stdlib/sanitizer/header/visibility/AVX2/C++23/pedantic/Clang-15/no-JSON checks passed cleanly on exact pushed HEAD `3cd9b35e4077` (and Core [`#335`](https://github.com/clockblocker/reflect-cpp/pull/335) `4b95baeda1a2`):
+### Verification Receipt (exact final pushed Stack +3 `aba328e2af25` & Core `#335` `3f03f21cc893` & Compat `#355` `0bcd827fc3e9`)
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Clang 23.1.6 static C++20 (`-DREFLECTCPP_STRICT_WARNINGS=ON`) | **657/657 PASS** (`356/356` JSON) | 0 warnings |
-| Clang 23.1.6 shared (`-DBUILD_SHARED_LIBS=ON -fvisibility=hidden`, strict) | **657/657 PASS** (`356/356` JSON) | 0 warnings; verifies `RFL_API` exports & zero direct `yyjson_*` test linkage |
-| Clang 23.1.6 `-mavx2` (`-DREFLECTCPP_STRICT_WARNINGS=ON`) | **657/657 PASS** (`356/356` JSON) | Exercises AVX2 SIMD string scanning & escaping paths |
-| Clang 23.1.6 C++23 (`libreflectcpp.a` + all 7 direct/stack/Layer-2 test TUs, `-Wall -Wextra -Werror`) | **19/19 PASS** | Exercises legal `std::string::resize_and_overwrite` (`tests/generic/test_box.cpp` hits a pre-existing `upstream/main` unconstrained `Box::Box()` C++23 issue under Clang 23 + libstdc++13) |
-| Clang 23.1.6 `-stdlib=libc++` C++20 & C++23 (`-Wall -Wextra -Werror` + runtime suite) | **19/19 PASS** (each) | `reflectcpp.cpp` + `reflectcpp_json.cpp` + all 7 direct/stack test TUs compile & pass cleanly against LLVM 23 `libc++` (including live `valueless_by_exception()` throw tests) |
-| GCC 13.4.0 static C++20 (`-DREFLECTCPP_STRICT_WARNINGS=ON`) | **664/664 PASS** (`360/360` JSON) | 0 warnings |
-| GCC 13.4.0 static C++23 (`-DCMAKE_CXX_STANDARD=23`) | **664/664 PASS** (`360/360` JSON) | 0 warnings; exercises C++23 `std::string::resize_and_overwrite` |
-| GCC 13.4.0 strict `-O2 -Wall -Wextra -Wpedantic -Werror` | **PASS** | 0 warnings across `reflectcpp_json.cpp` and all 12 standalone JSON/numconv headers |
-| Clang 15.0.7 `-std=c++20 -O2 -Wall -Wextra` (`src/reflectcpp_json.cpp`) | **PASS** | 0 warnings/errors |
-| Clang 23.1.6 `-DREFLECTCPP_JSON=OFF` | **PASS** | `libreflectcpp.a` + non-JSON tests build & pass cleanly without JSON enabled |
-| Standalone headers (12 JSON/internal headers, Clang 23 & GCC 13 `-Wpedantic -Werror`) | **12/12 PASS** | Includes `DirectJsonReaderVariants.hpp`, `DirectJsonFastError.hpp`, `DirectJsonFastWriters.hpp`, `DirectGeneric.hpp`, `stream_io.hpp`, `NoExtraFields.hpp` |
-| `ASan + UBSan + LSan` C++20 & C++23 (`detect_leaks=1`, `halt_on_error=1`) | **19/19 PASS** (each) | 0 memory errors, 0 UB, 0 leaks across all 7 direct + stack + Layer-2 test TUs |
-| `TSan` (Clang 23 C++20, `halt_on_error=1`) | **19/19 PASS** | Concurrent `Object`/`Error` CAS, `DirectJsonBuf` spills, post-teardown `DirectGeneric`, 0 data races |
-| Relative includes & zero unguarded `<yyjson.h>` | **0 errors** | All `#include "..."` under `include/rfl/json/internal/` verified relative; 0 unguarded `<yyjson.h>` |
-| 40w + 12w golden FNV-1a parity (`main_40w_30r.json`, `guinea_pigs_12w_30r.json`) | **40/40 + 12/12 PASS** | Exact byte-for-byte parity vs `V0_main` (`aaa991b54d21`) on both Core `#335` (`4b95baeda1a2`) and Full Stack +3 (`3cd9b35e4077`) |
-
-### Committed Benchmark Receipts & Reproduction Commands
-
-Committed in [`clockblocker/refl-cpp-workbench#69`](https://github.com/clockblocker/refl-cpp-workbench/pull/69) under `benchmarks/json-maxxing/results/`:
-- `main_40w_30r.json` (40w strict golden-parity)
-- `glaze_main30_30r.json` (30w cross-lib vs Glaze, 1-arg `write(obj)`)
-- `glaze_main30_reuse_30r.json` (30w cross-lib vs Glaze, 2-arg reused-buffer `write(obj, buf)`)
-- `glaze_inrepo21_30r.json` (21w Glaze In-Repo, 1-arg `write(obj)`)
-- `glaze_inrepo21_reuse_30r.json` (21w Glaze In-Repo, 2-arg reused-buffer `write(obj, buf)`)
-- `guinea_pigs_12w_30r.json` (12w held-out potential adopters)
-- `fanuc_probe_miss_30r.json` (30r dedicated `rfl::NoExtraFields` / `rfl::FailFast` packet-probing receipt)
-- `core335_vs_stack3_40w_30r.json` & `core335_vs_stack3_gp12_30r.json` (Core `#335` standalone vs Stack +3 tip comparison)
-
-```bash
-# Regenerate both PNG charts directly from the committed JSON receipts
-python3 benchmarks/json-maxxing/plot_pr_charts.py
-
-# Suite A: 40-workload reflect-cpp strict golden-parity
-python3 benchmarks/json-maxxing/run_bench.py \
-  --build-dir .work/json-maxxing-r5-final \
-  --variants V0_main=.work/reflect-cpp/wt-A V1_uq=.work/reflect-cpp/wt-B V_json_max=.work/reflect-cpp/wt-stack-work \
-  --rounds 30 --core 0 --compile-jobs 1 --lib-jobs 4
-
-# Suite B (1-arg & 2-arg reused-buffer): 30-workload cross-lib vs Glaze
-python3 benchmarks/json-maxxing/run_bench.py \
-  --build-dir .work/json-maxxing-r5-final --cross-lib --write-mode alloc \
-  --variants V0_main=.work/reflect-cpp/wt-A V1_uq=.work/reflect-cpp/wt-B V_json_max=.work/reflect-cpp/wt-stack-work Glaze_strict=glaze:.work/repos/glaze Glaze_default=glaze-default:.work/repos/glaze \
-  --rounds 30 --core 0 --compile-jobs 1 --lib-jobs 4
-python3 benchmarks/json-maxxing/run_bench.py \
-  --build-dir .work/json-maxxing-r5-final --cross-lib --write-mode reuse \
-  --variants V0_main=.work/reflect-cpp/wt-A V1_uq=.work/reflect-cpp/wt-B V_json_max=.work/reflect-cpp/wt-stack-work Glaze_strict=glaze:.work/repos/glaze Glaze_default=glaze-default:.work/repos/glaze \
-  --rounds 30 --core 0 --compile-jobs 1 --lib-jobs 4
-
-# Suite C (1-arg & 2-arg reused-buffer): 21-workload Glaze In-Repo Suite
-python3 benchmarks/json-maxxing/run_glaze_inrepo.py \
-  --build-dir .work/json-maxxing-r5-final --write-mode alloc \
-  --variants V0_main=.work/reflect-cpp/wt-A V1_uq=.work/reflect-cpp/wt-B V_json_max=.work/reflect-cpp/wt-stack-work Glaze_strict=glaze:.work/repos/glaze Glaze_default=glaze-default:.work/repos/glaze \
-  --rounds 30 --core 0 --compile-jobs 1 --lib-jobs 4
-python3 benchmarks/json-maxxing/run_glaze_inrepo.py \
-  --build-dir .work/json-maxxing-r5-final --write-mode reuse \
-  --variants V0_main=.work/reflect-cpp/wt-A V1_uq=.work/reflect-cpp/wt-B V_json_max=.work/reflect-cpp/wt-stack-work Glaze_strict=glaze:.work/repos/glaze Glaze_default=glaze-default:.work/repos/glaze \
-  --rounds 30 --core 0 --compile-jobs 1 --lib-jobs 4
-
-# Suite D: 12-workload held-out potential adopters
-python3 benchmarks/json-guinea-pigs/run_bench.py \
-  --build-dir .work/json-guinea-pigs-r5-final \
-  --variants V0_main=.work/reflect-cpp/wt-A V1_uq=.work/reflect-cpp/wt-B V_json_max=.work/reflect-cpp/wt-stack-work \
-  --rounds 30 --core 0 --jobs 1 \
-  --out benchmarks/json-maxxing/results/guinea_pigs_12w_30r.json
-
-# Suite E: 30-round FANUC RMI packet-probing receipt (default vs NoExtraFields vs FailFast vs Glaze)
-python3 benchmarks/json-maxxing/bench_fanuc_probe_miss.py \
-  --v0 .work/reflect-cpp/wt-A --v1 .work/reflect-cpp/wt-B --vjm .work/reflect-cpp/wt-stack-work \
-  --glaze .work/repos/glaze --lib-dir .work/json-maxxing-r5-final \
-  --build-dir .work/json-fanuc-r5-final --rounds 30 --core 0 \
-  --out benchmarks/json-maxxing/results/fanuc_probe_miss_30r.json
-
-# Suite F: Core #335 standalone vs Full Stack +3 tip (40w + 12w)
-python3 benchmarks/json-maxxing/run_bench.py \
-  --build-dir .work/json-maxxing-r5-final --suite main --write-mode alloc \
-  --variants V0_main=.work/reflect-cpp/wt-A V_core335=.work/reflect-cpp/wt-json-max V_json_max=.work/reflect-cpp/wt-stack-work \
-  --rounds 30 --core 0 --compile-jobs 1 --lib-jobs 4 \
-  --out benchmarks/json-maxxing/results/core335_vs_stack3_40w_30r.json
-python3 benchmarks/json-guinea-pigs/run_bench.py \
-  --build-dir .work/json-guinea-pigs-r5-final \
-  --variants V0_main=.work/reflect-cpp/wt-A V_core335=.work/reflect-cpp/wt-json-max V_json_max=.work/reflect-cpp/wt-stack-work \
-  --rounds 30 --core 0 --jobs 1 \
-  --out benchmarks/json-maxxing/results/core335_vs_stack3_gp12_30r.json
-```
+| `#103` 3-Tier External JSON Conformance (`run_conformance.py --tier all --no-fetch --sanitizers --enable-compile-gated-tests`) | **100% PASS (4/4 runs)** | Both Stack +3 (`aba328e2af25`) & Core `#335` (`3f03f21cc893`) on Clang 23 ASan+UBSan (`-gline-tables-only`) & GCC 13 `-O2`: **27/27 Tier 0 (`6,590/6,590` checks)** + **5/5 compile probes (incl. `PROBE-NEW1` & `PROBE-LR1`!)** + **6/6 Tier 1 (`6,913/6,913` checks across 611 MIT `yyjson` fixtures)** + **Tier 2 (`409,400/409,400` special real doubles)** |
+| Clang 23.1.6 static C++20 full suite | **474/474 PASS** (`353` JSON + `121` generic) | 0 warnings |
+| Clang 23.1.6 shared (`-DBUILD_SHARED_LIBS=ON -fvisibility=hidden`) | **19/19 PASS** | All direct/stack/Layer-A tests (`RFL_API` visibility verified) |
+| Clang 23.1.6 `-mavx2` | **19/19 PASS** | Exercises AVX2 SIMD string scanning & escaping |
+| Clang 23.1.6 C++23 direct tests | **19/19 PASS** | Exercises C++23 `std::string::resize_and_overwrite` |
+| Clang 23.1.6 `-stdlib=libc++` C++20 & C++23 | **PASS (both)** | `libreflectcpp.a` + all 6 direct TUs (`-Wall -Wextra -Werror`) + live runtime smoke test |
+| GCC 13.4.0 static C++20 & C++23 full suites | **481/481 PASS** (`357` JSON + `124` generic) | 0 warnings across all direct JSON headers (`test_set`/`test_unordered_set` clean at `-O3 -Werror`) |
+| Clang 15.0.7 (`src/reflectcpp_json.cpp`, `-std=c++20 -O2 -Wall -Wextra -Werror`) | **PASS** | 0 warnings/errors |
+| Clang 23.1.6 `-DREFLECTCPP_JSON=OFF` | **4/4 PASS** | Layer A `test_direct_core_foundation.cpp` builds & passes with JSON disabled |
+| Standalone strict headers (15 Layer A + Layer B + Stack headers, Clang 23 & GCC 13 `-Wpedantic -Werror`) | **15/15 PASS** | All relative includes, 0 unguarded `<yyjson.h>`, 0 `clang-format` hunks on `#348`–`#355` |
+| `ASan + UBSan + LSan` C++20 & C++23 (`detect_leaks=1`, `halt_on_error=1`) | **19/19 PASS** (each) | 0 memory errors, 0 UB, 0 leaks |
+| `TSan` (Clang 23 C++20) | **19/19 PASS** | 0 data races |
+| Optional Side Compat PR `#355` (`0bcd827fc3e9`) | **PASS** | Clang 23 static (`348+121`), shared, GCC 13 C++20/23, ASan+UBSan+LSan, TSan, `bssan` hygiene `0` findings, conflict-free dry-run `ort` merge atop Stack +3 |
+| 40w + 12w golden FNV-1a parity | **40/40 + 12/12 PASS** | Exact byte-for-byte parity vs `V0_main` on both Core `#335` (`3f03f21cc893`) and Stack +3 (`aba328e2af25`) |
 
 </details>
