@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-15T19:41:10.855634+00:00",
+  "timestamp_utc": "2026-12-15T22:28:15.415589+00:00",
   "rounds": 30,
   "host": {
     "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
@@ -11,101 +11,101 @@
   },
   "commits": {
     "V0_main": "aaa991b54d21",
-    "V1_uq": "c53e99613fb0",
-    "V_json_max": "aba328e2af25",
+    "V1_uq": "c4474acc0957",
+    "V_json_max": "4a65ee9ecb4a",
     "Glaze_strict": "bc55f19d8d55"
   },
   "results": {
     "V0_main:default": {
       "bytes": 3130,
-      "med_us": 22.6363,
-      "med_mb_s": 138.3,
-      "iqr_pct": 0.55,
-      "min_us": 22.5108,
-      "max_us": 23.6654,
+      "med_us": 22.4571,
+      "med_mb_s": 139.4,
+      "iqr_pct": 0.28,
+      "min_us": 22.3224,
+      "max_us": 22.9712,
       "speedup_vs_v0": 1.0
     },
     "V0_main:no_extra_fields": {
       "bytes": 3130,
-      "med_us": 71.1033,
-      "med_mb_s": 44.0,
-      "iqr_pct": 0.48,
-      "min_us": 70.7301,
-      "max_us": 72.5499,
+      "med_us": 70.7977,
+      "med_mb_s": 44.2,
+      "iqr_pct": 0.29,
+      "min_us": 70.4332,
+      "max_us": 71.6906,
       "speedup_vs_v0": 1.0
     },
     "V0_main:no_extra_fields_fail_fast": {
       "bytes": 3130,
-      "med_us": 9.0397,
-      "med_mb_s": 346.3,
-      "iqr_pct": 0.73,
-      "min_us": 8.9737,
-      "max_us": 10.2058,
+      "med_us": 9.0523,
+      "med_mb_s": 345.8,
+      "iqr_pct": 0.43,
+      "min_us": 8.9951,
+      "max_us": 10.3672,
       "speedup_vs_v0": 1.0
     },
     "V1_uq:default": {
       "bytes": 3130,
-      "med_us": 14.6525,
-      "med_mb_s": 213.6,
-      "iqr_pct": 0.63,
-      "min_us": 14.4831,
-      "max_us": 14.8368,
-      "speedup_vs_v0": 1.54
+      "med_us": 14.5122,
+      "med_mb_s": 215.7,
+      "iqr_pct": 0.4,
+      "min_us": 14.468,
+      "max_us": 15.621,
+      "speedup_vs_v0": 1.55
     },
     "V1_uq:no_extra_fields": {
       "bytes": 3130,
-      "med_us": 43.1619,
+      "med_us": 43.1518,
       "med_mb_s": 72.5,
-      "iqr_pct": 1.01,
-      "min_us": 42.8323,
-      "max_us": 43.8858,
-      "speedup_vs_v0": 1.65
+      "iqr_pct": 0.59,
+      "min_us": 42.5871,
+      "max_us": 43.4776,
+      "speedup_vs_v0": 1.64
     },
     "V1_uq:no_extra_fields_fail_fast": {
       "bytes": 3130,
-      "med_us": 5.9302,
-      "med_mb_s": 527.8,
-      "iqr_pct": 0.64,
-      "min_us": 5.8782,
-      "max_us": 6.227,
-      "speedup_vs_v0": 1.52
+      "med_us": 5.9213,
+      "med_mb_s": 528.6,
+      "iqr_pct": 0.65,
+      "min_us": 5.8642,
+      "max_us": 6.1576,
+      "speedup_vs_v0": 1.53
     },
     "V_json_max:default": {
       "bytes": 3130,
-      "med_us": 2.0714,
-      "med_mb_s": 1511.1,
-      "iqr_pct": 0.46,
-      "min_us": 2.063,
-      "max_us": 2.1512,
-      "speedup_vs_v0": 10.93
+      "med_us": 2.0432,
+      "med_mb_s": 1531.9,
+      "iqr_pct": 0.29,
+      "min_us": 2.0341,
+      "max_us": 2.0535,
+      "speedup_vs_v0": 10.99
     },
     "V_json_max:no_extra_fields": {
       "bytes": 3130,
-      "med_us": 13.9373,
-      "med_mb_s": 224.6,
-      "iqr_pct": 0.52,
-      "min_us": 13.8523,
-      "max_us": 14.8575,
-      "speedup_vs_v0": 5.1
+      "med_us": 13.7322,
+      "med_mb_s": 227.9,
+      "iqr_pct": 0.41,
+      "min_us": 13.6758,
+      "max_us": 13.9341,
+      "speedup_vs_v0": 5.16
     },
     "V_json_max:no_extra_fields_fail_fast": {
       "bytes": 3130,
-      "med_us": 0.8799,
-      "med_mb_s": 3557.2,
-      "iqr_pct": 1.02,
-      "min_us": 0.861,
-      "max_us": 0.9461,
-      "speedup_vs_v0": 10.27
+      "med_us": 0.8713,
+      "med_mb_s": 3592.3,
+      "iqr_pct": 0.58,
+      "min_us": 0.8565,
+      "max_us": 0.8775,
+      "speedup_vs_v0": 10.39
     },
     "Glaze_strict:strict": {
       "bytes": 3060,
-      "med_us": 0.2996,
-      "med_mb_s": 10215.0,
-      "iqr_pct": 0.84,
-      "min_us": 0.2972,
-      "max_us": 0.3197,
-      "speedup_vs_v0_default": 75.56,
-      "speedup_vs_v0_no_extra": 237.33
+      "med_us": 0.3012,
+      "med_mb_s": 10160.9,
+      "iqr_pct": 0.75,
+      "min_us": 0.2989,
+      "max_us": 0.3066,
+      "speedup_vs_v0_default": 74.56,
+      "speedup_vs_v0_no_extra": 235.05
     }
   }
 }

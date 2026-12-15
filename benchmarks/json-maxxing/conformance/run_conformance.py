@@ -178,7 +178,7 @@ def build_libreflectcpp(
         generator = "Ninja" if shutil.which("ninja") else "Unix Makefiles"
         build_type = "RelWithDebInfo" if sanitizers else "Release"
         san_flags = (
-            "-O1 -g -fno-omit-frame-pointer "
+            "-O1 -gline-tables-only -fno-omit-frame-pointer "
             "-fsanitize=address,undefined -fno-sanitize-recover=all"
             if sanitizers
             else ""

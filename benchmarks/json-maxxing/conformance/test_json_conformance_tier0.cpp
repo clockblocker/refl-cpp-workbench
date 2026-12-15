@@ -1812,7 +1812,7 @@ void test_reg_w2r1_no_unique_address(TestContext& _ctx) {
   // 0. Trait check: 1-field [[no_unique_address]] struct is NOT an empty struct
   //    and MUST NOT bypass nested custom Parser hooks.
   constexpr bool misclassified_empty =
-      rfl::json::internal::is_direct_empty_struct_v<OuterNUAW2R1>;
+      rfl::internal::direct::is_direct_empty_struct_v<OuterNUAW2R1>;
   CONF_CHECK(_ctx, !misclassified_empty,
              "W2-R1 is_direct_empty_struct_v<OuterNUAW2R1> must be false (has 1 field)");
 #ifdef RFL_JSON_INTERNAL_DIRECTJSONLEGACYHOOKS_HPP_
