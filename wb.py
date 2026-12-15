@@ -10,10 +10,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from workbench.bssan import (
+    BSSAN_SUBCOMMANDS,
     Colors as BssanColors,
     add_bssan_flags,
     compute_diff as bssan_compute_diff,
     configure_for_repo_dir as bssan_configure_for_repo,
+    dispatch_workbench_bssan_subcommand,
     evaluate_budgets as bssan_evaluate_budgets,
     print_report as bssan_print_report,
     run_scan as bssan_run_scan,
@@ -1130,7 +1132,10 @@ def cmd_bssan(args: argparse.Namespace) -> int:
     tc = detect_toolchain(cxx_override=args.clang, use_msvc_env=False)
     env = build_subprocess_env(tc, work_dir)
 
-    cand_spec = args.candidate or DEFAULT_CANDIDATE_REF
+    if not args.candidate and args.header_root and Path(args.header_root).exists():
+        cand_spec = str(Path(args.header_root).resolve())
+    else:
+        cand_spec = args.candidate or DEFAULT_CANDIDATE_REF
     cand_var = resolve_reflect_cpp_variant(
         label="bssan-cand",
         spec=cand_spec,
@@ -1169,16 +1174,24 @@ def cmd_bssan(args: argparse.Namespace) -> int:
             quick=args.quick,
             thorough=args.thorough,
         )
-        print(f"[bssan] scanning baseline:  {base_label}  ({base_var.path})")
-        baseline_report = bssan_run_scan(base_cfg)
+        print(f"[bssan] scanning baseline:  {base_label}  ({base_var.path})", file=sys.stderr)
+        try:
+            baseline_report = bssan_run_scan(base_cfg)
+        except (ValueError, OSError) as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 2
         baseline_report["variant"] = {"spec": base_var.spec, "rev": base_var.rev, "path": str(base_var.path)}
     elif args.compare:
         baseline_report = json.loads(args.compare.read_text(encoding="utf-8"))
         base_label = str(args.compare)
 
     cand_label = f"{cand_var.spec} ({cand_var.rev})"
-    print(f"[bssan] scanning candidate: {cand_label}  ({cand_var.path})")
-    report = bssan_run_scan(cand_cfg)
+    print(f"[bssan] scanning candidate: {cand_label}  ({cand_var.path})", file=sys.stderr)
+    try:
+        report = bssan_run_scan(cand_cfg)
+    except (ValueError, OSError) as ex:
+        print(f"ERROR: {ex}", file=sys.stderr)
+        return 2
     report["variant"] = {"spec": cand_var.spec, "rev": cand_var.rev, "path": str(cand_var.path)}
 
     diff = None
@@ -1190,21 +1203,25 @@ def cmd_bssan(args: argparse.Namespace) -> int:
     violations = bssan_evaluate_budgets(report, diff, cand_cfg)
     report["violations"] = violations
 
+    json_to_stdout = args.json is not None and str(args.json) == "-"
     if args.save_baseline:
         args.save_baseline.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if args.json:
-        args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    elif not args.no_save:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        out_dir = _results_dir(args) / f"bssan-{stamp}"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        out_json = out_dir / "report.json"
-        out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        print(f"[bssan] saved report: {out_json}")
+    if json_to_stdout:
+        sys.stdout.write(json.dumps(report, indent=2) + "\n")
+    else:
+        if args.json:
+            args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        elif not args.no_save:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            out_dir = _results_dir(args) / f"bssan-{stamp}"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            out_json = out_dir / "report.json"
+            out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+            print(f"[bssan] saved report: {out_json}")
 
-    title = f"BSSan — {cand_label}" + (f" vs {base_label}" if base_label else "")
-    c = BssanColors(enabled=(not args.no_color and sys.stdout.isatty()))
-    bssan_print_report(report, diff, violations, cand_cfg, c, title=title)
+        title = f"BSSan — {cand_label}" + (f" vs {base_label}" if base_label else "")
+        c = BssanColors(enabled=(not args.no_color and sys.stdout.isatty()))
+        bssan_print_report(report, diff, violations, cand_cfg, c, title=title)
     return 1 if violations else 0
 
 
@@ -2085,15 +2102,27 @@ def build_parser() -> argparse.ArgumentParser:
         "bssan",
         description=(
             "BSSan — C++ HeaderBS & compile-time pitfall sanitizer "
-            "(Pass 1 include weight/banned headers, Pass 2 hygiene/guards/clang-tidy/pitfalls, "
-            "Pass 3 deterministic AST/template/quadratic-symbol & -ftime-trace profile)."
+            "(Pass 1 include weight/banned headers/flag-matrix, Pass 2 hygiene/guards/clang-tidy/pitfalls, "
+            "Pass 3 deterministic AST/template/Peak-RSS/quadratic-symbol & -ftime-trace profile).\n\n"
+            "Subcommands:\n"
+            "  refl-wb bssan build <dir|.ninja_log>   Whole-build .ninja_log TU breakdown & Gantt SVG (+ --vs, --svg)\n"
+            "  refl-wb bssan trace <tu|json|->        Deep -ftime-trace & TU profiler (+ --vs, --ladder, --svg)\n"
+            "  refl-wb bssan matrix                   Multi-ref x multi-compiler x multi-TU matrix (+ preflight, --merge)\n"
+            "  refl-wb bssan diff a.json b.json ...   Multi-snapshot Pass 1/2/3 diff (+ --fail-on-regressions, --svg)\n"
+            "  refl-wb bssan what-if-drop <ref> <hdr> In-memory #include removal simulator\n"
+            "  refl-wb bssan guide                    Concise command map & verification rules"
         ),
         epilog=(
             "Examples:\n"
             "  refl-wb bssan\n"
             "  refl-wb bssan /path/to/reflect-cpp\n"
             "  refl-wb bssan origin/upstream-queue --vs upstream/main\n"
-            "  refl-wb bssan pr/789 --vs upstream/main --max-regression-pct 5\n"
+            "  refl-wb bssan origin/upstream-queue --flag-matrix default,-mavx2 --passes includes,hygiene --no-tidy\n"
+            "  refl-wb bssan build .work/builds/stack-clang --vs .work/builds/stack-gcc --svg build-gantt.svg\n"
+            "  refl-wb bssan trace benchmarks/src/compile_stress_wide.cpp --target origin/upstream-queue --vs origin/main --svg trace.svg\n"
+            "  refl-wb bssan matrix --refs main=origin/main,uq=origin/upstream-queue --suite minimal,medium,wide64 --svg matrix.svg\n"
+            "  refl-wb bssan diff base.json cand.json --svg diff.svg --theme both\n"
+            "  refl-wb bssan what-if-drop origin/upstream-queue rfl/json.hpp --drop rfl/json/write.hpp\n"
             "  refl-wb bssan --quick"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -2143,10 +2172,46 @@ def _configure_stdio() -> None:
                 pass
 
 
+def _try_dispatch_bssan_subcommand(raw_argv: list[str]) -> int | None:
+    """Route `refl-wb [--work-dir ...] bssan <build|trace|matrix|diff|what-if-drop|guide> ...`."""
+    idx = 0
+    work_dir_override: str | None = None
+    n = len(raw_argv)
+    while idx < n:
+        tok = raw_argv[idx]
+        if tok == "--work-dir" and idx + 1 < n:
+            work_dir_override = raw_argv[idx + 1]
+            idx += 2
+        elif tok.startswith("--work-dir="):
+            work_dir_override = tok.split("=", 1)[1]
+            idx += 1
+        elif tok == "--results-dir" and idx + 1 < n:
+            idx += 2
+        elif tok.startswith("--results-dir="):
+            idx += 1
+        else:
+            break
+    if idx < n and raw_argv[idx] == "bssan" and idx + 1 < n:
+        subcmd = raw_argv[idx + 1]
+        if subcmd in BSSAN_SUBCOMMANDS:
+            wd = Path(work_dir_override).resolve() if work_dir_override else (ROOT / ".work")
+            return dispatch_workbench_bssan_subcommand(
+                subcmd,
+                raw_argv[idx + 2 :],
+                work_dir=wd,
+                default_candidate_ref=DEFAULT_CANDIDATE_REF,
+            )
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     _configure_stdio()
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    sub_rc = _try_dispatch_bssan_subcommand(raw_argv)
+    if sub_rc is not None:
+        return int(sub_rc)
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     if not getattr(args, "cmd", None):
         parser.print_help()
         return 0

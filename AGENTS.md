@@ -22,3 +22,7 @@ Single-context (`GLOSSARY.md` and `docs/adr/` at the repo root). See `docs/agent
 ### PR descriptions
 
 Human-first PR descriptions (line-1 AI-authored boundary, problem + concrete example first, clean OSS consumer tables, separated agent metadata). See `docs/agents/pr-descriptions.md`.
+
+### Compile-time profiling & header hygiene (bssan)
+
+Use `bssan` (or `refl-wb bssan` for reflect-cpp defaults) for C++ compile-time and header audits: start with `bssan build <build_dir>` (`.ninja_log` TU breakdown + Gantt SVG) to locate slow TUs, use `bssan scan` / `bssan what-if-drop` for include weight, cut-edge dominators, and header hygiene (Pass 1/2 cached by default; `--no-cache` to bypass), drill into individual TUs with `bssan trace <tu|trace.json|->` (`--vs`, `--ladder`), and verify A/B regressions with `bssan matrix` / `bssan diff`. Run `bssan guide` for the full command map and verification rules.
