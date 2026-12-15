@@ -12,6 +12,7 @@ dependencies = []
 
 [project.scripts]
 refl-wb = "wb:main"
+bssan = "workbench.bssan:main"
 
 [tool.setuptools]
 py-modules = ["wb"]

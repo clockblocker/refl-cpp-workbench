@@ -9,6 +9,15 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from workbench.bssan import (
+    Colors as BssanColors,
+    add_bssan_flags,
+    compute_diff as bssan_compute_diff,
+    configure_for_repo_dir as bssan_configure_for_repo,
+    evaluate_budgets as bssan_evaluate_budgets,
+    print_report as bssan_print_report,
+    run_scan as bssan_run_scan,
+)
 from workbench.build import RunResult, run_target_variant
 from workbench.config import load_corpus, select_targets
 from workbench.env import (
@@ -80,6 +89,7 @@ Presets (start here):
   full  <candidate>     Full battle-test (~30-60 min): cold clean A/B across Tier 0-2 OSS targets
                         (alias: battle; add --parallel-targets for fast correctness sweeps)
   tracked-bench         Automated tracked A/B + interleaved receipts, GitHub issue publishing & PR sync
+  bssan [candidate]     HeaderBS & compile-time pitfall sanitizer (includes, hygiene, AST/symbol bloat)
 
 Setup & Discovery:
   doctor                Check host CPUs, RAM, disk, compilers, and caches
@@ -103,6 +113,8 @@ Examples:
   refl-wb bench my-branch --compiler clang++ --issue 14
   refl-wb full  my-branch --parallel-targets --dry-run
   refl-wb tracked-bench origin/upstream-queue --summary-issue 34 --dry-run
+  refl-wb bssan
+  refl-wb bssan origin/upstream-queue --vs upstream/main
 
 Variant specs accepted anywhere a ref/path is expected:
   local path | branch/tag/SHA | upstream/<branch> | pr/<N> | #<N> |
@@ -1099,6 +1111,103 @@ def cmd_queue(args: argparse.Namespace) -> int:
     return 2
 
 
+def cmd_bssan(args: argparse.Namespace) -> int:
+    import shutil
+
+    if not shutil.which(args.clang):
+        print(f"ERROR: compiler '{args.clang}' not found on PATH", file=sys.stderr)
+        return 2
+
+    passes = {p.strip().lower() for p in args.passes.split(",") if p.strip()}
+    unknown = passes - {"includes", "hygiene", "stats"}
+    if unknown:
+        print(f"ERROR: unknown pass(es): {sorted(unknown)}", file=sys.stderr)
+        return 2
+
+    args.no_missing_includes = not args.show_missing_includes
+    corpus = load_corpus(ROOT)
+    work_dir = _work_dir(args)
+    tc = detect_toolchain(cxx_override=args.clang, use_msvc_env=False)
+    env = build_subprocess_env(tc, work_dir)
+
+    cand_spec = args.candidate or DEFAULT_CANDIDATE_REF
+    cand_var = resolve_reflect_cpp_variant(
+        label="bssan-cand",
+        spec=cand_spec,
+        rc=corpus.reflect_cpp,
+        work_dir=work_dir,
+        env=env,
+        refresh=bool(args.refresh),
+    )
+
+    cand_cfg = bssan_configure_for_repo(
+        cand_var.path,
+        args,
+        workbench_root=ROOT,
+        all_formats=args.all_formats,
+        quick=args.quick,
+        thorough=args.thorough,
+    )
+
+    baseline_report = None
+    base_label = None
+    if args.vs:
+        base_var = resolve_reflect_cpp_variant(
+            label="bssan-base",
+            spec=args.vs,
+            rc=corpus.reflect_cpp,
+            work_dir=work_dir,
+            env=env,
+            refresh=bool(args.refresh),
+        )
+        base_label = f"{base_var.spec} ({base_var.rev})"
+        base_cfg = bssan_configure_for_repo(
+            base_var.path,
+            args,
+            workbench_root=ROOT,
+            all_formats=args.all_formats,
+            quick=args.quick,
+            thorough=args.thorough,
+        )
+        print(f"[bssan] scanning baseline:  {base_label}  ({base_var.path})")
+        baseline_report = bssan_run_scan(base_cfg)
+        baseline_report["variant"] = {"spec": base_var.spec, "rev": base_var.rev, "path": str(base_var.path)}
+    elif args.compare:
+        baseline_report = json.loads(args.compare.read_text(encoding="utf-8"))
+        base_label = str(args.compare)
+
+    cand_label = f"{cand_var.spec} ({cand_var.rev})"
+    print(f"[bssan] scanning candidate: {cand_label}  ({cand_var.path})")
+    report = bssan_run_scan(cand_cfg)
+    report["variant"] = {"spec": cand_var.spec, "rev": cand_var.rev, "path": str(cand_var.path)}
+
+    diff = None
+    if baseline_report is not None:
+        diff = bssan_compute_diff(report, baseline_report)
+        report["diff"] = diff
+        report["baseline"] = baseline_report.get("variant") or {"path": base_label}
+
+    violations = bssan_evaluate_budgets(report, diff, cand_cfg)
+    report["violations"] = violations
+
+    if args.save_baseline:
+        args.save_baseline.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if args.json:
+        args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    elif not args.no_save:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_dir = _results_dir(args) / f"bssan-{stamp}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_json = out_dir / "report.json"
+        out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"[bssan] saved report: {out_json}")
+
+    title = f"BSSan — {cand_label}" + (f" vs {base_label}" if base_label else "")
+    c = BssanColors(enabled=(not args.no_color and sys.stdout.isatty()))
+    bssan_print_report(report, diff, violations, cand_cfg, c, title=title)
+    return 1 if violations else 0
+
+
 def cmd_tracked_bench(args: argparse.Namespace) -> int:
     from_results = getattr(args, "from_results", None)
     want_publish = bool(getattr(args, "publish", False))
@@ -1971,6 +2080,47 @@ def build_parser() -> argparse.ArgumentParser:
         help="Preview planned builds, GitHub publishing actions, or queue updates without mutating external state",
     )
     p_tb.set_defaults(func=cmd_tracked_bench)
+
+    p_bs = sub.add_parser(
+        "bssan",
+        description=(
+            "BSSan — C++ HeaderBS & compile-time pitfall sanitizer "
+            "(Pass 1 include weight/banned headers, Pass 2 hygiene/guards/clang-tidy/pitfalls, "
+            "Pass 3 deterministic AST/template/quadratic-symbol & -ftime-trace profile)."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  refl-wb bssan\n"
+            "  refl-wb bssan /path/to/reflect-cpp\n"
+            "  refl-wb bssan origin/upstream-queue --vs upstream/main\n"
+            "  refl-wb bssan pr/789 --vs upstream/main --max-regression-pct 5\n"
+            "  refl-wb bssan --quick"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_bs.add_argument(
+        "candidate",
+        nargs="?",
+        help=f"Candidate reflect-cpp ref, PR, URL, or local C++ path (default: {DEFAULT_CANDIDATE_REF})",
+    )
+    p_bs.add_argument(
+        "--vs",
+        "--baseline",
+        dest="vs",
+        help="Optional baseline reflect-cpp ref/path for one-command deterministic A/B diff",
+    )
+    p_bs.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Fetch latest remote refs before resolving git variants",
+    )
+    p_bs.add_argument(
+        "--no-save",
+        action="store_true",
+        help="Do not write results/bssan-<timestamp>/report.json",
+    )
+    add_bssan_flags(p_bs, include_target_pos=False)
+    p_bs.set_defaults(func=cmd_bssan)
 
     return p
 
