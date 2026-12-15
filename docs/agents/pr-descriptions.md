@@ -28,18 +28,27 @@ Write for a busy human reviewer who decides in seconds whether a PR is worth rea
    - Verify every type name, method signature, and output against the actual branch diff and tests before publishing.
 3. **Short plain-English summary bullets:** Keep to 2–3 tight bullets proportional to the change size (don't write a file-by-file symbol laundry list for a 15-LOC fix). Move exhaustive symbol inventories, CI command matrices, and verification tables into `<details><summary><strong>For Agents</strong></summary>` (or the `<!-- for-agents -->` comment). Keep prose scannable by capping inline code tokens per sentence.
 
-## OSS consumer citations
+## OSS consumer & potential-adopter citations
 
-When real OSS consumers motivate the change, format citations as a compact Markdown table with verified pinned commit permalinks:
+Our effort targets two complementary evidence tracks:
+
+1. **Existing OSS consumers** — verified bugs, workarounds, and perf/compile-time pains in real projects already shipping `reflect-cpp` (`NVIDIA/cuda-quantum`, `nvidia-holoscan/holoscan-sdk`, `openmoq/moqx`, `hudson-trading/slang-server`, `games-on-whales/wolf`, `munich-data-engineering/sqlgen`, `FANUC-CORPORATION/fanuc_driver`; catalogued in `clockblocker/reflect-cpp#138`).
+2. **Potential adopters (held-out migration PoCs)** — adoption ceilings and migration pains surfaced by forcing popular C++ OSS projects that do *not* use `reflect-cpp` upstream onto it in working fork PoCs (`clockblocker/solidity`, `clockblocker/transmission`, `clockblocker/obs-websocket`, `clockblocker/osmium-tool`, `clockblocker/ccache`, `clockblocker/cppcheck`).
+
+When existing consumers or potential-adopter PoCs motivate a PR, format citations as a compact Markdown table where **every citation links to concrete lines of code at a pinned commit SHA**:
+- **Existing OSS consumers:** cite the **upstream repo** (`org/repo/blob/<pinned_sha>/path#Lstart-Lend`).
+- **Potential adopters (PoC):** cite the **migration fork** (`clockblocker/<repo>/blob/<poc_sha>/path#Lstart-Lend`) and make the **Kind** explicit so reviewers never confuse a fork PoC with an upstream request.
 
 ```markdown
-| Consumer | Location | Pain point solved |
-| :--- | :--- | :--- |
-| `org/repo` | [`short/path.hpp#L10-L20`](https://github.com/org/repo/blob/<sha>/path.hpp#L10-L20) | One plain-English sentence describing the workaround or bug. |
+| Project | Kind | Location | Concrete pain solved |
+| :--- | :--- | :--- | :--- |
+| `hudson-trading/slang-server` | Existing consumer | [`JsonRpcServer.h#L49-L83`](https://github.com/hudson-trading/slang-server/blob/1b413a4655877a55b3f8a450c23e4ba6c2bf4267/include/lsp/JsonRpcServer.h#L49-L83) | One plain-English sentence describing the real workaround, bug, or perf cliff. |
+| `clockblocker/obs-websocket` | Potential adopter (PoC) | [`ProtocolTypes.h#L248-L257`](https://github.com/clockblocker/obs-websocket/blob/14aefd0c.../src/protocol/ProtocolTypes.h#L248-L257) | One plain-English sentence describing the migration blocker hit when porting `nlohmann::json` handlers. |
 ```
 
-- On external upstream PRs (`munich-data-engineering/reflect-cpp`), title the section `## Real-world motivation` (`Project | Reference | Context`).
-- Omit the table when a PR has no consumer citation.
+- Every row MUST link to verified, concrete lines of code (`#L...`) checked directly against the pinned commit—never cite a repo or PR generically without line-level code evidence.
+- On external upstream PRs (`munich-data-engineering/reflect-cpp`), title the section `## Real-world motivation` (`Project | Kind | Reference | Context`), keeping PoC citations explicitly labeled as migration PoCs.
+- Only cite projects where the PR genuinely solves a verified pain or measurable bottleneck—never stretch or fabricate citations, and omit the table when a PR has no concrete consumer/adopter match.
 
 ## Separating agent metadata
 

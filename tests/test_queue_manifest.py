@@ -450,12 +450,19 @@ class TestQueueManifest(unittest.TestCase):
         self.assertIn("**0** ex-queue PRs", empty_md)
         self.assertLess(len(empty_md), GITHUB_COMMENT_MAX_CHARS)
 
-        # Real manifest already has d1f84224 (#804) in merged!
+        # Single-item singular grammar check
+        single_manifest = copy.deepcopy(self.manifest)
+        single_manifest["merged"] = single_manifest["merged"][:1]
+        self.assertIn("**1** ex-queue PR merged upstream", render_merged_comment(single_manifest))
+
+        # Real manifest has d1f84224 (#804) and any subsequent merged PRs
         merged_md = render_merged_comment(self.manifest)
         self.assertEqual(merged_md, render_merged_comment(self.manifest))
         self.assertEqual(merged_md.splitlines()[0], "> *AI-authored below this line.*")
         self.assertIn("<!-- merged-upstream -->", merged_md)
-        self.assertIn("**1** ex-queue PR merged upstream", merged_md)
+        merged_count = len(self.manifest["merged"])
+        merged_noun = "PR" if merged_count == 1 else "PRs"
+        self.assertIn(f"**{merged_count}** ex-queue {merged_noun} merged upstream", merged_md)
         self.assertIn("`d1f84224`", merged_md)
         self.assertLess(len(merged_md), GITHUB_COMMENT_MAX_CHARS)
 

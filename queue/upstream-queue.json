@@ -78,94 +78,12 @@
   },
   "items": [
     {
-      "fork_pr": 210,
-      "branch": "fix-msvc-1452-invoke-result",
-      "commits": [
-        {
-          "commit": "971c7b24",
-          "full_sha": "971c7b241ca3ee150d3c891286a7e4193e43c880"
-        }
-      ],
-      "title": "fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805)",
-      "status": "Open upstream",
-      "upstream_pr": 806,
-      "prod_loc": "+14/-14",
-      "files": 6,
-      "score": {
-        "total": 94,
-        "S": 28,
-        "M": 29,
-        "D": 22,
-        "R": 15
-      },
-      "refs": [
-        {
-          "prefix": "Closes ",
-          "label": "#805",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/805"
-        },
-        {
-          "prefix": "Follow-up to ",
-          "label": "#794",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/794"
-        },
-        {
-          "raw": "MSVC 14.52 `C3539`"
-        }
-      ],
-      "test_files": [
-        "queue-tests/json/test_invoke_result_decltype.cpp"
-      ],
-      "agent_notes": [
-        "**Verification:** `CHECK_HEADERS` `36/36` PASS (0 warnings, Clang 23 & GCC 13 across C++20 / C-arrays / C++23 `std::expected`); upstream CI `609/609` PASS on Clang 23 & GCC 13; `queue-tests/` `229/229` PASS + ASan/UBSan/LSan `3/3` PASS.",
-        "**Full-tree audit:** `0` remaining `std::invoke_result` / `std::result_of` / `std::is_invocable*` / uncalled `decltype(auto-fn)` sites across `include/` and `src/` (including C++26 headers).",
-        "**Upstream prep:** Applies cleanly to `upstream/main` (`aaa991b5`), no parent dependencies. When opening upstream, swap top line to `Closes #805` and strip this block."
-      ]
-    },
-    {
-      "fork_pr": 55,
-      "branch": "fix-public-header-warnings",
-      "commits": [
-        {
-          "commit": "98feba91",
-          "full_sha": "98feba910e196c731a2f84d1970c6464e113a217"
-        }
-      ],
-      "title": "fix(headers): eliminate -Wextra, -Wextra-semi, -Wsign-conversion, and -Wunused-parameter warnings",
-      "status": "Open upstream",
-      "upstream_pr": 803,
-      "prod_loc": "+22/-18",
-      "files": 14,
-      "score": {
-        "total": 92,
-        "S": 29,
-        "M": 25,
-        "D": 23,
-        "R": 15
-      },
-      "refs": [
-        {
-          "raw": "PR `#803`"
-        },
-        {
-          "label": "#582",
-          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/582"
-        },
-        {
-          "prefix": "fork ",
-          "label": "`#140`",
-          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
-          "suffix": " *(partial)*"
-        }
-      ]
-    },
-    {
       "fork_pr": 71,
       "branch": "fix-xml-array-and-indent",
       "commits": [
         {
-          "commit": "0ec06e3e",
-          "full_sha": "0ec06e3e4b39086e92c57d8791f02927003b387f"
+          "commit": "f1a04af5",
+          "full_sha": "f1a04af50ac839e8b6d48781994f7c7c68099f90"
         }
       ],
       "title": "fix(xml): fix get_field_from_array index increment and write() indent forwarding",
@@ -194,8 +112,8 @@
       "branch": "yaml-recursive-alias-guard",
       "commits": [
         {
-          "commit": "b98ede33",
-          "full_sha": "b98ede3324903ed29100eef4944291d2ec69fc6c"
+          "commit": "80c6c3c3",
+          "full_sha": "80c6c3c3ae7b436f412ee55b7a7cbcb2ac93fbe8"
         }
       ],
       "title": "fix(yaml): guard rfl::yaml::Reader against recursive aliases and out-of-bounds literal marks",
@@ -224,8 +142,8 @@
       "branch": "enum-string-view",
       "commits": [
         {
-          "commit": "f71a6937",
-          "full_sha": "f71a693721ef76ef54144dac9461f16473070e24"
+          "commit": "c1e82f79",
+          "full_sha": "c1e82f79ee5df40086803ede2a7aa1879f39237a"
         }
       ],
       "title": "feat(enums): accept std::string_view in rfl::string_to_enum (#565)",
@@ -264,13 +182,13 @@
       "branch": "queue/fix-one-of-composition",
       "commits": [
         {
-          "commit": "4c82017e",
-          "full_sha": "4c82017e7a2440e65040d4928499958ae703e280"
+          "commit": "64114c2e",
+          "full_sha": "64114c2e3b4fe093d4845edf808f7c5afcd22466"
         }
       ],
       "title": "fix(validation): fix rfl::OneOf broken .and_then().or_else() composition",
-      "status": "Ready",
-      "status_note": "extracted",
+      "status": "Open upstream",
+      "upstream_pr": 808,
       "prod_loc": "+12/-21",
       "files": 1,
       "score": {
@@ -291,8 +209,8 @@
       "branch": "fix-json-uint64-signed-overflow",
       "commits": [
         {
-          "commit": "9d238597",
-          "full_sha": "9d238597893a62f75d4cd08640a4c85889892c1c"
+          "commit": "5833f568",
+          "full_sha": "5833f5687cc78e3d8860fc3d56e25bff920dfd56"
         }
       ],
       "title": "fix(json): reject uint64 > INT64_MAX instead of silently wrapping into signed integers",
@@ -325,14 +243,14 @@
       "branch": "queue/fix-msvc-stl4038-expected",
       "commits": [
         {
-          "commit": "e766118c",
-          "full_sha": "e766118c3c7f3530c98ee588e2e0cf9dd5afdbe4"
+          "commit": "600703e8",
+          "full_sha": "600703e88063f990c945a0769e478ec8366c6b30"
         }
       ],
-      "title": "fix(parsing): gate <expected> include behind <version> feature test to avoid MSVC STL4038",
+      "title": "fix(parsing): gate <expected> and <inplace_vector> includes behind <version> feature tests to avoid MSVC STL4038",
       "status": "Ready",
-      "prod_loc": "+3/-1",
-      "files": 3,
+      "prod_loc": "+14/-8",
+      "files": 5,
       "score": {
         "total": 92,
         "S": 29,
@@ -365,8 +283,8 @@
       "branch": "queue/fix-capnp-vectorstring",
       "commits": [
         {
-          "commit": "127a4ad2",
-          "full_sha": "127a4ad26cc7f6b90861e4641a5264c35b255615"
+          "commit": "65d510f3",
+          "full_sha": "65d510f3f1d55c4d49d87f6692b565ee7abc026d"
         }
       ],
       "title": "fix(capnproto): support rfl::Vectorstring in struct fields and unions",
@@ -399,8 +317,8 @@
       "branch": "queue/fix-yaml-integer-bounds",
       "commits": [
         {
-          "commit": "1eff3267",
-          "full_sha": "1eff326783dbd144fee80ff0ceca3acefa87ce36"
+          "commit": "5cb12b75",
+          "full_sha": "5cb12b754f8be29fa09b8518432f11538529fbff"
         }
       ],
       "title": "fix(yaml): reject negative-to-unsigned wraparound, narrow integer overflow, and uint64_t write wraparound",
@@ -450,8 +368,8 @@
       "branch": "queue/fix-msvc-env-getenv-s",
       "commits": [
         {
-          "commit": "3791ec66",
-          "full_sha": "3791ec667982388b7955a2f481bdceedbe99300e"
+          "commit": "6cd52d79",
+          "full_sha": "6cd52d79adc049299652539e956502aa5d13018a"
         }
       ],
       "title": "fix(env): use getenv_s and _dupenv_s under _MSC_VER in rfl::env::Reader",
@@ -487,8 +405,8 @@
       "branch": "queue/fix-noexcept-terminate-boundaries",
       "commits": [
         {
-          "commit": "3181f3eb",
-          "full_sha": "3181f3eb4e45cafaf5c3620583662c509b21e527"
+          "commit": "524c8688",
+          "full_sha": "524c868821e6863504edb639fbf7fee192599c47"
         }
       ],
       "title": "fix(parsing): prevent std::terminate() at noexcept validation, map-key, and default boundaries",
@@ -531,8 +449,8 @@
       "branch": "queue/fix-extra-fields-key-collision",
       "commits": [
         {
-          "commit": "5ddf0b49",
-          "full_sha": "5ddf0b49bf6e23ac1317dd885c00ad968bcec37b"
+          "commit": "153b5e97",
+          "full_sha": "153b5e97dd78e54c636cdd7f5a656ef838365bbb"
         }
       ],
       "title": "fix(parsing): capture input keys matching ExtraFields member name",
@@ -558,8 +476,8 @@
       "branch": "queue/perf-strings-replace-split",
       "commits": [
         {
-          "commit": "bcf135c3",
-          "full_sha": "bcf135c32c5cb490ac56ce85da1a2a2042c5ddfb"
+          "commit": "a83bac64",
+          "full_sha": "a83bac64619ca4761a0660f28c4a87f132051681"
         }
       ],
       "title": "perf(strings): fix O(N^2) replace_all and split and empty-needle infinite loops",
@@ -591,8 +509,8 @@
       "branch": "queue/fix-enchantum-msvc-64bit-enum",
       "commits": [
         {
-          "commit": "0da1f398",
-          "full_sha": "0da1f398659fd6bf456c5a0ef461397065a034d8"
+          "commit": "8f305e05",
+          "full_sha": "8f305e052a6959311310ed1535b9d44f14fb5e2e"
         }
       ],
       "title": "fix(enums): backport enchantum MSVC 64-bit enum cast suffix fix",
@@ -642,8 +560,8 @@
       "branch": "queue/fix-error-details-variant-paths",
       "commits": [
         {
-          "commit": "6a62e393",
-          "full_sha": "6a62e393ac4d5a61dd838f54d33a790690fdb16e"
+          "commit": "98ee7cf4",
+          "full_sha": "98ee7cf42538082afb3c260808892b35b8b27848"
         }
       ],
       "title": "fix(error): preserve structured Error::details() paths in FieldVariantReader and ParserTaggedUnion",
@@ -675,8 +593,8 @@
       "branch": "queue/fix-schema-isalnum-ub",
       "commits": [
         {
-          "commit": "36f4b6a9",
-          "full_sha": "36f4b6a96720e82b3e1348da2afcfde47362ba51"
+          "commit": "3768f264",
+          "full_sha": "3768f26435326334c23d10024e9dce827c528786"
         }
       ],
       "title": "fix(schema): cast char to unsigned char for std::isalnum and add missing includes in make_type_name.hpp",
@@ -699,8 +617,8 @@
       "branch": "queue/fix-schema-unwrap-description-deprecated",
       "commits": [
         {
-          "commit": "b47e2daf",
-          "full_sha": "b47e2daf42da1e1fc62d4179642e8f13b0a2e130"
+          "commit": "872f4971",
+          "full_sha": "872f4971f737954c583dea90eb8f8fbd1a2c7962"
         }
       ],
       "title": "fix(schema): unwrap Type::Description and Type::Deprecated in Avro and Cap'n Proto helpers",
@@ -727,8 +645,8 @@
       "branch": "queue/fix-string-literal-char-pack-fold",
       "commits": [
         {
-          "commit": "7c13b63b",
-          "full_sha": "7c13b63bcc2ba8e1a708efa47691a2985aab2444"
+          "commit": "1a7560d9",
+          "full_sha": "1a7560d9c76d4d7e98ad3c5a3bb9f8da4757b869"
         }
       ],
       "title": "fix(reflection): avoid char-pack fold in StringLiteral construction",
@@ -755,8 +673,8 @@
       "branch": "queue/fix-capnp-enum-name-sanitization",
       "commits": [
         {
-          "commit": "5eb7aeb8",
-          "full_sha": "5eb7aeb8746c3d48d9dc1947755bcf6d7e456392"
+          "commit": "ef438d7f",
+          "full_sha": "ef438d7f5a63f9c302563dcecf156703be2fe057"
         }
       ],
       "title": "fix(capnproto): sanitize non-identifier Literal names in generated enum schemas",
@@ -783,8 +701,8 @@
       "branch": "queue/fix-bson-reader-ub-and-writer-leak",
       "commits": [
         {
-          "commit": "b76043ec",
-          "full_sha": "b76043ecf68b5db5ba775e7bf888be677199fbbb"
+          "commit": "528afca4",
+          "full_sha": "528afca4c60b121804d731c491bb769c8c099bbb"
         }
       ],
       "title": "fix(bson): fix Reader stack-use-after-return UB and Writer array builder leak",
@@ -817,8 +735,8 @@
       "branch": "queue/json-schema-tagged-union-one-of",
       "commits": [
         {
-          "commit": "a4cb1bfd",
-          "full_sha": "a4cb1bfd09c940775cf96187f1825e42637a8049"
+          "commit": "44246601",
+          "full_sha": "442466016203558658004ec85a62848e686d3f85"
         }
       ],
       "title": "feat(json-schema): emit oneOf for rfl::TaggedUnion in JSON Schema (#375)",
@@ -844,8 +762,8 @@
       "branch": "queue/perf-map-reader-emplace-hint",
       "commits": [
         {
-          "commit": "6926849c",
-          "full_sha": "6926849c4693f62475bba79b713fd8bc906a25c1"
+          "commit": "068338b4",
+          "full_sha": "068338b431ea9a7370c5277605e72e2447c16a5b"
         }
       ],
       "title": "perf(parsing): use emplace_hint(end()) for ordered maps in MapReader",
@@ -874,8 +792,8 @@
       "branch": "trim-thin-header-includes",
       "commits": [
         {
-          "commit": "4fa6492b",
-          "full_sha": "4fa6492bd52cf07d2422dc2312453ca439f8ea02"
+          "commit": "06335167",
+          "full_sha": "06335167d7c9bf9bd460857b5c10cf6df705de14"
         }
       ],
       "title": "perf(headers): trim <functional>, <sstream>, and unused <map> from thin headers",
@@ -914,8 +832,8 @@
       "branch": "queue/perf-num-fields-binary-search",
       "commits": [
         {
-          "commit": "6e0a8056",
-          "full_sha": "6e0a8056bd8ceaa1d33ff2f52f5d87f3877ebf7b"
+          "commit": "39f7c7fb",
+          "full_sha": "39f7c7fb30357be474c1b0c1736e5cc420ce8835"
         }
       ],
       "title": "perf(internal): use O(log N) exponential + binary search in cpp20::num_fields",
@@ -950,8 +868,8 @@
       "branch": "perf-apply-to-fields-has-default-val",
       "commits": [
         {
-          "commit": "ddc8c2e5",
-          "full_sha": "ddc8c2e57347502d194ed5af07776d4b8998551b"
+          "commit": "14e932c3",
+          "full_sha": "14e932c37fb5619e128e3a48a317ac65b6837dd3"
         }
       ],
       "title": "perf(internal): add apply_to_fields and avoid NamedTuple in HasDefaultVal",
@@ -991,8 +909,8 @@
       "branch": "queue/refactor-deduplicate-field-extractor",
       "commits": [
         {
-          "commit": "1672afed",
-          "full_sha": "1672afed868ae0662988941fa873b4f8dc231dee"
+          "commit": "b7fbfee9",
+          "full_sha": "b7fbfee911567818f6e163abcb6c74dd99304a87"
         }
       ],
       "title": "refactor(reflection): deduplicate 2,800-line C++20 field_extractor table via constexpr apply_to_fields_impl",
@@ -1031,8 +949,8 @@
       "branch": "queue/perf-nth-element-and-field-names",
       "commits": [
         {
-          "commit": "3cda5d3a",
-          "full_sha": "3cda5d3a663f1176cd8169fc49dbde3424867ae9"
+          "commit": "5a14592a",
+          "full_sha": "5a14592af452a905cf707e34d9e01a2e36d2e362"
         }
       ],
       "title": "perf(internal): O(1) nth_element_t and guaranteed O(N log N) no_duplicate_field_names",
@@ -1068,8 +986,8 @@
       "branch": "queue/perf-tuple-positions-and-lambdas",
       "commits": [
         {
-          "commit": "63a04a2a",
-          "full_sha": "63a04a2a113b1260af26261187a1009f7a899a8f"
+          "commit": "f2dd0091",
+          "full_sha": "f2dd00915eedcfeb3f43c8c77f124b1d84df35a8"
         }
       ],
       "title": "perf(tuple): replace O(N^2) calculate_positions fold and per-index Tuple lambdas",
@@ -1105,8 +1023,8 @@
       "branch": "queue/perf-generic-zero-copy",
       "commits": [
         {
-          "commit": "d2182b6b",
-          "full_sha": "d2182b6ba880fd95871ee32f51c5f3dca6af5ddf"
+          "commit": "38821dda",
+          "full_sha": "38821dda4bf49ca4c6e3a22ff71dcab73e91974d"
         }
       ],
       "title": "perf(generic): eliminate O(N*D) subtree deep copies in Generic construction, write, and is_empty",
@@ -1139,8 +1057,8 @@
       "branch": "queue/perf-capnp-numeric-list-fast-path",
       "commits": [
         {
-          "commit": "28040fdd",
-          "full_sha": "28040fdd635536ac33f65ef525a32430afc09f39"
+          "commit": "55416d49",
+          "full_sha": "55416d493b373419a1f1c7a25a8e7ece476c594d"
         }
       ],
       "title": "perf(capnproto): typed capnp::List<T> fast path for numeric vectors and arrays",
@@ -1173,8 +1091,8 @@
       "branch": "queue/perf-xml-lazy-run-index-and-writer-ref",
       "commits": [
         {
-          "commit": "a7f2f43c",
-          "full_sha": "a7f2f43cb14d51e5388c3b9998c20dd4d2f9963f"
+          "commit": "8e373a1d",
+          "full_sha": "8e373a1d164a498381bf5f0b7ece0404b5f91763"
         }
       ],
       "title": "perf(xml): lazy run-index sibling grouping in xml::Reader and avoid string copies in xml::Writer",
@@ -1215,8 +1133,8 @@
       "branch": "queue/docs-third-party-notices",
       "commits": [
         {
-          "commit": "e5d64741",
-          "full_sha": "e5d64741892625011f3dfaabc144ae61dc8dee05"
+          "commit": "95970942",
+          "full_sha": "95970942de5441a7cd07bf6cc0d1817523b13d0a"
         }
       ],
       "title": "docs(licensing): add THIRD_PARTY_NOTICES for vendored dependencies",
@@ -1245,8 +1163,8 @@
       "branch": "queue/perf-container-reserve-and-emplace-hint",
       "commits": [
         {
-          "commit": "f3441d66",
-          "full_sha": "f3441d6656895bb8979fa73164afbe3c7eef023e"
+          "commit": "91b8f7bb",
+          "full_sha": "91b8f7bbf5fccc74b7ad9af73f8650d4886d22bd"
         }
       ],
       "title": "perf(parsing): enable reserve() for hash containers in VectorReader and emplace_hint in VectorReader/TypedMapReader",
@@ -1283,8 +1201,8 @@
       "branch": "queue/perf-hex-oct-zero-alloc-parsing",
       "commits": [
         {
-          "commit": "7b2a7bf5",
-          "full_sha": "7b2a7bf51f3951d843efaf0160807d7ffdbaf033"
+          "commit": "4eba9fde",
+          "full_sha": "4eba9fdebd74acb5d80ded53cfc24ea11127cc1d"
         }
       ],
       "title": "perf(wrappers): replace <sstream> in Hex and Oct with zero-allocation bit-shift helpers",
@@ -1321,8 +1239,8 @@
       "branch": "queue/fix-exclude-std-byte-from-enums",
       "commits": [
         {
-          "commit": "693f0fd4",
-          "full_sha": "693f0fd41efb11c3f015451e003c912115ff0c75"
+          "commit": "26ffc874",
+          "full_sha": "26ffc874f3848cb6e09c25a2271b9921202894e7"
         }
       ],
       "title": "fix(enums): exclude std::byte from enum traits and ParserEnum dispatch",
@@ -1350,8 +1268,8 @@
       "branch": "queue/perf-schema-object-and-ast",
       "commits": [
         {
-          "commit": "2fce6157",
-          "full_sha": "2fce615706cb113b34f26ca8389f1bd32c53a57f"
+          "commit": "7975bf88",
+          "full_sha": "7975bf885bdbfa739f8589af7ac093c51c3e0d00"
         }
       ],
       "title": "perf(schema): add Object::reserve, move-constructing schema::Type, and O(N) schema object insertion",
@@ -1383,8 +1301,8 @@
       "branch": "queue/perf-marker-processors-and-add-struct-name",
       "commits": [
         {
-          "commit": "37fa72c7",
-          "full_sha": "37fa72c759b3b3bcc46857d59defdcf606832a30"
+          "commit": "3185712f",
+          "full_sha": "3185712fe60f6fc3f98770310669a341f111b24b"
         }
       ],
       "title": "perf(processors): eliminate marker Processor NamedTuple copies and construct AddStructName directly",
@@ -1421,8 +1339,8 @@
       "branch": "queue/perf-residual-header-diet-and-concept-cache",
       "commits": [
         {
-          "commit": "77a20dcf",
-          "full_sha": "77a20dcfe499b95b756c6c9a67d8e848902e3553"
+          "commit": "0d71484a",
+          "full_sha": "0d71484a37c58a8918ddaa29a131a28ac3ca214d"
         }
       ],
       "title": "perf(headers): trim residual dead includes and cache IsReader/IsWriter base concepts",
@@ -1463,15 +1381,15 @@
       "branch": "queue/perf-thin-stl-header-diet",
       "commits": [
         {
-          "commit": "b2a96000",
-          "full_sha": "b2a9600011fc4660ca900a49375c6d336e6d6d89"
+          "commit": "be568e5a",
+          "full_sha": "be568e5ac105ac31b834dfac11726621a86511b6"
         }
       ],
       "title": "perf(headers): trim unused and replaceable heavy STL includes from core headers",
       "status": "Ready",
       "status_note": "polished",
-      "prod_loc": "+37/-39",
-      "files": 13,
+      "prod_loc": "+40/-42",
+      "files": 16,
       "score": {
         "total": 89,
         "S": 27,
@@ -1502,8 +1420,8 @@
       "branch": "queue/perf-capnp-vector-char-output-stream",
       "commits": [
         {
-          "commit": "21ac5cbd",
-          "full_sha": "21ac5cbd0b9e54f88cabf554c8af02d96b692888"
+          "commit": "5b0ee25a",
+          "full_sha": "5b0ee25ab5ac5ab3afb88716b96bec5dd26eee3f"
         }
       ],
       "title": "perf(capnproto): pack messages directly into std::vector<char>",
@@ -1537,8 +1455,8 @@
       "branch": "queue/fix-capnp-reader-exceptions",
       "commits": [
         {
-          "commit": "e1c4f5dc",
-          "full_sha": "e1c4f5dc62e7c96250a3f077fe12de4dd09c02d2"
+          "commit": "efdb9640",
+          "full_sha": "efdb964008950409a86a81be63ff48d8b8c0bf86"
         }
       ],
       "title": "fix(capnproto): return rfl::Error on Cap'n Proto reader exceptions",
@@ -1571,12 +1489,13 @@
       "branch": "queue/fix-lvalue-to-named-tuple-and-header-bugs",
       "commits": [
         {
-          "commit": "a8d5e52d",
-          "full_sha": "a8d5e52deb314939d382a2ce40e30bc4f608b4a8"
+          "commit": "eb68ba29",
+          "full_sha": "eb68ba296860d3349131d20406ca9556c67a4167"
         }
       ],
       "title": "fix(core): preserve lvalue structs in rfl::to_named_tuple",
-      "status": "Ready",
+      "status": "Open upstream",
+      "upstream_pr": 809,
       "prod_loc": "+6/-6",
       "files": 1,
       "score": {
@@ -1596,7 +1515,6 @@
         "**Maintainer-Judge:** `87/100 ACCEPT` (0 P0). Standalone on `origin/main`.",
         "**Verification (`refl-cpp-workbench#62`):** Verified all `to_named_tuple` value categories (`T&`, `const T&`, `T&&`, `const T&&`), `concat(const&)`, `cpp20::Result::operator=(Unexpected&&)`, and preprocessor include-guard assertions (confirmed fail on `2a0ec2e7`)."
       ],
-      "status_note": "split",
       "test_files": [
         "queue-tests/generic/test_to_named_tuple_lvalue.cpp"
       ]
@@ -1606,8 +1524,8 @@
       "branch": "queue/fix-tuple-concat-and-result-move",
       "commits": [
         {
-          "commit": "7b096424",
-          "full_sha": "7b0964243ddce2d5be00963a04df4ef6ac594017"
+          "commit": "e537beba",
+          "full_sha": "e537bebad9133f05ca41cdad85f7e1cf62462762"
         }
       ],
       "title": "fix(core): fix tuple::concat const& and cpp20::Result move-assignment",
@@ -1637,8 +1555,8 @@
       "branch": "queue/fix-swapped-ptr-tuple-header-guards",
       "commits": [
         {
-          "commit": "d2a49fa3",
-          "full_sha": "d2a49fa3279ce375b4575b8715805edff90bf1df"
+          "commit": "8e40c20a",
+          "full_sha": "8e40c20adf0f22f7bdb77cac31013109784cd695"
         }
       ],
       "title": "fix(headers): fix swapped include guards in ptr_field_tuple_t.hpp and ptr_named_tuple_t.hpp",
@@ -1668,8 +1586,8 @@
       "branch": "queue/fix-cli-macos-xlocale-include",
       "commits": [
         {
-          "commit": "e15eabe3",
-          "full_sha": "e15eabe3990fd0e7c0786e6d7619e05d3e34305d"
+          "commit": "d4a86d6d",
+          "full_sha": "d4a86d6dd5cbc72d1b042e5e423acd25bfe5c529"
         }
       ],
       "title": "fix(cli): include <xlocale.h> under __APPLE__ for strtod_l",
@@ -1696,8 +1614,8 @@
       "branch": "queue/perf-object-named-tuple-and-visit-tree",
       "commits": [
         {
-          "commit": "a0ac361c",
-          "full_sha": "a0ac361cd97fc1b8144655364f1b6d8d9e901862"
+          "commit": "6b846bca",
+          "full_sha": "6b846bca0190518ad60258821ccee8d94495386c"
         }
       ],
       "title": "fix(object): reset lookup cursor on move and add transparent string_view lookups",
@@ -1735,8 +1653,8 @@
       "branch": "queue/perf-named-tuple-rvalue-moves",
       "commits": [
         {
-          "commit": "159ad85c",
-          "full_sha": "159ad85c9078287db12531ebddfa9a7022cf86d4"
+          "commit": "fc1b597a",
+          "full_sha": "fc1b597a6d6f14e8881b7cb2fe2ea0ba6022f627"
         }
       ],
       "title": "perf(named-tuple): move fields in NamedTuple rvalue operator*, and_then, transform, and replace",
@@ -1766,8 +1684,8 @@
       "branch": "queue/perf-visit-tree-dedup",
       "commits": [
         {
-          "commit": "410ab84c",
-          "full_sha": "410ab84c9da7bb6752d7bb69f5cf1bfc1f32837a"
+          "commit": "6df7c4d6",
+          "full_sha": "6df7c4d600faf036b399b9cf2a37bb1b57305e10"
         }
       ],
       "title": "perf(internal): deduplicate VisitTree/VisitorWrapper and drop unused TaggedUnion include",
@@ -1797,8 +1715,8 @@
       "branch": "queue/perf-single-buffer-format-writes",
       "commits": [
         {
-          "commit": "679e051e",
-          "full_sha": "679e051e002c5972e28a6a292f0f0ea783979f7c"
+          "commit": "81bf996e",
+          "full_sha": "81bf996e028c7ce33006eb4947f577d55ebc5830"
         }
       ],
       "title": "perf(boost_serialization): stream directly into std::vector<char> in write()",
@@ -1836,8 +1754,8 @@
       "branch": "queue/perf-flexbuf-single-buffer-write",
       "commits": [
         {
-          "commit": "409a8a38",
-          "full_sha": "409a8a38afe30379846a7435880e97433473d8a7"
+          "commit": "f6a541ae",
+          "full_sha": "f6a541aedd763cb217fc907ad2d333efda2a1bc7"
         }
       ],
       "title": "perf(flexbuf): eliminate intermediate uint8_t buffer copy in flexbuf::write",
@@ -1867,8 +1785,8 @@
       "branch": "queue/perf-format-lookups-and-bson-stack",
       "commits": [
         {
-          "commit": "11ed7ba8",
-          "full_sha": "11ed7ba8ef91d1444f2b750270a095392143be3d"
+          "commit": "1dc42a3b",
+          "full_sha": "1dc42a3b158f0ab444b90099b389827b765584b5"
         }
       ],
       "title": "perf(bson): use O(D) deque stack in bson::Writer",
@@ -1901,8 +1819,8 @@
       "branch": "queue/perf-capnproto-union-which",
       "commits": [
         {
-          "commit": "e29ff13f",
-          "full_sha": "e29ff13f8f65064015eef3ce6e700e30f9229a5f"
+          "commit": "d01e8525",
+          "full_sha": "d01e8525b201041430c484b4c6459e78061f93e9"
         }
       ],
       "title": "perf(capnproto): O(1) union discriminant lookup via which()",
@@ -1932,8 +1850,8 @@
       "branch": "queue/perf-flexbuf-binary-search-lookup",
       "commits": [
         {
-          "commit": "3fdc8fdd",
-          "full_sha": "3fdc8fddb05fbdb58c59ea81d8a152fe345cec33"
+          "commit": "9da70b19",
+          "full_sha": "9da70b19e13c34a75ee5720cac9e61911e6ea670"
         }
       ],
       "title": "perf(flexbuf): O(log M) binary-search object key lookup",
@@ -1963,8 +1881,8 @@
       "branch": "queue/perf-cbor-object-lookup",
       "commits": [
         {
-          "commit": "f6e78ea2",
-          "full_sha": "f6e78ea22512026ad1f20d000987f5f5f3c18d06"
+          "commit": "fa44c2bb",
+          "full_sha": "fa44c2bb11c614ac19d0dda99941771a92e3ec2b"
         }
       ],
       "title": "perf(cbor): O(log M) object key lookup with is_object guard",
@@ -1994,8 +1912,8 @@
       "branch": "queue/perf-ubjson-object-lookup",
       "commits": [
         {
-          "commit": "641b7732",
-          "full_sha": "641b77327e28f170566923d315eaf34bcf75d315"
+          "commit": "cb6ca42f",
+          "full_sha": "cb6ca42fd0dc2b8d5e31c604fcfa6d683b8d0dba"
         }
       ],
       "title": "perf(ubjson): O(log M) object key lookup with is_object guard",
@@ -2025,8 +1943,8 @@
       "branch": "queue/perf-cli-reader-lower-bound",
       "commits": [
         {
-          "commit": "3ffa3802",
-          "full_sha": "3ffa3802c3f3bae094230655d4ddbab2aa78fa05"
+          "commit": "ab5befaf",
+          "full_sha": "ab5befaf1f000737701a2154167fdb9285bf55da"
         }
       ],
       "title": "perf(cli): use lower_bound subtree skipping in cli::Reader",
@@ -2056,8 +1974,8 @@
       "branch": "queue/fix-signed-bitflag-enum-shift",
       "commits": [
         {
-          "commit": "245c6724",
-          "full_sha": "245c672420eb663e506a8ef887821290df7a4f20"
+          "commit": "e9181d7b",
+          "full_sha": "e9181d7b310a9b73e4e890ea1837c8a31391bf0e"
         }
       ],
       "title": "fix(enums): use unsigned bit arithmetic for signed bitflag enums",
@@ -2091,8 +2009,8 @@
       "branch": "queue/fix-yaml-non-scalar-keys",
       "commits": [
         {
-          "commit": "97068b68",
-          "full_sha": "97068b685b106b4c101b5d0cec38848f960568d8"
+          "commit": "72419341",
+          "full_sha": "7241934100108d1163a77a81c4051771760a9848"
         }
       ],
       "title": "fix(yaml): return error on non-scalar mapping keys instead of silently skipping",
@@ -2125,8 +2043,8 @@
       "branch": "queue/perf-leaf-scalar-processor-dedup",
       "commits": [
         {
-          "commit": "e6566d6b",
-          "full_sha": "e6566d6b89ea41c72342ea0cba415cba4288adfa"
+          "commit": "c0b5464b",
+          "full_sha": "c0b5464b58502762d03297cfb5b83afcfaf7456d"
         }
       ],
       "title": "perf(parsing): strip ProcessorsType from processor-independent leaf scalar parsers",
@@ -2160,8 +2078,8 @@
       "branch": "queue/perf-atomic-is-atomic-apply-to-fields",
       "commits": [
         {
-          "commit": "962dcff0",
-          "full_sha": "962dcff097c78d307b50c6d8a31b711f6a5c0470"
+          "commit": "99d7f86b",
+          "full_sha": "99d7f86ba72c739918144605415761ded7d06668"
         }
       ],
       "title": "perf(atomic): lightweight apply_to_fields detection for atomic::is_atomic_v",
@@ -2199,8 +2117,8 @@
       "branch": "queue/perf-map-reader-chars-and-failfast",
       "commits": [
         {
-          "commit": "605a2ad6",
-          "full_sha": "605a2ad655198e4c1d37003fe63f9a1f93368ae9"
+          "commit": "daa90419",
+          "full_sha": "daa90419c9b4c55b308948aa63b0cdf023340c39"
         }
       ],
       "title": "perf(parsing): zero-allocation numeric map keys and FailFast support in MapReader/MapParser",
@@ -2238,8 +2156,8 @@
       "branch": "queue/fix-json-schema-flatten-anyof",
       "commits": [
         {
-          "commit": "22b6ff07",
-          "full_sha": "22b6ff072a5597ac97bd7d9c88176162224427ab"
+          "commit": "6a5839b3",
+          "full_sha": "6a5839b3fca88ba47c2dfa8a418dc23d35ba7968"
         }
       ],
       "title": "fix(json-schema): flatten nested anyOf for optional variants and rfl::Generic",
@@ -2272,8 +2190,8 @@
       "branch": "queue/perf-schema-type-out-of-line-ctors",
       "commits": [
         {
-          "commit": "7270d004",
-          "full_sha": "7270d0046db4efbfb3186ff11cf89c089d94f19b"
+          "commit": "211e6799",
+          "full_sha": "211e6799885ae020d67dba0b14398c595213304a"
         }
       ],
       "title": "perf(schema): outline all 25 schema::Type Variant constructors into libreflectcpp",
@@ -2311,8 +2229,8 @@
       "branch": "queue/perf-always-inline-struct-policy",
       "commits": [
         {
-          "commit": "7485d451",
-          "full_sha": "7485d4514ab390995fcabf578d0a658e48036e8c"
+          "commit": "d0efd2d4",
+          "full_sha": "d0efd2d433ab12d3a789f6562eb7d1a565f5fad4"
         }
       ],
       "title": "perf(parsing): gate NamedTupleParser forced inlining to small structs (<= 4 fields)",
@@ -2349,8 +2267,8 @@
       "branch": "queue/perf-outline-cold-errors-and-schema",
       "commits": [
         {
-          "commit": "6ebf7743",
-          "full_sha": "6ebf77430cf59ec2ca0a65f643953bdc825df9fe"
+          "commit": "46431a14",
+          "full_sha": "46431a14d2ecf15a1f71008dcd91629309ff4071"
         }
       ],
       "title": "perf(parsing): outline cold error formatters and schema wrapper helpers",
@@ -2388,8 +2306,8 @@
       "branch": "queue/perf-direct-yyjson-schema",
       "commits": [
         {
-          "commit": "3fe26da3",
-          "full_sha": "3fe26da399add8923cd05184777e4c6455629963"
+          "commit": "802ae6e4",
+          "full_sha": "802ae6e40dfc24498ac5f9578b21982806f34db0"
         }
       ],
       "title": "perf(json): emit JSON Schema directly via yyjson and decouple to_schema.hpp",
@@ -2426,8 +2344,8 @@
       "branch": "queue/feat-public-type-name",
       "commits": [
         {
-          "commit": "9350d9b2",
-          "full_sha": "9350d9b2a924f6b1f353d896af087a018a76d4fb"
+          "commit": "7410d0fe",
+          "full_sha": "7410d0fe5572ca1b67d1d7364c5230f85f7779c8"
         }
       ],
       "title": "feat(reflection): add public rfl::type_name<T>() and rfl::type_name_v<T>",
@@ -2467,8 +2385,8 @@
       "branch": "queue/feat-public-string-literal",
       "commits": [
         {
-          "commit": "af07f2b8",
-          "full_sha": "af07f2b8f81d5a615fb56330e42af3f117746839"
+          "commit": "c1e47518",
+          "full_sha": "c1e47518e6d17d7e392807d78947581721e26bd0"
         }
       ],
       "title": "feat(reflection): expose public rfl::StringLiteral header and constexpr helpers",
@@ -2512,8 +2430,8 @@
       "branch": "queue/build-cmake-subproject-ergonomics",
       "commits": [
         {
-          "commit": "5a30ed4d",
-          "full_sha": "5a30ed4df1dae5e55c5f7eb1880f56c2cfebb55a"
+          "commit": "2a50882c",
+          "full_sha": "2a50882c6cf4262d8c443a2d21125511a625e57b"
         }
       ],
       "title": "build(cmake): subproject ergonomics, CMake 3.20 support, warning/linter isolation, and FetchContent docs",
@@ -2554,8 +2472,8 @@
       "branch": "queue/build-cmake-yyjson-visibility",
       "commits": [
         {
-          "commit": "4088d5af",
-          "full_sha": "4088d5af7c4278b0b1e6b44b8ad7feb5c4a8b604"
+          "commit": "5407c121",
+          "full_sha": "5407c1212dde8f205a001142268ba278005c46f1"
         }
       ],
       "title": "build(cmake): isolate bundled yyjson visibility, support external yyjson, and add reflectcpp::headers target",
@@ -2585,8 +2503,8 @@
       "branch": "queue/feat-json-schema-integer-bounds",
       "commits": [
         {
-          "commit": "cf10a62c",
-          "full_sha": "cf10a62c4cc02393027329923b8ebca0b024ccf4"
+          "commit": "880816de",
+          "full_sha": "880816deda6e2e7093ccc3122ab82ec683c0536c"
         }
       ],
       "title": "feat(json-schema): add rfl::IntegerBounds opt-in processor (#683)",
@@ -2623,8 +2541,8 @@
       "branch": "queue/feat-variants-as-one-of",
       "commits": [
         {
-          "commit": "c73e8a58",
-          "full_sha": "c73e8a580b55b354e0c69f5b0bb452337ac25b18"
+          "commit": "589e1eb0",
+          "full_sha": "589e1eb087178077a299a0729f1d2bedc54dc636"
         }
       ],
       "title": "feat(json-schema): add rfl::VariantsAsOneOf opt-in processor (#375)",
@@ -2648,6 +2566,68 @@
       ],
       "test_files": [
         "queue-tests/json/test_json_schema_one_of.cpp"
+      ]
+    },
+    {
+      "fork_pr": 337,
+      "branch": "queue/fix-literal-noexcept-ctor",
+      "commits": [
+        {
+          "commit": "0036b2cd",
+          "full_sha": "0036b2cd8dd839508a32ab5dc4f15c1f7ef85275"
+        }
+      ],
+      "title": "fix(literal): mark rfl::Literal default constructor noexcept",
+      "status": "Ready",
+      "prod_loc": "+1/-1",
+      "files": 1,
+      "score": {
+        "total": 89,
+        "S": 30,
+        "M": 25,
+        "D": 19,
+        "R": 15
+      },
+      "refs": [
+        {
+          "prefix": "extracted from ",
+          "label": "fork `#335`",
+          "url": "https://github.com/clockblocker/reflect-cpp/pull/335"
+        }
+      ],
+      "agent_notes": [
+        "**Extracted from:** [`clockblocker/reflect-cpp#335`](https://github.com/clockblocker/reflect-cpp/pull/335) (universally valuable across all formats regardless of JSON engine)."
+      ]
+    },
+    {
+      "fork_pr": 338,
+      "branch": "queue/feat-variant-in-place-index-ctor",
+      "commits": [
+        {
+          "commit": "6eee181c",
+          "full_sha": "6eee181c57eaf39f76fdfe5b6400917209a0eb81"
+        }
+      ],
+      "title": "feat(variant): add std::in_place_index_t constructor to rfl::Variant",
+      "status": "Ready",
+      "prod_loc": "+18/-0",
+      "files": 1,
+      "score": {
+        "total": 87,
+        "S": 29,
+        "M": 25,
+        "D": 19,
+        "R": 14
+      },
+      "refs": [
+        {
+          "prefix": "extracted from ",
+          "label": "fork `#335`",
+          "url": "https://github.com/clockblocker/reflect-cpp/pull/335"
+        }
+      ],
+      "agent_notes": [
+        "**Extracted from:** [`clockblocker/reflect-cpp#335`](https://github.com/clockblocker/reflect-cpp/pull/335) (universally valuable across all formats regardless of JSON engine)."
       ]
     }
   ],
@@ -2682,6 +2662,80 @@
         {
           "commit": "d1f84224",
           "full_sha": "d1f8422484c0be5947e73f7f9a3443384d75cd16"
+        }
+      ]
+    },
+    {
+      "fork_pr": 55,
+      "branch": "fix-public-header-warnings",
+      "commits": [
+        {
+          "commit": "f9a53ac4",
+          "full_sha": "f9a53ac4c5072f3e83e078c336d9f73cd328c567"
+        }
+      ],
+      "title": "fix(headers): eliminate -Wextra, -Wextra-semi, -Wsign-conversion, and -Wunused-parameter warnings",
+      "upstream_pr": 803,
+      "merged_at": "2026-12-13",
+      "prod_loc": "+22/-18",
+      "files": 14,
+      "score": {
+        "total": 92,
+        "S": 29,
+        "M": 25,
+        "D": 23,
+        "R": 15
+      },
+      "refs": [
+        {
+          "raw": "PR `#803`"
+        },
+        {
+          "label": "#582",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/582"
+        },
+        {
+          "prefix": "fork ",
+          "label": "`#140`",
+          "url": "https://github.com/clockblocker/reflect-cpp/issues/140",
+          "suffix": " *(partial)*"
+        }
+      ]
+    },
+    {
+      "fork_pr": 210,
+      "branch": "fix-msvc-1452-invoke-result",
+      "commits": [
+        {
+          "commit": "c7d025ca",
+          "full_sha": "c7d025ca4450d8d2125735c5f771d28b539b72a2"
+        }
+      ],
+      "title": "fix(headers): replace remaining std::invoke_result with decltype for MSVC 14.52 (#805)",
+      "upstream_pr": 806,
+      "merged_at": "2026-12-13",
+      "prod_loc": "+14/-14",
+      "files": 6,
+      "score": {
+        "total": 94,
+        "S": 28,
+        "M": 29,
+        "D": 22,
+        "R": 15
+      },
+      "refs": [
+        {
+          "prefix": "Closes ",
+          "label": "#805",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/issues/805"
+        },
+        {
+          "prefix": "Follow-up to ",
+          "label": "#794",
+          "url": "https://github.com/munich-data-engineering/reflect-cpp/pull/794"
+        },
+        {
+          "raw": "MSVC 14.52 `C3539`"
         }
       ]
     }

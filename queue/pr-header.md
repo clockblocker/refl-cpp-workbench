@@ -2,7 +2,11 @@
 
 Single-branch queue of **73 small, prod-only PRs** on `upstream/main` (`aaa991b5`) for [`munich-data-engineering/reflect-cpp`](https://github.com/munich-data-engineering/reflect-cpp) — **64 standalone + 9 one-hop**, opened **1–2 PRs at a time** in easiest-first, dependency-safe order.
 
-Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrapper/default rewrites, dev-only `vcpkg` submodule removal) stay parked on [`discuss/ssot`](https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot) so this branch stays small, low-bloat, and easy to review.
+**Why these PRs exist:** Every fix, perf win, and API proposal in this effort (both here and in the parked design-heavy PRs) is driven by two concrete evidence suites:
+- **Existing OSS consumers (7 repos, 34 verified workarounds in [`clockblocker/reflect-cpp#138`](https://github.com/clockblocker/reflect-cpp/issues/138)):** `NVIDIA/cuda-quantum`, `nvidia-holoscan/holoscan-sdk`, `openmoq/moqx`, `hudson-trading/slang-server`, `games-on-whales/wolf`, `munich-data-engineering/sqlgen`, and `FANUC-CORPORATION/fanuc_driver`.
+- **Potential adopters — held-out migration PoCs (6 popular C++ projects ported onto `reflect-cpp` to surface real migration blockers):** [`clockblocker/solidity`](https://github.com/clockblocker/solidity/pulls), [`clockblocker/transmission`](https://github.com/clockblocker/transmission/pulls), [`clockblocker/obs-websocket`](https://github.com/clockblocker/obs-websocket/pulls), [`clockblocker/osmium-tool`](https://github.com/clockblocker/osmium-tool/pulls), [`clockblocker/ccache`](https://github.com/clockblocker/ccache/pulls), and [`clockblocker/cppcheck`](https://github.com/clockblocker/cppcheck/pulls).
+
+Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrapper/default rewrites, `rfl::ErrorKind`, `rfl::json::Raw`, `<rfl/nlohmann.hpp>`, dev-only `vcpkg` submodule removal) stay parked on [`discuss/ssot`](https://github.com/clockblocker/reflect-cpp/tree/discuss/ssot) and individual Draft PRs so this branch stays small, low-bloat, and easy to review.
 
 <!-- tracked-bench:linux-x86_64:start -->
 <picture>
@@ -40,7 +44,7 @@ Design-heavy proposals (JSON I/O engine wave, large TMP refactors, invasive wrap
 
 ### Correctness, ergonomics & CMake packaging
 
-- **5 open upstream PRs (fresh on `aaa991b5`):** MSVC 14.52 `decltype` fix (`176/176` CI), public-header `-Wall -Wextra -Wsign-conversion -Wextra-semi` cleanup, XML array/indent fix, YAML recursive-alias guard, and zero-alloc `string_to_enum`.
+- **5 open upstream PRs (fresh on `aaa991b5`):** `rfl::OneOf` validation composition fix, `rfl::to_named_tuple` lvalue move fix, XML array/indent fix, YAML recursive-alias guard, and zero-alloc `string_to_enum` (MSVC 14.52 `decltype` fix and public-header warning cleanup merged upstream).
 - **UB, safety & portability fixes:** `rfl::to_named_tuple` lvalue move bug, `rfl::Object` moved-from cursor reset, `rfl::OneOf` validation composition, JSON `uint64` wrap guard, `std::byte` enum exclusion, signed bitflag MSB UB, BSON UB/leaks, Cap'n Proto `kj::Exception` → `rfl::Error`, YAML integer bounds & non-scalar keys, `noexcept` boundaries, `ExtraFields` key collisions, swapped header guards, and MSVC `STL4038`/`getenv_s`/64-bit enum fixes.
 - **Public reflection & JSON Schema:** Thin public `rfl::type_name<T>()` and `rfl::StringLiteral` headers (replacing `rfl::internal::*` reach-ins), `oneOf` for `rfl::TaggedUnion`, flattened `anyOf` for optional variants, opt-in `rfl::IntegerBounds` and `rfl::VariantsAsOneOf`, and Avro/Cap'n Proto `Description`/`Deprecated` unwrapping.
 - **CMake subproject & packaging:** CMake 3.20 floor, target-scoped `cxx_std_20` and `SYSTEM` includes, warning/linter/install/vcpkg isolation under `FetchContent`/`add_subdirectory`, hidden bundled `yyjson` visibility + external `yyjson` support, `reflectcpp::headers` interface target, and `THIRD_PARTY_NOTICES.md`.
