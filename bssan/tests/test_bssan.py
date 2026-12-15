@@ -1995,12 +1995,10 @@ class TestSvgVisualizations(unittest.TestCase):
             },
         }
         r_mix = _assert_valid_svg(self, render_diff_svg(mixed_diff, theme="dark"), theme="dark")
-        # Mixed reps: NOT hoisted
-        self.assertEqual(len(_groups_by_role(r_mix, "section-context")), 0)
-        mtrows = {g.attrib["data-metric"]: g for g in _groups_by_role(r_mix, "tornado-row")}
-        self.assertIn("tu_beta.cpp", "".join(_visible_texts(mtrows["fe_ms"])))
-        self.assertIn("tu_beta.cpp", "".join(_visible_texts(mtrows["obj_bytes"])))
-        # Wait: let's make obj_bytes won by tu_alpha (-60%) and fe_ms won by tu_beta (+30%) so reps actually differ!
+        # Both rows won by tu_beta.cpp -> shared representative IS hoisted to section-context
+        self.assertEqual(len(_groups_by_role(r_mix, "section-context")), 1)
+        self.assertIn("tu_beta.cpp", "".join(_visible_texts(_groups_by_role(r_mix, "section-context")[0])))
+        # Make obj_bytes won by tu_alpha (-70%) and fe_ms won by tu_beta (+30%) so reps actually differ -> NOT hoisted
         mixed_diff["pass3"]["tus"][0]["metrics"]["obj_bytes"]["values"] = [300000, 90000]
         r_mix2 = _assert_valid_svg(self, render_diff_svg(mixed_diff, theme="dark"), theme="dark")
         self.assertEqual(len(_groups_by_role(r_mix2, "section-context")), 0)
@@ -2335,6 +2333,1031 @@ class TestSvgVisualizations(unittest.TestCase):
         h_agg_tt = "".join(_title_texts(_groups_by_role(r_agg, "hero")[0]))
         self.assertIn("10.6825s \u2192 8.5715s", h_agg_tt)
         self.assertIn("\u0394 \u22122.1110s", h_agg_tt)
+
+    def test_turn3_legend_calibrated_advances(self) -> None:
+        from bssan.svg import _layout_legend, _render_legend
+
+        # 1. Build legend: Slowest TU swatch x=870.156, text ends at 946, textLength=60.844
+        b_rep = {
+            "label": "build-a",
+            "wall_ms": 5000,
+            "total_cpu_ms": 5000,
+            "total_targets": 4,
+            "tu_count": 2,
+            "pch_count": 1,
+            "link_count": 1,
+            "effective_parallelism": 1.0,
+            "peak_concurrency": 1,
+            "events": [
+                {"output": "p.pch", "display_name": "p.pch", "kind": "pch", "rel_start_ms": 0, "rel_end_ms": 1000, "dur_ms": 1000, "lane": 0},
+                {"output": "a.cpp.o", "display_name": "a.cpp", "kind": "compile", "rel_start_ms": 1000, "rel_end_ms": 2000, "dur_ms": 1000, "lane": 0},
+                {"output": "slow.cpp.o", "display_name": "slow.cpp", "kind": "compile", "rel_start_ms": 2000, "rel_end_ms": 4000, "dur_ms": 2000, "lane": 0},
+                {"output": "app", "display_name": "app", "kind": "link", "rel_start_ms": 4000, "rel_end_ms": 5000, "dur_ms": 1000, "lane": 0},
+            ],
+        }
+        for th in ("dark", "light"):
+            with self.subTest(card="build", theme=th):
+                root = _assert_valid_svg(self, render_build_svg(b_rep, theme=th), theme=th)
+                leg = _groups_by_role(root, "legend")[0]
+                rects = [el for el in leg if el.tag.endswith("rect")]
+                texts = [el for el in leg if el.tag.endswith("text")]
+                self.assertEqual([t.text for t in texts], ["Compile", "PCH", "Link", "Slowest TU"])
+                # Final entry: exact swatch x 870.156, text x 946, textLength 60.844, 5px gap
+                self.assertAlmostEqual(float(rects[-1].attrib["x"]), 870.156, places=3)
+                self.assertAlmostEqual(float(texts[-1].attrib["x"]), 946.0, places=3)
+                self.assertEqual(texts[-1].attrib.get("text-anchor"), "end")
+                self.assertAlmostEqual(float(texts[-1].attrib["textLength"]), 60.844, places=3)
+                self.assertEqual(texts[-1].attrib.get("lengthAdjust"), "spacingAndGlyphs")
+                gap_last = (float(texts[-1].attrib["x"]) - float(texts[-1].attrib["textLength"])) - (float(rects[-1].attrib["x"]) + 10.0)
+                self.assertAlmostEqual(gap_last, 5.0, places=3)
+                # Non-final entries preserve native typography (no textLength) & exact 5px swatch gap
+                for r_el, t_el in zip(rects[:-1], texts[:-1]):
+                    self.assertNotIn("textLength", t_el.attrib)
+                    self.assertAlmostEqual(float(t_el.attrib["x"]) - (float(r_el.attrib["x"]) + 10.0), 5.0, places=3)
+
+        # 2. Matrix 2-, 4-, and 7-variant legends: exact calibrated swatch alignment & preserved wrapping
+        v7 = [
+            "origin/main-baseline",
+            "feature/pass1-cleanup",
+            "feature/pass2-templates",
+            "feature/pass3-constexpr",
+            "feature/pass4-views",
+            "feature/pass5-parsers",
+            "origin/upstream-queue",
+        ]
+        for n_vars, vlist in ((2, [v7[0], v7[-1]]), (4, [v7[0], v7[1], v7[2], v7[-1]]), (7, v7)):
+            rep_m = {
+                "variants": [{"label": vn} for vn in vlist],
+                "compilers": ["clang++:-O2"],
+                "tus": ["minimal", "wide64"],
+                "rows": [
+                    {
+                        "tu": tu,
+                        "variant": vn,
+                        "compiler": "clang++:-O2",
+                        "ok": True,
+                        "wall_s": 2.0 + 0.1 * i,
+                        "rss_mb": 150.0 + 5.0 * i,
+                        "obj_bytes": 40000 + 1000 * i,
+                        "sections": {".text": 15000, ".strtab": 10000, ".debug": 5000},
+                    }
+                    for tu in ("minimal", "wide64")
+                    for i, vn in enumerate(vlist)
+                ],
+            }
+            for th in ("dark", "light"):
+                with self.subTest(card="matrix", n_vars=n_vars, theme=th):
+                    root = _assert_valid_svg(self, render_matrix_svg(rep_m, theme=th), theme=th)
+                    panels = {g.attrib["data-metric"]: g for g in _groups_by_role(root, "panel")}
+                    rss_leg = _groups_by_role(panels["rss_mb"], "legend")[0]
+                    r_rects = [el for el in rss_leg if el.tag.endswith("rect")]
+                    r_texts = [el for el in rss_leg if el.tag.endswith("text")]
+                    # Last entry on final RSS line is upst…ueue (9 mono chars) ending at 468 -> swatch x 393.397
+                    if n_vars >= 4:
+                        self.assertEqual(r_texts[-1].text, "upst\u2026ueue")
+                        self.assertAlmostEqual(float(r_rects[-1].attrib["x"]), 393.397, places=3)
+                        self.assertAlmostEqual(float(r_texts[-1].attrib["x"]), 468.0, places=3)
+                        self.assertAlmostEqual(float(r_texts[-1].attrib["textLength"]), 6.6226 * 9, places=3)
+                    # Check every line's end-anchored entry has exact 5px swatch-to-text gap
+                    by_y: dict[float, tuple[list[ET.Element], list[ET.Element]]] = {}
+                    for r_el, t_el in zip(r_rects, r_texts):
+                        yk = round(float(t_el.attrib["y"]), 1)
+                        by_y.setdefault(yk, ([], []))
+                        by_y[yk][0].append(r_el)
+                        by_y[yk][1].append(t_el)
+                    for lr, lt in by_y.values():
+                        self.assertAlmostEqual(float(lt[-1].attrib["x"]), 468.0, places=3)
+                        tl = float(lt[-1].attrib["textLength"])
+                        gap = (468.0 - tl) - (float(lr[-1].attrib["x"]) + 10.0)
+                        self.assertAlmostEqual(gap, 5.0, places=3)
+                        for r_i, t_i in zip(lr[:-1], lt[:-1]):
+                            self.assertNotIn("textLength", t_i.attrib)
+                            self.assertAlmostEqual(float(t_i.attrib["x"]) - (float(r_i.attrib["x"]) + 10.0), 5.0, places=3)
+                    if n_vars == 7:
+                        self.assertEqual(sorted(by_y.keys()), [583.0, 601.0])
+
+        # 3. Unknown sans label falls back to conservative width and still satisfies exact 5px gap
+        lay = _layout_legend([("CustomMetric", "#7aa2f7")], inline_max_w=400.0, full_max_w=400.0, mono=False)
+        frag = ET.fromstring(_render_legend(lay, x_right=946.0, inline_y=91.0, dedicated_y=109.0, c=SVG_THEMES["dark"]))
+        r0 = next(el for el in frag if el.tag.endswith("rect"))
+        t0 = next(el for el in frag if el.tag.endswith("text"))
+        self.assertAlmostEqual((946.0 - float(t0.attrib["textLength"])) - (float(r0.attrib["x"]) + 10.0), 5.0, places=3)
+
+        # 4. Trace & Diff legends also calibrate end-anchored swatches cleanly
+        tr_b = {"label": "t [b]", "trace": {"totals_ms": {"ExecuteCompiler": 1000.0, "Frontend": 600.0, "Backend": 350.0}}}
+        tr_a = {"label": "t [a]", "trace": {"totals_ms": {"ExecuteCompiler": 800.0, "Frontend": 500.0, "Backend": 280.0}}}
+        rt = _assert_valid_svg(self, render_trace_svg(tr_a, before=tr_b, theme="dark"), theme="dark")
+        p_leg = _groups_by_role(rt, "legend")[0]
+        pr, pt = [el for el in p_leg if el.tag.endswith("rect")], [el for el in p_leg if el.tag.endswith("text")]
+        self.assertEqual(pt[-1].text, "Other")
+        self.assertAlmostEqual((946.0 - float(pt[-1].attrib["textLength"])) - (float(pr[-1].attrib["x"]) + 10.0), 5.0, places=3)
+
+    def test_turn3_dual_context_compiler_tokens(self) -> None:
+        def _mk(lbl: str, wall: int) -> dict[str, Any]:
+            return {
+                "label": lbl,
+                "wall_ms": wall,
+                "total_cpu_ms": wall,
+                "effective_parallelism": 1.0,
+                "peak_concurrency": 1,
+                "tu_count": 1,
+                "events": [
+                    {"output": "u.cpp.o", "display_name": "u.cpp", "source_rel": "u.cpp", "kind": "compile", "rel_start_ms": 0, "rel_end_ms": wall, "dur_ms": wall, "lane": 0}
+                ],
+            }
+
+        # 1. Exact long dual fixture preserves gcc-14.2.0 / clang-19.1.7 and -lto / -thinlto
+        lgcc = "build-release-gcc-14.2.0-libstdc++-x86_64-linux-gnu-lto"
+        lclang = "build-release-clang-19.1.7-libc++-x86_64-linux-gnu-thinlto"
+        for th in ("dark", "light"):
+            with self.subTest(case="long_versioned", theme=th):
+                root = _assert_valid_svg(self, render_build_svg(_mk(lclang, 5200), before=_mk(lgcc, 9700), theme=th), theme=th)
+                ctx_g = _groups_by_role(root, "context")[0]
+                txts = [el.text or "" for el in ctx_g if el.tag.endswith("text")]
+                self.assertEqual(len(txts), 2)
+                self.assertIn("gcc-14.2.0", txts[0])
+                self.assertIn("-lto", txts[0])
+                self.assertIn("clang-19.1.7", txts[1])
+                self.assertIn("-thinlto", txts[1])
+                # Complete raw labels preserved in title
+                ctitle = "".join(_title_texts(ctx_g))
+                self.assertIn(lgcc, ctitle)
+                self.assertIn(lclang, ctitle)
+
+        # 2. Unversioned compilers & different prefixes (g++ vs clang-cl)
+        ugcc = "ci-pipeline-production-linux-x86_64-release-g++-libstdc++-strip-symbols"
+        ucl = "ci-pipeline-production-linux-x86_64-release-clang-cl-libcxx-strip-symbols"
+        root_u = _assert_valid_svg(self, render_build_svg(_mk(ucl, 5000), before=_mk(ugcc, 9000), theme="dark"), theme="dark")
+        ctx_u = [el.text or "" for el in _groups_by_role(root_u, "context")[0] if el.tag.endswith("text")]
+        self.assertIn("g++", ctx_u[0])
+        self.assertIn("clang-cl", ctx_u[1])
+
+        # 3. Tight budget where long version cannot fit still preserves compiler family
+        from bssan.svg import _fit_dual_toolchain_label
+        tight = _fit_dual_toolchain_label(
+            "prefix-shared-clang-19.1.7.20261215-extra-tail",
+            "prefix-shared-gcc-14.2.0.20261215-extra-tail",
+            10,
+        )
+        self.assertLessEqual(len(tight), 10)
+        self.assertIn("clang", tight)
+
+        # 4. Short primary labels stay completely unchanged
+        sgcc = "rfl-ci-fix805-gcc"
+        sclang = "rfl-ci-fix805-clang"
+        root_s = _assert_valid_svg(self, render_build_svg(_mk(sclang, 5200), before=_mk(sgcc, 9700), theme="dark"), theme="dark")
+        ctx_s = [el.text or "" for el in _groups_by_role(root_s, "context")[0] if el.tag.endswith("text")]
+        self.assertEqual(ctx_s, [f"A \u00b7 {sgcc}", f"B \u00b7 {sclang}"])
+
+    def test_turn3_diff_supplied_incomplete_snapshots(self) -> None:
+        valid_snap = {
+            "pass1": {
+                "banned_list": ["iostream"],
+                "headers_scanned": 1,
+                "preprocess_failures": 0,
+                "headers": [
+                    {
+                        "header": "x.hpp",
+                        "ok": True,
+                        "timed_out": False,
+                        "pp_loc": 1000,
+                        "banned": {"iostream": ["x.hpp", "<iostream>"]},
+                        "banned_culprits": {"iostream": "x.hpp"},
+                    }
+                ],
+            },
+            "pass3": {"tus": []},
+        }
+        diff_with_fake_zero = {
+            "labels": ["base", "cand"],
+            "pass1": {
+                "total_changed_headers": 1,
+                "headers": [{"header": "x.hpp", "pp_loc": [1000, 0]}],
+            },
+            "pass3": {
+                "tus": [
+                    {
+                        "tu": "u.cpp",
+                        "metrics": {"obj_bytes": {"values": [200 * 1024, 100 * 1024]}},
+                    }
+                ]
+            },
+        }
+        bad_endpoints: list[tuple[str, Any]] = [
+            ("empty_dict", {}),
+            ("missing_pass1", {"pass3": {"tus": []}}),
+            ("non_dict_pass1", {"pass1": "bad"}),
+            ("missing_headers", {"pass1": {"banned_list": ["iostream"]}}),
+            ("non_list_headers", {"pass1": {"headers": {"x.hpp": 1}}}),
+            ("none_endpoint", None),
+            ("str_endpoint", "not-a-snapshot"),
+        ]
+        bad_collections: list[tuple[str, Any]] = [
+            ("dict_collection", {}),
+            ("empty_list", []),
+            ("singleton_list", [valid_snap]),
+        ]
+        for name, bad_ep in bad_endpoints:
+            bad_collections.append((f"base_ok_cand_{name}", [valid_snap, bad_ep]))
+            bad_collections.append((f"base_{name}_cand_ok", [bad_ep, valid_snap]))
+
+        for case_name, snaps in bad_collections:
+            for th in ("dark", "light"):
+                with self.subTest(case=case_name, theme=th):
+                    root = _assert_valid_svg(
+                        self,
+                        render_diff_svg(diff_with_fake_zero, snapshots=snaps, theme=th),
+                        theme=th,
+                    )
+                    vis = "\n".join(_visible_texts(root))
+                    # No fabricated -100% LOC tornado row and no fabricated banned elimination
+                    loc_rows = [g for g in _groups_by_role(root, "tornado-row") if g.attrib.get("data-metric") == "pp_loc"]
+                    self.assertEqual(len(loc_rows), 0)
+                    self.assertEqual(len(_groups_by_role(root, "banned-row")), 0)
+                    self.assertIn("No comparable preprocessed line measurements", vis)
+                    self.assertIn("Banned include comparison unavailable", vis)
+                    # Panel B height is exact 68px unavailable panel
+                    bp = next(g for g in _groups_by_role(root, "panel") if g.attrib.get("data-metric") == "banned-includes")
+                    bp_rect = next(el for el in bp if el.tag.endswith("rect"))
+                    self.assertAlmostEqual(float(bp_rect.attrib["height"]), 68.0, places=2)
+                    # Independently valid Pass 3 compile outcome is retained!
+                    obj_rows = [g for g in _groups_by_role(root, "tornado-row") if g.attrib.get("data-metric") == "obj_bytes"]
+                    self.assertEqual(len(obj_rows), 1)
+                    self.assertEqual(obj_rows[0].attrib["data-state"], "good")
+
+        # Producer & regression-gate check: malformed baseline headers=[None] must NOT fabricate new banned regression
+        from bssan.diff import evaluate_diff_regressions
+
+        bad_base_snap = {"pass1": {"banned_list": ["iostream"], "headers": [None]}}
+        cand_banned_snap = {
+            "pass1": {
+                "banned_list": ["iostream"],
+                "headers": [{"header": "x.hpp", "pp_loc": 100, "ok": True, "banned": {"<iostream>": ["x.hpp"]}}],
+            }
+        }
+        d_bad_base = compute_multi_diff([bad_base_snap, cand_banned_snap], ["base", "cand"])
+        self.assertEqual(d_bad_base["pass1"]["banned_changes"], [])
+        self.assertEqual(evaluate_diff_regressions(d_bad_base, max_regression_pct=0.0), [])
+        # Legitimate clean baseline superset still catches genuine new banned header
+        clean_base_snap = {
+            "pass1": {
+                "banned_list": ["iostream"],
+                "headers": [{"header": "a.hpp", "pp_loc": 10, "ok": True, "banned": {}}],
+            }
+        }
+        d_clean_sup = compute_multi_diff([clean_base_snap, cand_banned_snap], ["base", "cand"])
+        self.assertEqual(len(d_clean_sup["pass1"]["banned_changes"]), 1)
+        self.assertTrue(any("iostream" in r for r in evaluate_diff_regressions(d_clean_sup, max_regression_pct=0.0)))
+
+    def test_turn3_diff_direct_empty_provenance(self) -> None:
+        base_ok = {
+            "pass1": {
+                "banned_list": ["iostream"],
+                "headers_scanned": 1,
+                "preprocess_failures": 0,
+                "headers": [
+                    {
+                        "header": "a.hpp",
+                        "ok": True,
+                        "timed_out": False,
+                        "pp_loc": 1000,
+                        "banned": {"iostream": ["a.hpp", "<iostream>"]},
+                        "banned_culprits": {"iostream": "a.hpp"},
+                    }
+                ],
+            }
+        }
+        cand_same = {
+            "pass1": {
+                "banned_list": ["iostream"],
+                "headers_scanned": 1,
+                "preprocess_failures": 0,
+                "headers": [
+                    {
+                        "header": "a.hpp",
+                        "ok": True,
+                        "timed_out": False,
+                        "pp_loc": 1000,
+                        "banned": {"iostream": ["a.hpp", "<iostream>"]},
+                        "banned_culprits": {"iostream": "a.hpp"},
+                    }
+                ],
+            }
+        }
+        cand_failed = {
+            "pass1": {
+                "banned_list": ["iostream"],
+                "headers_scanned": 1,
+                "preprocess_failures": 1,
+                "headers": [{"header": "a.hpp", "ok": False, "pp_loc": 0, "banned": {}}],
+            }
+        }
+        cand_missing_p1: dict[str, Any] = {}
+        cand_missing_row = {
+            "pass1": {"banned_list": ["iostream"], "headers_scanned": 0, "preprocess_failures": 0, "headers": []}
+        }
+
+        # 1. Producer unchanged -> _has_comparable_loc True -> "No material preprocessed line changes"
+        d_same = compute_multi_diff([base_ok, cand_same], ["b", "a"])
+        self.assertTrue(d_same["pass1"]["_has_comparable_loc"])
+        r_same = _assert_valid_svg(self, render_diff_svg(d_same, theme="dark"), theme="dark")
+        self.assertIn("No material preprocessed line changes", "\n".join(_visible_texts(r_same)))
+
+        # 2. Producer failed / missing pass1 / missing row -> _has_comparable_loc False -> no fabricated banned removal
+        for tag, cand in (("failed", cand_failed), ("missing_p1", cand_missing_p1), ("missing_row", cand_missing_row)):
+            with self.subTest(case=tag):
+                d_bad = compute_multi_diff([base_ok, cand], ["b", "a"])
+                self.assertFalse(d_bad["pass1"]["_has_comparable_loc"])
+                self.assertEqual(d_bad["pass1"]["banned_changes"], [])
+                r_bad = _assert_valid_svg(self, render_diff_svg(d_bad, theme="dark"), theme="dark")
+                self.assertIn("No comparable preprocessed line measurements", "\n".join(_visible_texts(r_bad)))
+
+        # 3. Direct legacy explicit zero (no _has_comparable_loc) -> "No material preprocessed line changes"
+        r_leg0 = _assert_valid_svg(
+            self,
+            render_diff_svg({"labels": ["b", "a"], "pass1": {"total_changed_headers": 0, "headers": []}}, theme="dark"),
+            theme="dark",
+        )
+        self.assertIn("No material preprocessed line changes", "\n".join(_visible_texts(r_leg0)))
+
+        # 4. Direct absent total or nonzero incomplete total -> "No comparable preprocessed line measurements"
+        for direct_p1 in ({"headers": []}, {"total_changed_headers": 5, "headers": []}):
+            r_inc = _assert_valid_svg(
+                self,
+                render_diff_svg({"labels": ["b", "a"], "pass1": direct_p1}, theme="dark"),
+                theme="dark",
+            )
+            self.assertIn("No comparable preprocessed line measurements", "\n".join(_visible_texts(r_inc)))
+
+        # 5. CLI public JSON strips both _all_changed and _has_comparable_loc
+        with tempfile.TemporaryDirectory(prefix="bssan-t3-diffcli-") as td:
+            p0 = Path(td) / "s0.json"
+            p1 = Path(td) / "s1.json"
+            out_j = Path(td) / "diff.json"
+            out_s = Path(td) / "diff.svg"
+            p0.write_text(json.dumps(base_ok), encoding="utf-8")
+            p1.write_text(json.dumps(cand_same), encoding="utf-8")
+            rc = run_diff_cli([str(p0), str(p1), "--json", str(out_j), "--svg", str(out_s), "--no-color"])
+            self.assertEqual(rc, 0)
+            pub = json.loads(out_j.read_text(encoding="utf-8"))
+            self.assertNotIn("_all_changed", pub["pass1"])
+            self.assertNotIn("_has_comparable_loc", pub["pass1"])
+            self.assertIn("No material preprocessed line changes", out_s.read_text(encoding="utf-8"))
+
+    def test_turn3_diff_fitted_group_uniqueness(self) -> None:
+        diff_col = {
+            "labels": ["base", "cand"],
+            "pass1": {
+                "total_changed_headers": 6,
+                "headers": [
+                    {"header": "include/project/extraordinary_subsystem_alpha/internal/common_name.hpp", "pp_loc": [10000, 1000]},
+                    {"header": "include/project/extraordinary_subsystem_beta/internal/common_name.hpp", "pp_loc": [10000, 2000]},
+                    # Grouped rows colliding with same suffix (+1 same)
+                    {"header": "include/project/extraordinary_subsystem_gamma/deep/shared_name.hpp", "pp_loc": [10000, 3000]},
+                    {"header": "include/project/extraordinary_subsystem_gamma/deep/shared_twin.hpp", "pp_loc": [10000, 3000]},
+                    {"header": "include/project/extraordinary_subsystem_delta/deep/shared_name.hpp", "pp_loc": [10000, 4000]},
+                    {"header": "include/project/extraordinary_subsystem_delta/deep/shared_twin.hpp", "pp_loc": [10000, 4000]},
+                    # Short unique label stays unchanged
+                    {"header": "rfl/short.hpp", "pp_loc": [10000, 5000]},
+                ],
+            },
+            "pass3": {"tus": []},
+        }
+        for th in ("dark", "light"):
+            with self.subTest(theme=th):
+                root = _assert_valid_svg(self, render_diff_svg(diff_col, theme=th), theme=th)
+                loc_rows = [g for g in _groups_by_role(root, "tornado-row") if g.attrib.get("data-metric") == "pp_loc"]
+                labels = [_visible_texts(g)[0] for g in loc_rows]
+                self.assertEqual(len(labels), 5)
+                self.assertEqual(len(set(labels)), 5, f"Duplicate visible header labels: {labels}")
+                for lbl in labels:
+                    self.assertLessEqual(len(lbl), 39, f"Label exceeds 39 chars: {lbl!r}")
+                self.assertIn("rfl/short.hpp", labels)
+                # Grouped suffixes preserved intact & full member lists preserved in titles
+                grouped = [g for g in loc_rows if "(+1 same)" in _visible_texts(g)[0]]
+                self.assertEqual(len(grouped), 2)
+                all_tt = "\n".join(t for g in grouped for t in _title_texts(g))
+                self.assertIn("shared_twin.hpp", all_tt)
+                self.assertIn("subsystem_gamma", all_tt)
+                self.assertIn("subsystem_delta", all_tt)
+
+    def test_turn3_diff_canonical_banned_keys(self) -> None:
+        from bssan.diff import canonicalize_banned_key, canonicalize_banned_observations
+
+        # 1. Unit checks for canonicalize_banned_key
+        self.assertEqual(canonicalize_banned_key("iostream"), "iostream")
+        self.assertEqual(canonicalize_banned_key("  <iostream>  "), "iostream")
+        self.assertEqual(canonicalize_banned_key("./sys\\types.h"), "sys/types.h")
+        self.assertEqual(canonicalize_banned_key("<./sys\\types.h>"), "sys/types.h")
+        self.assertEqual(canonicalize_banned_key("IOStream"), "IOStream")
+        for bad in ("", "   ", "<>", "< >", "<iostream", "iostream>", "<<iostream>>", "a<b>", 123, None):
+            self.assertIsNone(canonicalize_banned_key(bad), f"Expected None for {bad!r}")
+
+        # 2. Duplicate aliases on one header deduplicate and prefer explicit culprit > chain pred > header
+        cb, cc, ok = canonicalize_banned_observations(
+            "h.hpp",
+            {
+                "iostream": ["h.hpp", "z_chain.hpp", "<iostream>"],
+                "<iostream>": ["h.hpp", "a_chain.hpp", "<iostream>"],
+            },
+            {"<iostream>": "explicit_cul.hpp"},
+        )
+        self.assertTrue(ok)
+        self.assertEqual(list(cb.keys()), ["iostream"])
+        self.assertEqual(cc["iostream"], "explicit_cul.hpp")
+
+        # Tie-breaking on chain predecessors is deterministic (lexicographical)
+        _, cc2, ok2 = canonicalize_banned_observations(
+            "h.hpp",
+            {
+                "iostream": ["h.hpp", "z_chain.hpp", "<iostream>"],
+                "<iostream>": ["h.hpp", "a_chain.hpp", "<iostream>"],
+            },
+            {},
+        )
+        self.assertTrue(ok2)
+        self.assertEqual(cc2["iostream"], "a_chain.hpp")
+
+        # 3. Equivalent iostream / <iostream> across baseline & candidate yields zero Added/Eliminated
+        s0 = {
+            "pass1": {
+                "banned_list": ["iostream", "./sys\\types.h"],
+                "headers_scanned": 2,
+                "preprocess_failures": 0,
+                "headers": [
+                    {
+                        "header": "h1.hpp",
+                        "ok": True,
+                        "pp_loc": 1000,
+                        "banned": {"iostream": ["h1.hpp", "c.hpp", "<iostream>"], "<iostream>": ["h1.hpp", "c.hpp", "<iostream>"]},
+                        "banned_culprits": {"iostream": "c.hpp"},
+                    },
+                    {
+                        "header": "h2.hpp",
+                        "ok": True,
+                        "pp_loc": 1000,
+                        "banned": {"./sys\\types.h": ["h2.hpp", "s.hpp", "<sys/types.h>"]},
+                        "banned_culprits": {"./sys\\types.h": "s.hpp"},
+                    },
+                ],
+            }
+        }
+        s1 = {
+            "pass1": {
+                "banned_list": ["<iostream>", "<sys/types.h>"],
+                "headers_scanned": 2,
+                "preprocess_failures": 0,
+                "headers": [
+                    {
+                        "header": "h1.hpp",
+                        "ok": True,
+                        "pp_loc": 1000,
+                        "banned": {"<iostream>": ["h1.hpp", "c.hpp", "<iostream>"]},
+                        "banned_culprits": {"<iostream>": "c.hpp"},
+                    },
+                    {
+                        "header": "h2.hpp",
+                        "ok": True,
+                        "pp_loc": 1000,
+                        "banned": {},
+                        "banned_culprits": {},
+                    },
+                ],
+            }
+        }
+        diff_c = compute_multi_diff([s0, s1], ["base", "cand"])
+        # iostream unchanged -> NOT in banned_changes; sys/types.h removed
+        self.assertEqual(len(diff_c["pass1"]["banned_changes"]), 1)
+        self.assertIn("sys/types.h", diff_c["pass1"]["banned_changes"][0]["removed_banned"])
+        for th in ("dark", "light"):
+            with self.subTest(theme=th):
+                root = _assert_valid_svg(self, render_diff_svg(diff_c, snapshots=[s0, s1], theme=th), theme=th)
+                b_rows = _groups_by_role(root, "banned-row")
+                self.assertEqual([_visible_texts(g)[0] for g in b_rows], ["<sys/types.h>"])
+                vis = "\n".join(_visible_texts(root))
+                self.assertNotIn("<<iostream>>", vis)
+                self.assertIn("1 unchanged", vis)
+
+        # Malformed banned key marks comparison unavailable
+        s_bad = json.loads(json.dumps(s1))
+        s_bad["pass1"]["headers"][0]["banned"] = {"<<iostream>>": ["h1.hpp"]}
+        r_bad = _assert_valid_svg(self, render_diff_svg(compute_multi_diff([s0, s_bad], ["b", "a"]), snapshots=[s0, s_bad], theme="dark"), theme="dark")
+        self.assertEqual(len(_groups_by_role(r_bad, "banned-row")), 0)
+        self.assertIn("Banned include comparison unavailable", "\n".join(_visible_texts(r_bad)))
+
+    def test_turn3_diff_spine_and_banned_titles(self) -> None:
+        # 1. Both sections populated -> single <path data-role="zero-spine"> with two M..V subpaths
+        d_both = {
+            "labels": ["base", "cand"],
+            "pass1": {
+                "total_changed_headers": 1,
+                "headers": [{"header": "a.hpp", "pp_loc": [1000, 500]}],
+            },
+            "pass3": {
+                "tus": [{"tu": "t.cpp", "metrics": {"obj_bytes": {"values": [200000, 100000]}}}]
+            },
+        }
+        r_both = _assert_valid_svg(self, render_diff_svg(d_both, theme="dark"), theme="dark")
+        spines = [el for el in r_both.iter() if el.attrib.get("data-role") == "zero-spine"]
+        self.assertEqual(len(spines), 1)
+        self.assertTrue(spines[0].tag.endswith("path"))
+        d_attr = spines[0].attrib["d"]
+        self.assertEqual(d_attr.count("M 512.000 "), 2)
+        self.assertEqual(spines[0].attrib.get("stroke-linecap"), "butt")
+
+        # 2. Single section populated -> one M..V subpath; zero measured bars -> omitted
+        d_one = {
+            "labels": ["base", "cand"],
+            "pass1": {"total_changed_headers": 1, "headers": [{"header": "a.hpp", "pp_loc": [1000, 500]}]},
+            "pass3": {"tus": []},
+        }
+        r_one = _assert_valid_svg(self, render_diff_svg(d_one, theme="dark"), theme="dark")
+        sp1 = [el for el in r_one.iter() if el.attrib.get("data-role") == "zero-spine"]
+        self.assertEqual(len(sp1), 1)
+        self.assertEqual(sp1[0].attrib["d"].count("M 512.000 "), 1)
+
+        d_empty = {"labels": ["base", "cand"], "pass1": {"total_changed_headers": 0, "headers": []}, "pass3": {"tus": []}}
+        r_empty = _assert_valid_svg(self, render_diff_svg(d_empty, theme="dark"), theme="dark")
+        self.assertEqual(len([el for el in r_empty.iter() if el.attrib.get("data-role") == "zero-spine"]), 0)
+
+        # 3. Comma counts, elimination, >100% increased, reduced, added titles
+        def _mk_snap(counts: dict[str, int], total: int) -> dict[str, Any]:
+            hdrs = []
+            for i in range(total):
+                bm, cm = {}, {}
+                for bn, cnt in counts.items():
+                    if i < cnt:
+                        bm[bn] = [f"h{i}.hpp", "cul.hpp", f"<{bn}>"]
+                        cm[bn] = "cul.hpp"
+                hdrs.append({"header": f"h{i}.hpp", "ok": True, "pp_loc": 1000, "banned": bm, "banned_culprits": cm})
+            return {"pass1": {"banned_list": ["elim", "inc", "red", "added"], "headers_scanned": total, "preprocess_failures": 0, "headers": hdrs}}
+
+        sb0 = _mk_snap({"elim": 68, "inc": 10, "red": 1050}, 1050)
+        sb1 = _mk_snap({"inc": 28, "red": 400, "added": 5}, 1050)
+        r_b = _assert_valid_svg(
+            self,
+            render_diff_svg(compute_multi_diff([sb0, sb1], ["b", "a"]), snapshots=[sb0, sb1], theme="dark"),
+            theme="dark",
+        )
+        by_b = {_visible_texts(g)[0]: g for g in _groups_by_role(r_b, "banned-row")}
+        # Comma count visibly rendered for 1,050 -> 400
+        self.assertIn("1,050 \u2192 400", _visible_texts(by_b["<red>"]))
+        # Elimination title has exact fragment: 68 -> 0 · Δ −68 · −100.0% · Eliminated
+        elim_tt = "".join(_title_texts(by_b["<elim>"]))
+        self.assertIn("68 \u2192 0 \u00b7 \u0394 \u221268 \u00b7 \u2212100.0% \u00b7 Eliminated", elim_tt)
+        # >100% increase title includes uncapped +180.0% once and Increased
+        inc_tt = "".join(_title_texts(by_b["<inc>"]))
+        self.assertIn("10 \u2192 28 \u00b7 \u0394 +18 \u00b7 +180.0% \u00b7 Increased", inc_tt)
+        self.assertEqual(inc_tt.count("+180.0%"), 1)
+        # Added-from-zero retains Added without invented percentage
+        add_tt = "".join(_title_texts(by_b["<added>"]))
+        self.assertIn("0 \u2192 5 \u00b7 \u0394 +5 \u00b7 Added", add_tt)
+        self.assertNotIn("%", add_tt)
+
+    def test_turn3_trace_invalid_raw_durations(self) -> None:
+        valid_before = {
+            "label": "tu.cpp [before]",
+            "trace": {"totals_ms": {"ExecuteCompiler": 1000.0, "Frontend": 700.0, "Backend": 300.0}},
+        }
+        invalid_durs: list[tuple[str, Any]] = [
+            ("neg", -1),
+            ("false", False),
+            ("true", True),
+            ("nan", float("nan")),
+            ("pos_inf", float("inf")),
+            ("neg_inf", float("-inf")),
+            ("string", "1000"),
+            ("null", None),
+        ]
+        with tempfile.TemporaryDirectory(prefix="bssan-t3-trace-") as td:
+            for tag, bad_dur in invalid_durs:
+                with self.subTest(bad_dur=tag):
+                    tp = Path(td) / f"bad_{tag}.json"
+                    payload = {
+                        "traceEvents": [
+                            {"ph": "X", "name": "ExecuteCompiler", "ts": 0, "dur": bad_dur},
+                            {"ph": "X", "name": "Frontend", "ts": 0, "dur": 400000},
+                            {"ph": "X", "name": "Backend", "ts": 400000, "dur": 200000},
+                        ]
+                    }
+                    # json.dumps allows NaN/Infinity in Python (json.loads parses them too)
+                    tp.write_text(json.dumps(payload), encoding="utf-8")
+                    parsed = parse_time_trace(tp, top_n=8, display_roots=[])
+                    self.assertNotIn("ExecuteCompiler", parsed["totals_ms"])
+                    root = _assert_valid_svg(
+                        self,
+                        render_trace_svg({"label": "tu.cpp [after]", "trace": parsed}, before=valid_before, theme="dark"),
+                        theme="dark",
+                    )
+                    hero = _groups_by_role(root, "hero")[0]
+                    self.assertEqual(hero.attrib["data-state"], "missing")
+                    self.assertIn("Compiler total unavailable", "".join(_visible_texts(hero)))
+                    self.assertNotIn("\u2212100.0%", "".join(_visible_texts(hero)))
+
+            # Genuine zero creates ExecuteCompiler=0.0
+            tp0 = Path(td) / "zero.json"
+            tp0.write_text(json.dumps({"traceEvents": [{"ph": "X", "name": "ExecuteCompiler", "ts": 0, "dur": 0}]}), encoding="utf-8")
+            p0 = parse_time_trace(tp0, top_n=8, display_roots=[])
+            self.assertIn("ExecuteCompiler", p0["totals_ms"])
+            self.assertEqual(p0["totals_ms"]["ExecuteCompiler"], 0.0)
+
+            # Positive sub-0.005ms (4 us = 0.004 ms) retained as positive (not rounded to 0.0)
+            tp_us = Path(td) / "micro.json"
+            tp_us.write_text(json.dumps({"traceEvents": [{"ph": "X", "name": "ExecuteCompiler", "ts": 0, "dur": 4}]}), encoding="utf-8")
+            p_us = parse_time_trace(tp_us, top_n=8, display_roots=[])
+            self.assertGreater(p_us["totals_ms"]["ExecuteCompiler"], 0.0)
+            self.assertAlmostEqual(p_us["totals_ms"]["ExecuteCompiler"], 0.004, places=6)
+
+            # Mixed valid + invalid events aggregate ONLY valid durations
+            tp_mix = Path(td) / "mix.json"
+            tp_mix.write_text(
+                json.dumps(
+                    {
+                        "traceEvents": [
+                            {"ph": "X", "name": "ExecuteCompiler", "ts": 0, "dur": 250000},
+                            {"ph": "X", "name": "ExecuteCompiler", "ts": 0, "dur": -50000},
+                            {"ph": "X", "name": "ExecuteCompiler", "ts": 0, "dur": True},
+                            {"ph": "X", "name": "ExecuteCompiler", "ts": 0, "dur": "bad"},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            p_mix = parse_time_trace(tp_mix, top_n=8, display_roots=[])
+            self.assertEqual(p_mix["totals_ms"]["ExecuteCompiler"], 250.0)
+
+    def test_turn3_trace_decimal_residuals(self) -> None:
+        # 1. Both live residuals exact (no binary float debris!)
+        b_live = {"label": "tu [b]", "trace": {"totals_ms": {"ExecuteCompiler": 22400.63, "Frontend": 17911.06, "Backend": 4414.23}}}
+        a_live = {"label": "tu [a]", "trace": {"totals_ms": {"ExecuteCompiler": 14081.11, "Frontend": 11386.68, "Backend": 2655.28}}}
+        for th in ("dark", "light"):
+            with self.subTest(case="live_residuals", theme=th):
+                root = _assert_valid_svg(self, render_trace_svg(a_live, before=b_live, theme=th), theme=th)
+                titles = "\n".join(_title_texts(root))
+                self.assertIn("Before Other: 75.34 ms (0.3% of ExecuteCompiler)", titles)
+                self.assertIn("After Other: 39.15 ms (0.3% of ExecuteCompiler)", titles)
+                self.assertNotIn("75.340000", titles)
+                self.assertNotIn("39.150000", titles)
+
+        # 2. Exact decimal equality (0.1 + 0.2 == 0.3) -> no Other segment, NOT contradictory
+        tr_eq = {"label": "eq", "trace": {"totals_ms": {"ExecuteCompiler": 0.3, "Frontend": 0.1, "Backend": 0.2}}}
+        r_eq = _assert_valid_svg(self, render_trace_svg(tr_eq, theme="dark"), theme="dark")
+        p_eq = _groups_by_role(r_eq, "phase")[0]
+        self.assertEqual(p_eq.attrib["data-state"], "ok")
+        self.assertNotIn("Other:", "\n".join(_title_texts(p_eq)))
+
+        # 3. Genuine contradictory split (FE + BE > ExecuteCompiler) -> unsplit state
+        tr_bad = {"label": "bad", "trace": {"totals_ms": {"ExecuteCompiler": 300.0, "Frontend": 200.01, "Backend": 100.0}}}
+        r_bad = _assert_valid_svg(self, render_trace_svg(tr_bad, theme="dark"), theme="dark")
+        self.assertEqual(_groups_by_role(r_bad, "phase")[0].attrib["data-state"], "unsplit")
+
+    def test_turn3_trace_hotspot_widths(self) -> None:
+        tr_b = {
+            "label": "big [before]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 2500000.0, "Frontend": 2000000.0, "Backend": 500000.0},
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateClass", "family": "ns::Pair100k", "full_family": "ns::Pair100k", "count": 10, "self_ms": 100000.0},
+                    {"kind": "InstantiateClass", "family": "ns::Pair1M", "full_family": "ns::Pair1M", "count": 20, "self_ms": 1000000.0},
+                    {"kind": "InstantiateClass", "family": "ns::OneSidedHuge", "full_family": "ns::OneSidedHuge", "count": 5, "self_ms": 150000000000.0},
+                ],
+            },
+        }
+        tr_a = {
+            "label": "big [after]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 3000000.0, "Frontend": 2500000.0, "Backend": 500000.0},
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateClass", "family": "ns::Pair100k", "full_family": "ns::Pair100k", "count": 12, "self_ms": 200000.0},
+                    {"kind": "InstantiateClass", "family": "ns::Pair1M", "full_family": "ns::Pair1M", "count": 25, "self_ms": 2000000.0},
+                ],
+            },
+        }
+        for th in ("dark", "light"):
+            with self.subTest(theme=th):
+                root = _assert_valid_svg(self, render_trace_svg(tr_a, before=tr_b, theme=th), theme=th)
+                rows = {_visible_texts(g)[0]: g for g in _groups_by_role(root, "hotspot")}
+                self.assertIn("100 \u2192 200s", _visible_texts(rows["ns::Pair100k"]))
+                self.assertIn("1,000 \u2192 2,000s", _visible_texts(rows["ns::Pair1M"]))
+                self.assertIn("Before only", _visible_texts(rows["ns::OneSidedHuge"]))
+                for g in rows.values():
+                    val_txt = _visible_texts(g)[1]
+                    self.assertLessEqual(len(val_txt), 17, f"Hotspot measurement exceeds 17 chars: {val_txt!r}")
+                # Exact milliseconds preserved in titles
+                self.assertIn("100,000.00 ms", "".join(_title_texts(rows["ns::Pair100k"])))
+                self.assertIn("200,000.00 ms", "".join(_title_texts(rows["ns::Pair100k"])))
+                self.assertIn("1,000,000.00 ms", "".join(_title_texts(rows["ns::Pair1M"])))
+                self.assertIn("2,000,000.00 ms", "".join(_title_texts(rows["ns::Pair1M"])))
+
+        # Extreme signed delta & category maximum stay bounded (never intersect measurement at x=848 or heading)
+        tr_ext_b = {
+            "label": "ext [before]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 200000000.0, "Frontend": 200000000.0, "Backend": 0.0},
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateClass", "family": "ns::Jump10M", "full_family": "ns::Jump10M", "count": 1, "self_ms": 1.0},
+                    {"kind": "InstantiateClass", "family": "ns::Jump100M", "full_family": "ns::Jump100M", "count": 1, "self_ms": 1.0},
+                ],
+            },
+        }
+        tr_ext_a = {
+            "label": "ext [after]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 200000000.0, "Frontend": 200000000.0, "Backend": 0.0},
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateClass", "family": "ns::Jump10M", "full_family": "ns::Jump10M", "count": 1, "self_ms": 10000001.0},
+                    {"kind": "InstantiateClass", "family": "ns::Jump100M", "full_family": "ns::Jump100M", "count": 1, "self_ms": 100000001.0},
+                ],
+            },
+        }
+        root_ext = _assert_valid_svg(self, render_trace_svg(tr_ext_a, before=tr_ext_b, theme="dark"), theme="dark")
+        rows_ext = {_visible_texts(g)[0]: g for g in _groups_by_role(root_ext, "hotspot")}
+        for nm, g in rows_ext.items():
+            vis_g = _visible_texts(g)
+            self.assertLessEqual(len(vis_g[1]), 17, f"{nm} val exceeds 17 chars: {vis_g[1]!r}")
+            self.assertLessEqual(len(vis_g[2]), 11, f"{nm} delta exceeds 11 chars: {vis_g[2]!r}")
+        self.assertEqual(_visible_texts(rows_ext["ns::Jump10M"])[2], "+10,000s")
+        self.assertEqual(_visible_texts(rows_ext["ns::Jump100M"])[2], "+100,000s")
+        self.assertIn("10,000,001.00 ms", "".join(_title_texts(rows_ext["ns::Jump10M"])))
+
+        # Extreme percentage delta and scientific category max stay bounded too
+        tr_pct_b = {
+            "label": "pct [before]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 1e12, "Frontend": 1e12, "Backend": 0.0},
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateClass", "family": "ns::PctHuge", "full_family": "ns::PctHuge", "count": 1, "self_ms": 20.0},
+                ],
+            },
+        }
+        tr_pct_a = {
+            "label": "pct [after]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 1e12, "Frontend": 1e12, "Backend": 0.0},
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateClass", "family": "ns::PctHuge", "full_family": "ns::PctHuge", "count": 1, "self_ms": 1e12},
+                ],
+            },
+        }
+        root_pct = _assert_valid_svg(self, render_trace_svg(tr_pct_a, before=tr_pct_b, theme="dark"), theme="dark")
+        row_pct = _groups_by_role(root_pct, "hotspot")[0]
+        self.assertLessEqual(len(_visible_texts(row_pct)[1]), 17)
+        self.assertLessEqual(len(_visible_texts(row_pct)[2]), 11)
+        max_lbls = [t for t in _visible_texts(root_pct) if t.startswith("max ")]
+        self.assertTrue(max_lbls and all(len(m) <= 18 for m in max_lbls), f"Unbounded max label: {max_lbls}")
+
+    def test_turn3_trace_header_and_single_geometry(self) -> None:
+        # 1. Comparison hero uses middot; diagnostic baselines at y+92 (single & multi-line); comparison track 252px
+        b_c = {
+            "label": "tu.cpp [b]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 22400.63, "Frontend": 17911.06, "Backend": 4414.23},
+                "top_families_by_self_time": [{"kind": "InstantiateClass", "family": "ns::A", "full_family": "ns::A", "count": 5, "self_ms": 500.0}],
+            },
+            "smells": [
+                {"id": "std-tuple-recursive-blowup", "summary": "s1"},
+                {"id": "dual-path-instantiation", "summary": "s2"},
+            ],
+        }
+        a_c = {
+            "label": "tu.cpp [a]",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 14081.11, "Frontend": 11386.68, "Backend": 2655.28},
+                "top_families_by_self_time": [{"kind": "InstantiateClass", "family": "ns::A", "full_family": "ns::A", "count": 3, "self_ms": 300.0}],
+            },
+            "smells": [
+                {"id": "lambda-pack-explosion", "summary": "s3"},
+                {"id": "backend-dominated-codegen", "summary": "s4"},
+                {"id": "max-cfg-cliff", "summary": "s5"},
+            ],
+        }
+        rc = _assert_valid_svg(self, render_trace_svg(a_c, before=b_c, theme="dark"), theme="dark")
+        self.assertEqual("".join(_visible_texts(_groups_by_role(rc, "hero")[0])), "22.40s \u2192 14.08s \u00b7 \u221237.1%")
+        diag_ys = sorted({float(t.attrib["y"]) for g in _groups_by_role(rc, "diagnostic") for t in g if t.tag.endswith("text")})
+        self.assertEqual(diag_ys[0], 160.0)
+        if len(diag_ys) > 1:
+            self.assertAlmostEqual(diag_ys[1] - diag_ys[0], 18.0, places=2)
+        # Comparison hotspot track remains 252px ending at 704
+        hs_c = _groups_by_role(rc, "hotspot")[0]
+        trk_c = next(el for el in hs_c if el.tag.endswith("rect") and el.attrib.get("fill") == SVG_THEMES["dark"]["track"])
+        self.assertAlmostEqual(float(trk_c.attrib["width"]), 252.0, places=2)
+
+        # 2. Single-trace mode: 396px track (452..848), max cue at 848, diagnostic baseline y+64=132
+        s_tr = {
+            "label": "legacy.cpp",
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 988.0, "Frontend": 642.0, "Backend": 346.0},
+                "top_templates_by_time": [
+                    {"kind": "InstantiateClass", "name": "ns::Big", "count": 10, "total_ms": 355.0},
+                    {"kind": "InstantiateClass", "name": "ns::Small", "count": 5, "total_ms": 209.32},
+                ],
+            },
+            "smells": [{"id": "lambda-pack-explosion", "summary": "s"}],
+        }
+        rs = _assert_valid_svg(self, render_trace_svg(s_tr, theme="dark"), theme="dark")
+        d_s = [float(t.attrib["y"]) for g in _groups_by_role(rs, "diagnostic") for t in g if t.tag.endswith("text")]
+        self.assertEqual(d_s, [132.0])
+        hs_s = _groups_by_role(rs, "hotspot")
+        trk_s = next(el for el in hs_s[0] if el.tag.endswith("rect") and el.attrib.get("fill") == SVG_THEMES["dark"]["track"])
+        self.assertAlmostEqual(float(trk_s.attrib["width"]), 396.0, places=2)
+        bar0 = next(el for el in hs_s[0] if el.tag.endswith("rect") and el.attrib.get("fill") == SVG_THEMES["dark"]["blue"])
+        bar1 = next(el for el in hs_s[1] if el.tag.endswith("rect") and el.attrib.get("fill") == SVG_THEMES["dark"]["blue"])
+        self.assertAlmostEqual(float(bar0.attrib["width"]), 396.0, places=4)
+        self.assertAlmostEqual(float(bar1.attrib["width"]), 396.0 * 209.32 / 355.0, places=4)
+        hs_panel = next(g for g in _groups_by_role(rs, "panel") if g.attrib.get("data-metric") == "hotspots")
+        max_cue = next(el for el in hs_panel if el.tag.endswith("text") and (el.text or "").startswith("max "))
+        self.assertAlmostEqual(float(max_cue.attrib["x"]), 848.0, places=2)
+
+    def test_turn3_matrix_duplicate_observation_order(self) -> None:
+        r_b1 = {"tu": "t1", "variant": "base", "compiler": "clang++:-O2", "ok": True, "wall_s": 1.0, "rss_mb": 100.0, "obj_bytes": 10000}
+        r_b10 = {"tu": "t1", "variant": "base", "compiler": "clang++:-O2", "ok": True, "wall_s": 10.0, "rss_mb": 400.0, "obj_bytes": 90000}
+        r_c4 = {"tu": "t1", "variant": "cand", "compiler": "clang++:-O2", "ok": True, "wall_s": 4.0, "rss_mb": 200.0, "obj_bytes": 30000}
+
+        rep_ab = {"variants": [{"label": "base"}, {"label": "cand"}], "compilers": ["clang++:-O2"], "tus": ["t1"], "rows": [r_b1, r_b10, r_c4]}
+        rep_ba = {"variants": [{"label": "base"}, {"label": "cand"}], "compilers": ["clang++:-O2"], "tus": ["t1"], "rows": [r_b10, r_b1, r_c4]}
+
+        for th in ("dark", "light"):
+            with self.subTest(case="order_independence", theme=th):
+                svg_ab = render_matrix_svg(rep_ab, theme=th)
+                svg_ba = render_matrix_svg(rep_ba, theme=th)
+                self.assertEqual(svg_ab, svg_ba)
+                root = _assert_valid_svg(self, svg_ab, theme=th)
+                vis = "\n".join(_visible_texts(root))
+                self.assertIn("No matched measurements", vis)
+                self.assertIn("max 4.00s", vis)
+                self.assertNotIn("\u221260.0%", vis)
+                self.assertNotIn("+300.0%", vis)
+                for metric in ("wall_s", "rss_mb", "obj_bytes"):
+                    bars = [g for g in _groups_by_role(root, "matrix-bar") if g.attrib["data-metric"] == metric]
+                    b_bar = next(g for g in bars if g.attrib["data-variant"] == "base")
+                    c_bar = next(g for g in bars if g.attrib["data-variant"] == "cand")
+                    self.assertEqual(b_bar.attrib["data-state"], "ambiguous")
+                    self.assertEqual(b_bar.attrib["data-baseline"], "true")
+                    self.assertIn("DUPLICATE", _visible_texts(b_bar))
+                    b_rects = [el for el in b_bar if el.tag.endswith("rect")]
+                    self.assertEqual(len(b_rects), 1)
+                    self.assertEqual(b_rects[0].attrib["fill"], SVG_THEMES[th]["warn_bg"])
+                    self.assertAlmostEqual(float(b_rects[0].attrib["height"]), 20.0, places=2)
+                    self.assertIn("Ambiguous observations \u00b7 measurement excluded", "".join(_title_texts(b_bar)))
+                    self.assertEqual(c_bar.attrib["data-state"], "missing")
+                    self.assertIn("Baseline base ambiguous \u00b7 2 observations", "".join(_title_texts(c_bar)))
+
+        # Identical duplicates and failed duplicates are still ambiguous; duplicate intermediate does NOT break first/last hero
+        rep_mid = {
+            "variants": [{"label": "base"}, {"label": "mid"}, {"label": "cand"}],
+            "compilers": ["clang++:-O2"],
+            "tus": ["t1"],
+            "rows": [
+                {"tu": "t1", "variant": "base", "compiler": "clang++:-O2", "ok": True, "wall_s": 10.0, "rss_mb": 200.0, "obj_bytes": 50000},
+                {"tu": "t1", "variant": "mid", "compiler": "clang++:-O2", "ok": True, "wall_s": 5.0, "rss_mb": 150.0, "obj_bytes": 40000},
+                {"tu": "t1", "variant": "mid", "compiler": "clang++:-O2", "ok": True, "wall_s": 5.0, "rss_mb": 150.0, "obj_bytes": 40000},
+                {"tu": "t1", "variant": "cand", "compiler": "clang++:-O2", "ok": True, "wall_s": 6.0, "rss_mb": 180.0, "obj_bytes": 45000},
+            ],
+        }
+        r_mid = _assert_valid_svg(self, render_matrix_svg(rep_mid, theme="dark"), theme="dark")
+        self.assertEqual(_groups_by_role(r_mid, "hero")[0].attrib["data-state"], "good")
+        self.assertIn("\u221240.0%", "".join(_visible_texts(_groups_by_role(r_mid, "hero")[0])))
+        mid_bars = [g for g in _groups_by_role(r_mid, "matrix-bar") if g.attrib["data-variant"] == "mid"]
+        self.assertEqual(len(mid_bars), 3)
+        self.assertTrue(all(g.attrib["data-state"] == "ambiguous" for g in mid_bars))
+
+    def test_turn3_matrix_reserved_subtitle(self) -> None:
+        v7 = [
+            {"label": "origin/main-baseline", "rev": "1111aaaa"},
+            {"label": "feature/pass1-cleanup", "rev": "2222bbbb"},
+            {"label": "feature/pass2-templates", "rev": "3333cccc"},
+            {"label": "feature/pass3-constexpr", "rev": "4444dddd"},
+            {"label": "feature/pass4-views", "rev": "5555eeee"},
+            {"label": "feature/pass5-parsers", "rev": "6666ffff"},
+            {"label": "origin/upstream-queue", "rev": "77770000"},
+        ]
+        rows = [
+            {"tu": tu, "variant": v["label"], "compiler": "clang++:-O2", "ok": True, "wall_s": 2.0, "rss_mb": 100.0, "obj_bytes": 10000}
+            for tu in ("minimal", "wide64")
+            for v in v7
+        ]
+        rows.append({"tu": "minimal", "variant": "unexpected/eighth", "compiler": "clang++:-O2", "ok": True, "wall_s": 0.5, "rss_mb": 50.0, "obj_bytes": 5000})
+        rep = {"variants": v7, "compilers": ["clang++:-O2"], "tus": ["minimal", "wide64"], "rows": rows}
+
+        for th in ("dark", "light"):
+            with self.subTest(case="7var_undeclared", theme=th):
+                root = _assert_valid_svg(self, render_matrix_svg(rep, theme=th), theme=th)
+                sub_g = _groups_by_role(root, "subtitle")[0]
+                sub_vis = "".join(_visible_texts(sub_g))
+                sub_tt = "".join(_title_texts(sub_g))
+                self.assertLessEqual(len(sub_vis), 133)
+                self.assertIn("clang++:-O2", sub_vis)
+                self.assertIn("2 translation units", sub_vis)
+                self.assertIn("1 undeclared variant omitted", sub_vis)
+                self.assertIn("5 intermediates", sub_vis)
+                # Full original variants, revisions & omitted names in title
+                for v in v7:
+                    self.assertIn(v["label"], sub_tt)
+                    self.assertIn(v["rev"], sub_tt)
+                self.assertIn("unexpected/eighth", sub_tt)
+
+        # Exceptionally long compiler descriptor compacts only after variant prefix hits endpoint summary
+        long_comp = "/opt/toolchains/llvm-19.1.7-custom-enterprise-monorepo-sysroot/bin/clang++-19:-O3 -march=native -flto=thin"
+        rep_lc = {
+            "variants": v7,
+            "compilers": [long_comp],
+            "tus": ["minimal", "wide64"],
+            "rows": [dict(r, compiler=long_comp) for r in rows],
+        }
+        r_lc = _assert_valid_svg(self, render_matrix_svg(rep_lc, theme="dark"), theme="dark")
+        sub_lc = _groups_by_role(r_lc, "subtitle")[0]
+        sub_lc_vis = "".join(_visible_texts(sub_lc))
+        self.assertLessEqual(len(sub_lc_vis), 133)
+        self.assertIn("\u2026baseline \u2192 upst\u2026ueue", sub_lc_vis)
+        self.assertIn("2 translation units", sub_lc_vis)
+        self.assertIn("1 undeclared variant omitted", sub_lc_vis)
+        self.assertIn(long_comp, "".join(_title_texts(sub_lc)))
+
+    def test_turn3_matrix_intermediate_contrast(self) -> None:
+        v7 = [f"v{i}" for i in range(7)]
+        v8 = [f"v{i}" for i in range(8)]
+        for vlist, expect_unique in ((v7, 7), (v8, 7)):
+            rep = {
+                "variants": [{"label": vn} for vn in vlist],
+                "compilers": ["clang++:-O2"],
+                "tus": ["tu1"],
+                "rows": [
+                    {
+                        "tu": "tu1",
+                        "variant": vn,
+                        "compiler": "clang++:-O2",
+                        "ok": True,
+                        "wall_s": 1.0 + 0.1 * i,
+                        "rss_mb": 100.0 + 5.0 * i,
+                        "obj_bytes": 20000,
+                        "sections": {".text": 8000, ".strtab": 4000, ".debug": 3000},
+                    }
+                    for i, vn in enumerate(vlist)
+                ],
+            }
+            for th in ("dark", "light"):
+                with self.subTest(n=len(vlist), theme=th):
+                    root = _assert_valid_svg(self, render_matrix_svg(rep, theme=th), theme=th)
+                    panels = {g.attrib["data-metric"]: g for g in _groups_by_role(root, "panel")}
+                    wall_fills = [el.attrib["fill"].lower() for el in _groups_by_role(panels["wall_s"], "legend")[0] if el.tag.endswith("rect")]
+                    rss_fills = [el.attrib["fill"].lower() for el in _groups_by_role(panels["rss_mb"], "legend")[0] if el.tag.endswith("rect")]
+                    self.assertEqual(wall_fills, rss_fills)
+                    self.assertEqual(len(set(wall_fills)), expect_unique)
+                    if len(vlist) == 8:
+                        # 6th intermediate uses neutral slate, NOT cyan cycling
+                        self.assertEqual(wall_fills[6], SVG_THEMES[th]["slate"].lower())
+                    # Verify WCAG contrast of new intermediate hues against track and ordinary surfaces
+                    c = SVG_THEMES[th]
+                    for new_hex in (wall_fills[4], wall_fills[5]):
+                        for surf in ("bg", "panel", "panel_alt", "track"):
+                            self.assertGreaterEqual(_wcag_contrast(new_hex, c[surf]), 4.5)
+                    # Object composition semantics remain unchanged
+                    obj_fills = {el.attrib["fill"].lower() for el in _groups_by_role(panels["obj_bytes"], "legend")[0] if el.tag.endswith("rect")}
+                    self.assertEqual(obj_fills, {c["blue"].lower(), c["purple"].lower(), c["amber"].lower(), c["slate"].lower()})
+
+    def test_turn3_matrix_tooltip_cleanup(self) -> None:
+        long_tu = "very/deeply/nested/enterprise/module/extremely_long_translation_unit_name_exceeding_panel_width.cpp"
+        rep = {
+            "variants": [{"label": "main"}, {"label": "uq"}],
+            "compilers": ["clang++:-O2"],
+            "tus": [long_tu],
+            "rows": [
+                {
+                    "tu": long_tu,
+                    "variant": "main",
+                    "compiler": "clang++:-O2",
+                    "ok": True,
+                    "wall_s": 2.0,
+                    "rss_mb": 150.0,
+                    "obj_bytes": 1096,
+                    "sections": {".text": 3, ".strtab": 152, ".debug": 0},
+                },
+                {
+                    "tu": long_tu,
+                    "variant": "uq",
+                    "compiler": "clang++:-O2",
+                    "ok": True,
+                    "wall_s": 1.5,
+                    "rss_mb": 140.0,
+                    "obj_bytes": 400000,
+                    "sections": {".text": 50000, ".strtab": 35884, ".debug": 0},
+                },
+            ],
+        }
+        for th in ("dark", "light"):
+            with self.subTest(theme=th):
+                root = _assert_valid_svg(self, render_matrix_svg(rep, theme=th), theme=th)
+                all_tt = "\n".join(_title_texts(root))
+                self.assertIn("Other: 941 B", all_tt)
+                self.assertNotIn("Other: 941 B (941 B)", all_tt)
+                self.assertIn("Other: 314,116 B (307 KiB)", all_tt)
+                # Truncated group headings wrapped in titled groups recovering full identity
+                hdr_groups = _groups_by_role(root, "section-heading-group")
+                self.assertGreaterEqual(len(hdr_groups), 2)
+                for hg in hdr_groups:
+                    self.assertIn(long_tu, "".join(_title_texts(hg)))
+                    sec_t = [el for el in hg if el.tag.endswith("text") and el.attrib.get("data-role") == "section-heading"]
+                    self.assertEqual(len(sec_t), 1)
 
 
 class TestStandaloneCliSmoke(unittest.TestCase):
@@ -3654,8 +4677,9 @@ class TestNinjaBuildAnalyzer(unittest.TestCase):
             vis_adv = "\n".join(_visible_texts(r_adv))
             self.assertIn("1 matched TU", vis_adv)
             self.assertNotIn("1 matched TUs", vis_adv)
-            self.assertNotIn("+800", vis_adv)
             tu_rows = _groups_by_role(r_adv, "tu-row")
+            tu_vis = "\n".join(t for g in tu_rows for t in _visible_texts(g))
+            self.assertNotIn("+800", tu_vis)
             by_name = {_visible_texts(g)[0]: g for g in tu_rows}
             self.assertIn("a: shared.cpp", by_name)
             self.assertIn("b: shared.cpp", by_name)
@@ -3875,6 +4899,377 @@ class TestNinjaBuildAnalyzer(unittest.TestCase):
                 self.assertGreater(abs(gx - 68.0), 0.5)
                 self.assertGreater(abs(gx - 942.0), 0.5)
                 self.assertGreater(abs(gx - ref_x_val), 0.5)
+
+    def test_turn3_build_work_denominator(self) -> None:
+        # 1. Missing Work + unpositioned 500ms TU, no completeness evidence -> 0.50s · — Work
+        r1 = {
+            "label": "missing-work",
+            "wall_ms": 500,
+            "events": [{"output": "foo.cpp.o", "display_name": "foo.cpp", "source_rel": "foo.cpp", "kind": "compile", "dur_ms": 500}],
+        }
+        svg1 = _assert_valid_svg(self, render_build_svg(r1, theme="dark"), theme="dark")
+        v1 = "\n".join(_visible_texts(svg1))
+        self.assertIn("0.50s \u00b7 \u2014 Work", v1)
+        self.assertNotIn("50000.0%", v1)
+
+        # 2. Positioned 500ms + unpositioned 250ms, no total_targets -> both — Work
+        ev2 = [
+            {"output": "a.cpp.o", "display_name": "a.cpp", "source_rel": "a.cpp", "kind": "compile", "rel_start_ms": 0, "rel_end_ms": 500, "dur_ms": 500, "lane": 0},
+            {"output": "b.cpp.o", "display_name": "b.cpp", "source_rel": "b.cpp", "kind": "compile", "dur_ms": 250},
+        ]
+        r2_inc = {"label": "no-count", "wall_ms": 500, "tu_count": 2, "events": ev2}
+        v2_inc = "\n".join(_visible_texts(_assert_valid_svg(self, render_build_svg(r2_inc, theme="dark"), theme="dark")))
+        self.assertIn("0.50s \u00b7 \u2014 Work", v2_inc)
+        self.assertIn("0.25s \u00b7 \u2014 Work", v2_inc)
+
+        # 3. Same events WITH verified total_targets=2 -> derived 750ms, 66.7% and 33.3%
+        r2_ok = {"label": "complete", "wall_ms": 500, "total_targets": 2, "tu_count": 2, "events": ev2}
+        v2_ok = "\n".join(_visible_texts(_assert_valid_svg(self, render_build_svg(r2_ok, theme="dark"), theme="dark")))
+        self.assertIn("Work 0.8s", v2_ok)
+        self.assertIn("0.50s \u00b7 66.7% Work", v2_ok)
+        self.assertIn("0.25s \u00b7 33.3% Work", v2_ok)
+
+        # 4. Inconsistent kind count blocks Work derivation
+        r2_badcnt = {"label": "badcnt", "wall_ms": 500, "total_targets": 2, "tu_count": 1, "events": ev2}
+        v2_bc = "\n".join(_visible_texts(_assert_valid_svg(self, render_build_svg(r2_badcnt, theme="dark"), theme="dark")))
+        self.assertIn("0.50s \u00b7 \u2014 Work", v2_bc)
+
+        # 5. Explicit 1,000ms Work + 500ms TU -> 50.0% Work; Zero Work -> no Work percentage
+        r_exp = {"label": "exp", "wall_ms": 500, "total_cpu_ms": 1000, "events": [ev2[0]]}
+        self.assertIn("0.50s \u00b7 50.0% Work", "\n".join(_visible_texts(_assert_valid_svg(self, render_build_svg(r_exp, theme="dark"), theme="dark"))))
+
+        r_zero_w = {"label": "zw", "wall_ms": 0, "total_cpu_ms": 0, "events": [{"output": "z.cpp.o", "display_name": "z.cpp", "source_rel": "z.cpp", "kind": "compile", "dur_ms": 0}]}
+        v_zw = "\n".join(_visible_texts(_assert_valid_svg(self, render_build_svg(r_zero_w, theme="dark"), theme="dark")))
+        self.assertNotIn("% Work", v_zw)
+
+        # 6. Contradictory Work (Work=300 < TU=500) suppresses percentages, never clamps to 100%
+        r_contra = {"label": "contra", "wall_ms": 500, "total_cpu_ms": 300, "events": [ev2[0]]}
+        v_con = "\n".join(_visible_texts(_assert_valid_svg(self, render_build_svg(r_contra, theme="dark"), theme="dark")))
+        self.assertIn("0.50s \u00b7 \u2014 Work", v_con)
+        self.assertNotIn("100.0% Work", v_con)
+
+        # 7. Stale fallback top_tus & by_directory percentages ignored without trustworthy Work
+        r_stale = {
+            "label": "stale",
+            "wall_ms": 500,
+            "top_tus": [{"display_name": "a.cpp", "dur_ms": 500, "pct_total_cpu": 99.9}],
+            "by_directory": [
+                {"directory": "src", "cpu_ms": 300, "pct_cpu": 60.0, "count": 1},
+                {"directory": "tests", "cpu_ms": 200, "pct_cpu": 40.0, "count": 1},
+            ],
+        }
+        v_st = "\n".join(_visible_texts(_assert_valid_svg(self, render_build_svg(r_stale, theme="dark"), theme="dark")))
+        self.assertNotIn("99.9%", v_st)
+        self.assertNotIn("60%", v_st)
+        self.assertIn("0.50s \u00b7 \u2014 Work", v_st)
+
+        # 8. Contradictory Work in comparison hero (100ms or 0ms < 500ms sole valid job) suppresses Work verdict
+        b_ok_1 = {
+            "label": "before",
+            "wall_ms": 1000,
+            "total_cpu_ms": 1000,
+            "total_targets": 1,
+            "tu_count": 1,
+            "peak_concurrency": 1,
+            "events": [{"output": "a.cpp.o", "display_name": "a.cpp", "source_rel": "a.cpp", "kind": "compile", "rel_start_ms": 0, "rel_end_ms": 1000, "dur_ms": 1000, "lane": 0}],
+        }
+        for bad_work in (100, 0):
+            a_bad_w = {
+                "label": "after",
+                "wall_ms": 500,
+                "total_cpu_ms": bad_work,
+                "total_targets": 1,
+                "tu_count": 1,
+                "peak_concurrency": 1,
+                "events": [{"output": "a.cpp.o", "display_name": "a.cpp", "source_rel": "a.cpp", "kind": "compile", "rel_start_ms": 0, "rel_end_ms": 500, "dur_ms": 500, "lane": 0}],
+            }
+            for th in ("dark", "light"):
+                with self.subTest(bad_work=bad_work, theme=th):
+                    rc_h = _assert_valid_svg(self, render_build_svg(a_bad_w, before=b_ok_1, theme=th), theme=th)
+                    hero_g = _groups_by_role(rc_h, "hero")[0]
+                    self.assertNotEqual(hero_g.attrib.get("data-state"), "good")
+                    h_vis = " ".join(_visible_texts(hero_g))
+                    self.assertIn("Wall \u221250.0%", h_vis)
+                    self.assertIn("Work \u2014", h_vis)
+                    self.assertNotIn("\u221290.0%", h_vis)
+                    self.assertNotIn("\u2212100.0%", h_vis)
+                    # Singular grammar on 1 TU / 1 worker
+                    full_v = "\n".join(_visible_texts(rc_h))
+                    self.assertIn("1 \u2192 1 TU", full_v)
+                    self.assertIn("Peak 1 \u2192 1 worker", full_v)
+                    self.assertNotIn("1 \u2192 1 TUs", full_v)
+                    self.assertNotIn("1 peak workers", full_v)
+
+        # 9. Empty verified event collection does not crash on int.is_integer()
+        for th in ("dark", "light"):
+            with self.subTest(case="empty_verified_events", theme=th):
+                r_emp = _assert_valid_svg(
+                    self,
+                    render_build_svg({"events": [], "total_targets": 0}, theme=th),
+                    theme=th,
+                )
+                self.assertIn("No compilation jobs recorded", "\n".join(_visible_texts(r_emp)))
+
+    def test_turn3_build_short_axis_precision(self) -> None:
+        # 1. Exact 200ms axis ticks & positions
+        t200 = _select_collision_free_ticks(0.200, 68.0, 874.0)
+        self.assertEqual([t[2] for t in t200], ["0 ms", "50 ms", "100 ms", "150 ms", "200 ms"])
+        for (_, tx, _, _), exp_x in zip(t200, (68.0, 286.5, 505.0, 723.5, 942.0)):
+            self.assertAlmostEqual(tx, exp_x, places=3)
+
+        # 2. Exact 30ms axis ticks
+        t30 = _select_collision_free_ticks(0.030, 68.0, 874.0)
+        self.assertEqual([t[2] for t in t30], ["0 ms", "5 ms", "10 ms", "15 ms", "20 ms", "25 ms", "30 ms"])
+
+        # 3. All subsecond probes: unique ticks, single ms unit, >= 12px separation
+        for ms in (0.4, 0.5, 0.9, 1.0, 30.0, 50.0, 100.0, 200.0, 999.0):
+            with self.subTest(ms=ms):
+                tks = _select_collision_free_ticks(ms / 1000.0, 68.0, 874.0)
+                lbls = [t[2] for t in tks]
+                self.assertEqual(len(lbls), len(set(lbls)), f"Duplicate ticks for {ms}ms: {lbls}")
+                self.assertTrue(all(l.endswith(" ms") for l in lbls), f"Mixed units for {ms}ms: {lbls}")
+                self.assertEqual(lbls[0], "0 ms")
+                self.assertGreaterEqual(len(lbls), 2)
+
+        # 4. Exact 0.5ms boundary formats as <1 ms (never 0 ms); 7.0s retains seconds axis
+        from bssan.svg import _fmt_build_s, _fmt_wall_s
+        for sub_ms in (0.0004, 0.0005, 0.0009):
+            self.assertEqual(_fmt_wall_s(sub_ms), "<1 ms")
+            self.assertEqual(_fmt_build_s(sub_ms), "<1 ms")
+        self.assertEqual(_fmt_wall_s(0.001), "1 ms")
+        self.assertEqual(_fmt_build_s(0.001), "1 ms")
+
+        t7 = _select_collision_free_ticks(7.0, 68.0, 874.0)
+        self.assertEqual([t[2] for t in t7], ["0s", "1s", "2s", "3s", "4s", "5s", "6s", "7s"])
+
+    def test_turn3_build_reference_inline_clearance(self) -> None:
+        def _mk(lbl: str, wall: int, fname: str) -> dict[str, Any]:
+            return {
+                "label": lbl,
+                "wall_ms": wall,
+                "total_cpu_ms": wall,
+                "effective_parallelism": 1.0,
+                "peak_concurrency": 1,
+                "tu_count": 1,
+                "events": [
+                    {
+                        "output": f"{fname}.o",
+                        "display_name": fname,
+                        "source_rel": fname,
+                        "kind": "compile",
+                        "rel_start_ms": 0,
+                        "rel_end_ms": wall,
+                        "dur_ms": wall,
+                        "lane": 0,
+                    }
+                ],
+            }
+
+        # 1. Crossing in longer Band A (1000ms vs 100ms, ref_x=155.4) -> moves to callout, no inline text
+        for th in ("dark", "light"):
+            with self.subTest(longer="A", theme=th):
+                r_a = _assert_valid_svg(
+                    self,
+                    render_build_svg(_mk("after", 100, "a.cpp"), before=_mk("before", 1000, "really_long_compile_name.cpp"), theme=th),
+                    theme=th,
+                )
+                slow_jobs_a = [g for g in _groups_by_role(r_a, "job") if g.attrib.get("data-band") == "before" and g.attrib.get("data-series") == "slowest-tu"]
+                self.assertEqual([t for g in slow_jobs_a for t in _visible_texts(g)], [])
+                callouts_a = [g for g in _groups_by_role(r_a, "slowest-callout") if g.attrib.get("data-band") == "before"]
+                self.assertEqual(len(callouts_a), 1)
+                self.assertIn("really_long_compile_name.cpp", "".join(_visible_texts(callouts_a[0])))
+                # Crossing dashed core uses c["fg"] over c["finish_halo"]; gap tick & label keep ref_col
+                ref_g = next(g for g in _groups_by_role(r_a, "finish") if g.attrib.get("data-series") == "reference")
+                dashed = [el for el in ref_g if el.tag.endswith("line") and "stroke-dasharray" in el.attrib]
+                self.assertAlmostEqual(float(dashed[0].attrib["x1"]), 155.4, places=3)
+                by_w = {el.attrib["stroke-width"]: el.attrib["stroke"] for el in dashed}
+                self.assertEqual(by_w["3.6"], SVG_THEMES[th]["finish_halo"])
+                self.assertEqual(by_w["1.4"], SVG_THEMES[th]["fg"])
+                ref_txt = next(el for el in ref_g if el.tag.endswith("text"))
+                self.assertEqual(ref_txt.attrib["fill"], SVG_THEMES[th]["blue"])
+
+        # 2. Crossing in longer Band B (100ms vs 1000ms) -> Band B moves to callout
+        r_b = _assert_valid_svg(
+            self,
+            render_build_svg(_mk("after", 1000, "really_long_compile_name.cpp"), before=_mk("before", 100, "a.cpp"), theme="dark"),
+            theme="dark",
+        )
+        slow_jobs_b = [g for g in _groups_by_role(r_b, "job") if g.attrib.get("data-band") == "after" and g.attrib.get("data-series") == "slowest-tu"]
+        self.assertEqual([t for g in slow_jobs_b for t in _visible_texts(g)], [])
+        callouts_b = [g for g in _groups_by_role(r_b, "slowest-callout") if g.attrib.get("data-band") == "after"]
+        self.assertEqual(len(callouts_b), 1)
+
+        # 3. Clear inline control (short a.cpp ends at ~106.6 < 150.4) -> stays inline, no duplicate callout
+        r_clr = _assert_valid_svg(
+            self,
+            render_build_svg(_mk("after", 100, "b.cpp"), before=_mk("before", 1000, "a.cpp"), theme="dark"),
+            theme="dark",
+        )
+        slow_jobs_clr = [g for g in _groups_by_role(r_clr, "job") if g.attrib.get("data-band") == "before" and g.attrib.get("data-series") == "slowest-tu"]
+        self.assertEqual([t for g in slow_jobs_clr for t in _visible_texts(g)], ["a.cpp"])
+        self.assertEqual([g for g in _groups_by_role(r_clr, "slowest-callout") if g.attrib.get("data-band") == "before"], [])
+
+    def test_turn3_build_comparison_only_identity(self) -> None:
+        # 1. Compatible max_tu records (1000ms before, 500ms after, slash/./ differences) merge into 1 matched TU
+        b_mt = {
+            "label": "b",
+            "wall_ms": 1000,
+            "total_cpu_ms": 1000,
+            "peak_concurrency": 1,
+            "tu_count": 1,
+            "max_tu": {"display_name": "app: ./src\\foo.cpp", "dur_ms": 1000, "kind": "compile"},
+        }
+        a_mt = {
+            "label": "a",
+            "wall_ms": 500,
+            "total_cpu_ms": 500,
+            "peak_concurrency": 1,
+            "tu_count": 1,
+            "max_tu": {"display_name": "app: src/foo.cpp", "dur_ms": 500, "kind": "compile"},
+        }
+        for th in ("dark", "light"):
+            with self.subTest(case="max_tu_merge", theme=th):
+                root = _assert_valid_svg(self, render_build_svg(a_mt, before=b_mt, comparison=None, theme=th), theme=th)
+                rows = _groups_by_role(root, "tu-row")
+                self.assertEqual(len(rows), 1)
+                rvis = " ".join(_visible_texts(rows[0]))
+                rtt = "".join(_title_texts(rows[0]))
+                self.assertIn("1.00 \u2192 0.50s", rvis)
+                self.assertIn("\u221250.0%", rvis)
+                self.assertIn("1,000 ms \u2192 500 ms", rtt)
+                self.assertEqual(rows[0].attrib.get("data-slowest"), "true")
+
+        # 2. Complementary partial observations + repeated presentation lists coalesce cleanly
+        cmp_rep = {
+            "matched_tu_count": 0,
+            "matched_tus": [{"display_name": "app: src/foo.cpp", "before_ms": 1000, "after_ms": None}],
+            "top_speedups": [{"display_name": "app: src/foo.cpp", "before_ms": 1000, "after_ms": None}],
+            "top_regressions": [],
+        }
+        r_comp = _assert_valid_svg(self, render_build_svg(a_mt, before={"label": "b", "wall_ms": 1000, "total_cpu_ms": 1000}, comparison=cmp_rep, theme="dark"), theme="dark")
+        rows_c = _groups_by_role(r_comp, "tu-row")
+        self.assertEqual(len(rows_c), 1)
+        self.assertIn("1.00 \u2192 0.50s", " ".join(_visible_texts(rows_c[0])))
+
+        # 3. Conflicting explicit targets remain two separate one-sided observations
+        b_conf = {"label": "b", "wall_ms": 1000, "total_cpu_ms": 1000, "tu_count": 1, "max_tu": {"target": "libA", "source_rel": "shared.cpp", "dur_ms": 1000}}
+        a_conf = {"label": "a", "wall_ms": 500, "total_cpu_ms": 500, "tu_count": 1, "max_tu": {"target": "libB", "source_rel": "shared.cpp", "dur_ms": 500}}
+        r_conf = _assert_valid_svg(self, render_build_svg(a_conf, before=b_conf, theme="dark"), theme="dark")
+        rows_cf = _groups_by_role(r_conf, "tu-row")
+        self.assertEqual(len(rows_cf), 2)
+        self.assertTrue(all(g.attrib["data-state"] == "missing" for g in rows_cf))
+
+        # 4. Comparison-only conflicting explicit targets reconcile matched_tu_count to 0 (never "1 matched TU")
+        cmp_conflict = {
+            "matched_tu_count": 1,
+            "top_regressions": [
+                {"before_target": "A", "after_target": "B", "source_rel": "a.cpp", "before_ms": 1000, "after_ms": 500}
+            ],
+        }
+        r_mc = _assert_valid_svg(
+            self,
+            render_build_svg(
+                {"label": "a", "wall_ms": 500, "total_cpu_ms": 500, "tu_count": 1},
+                before={"label": "b", "wall_ms": 1000, "total_cpu_ms": 1000, "tu_count": 1},
+                comparison=cmp_conflict,
+                theme="dark",
+            ),
+            theme="dark",
+        )
+        vis_mc = "\n".join(_visible_texts(r_mc))
+        self.assertIn("0 matched TUs", vis_mc)
+        self.assertNotIn("1 matched TU", vis_mc)
+
+        # 5. Valid max_tu-only single report populates Panel B (positive & zero-duration)
+        r_mt_pos = _assert_valid_svg(
+            self,
+            render_build_svg(
+                {"wall_ms": 500, "total_cpu_ms": 500, "tu_count": 1, "max_tu": {"source_rel": "src/a.cpp", "dur_ms": 500}},
+                theme="dark",
+            ),
+            theme="dark",
+        )
+        rows_mtp = _groups_by_role(r_mt_pos, "tu-row")
+        self.assertEqual(len(rows_mtp), 1)
+        self.assertIn("a.cpp", " ".join(_visible_texts(rows_mtp[0])))
+        self.assertIn("0.50s \u00b7 100.0% Work", " ".join(_visible_texts(rows_mtp[0])))
+        self.assertNotIn("No valid compilation durations", "\n".join(_visible_texts(r_mt_pos)))
+        self.assertIn("1 TU", "\n".join(_visible_texts(r_mt_pos)))
+
+        r_mt_zero = _assert_valid_svg(
+            self,
+            render_build_svg(
+                {"wall_ms": 0, "total_cpu_ms": 0, "tu_count": 1, "max_tu": {"source_rel": "src/z.cpp", "dur_ms": 0}},
+                theme="dark",
+            ),
+            theme="dark",
+        )
+        rows_mtz = _groups_by_role(r_mt_zero, "tu-row")
+        self.assertEqual(len(rows_mtz), 1)
+        self.assertIn("0 ms \u00b7 \u2014 Work", " ".join(_visible_texts(rows_mtz[0])))
+        self.assertEqual([el for el in rows_mtz[0] if el.tag.endswith("circle")], [])
+
+    def test_turn3_build_zero_and_contradictory_intervals(self) -> None:
+        # 1. Raw Ninja log: reversed interval skipped, equal timestamps preserved as 0ms
+        with tempfile.TemporaryDirectory(prefix="bssan-t3-ninja-") as td:
+            log_p = Path(td) / ".ninja_log"
+            log_p.write_text(
+                "# ninja log v5\n"
+                "500\t100\t1000000\treversed.cpp.o\th1\n"
+                "200\t200\t1000001\tzero.cpp.o\th2\n",
+                encoding="utf-8",
+            )
+            parsed = parse_ninja_log(log_p)
+            self.assertEqual([e["output"] for e in parsed["entries"]], ["zero.cpp.o"])
+            self.assertEqual(parsed["entries"][0]["dur_ms"], 0)
+            rep_z = analyze_ninja_log(log_p)
+            for th in ("dark", "light"):
+                with self.subTest(case="zero_duration_single", theme=th):
+                    rz = _assert_valid_svg(self, render_build_svg(rep_z, theme=th), theme=th)
+                    tu_rows = _groups_by_role(rz, "tu-row")
+                    self.assertEqual(len(tu_rows), 1)
+                    self.assertIn("0 ms", " ".join(_visible_texts(tu_rows[0])))
+                    self.assertIn("0 ms", "".join(_title_texts(tu_rows[0])))
+                    # Zero measured fill (only track rect), no slowest circle, no callout, no timeline swatch
+                    bar_rects = [el for el in tu_rows[0] if el.tag.endswith("rect") and el.attrib.get("fill") != SVG_THEMES[th]["track"]]
+                    self.assertEqual(len(bar_rects), 0)
+                    self.assertEqual([el for el in tu_rows[0] if el.tag.endswith("circle")], [])
+                    self.assertEqual(_groups_by_role(rz, "slowest-callout"), [])
+                    self.assertEqual(_groups_by_role(rz, "legend"), [])
+
+        # 2. Contradictory triples rejected -> "No valid compilation durations" (distinct from absent)
+        bad_events = [
+            {"output": "e1.cpp.o", "display_name": "e1.cpp", "kind": "compile", "rel_start_ms": 0, "rel_end_ms": 0, "dur_ms": 1, "lane": 0},
+            {"output": "e2.cpp.o", "display_name": "e2.cpp", "kind": "compile", "rel_start_ms": 0, "rel_end_ms": 10, "dur_ms": 0, "lane": 0},
+            {"output": "e3.cpp.o", "display_name": "e3.cpp", "kind": "compile", "rel_start_ms": 0, "rel_end_ms": 10, "dur_ms": 11, "lane": 0},
+            {"output": "e4.cpp.o", "display_name": "e4.cpp", "kind": "compile", "rel_start_ms": 10, "rel_end_ms": 5, "dur_ms": 5, "lane": 0},
+        ]
+        rep_contra = {"label": "contra", "wall_ms": 100, "total_targets": 4, "tu_count": 4, "events": bad_events}
+        for svg_s in (
+            render_build_svg(rep_contra, theme="dark"),
+            render_build_svg(rep_contra, before=rep_contra, theme="dark"),
+        ):
+            rc = _assert_valid_svg(self, svg_s, theme="dark")
+            self.assertEqual(len(_groups_by_role(rc, "job")), 0)
+            self.assertEqual(len(_groups_by_role(rc, "tu-row")), 0)
+            vis_c = "\n".join(_visible_texts(rc))
+            self.assertIn("No valid compilation durations", vis_c)
+            self.assertNotIn("No compilation jobs recorded", vis_c)
+            self.assertIn("Work \u2014", vis_c)
+
+        # 3. Valid fractional tolerance (0.3 - 0.1 ~= 0.2) accepted cleanly
+        rep_frac = {
+            "label": "frac",
+            "wall_ms": 1.0,
+            "total_targets": 1,
+            "tu_count": 1,
+            "events": [
+                {"output": "f.cpp.o", "display_name": "f.cpp", "source_rel": "f.cpp", "kind": "compile", "rel_start_ms": 0.1, "rel_end_ms": 0.3, "dur_ms": 0.2, "lane": 0}
+            ],
+        }
+        rf = _assert_valid_svg(self, render_build_svg(rep_frac, theme="dark"), theme="dark")
+        self.assertEqual(len(_groups_by_role(rf, "job")), 1)
+        self.assertEqual(len(_groups_by_role(rf, "tu-row")), 1)
 
 
 if __name__ == "__main__":

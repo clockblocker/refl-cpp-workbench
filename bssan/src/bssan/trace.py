@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import math
 import os
 import platform
 import re
@@ -614,6 +615,17 @@ def parse_time_trace(
     roots = list(display_roots or [])
     data = json.loads(trace_path.read_text(encoding="utf-8", errors="replace"))
     events = data.get("traceEvents", [])
+    if not isinstance(events, list):
+        events = []
+
+    def _valid_ts_num(v: Any) -> float | None:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return None
+        try:
+            fv = float(v)
+        except OverflowError:
+            return None
+        return fv if math.isfinite(fv) else None
 
     tracked_set = set(TRACKED_TRACE_PHASES)
     totals_us: dict[str, float] = defaultdict(float)
@@ -639,29 +651,35 @@ def parse_time_trace(
             continue
         name = ev.get("name")
         dur = ev.get("dur")
-        if not isinstance(name, str) or not isinstance(dur, (int, float)):
+        if not isinstance(name, str):
             continue
-        dur_f = max(0.0, float(dur))
+        if isinstance(dur, bool) or not isinstance(dur, (int, float)):
+            continue
+        try:
+            dur_f = float(dur)
+        except OverflowError:
+            continue
+        if not math.isfinite(dur_f) or dur_f < 0.0:
+            continue
 
         if name in tracked_set:
             totals_us[name] += dur_f
         if name == "Frontend" and dur_f > 0.0:
-            ts_p = ev.get("ts")
-            if isinstance(ts_p, (int, float)):
-                fe_spans.append((float(ts_p), float(ts_p) + dur_f))
+            ts_f_p = _valid_ts_num(ev.get("ts"))
+            if ts_f_p is not None:
+                fe_spans.append((ts_f_p, ts_f_p + dur_f))
         elif name == "Backend" and dur_f > 0.0:
-            ts_p = ev.get("ts")
-            if isinstance(ts_p, (int, float)):
-                be_spans.append((float(ts_p), float(ts_p) + dur_f))
+            ts_f_p = _valid_ts_num(ev.get("ts"))
+            if ts_f_p is not None:
+                be_spans.append((ts_f_p, ts_f_p + dur_f))
 
         ev_args = ev.get("args")
         detail = ev_args.get("detail") if isinstance(ev_args, dict) else None
         detail_str = detail if isinstance(detail, str) else ""
 
         if name in INTERVAL_STACK_EVENTS:
-            ts = ev.get("ts")
-            if isinstance(ts, (int, float)):
-                ts_f = float(ts)
+            ts_f = _valid_ts_num(ev.get("ts"))
+            if ts_f is not None:
                 stack_events.append((ts_f, ts_f + dur_f, name, detail_str))
             else:
                 stack_events.append((0.0, dur_f, name, detail_str))
@@ -674,8 +692,8 @@ def parse_time_trace(
 
             if name in ("InstantiateClass", "InstantiateFunction"):
                 label = f"{name}: {detail_str}" if detail_str else name
-                if isinstance(ts, (int, float)):
-                    inst_intervals.append((float(ts), float(ts) + dur_f, label))
+                if ts_f is not None:
+                    inst_intervals.append((ts_f, ts_f + dur_f, label))
                 if detail_str:
                     key = (name, detail_str)
                     ent = tpl_agg.get(key)
@@ -795,7 +813,15 @@ def parse_time_trace(
             if fe_be_overlap:
                 break
 
-    totals_ms = {k: round(v / 1000.0, 2) for k, v in totals_us.items()}
+    def _us_to_ms(us: float) -> float:
+        ms = us / 1000.0
+        rounded = round(ms, 2)
+        if rounded == 0.0 and ms > 0.0:
+            r6 = round(ms, 6)
+            return r6 if r6 > 0.0 else ms
+        return rounded
+
+    totals_ms = {k: _us_to_ms(v) for k, v in totals_us.items()}
     exec_ms = totals_ms.get("ExecuteCompiler", 0.0)
     if exec_ms <= 0.0:
         exec_ms = round(

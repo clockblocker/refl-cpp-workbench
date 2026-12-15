@@ -17,7 +17,14 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
-from .build import match_compile_tus, parse_ninja_output_display
+from .build import (
+    match_compile_observation_lists,
+    match_compile_tus,
+    normalize_compile_identity,
+    parse_ninja_output_display,
+    validate_build_event_interval,
+)
+from .diff import canonicalize_banned_key, canonicalize_banned_observations
 from .palette import PALETTE_TOKENS
 
 _MINUS = "\u2212"
@@ -288,7 +295,7 @@ def _fmt_wall_s(sec: int | float | None) -> str:
     v = float(sec)
     if v == 0.0:
         return "0.00s"
-    if v < 0.0005:
+    if v < 0.001:
         return "<1 ms"
     if v < 0.050:
         return f"{int(round(v * 1000.0))} ms"
@@ -302,12 +309,26 @@ def _fmt_build_s(sec: int | float | None) -> str:
     v = float(sec)
     if v == 0.0:
         return "0s"
-    if v < 0.0005:
+    if v < 0.001:
         return "<1 ms"
     if v < 0.050:
         return f"{int(round(v * 1000.0))} ms"
     s = f"{v:.1f}s"
     return "<0.1s" if s == "0.0s" else s
+
+
+def _fmt_build_tu_ms(ms: int | float | None) -> str:
+    """Format a build TU duration in ms/s, preserving true zero-duration compiles as '0 ms'."""
+    if not _is_valid_num(ms):
+        return _EMDASH
+    v = float(ms)
+    if v == 0.0:
+        return "0 ms"
+    return _fmt_wall_s(v / 1000.0)
+
+
+def _fmt_build_tu_pair(before_ms: int | float | None, after_ms: int | float | None) -> str:
+    return _collapse_unit_pair(_fmt_build_tu_ms(before_ms), _fmt_build_tu_ms(after_ms))
 
 
 def _collapse_unit_pair(bs: str, as_: str) -> str:
@@ -726,6 +747,120 @@ def _fit_pair_context(
     return f"{fit_prefix}{fl}{sep}{fr}{suffix}"
 
 
+_DUAL_TC_VER_RE = re.compile(
+    r"(?:^|(?<=[^a-z0-9]))"
+    r"(?P<family>clang-cl|clang\+\+|clang|g\+\+|gcc|msvc)"
+    r"(?P<ver>(?:[-_.]?\d+(?:\.\d+)*)?)"
+    r"(?=$|[^a-z0-9])",
+    re.IGNORECASE,
+)
+_DUAL_CL_VER_RE = re.compile(
+    r"(?:^|(?<=[^a-z0-9]))"
+    r"(?P<family>cl)"
+    r"(?P<ver>(?:[-_.]?\d+(?:\.\d+)*)?)"
+    r"(?=$|[^a-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def _fit_dual_toolchain_label(raw_label: str, other_label: str, budget: int) -> str:
+    """
+    Compact an overflowing dual-toolchain label while collapsing long shared prefixes
+    (>=6 chars at a separator boundary) and preserving the toolchain+version token
+    (falling back to compiler family only when the version cannot fit).
+    """
+    if budget <= 0:
+        return ""
+    if len(raw_label) <= budget:
+        return raw_label
+
+    # 1. Collapse longest shared prefix ending at '-', '_', '/' or whitespace when >= 6 chars
+    min_len = min(len(raw_label), len(other_label))
+    lcp = 0
+    while lcp < min_len and raw_label[lcp] == other_label[lcp]:
+        lcp += 1
+    sep_lcp = 0
+    for i in range(lcp, 0, -1):
+        if raw_label[i - 1] in "-_/ \t":
+            sep_lcp = i
+            break
+    if sep_lcp >= 6 and sep_lcp < len(raw_label):
+        collapsed = f"{_ELLIPSIS}{raw_label[sep_lcp:]}"
+    else:
+        collapsed = raw_label
+
+    if len(collapsed) <= budget:
+        return collapsed
+
+    # 2. Detect bounded toolchain token (+ optional version) in original label
+    m = _DUAL_TC_VER_RE.search(raw_label) or _DUAL_CL_VER_RE.search(raw_label)
+    if m is None:
+        return _fit_mono_chars(collapsed, budget, middle=True)
+
+    fam_tok = m.group("family")
+    full_tok = f"{fam_tok}{m.group('ver') or ''}"
+
+    # 3. If ordinary middle fitting preserves full token, keep it
+    plain_fit = _fit_mono_chars(collapsed, budget, middle=True)
+    if full_tok in plain_fit:
+        return plain_fit
+
+    def _fit_preserving(tok: str) -> str | None:
+        # Prefer working in collapsed string if it still contains tok
+        if tok in collapsed:
+            src = collapsed
+            idx = src.find(tok)
+        else:
+            src = raw_label
+            idx = src.find(tok)
+            if idx < 0:
+                return None
+
+        before = src[:idx]
+        after = src[idx + len(tok) :]
+        has_before = len(before) > 0
+        has_after = len(after) > 0
+
+        lead = _ELLIPSIS if (has_before and before != _ELLIPSIS) else before
+        if len(lead) + len(tok) > budget:
+            if len(tok) <= budget:
+                lead = ""
+            else:
+                return None
+
+        rem = budget - len(lead) - len(tok)
+        if not has_after:
+            if rem <= 0 or not has_before:
+                return f"{lead}{tok}"
+            if len(before) <= rem + len(lead):
+                return f"{before}{tok}"
+            # Fill head up to remaining budget before ellipsis
+            head_keep = (rem + len(lead)) - 1
+            if head_keep > 0 and not before.startswith(_ELLIPSIS):
+                return f"{before[:head_keep]}{_ELLIPSIS}{tok}"
+            return f"{_ELLIPSIS}{tok}"
+
+        # Both token and trailing components exist
+        if len(after) <= rem:
+            return f"{lead}{tok}{after}"
+        if rem >= 2:
+            tail_n = rem - 1
+            return f"{lead}{tok}{_ELLIPSIS}{after[-tail_n:]}"
+        if rem == 1:
+            return f"{lead}{tok}{_ELLIPSIS}"
+        return f"{lead}{tok}"
+
+    # Reserve full toolchain+version first; if version cannot fit, preserve family
+    kept = _fit_preserving(full_tok)
+    if kept is not None and len(kept) <= budget:
+        return kept
+    if fam_tok != full_tok:
+        kept_fam = _fit_preserving(fam_tok)
+        if kept_fam is not None and len(kept_fam) <= budget:
+            return kept_fam
+    return plain_fit
+
+
 def _hero_width(text: str, font_size: float = 12.0) -> float:
     return float(math.ceil(0.64 * font_size * len(text)) + 24)
 
@@ -820,8 +955,16 @@ def _render_card_header(
             elif len(r_val) <= half_r:
                 half_r = len(r_val)
                 half_l = rem - half_r
-            fit_l = _fit_mono_chars(l_val, max(1, half_l), middle=True)
-            fit_r = _fit_mono_chars(r_val, max(1, half_r), middle=True)
+            fit_l = (
+                l_val
+                if len(l_val) <= half_l
+                else _fit_dual_toolchain_label(l_val, r_val, max(1, half_l))
+            )
+            fit_r = (
+                r_val
+                if len(r_val) <= half_r
+                else _fit_dual_toolchain_label(r_val, l_val, max(1, half_r))
+            )
             left_s = f"{l_pre}{fit_l}"
             right_s = f"{r_pre}{fit_r}"
             right_x = ctx_x + len(left_s) * char_w + gap
@@ -908,10 +1051,43 @@ def _render_card_header(
             )
 
 
-def _legend_entry_text_width(label: str, *, mono: bool = False, font_size: float = 11.0) -> float:
+_LEGEND_SANS_ADVANCES_11: dict[str, float] = {
+    "Slowest TU": 60.844,
+    "Total": 25.690,
+    "Compile": 44.988,
+    "Other": 31.233,
+    "PCH": 22.585,
+    "Link": 22.526,
+    "Frontend": 48.544,
+    "Backend": 47.035,
+    "Before": 35.965,
+    "After": 26.415,
+    "A": 7.525,
+    "B": 7.546,
+    ".text": 25.207,
+    ".strtab": 36.099,
+    ".debug": 38.183,
+}
+
+
+def _legend_calibrated_advance(label: str, *, mono: bool = False, font_size: float = 11.0) -> float:
+    """Calibrated painted text advance for end-anchored legend entries (11px DejaVu metrics)."""
+    scale = font_size / 11.0
     if mono:
-        return 0.64 * font_size * len(label)
+        return 6.6226 * scale * len(label)
+    if label in _LEGEND_SANS_ADVANCES_11:
+        return _LEGEND_SANS_ADVANCES_11[label] * scale
     return _est_sans_width(label, font_size, bold=False)
+
+
+def _legend_entry_text_width(label: str, *, mono: bool = False, font_size: float = 11.0) -> float:
+    """Conservative layout width for wrapping/reservations, never below calibrated advance."""
+    cal = _legend_calibrated_advance(label, mono=mono, font_size=font_size)
+    if mono:
+        est = 0.64 * font_size * len(label)
+    else:
+        est = _est_sans_width(label, font_size, bold=False)
+    return max(est, cal)
 
 
 def _layout_legend(
@@ -989,29 +1165,41 @@ def _render_legend(
     for line_idx, line_entries in enumerate(lines):
         ly = inline_y if is_inline else (dedicated_y + 18.0 * line_idx)
         cursor_right = x_right
-        placed: list[tuple[float, float, str, dict[str, Any]]] = []
+        placed: list[tuple[float, float, str, float | None, dict[str, Any]]] = []
         n_ent = len(line_entries)
         for rev_i in range(n_ent - 1, -1, -1):
             ent = line_entries[rev_i]
-            tw = float(ent["text_w"])
+            is_last = rev_i == n_ent - 1
+            tw = (
+                _legend_calibrated_advance(ent["label"], mono=bool(ent["mono"]), font_size=11.0)
+                if is_last
+                else float(ent["text_w"])
+            )
             swatch_x = cursor_right - tw - 15.0
-            if rev_i == n_ent - 1:
+            if is_last:
                 text_x = x_right
                 anchor = "end"
+                text_len: float | None = tw
             else:
                 text_x = swatch_x + 15.0
                 anchor = "start"
-            placed.append((swatch_x, text_x, anchor, ent))
+                text_len = None
+            placed.append((swatch_x, text_x, anchor, text_len, ent))
             cursor_right = swatch_x - 16.0
-        for swatch_x, text_x, anchor, ent in reversed(placed):
+        for swatch_x, text_x, anchor, text_len, ent in reversed(placed):
             ff = _MONO if ent["mono"] else _SANS
             anchor_attr = ' text-anchor="end"' if anchor == "end" else ""
+            tl_attr = (
+                f' textLength="{text_len:.3f}" lengthAdjust="spacingAndGlyphs"'
+                if text_len is not None
+                else ""
+            )
             out.append(
                 f'    <rect x="{swatch_x:.3f}" y="{ly - 8.5:.3f}" width="10.000" height="10.000" '
                 f'rx="2.000" fill="{ent["color"]}"/>'
             )
             out.append(
-                f'    <text x="{text_x:.3f}" y="{ly:.3f}"{anchor_attr} fill="{c["muted"]}" '
+                f'    <text x="{text_x:.3f}" y="{ly:.3f}"{anchor_attr}{tl_attr} fill="{c["muted"]}" '
                 f'font-family="{ff}" font-size="11">{_esc(ent["label"])}</text>'
             )
     out.append("  </g>")
@@ -1363,6 +1551,7 @@ def _matrix_metric_tooltip(
     base_var: str,
     base_val: int | float | None,
     base_failed: bool,
+    base_ambig_count: int = 0,
     state: str,
     pct: float | None,
     row: dict[str, Any],
@@ -1379,7 +1568,10 @@ def _matrix_metric_tooltip(
     elif is_base:
         bits.append(f"{metric_label} {_fmt_tooltip_val(val, unit)} (baseline)")
     else:
-        if base_failed:
+        if base_ambig_count > 0:
+            bits.append(f"{metric_label} {_fmt_tooltip_val(val, unit)}")
+            bits.append(f"Baseline {base_var} ambiguous{_MIDDOT}{base_ambig_count} observations")
+        elif base_failed:
             bits.append(f"{metric_label} {_fmt_tooltip_val(val, unit)}")
             bits.append(f"Baseline {base_var} failed")
         elif base_val is None:
@@ -1406,6 +1598,28 @@ def _matrix_metric_tooltip(
     return _MIDDOT.join(bits)
 
 
+def _render_matrix_status_pill(
+    parts: list[str],
+    *,
+    track_x: float,
+    track_w: float,
+    cy: float,
+    status_label: str,
+    bg_color: str,
+    fg_color: str,
+) -> None:
+    """Render 20px-high status pill inside track column with 12px bold status text."""
+    fitted = _fit_mono(status_label, track_w - 16.0, 12.0)
+    parts.append(
+        f'      <rect x="{track_x:.3f}" y="{cy + 3.0:.3f}" width="{track_w:.3f}" '
+        f'height="20.000" rx="5.000" fill="{bg_color}"/>'
+    )
+    parts.append(
+        f'      <text x="{track_x + 8.0:.3f}" y="{cy + 17.0:.3f}" fill="{fg_color}" '
+        f'font-family="{_MONO}" font-size="12" font-weight="700">{_esc(fitted)}</text>'
+    )
+
+
 def _render_matrix_fail_pill(
     parts: list[str],
     *,
@@ -1416,15 +1630,56 @@ def _render_matrix_fail_pill(
     c: dict[str, str],
 ) -> None:
     """Render 20px-high bad_bg failure pill inside track column with 12px bold status text."""
-    fitted = _fit_mono(status_label, track_w - 16.0, 12.0)
-    parts.append(
-        f'      <rect x="{track_x:.3f}" y="{cy + 3.0:.3f}" width="{track_w:.3f}" '
-        f'height="20.000" rx="5.000" fill="{c["bad_bg"]}"/>'
+    _render_matrix_status_pill(
+        parts,
+        track_x=track_x,
+        track_w=track_w,
+        cy=cy,
+        status_label=status_label,
+        bg_color=c["bad_bg"],
+        fg_color=c["bad"],
     )
-    parts.append(
-        f'      <text x="{track_x + 8.0:.3f}" y="{cy + 17.0:.3f}" fill="{c["bad"]}" '
-        f'font-family="{_MONO}" font-size="12" font-weight="700">{_esc(fitted)}</text>'
-    )
+
+
+def _fmt_obj_seg_tooltip(seg_name: str, seg_bytes: float) -> str:
+    """Format object section tooltip, appending KiB/MiB approximation only when unit differs."""
+    exact_b = f"{int(round(seg_bytes)):,} B"
+    human_b = _fmt_bytes_bin(seg_bytes)
+    if human_b == exact_b or human_b.endswith(" B"):
+        return f"{seg_name}: {exact_b}"
+    return f"{seg_name}: {exact_b} ({human_b})"
+
+
+def _append_matrix_section_heading(
+    parts: list[str],
+    *,
+    x: float,
+    y: float,
+    grp_lbl: str,
+    hdr_avail: float,
+    c: dict[str, str],
+) -> None:
+    """Emit Matrix group heading, wrapping in a titled group whenever truncated."""
+    fitted_grp = _fit_mono(grp_lbl, hdr_avail, 12.0, middle=True)
+    if fitted_grp != grp_lbl:
+        parts.append('    <g data-role="section-heading-group">')
+        parts.append(f"      <title>{_esc(grp_lbl)}</title>")
+        parts.append(
+            f'      <text data-role="section-heading" x="{x:.3f}" y="{y:.3f}" fill="{c["muted"]}" '
+            f'font-family="{_MONO}" font-size="12" font-weight="600">{_esc(fitted_grp)}</text>'
+        )
+        parts.append("    </g>")
+    else:
+        parts.append(
+            f'    <text data-role="section-heading" x="{x:.3f}" y="{y:.3f}" fill="{c["muted"]}" '
+            f'font-family="{_MONO}" font-size="12" font-weight="600">{_esc(fitted_grp)}</text>'
+        )
+
+
+_MATRIX_EXTRA_INTER_COLORS: dict[str, tuple[str, str]] = {
+    "dark": ("#53d3bc", "#f193d4"),
+    "light": ("#00685f", "#92246f"),
+}
 
 
 def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> str:
@@ -1474,8 +1729,11 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
     # §4.2 Build single consistent alias mapping (<= 9 chars, guaranteed unique)
     var_aliases = _build_matrix_variant_aliases(var_names, budget=9)
 
-    # Variant categorical colors: baseline slate, final candidate blue, intermediates cyan/purple/amber
-    inter_palette = [c["cyan"], c["purple"], c["amber"]]
+    # Variant categorical colors: baseline slate, final candidate blue,
+    # up to 5 distinct intermediates (cyan, purple, amber, teal-mint, magenta-rose),
+    # and neutral slate for additional intermediates beyond 5 (no color cycling).
+    inter_4, inter_5 = _MATRIX_EXTRA_INTER_COLORS[theme]
+    inter_palette = [c["cyan"], c["purple"], c["amber"], inter_4, inter_5]
     var_colors: dict[str, str] = {}
     for idx, vn in enumerate(var_names):
         if idx == 0:
@@ -1483,29 +1741,55 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
         elif idx == len(var_names) - 1:
             var_colors[vn] = c["blue"]
         else:
-            var_colors[vn] = inter_palette[(idx - 1) % len(inter_palette)]
+            inter_idx = idx - 1
+            var_colors[vn] = (
+                inter_palette[inter_idx]
+                if inter_idx < len(inter_palette)
+                else c["slate"]
+            )
 
-    # Group rows by (tu, compiler), rejecting ambiguous duplicate (group, variant) observations
-    by_grp_var: dict[tuple[str, str], dict[str, dict[str, Any]]] = defaultdict(dict)
-    obs_counts: Counter[tuple[tuple[str, str], str]] = Counter()
+    # §4.1 One authoritative observation map by (tu, compiler, declared_variant)
+    buckets: dict[tuple[str, str], dict[str, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
     grp_order: list[tuple[str, str]] = []
     for r in rows:
         gk = (str(r.get("tu") or "tu"), str(r.get("compiler") or "compiler"))
-        if gk not in by_grp_var:
+        if gk not in buckets:
             grp_order.append(gk)
         vn = str(r.get("variant") or "")
-        obs_counts[(gk, vn)] += 1
-        by_grp_var[gk][vn] = r
+        if vn:
+            buckets[gk][vn].append(r)
 
-    ambiguous_pairs: set[tuple[tuple[str, str], str]] = {
-        k for k, cnt in obs_counts.items() if cnt > 1
-    }
+    resolved_cells: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
+    for gk in grp_order:
+        cell_map: dict[str, dict[str, Any]] = {}
+        for vn in var_names:
+            obs_list = buckets[gk].get(vn) or []
+            if len(obs_list) == 1:
+                cell_map[vn] = {
+                    "_cell_kind": "single",
+                    "tu": gk[0],
+                    "compiler": gk[1],
+                    "variant": vn,
+                    "row": obs_list[0],
+                }
+            elif len(obs_list) >= 2:
+                # Internal sentinel with identity and observation count only (zero numerical payload)
+                cell_map[vn] = {
+                    "_cell_kind": "ambiguous",
+                    "tu": gk[0],
+                    "compiler": gk[1],
+                    "variant": vn,
+                    "obs_count": len(obs_list),
+                }
+        resolved_cells[gk] = cell_map
 
     groups: list[tuple[str, str, list[dict[str, Any]]]] = []
     for gk in grp_order:
-        vmap = by_grp_var[gk]
-        ordered_rows = [vmap[vn] for vn in var_names if vn in vmap]
-        groups.append((gk[0], gk[1], ordered_rows))
+        cmap = resolved_cells[gk]
+        ordered_cells = [cmap[vn] for vn in var_names if vn in cmap]
+        groups.append((gk[0], gk[1], ordered_cells))
 
     seen_compilers = list(
         dict.fromkeys(declared_compilers or [g[1] for g in groups if g[1]])
@@ -1527,15 +1811,20 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
         matched: list[tuple[tuple[str, str], dict[str, Any], dict[str, Any]]] = []
         slower_groups: list[str] = []
         for gk in grp_order:
-            if (gk, base_var) in ambiguous_pairs or (gk, cand_var) in ambiguous_pairs:
-                continue
-            vmap = by_grp_var[gk]
-            br = vmap.get(base_var)
-            cr = vmap.get(cand_var)
+            cmap = resolved_cells[gk]
+            bc = cmap.get(base_var)
+            cc = cmap.get(cand_var)
             if (
-                br is not None
-                and cr is not None
-                and br.get("ok")
+                bc is None
+                or cc is None
+                or bc["_cell_kind"] != "single"
+                or cc["_cell_kind"] != "single"
+            ):
+                continue
+            br = bc["row"]
+            cr = cc["row"]
+            if (
+                br.get("ok")
                 and cr.get("ok")
                 and _is_valid_num(br.get("wall_s"))
                 and _is_valid_num(cr.get("wall_s"))
@@ -1649,32 +1938,121 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
 
     title = f"BSSan Compile Matrix \u2014 {ctx_full}" if ctx_full else "BSSan Compile Matrix"
 
-    sub_parts: list[str] = []
+    # §4.2 Reserve mandatory compiler/TU/omission metadata before compacting variants (budget=133)
+    sub_budget = int(math.floor(940.0 / (0.64 * 11.0)))  # 133 chars
+    full_var_with_rev: list[str] = []
+    full_var_no_rev: list[str] = []
     if variants:
         for v in variants:
             if not isinstance(v, dict):
                 continue
             vlbl = str(v.get("label") or v.get("spec") or "?")
             rev = str(v.get("rev") or "").strip()
-            sub_parts.append(f"{vlbl} {rev[:8]}" if rev else vlbl)
+            full_var_with_rev.append(f"{vlbl} {rev[:8]}" if rev else vlbl)
+            full_var_no_rev.append(vlbl)
     elif var_names:
-        sub_parts.extend(var_names)
-    if multi_compiler:
-        sub_parts.append(f"{len(seen_compilers)} compilers")
-    elif seen_compilers:
-        sub_parts.append(seen_compilers[0])
+        full_var_with_rev.extend(var_names)
+        full_var_no_rev.extend(var_names)
+
+    comp_str = (
+        f"{len(seen_compilers)} compilers"
+        if multi_compiler
+        else (seen_compilers[0] if seen_compilers else "")
+    )
     n_tus = len(seen_tus)
-    sub_parts.append(f"{n_tus} translation unit{'s' if n_tus != 1 else ''}")
-    if undeclared_variants:
-        sub_parts.append(
-            f"{len(undeclared_variants)} undeclared variant{'s' if len(undeclared_variants) != 1 else ''} omitted"
-        )
-    sub_text = _MIDDOT.join(sub_parts)
-    sub_title = (
-        f"{sub_text}{_MIDDOT}Omitted undeclared variants: {', '.join(undeclared_variants)}"
+    tu_str = f"{n_tus} translation unit{'s' if n_tus != 1 else ''}"
+    omit_str = (
+        f"{len(undeclared_variants)} undeclared variant{'s' if len(undeclared_variants) != 1 else ''} omitted"
         if undeclared_variants
         else ""
     )
+    tail_fixed_parts = [tu_str] + ([omit_str] if omit_str else [])
+    suffix_parts = ([comp_str] if comp_str else []) + tail_fixed_parts
+    full_suffix = _MIDDOT.join(suffix_parts)
+
+    var_candidates: list[str] = []
+    if var_names:
+        if full_var_with_rev:
+            var_candidates.append(_MIDDOT.join(full_var_with_rev))
+        if full_var_no_rev:
+            no_rev_s = _MIDDOT.join(full_var_no_rev)
+            if no_rev_s not in var_candidates:
+                var_candidates.append(no_rev_s)
+        alias_all_s = _MIDDOT.join(var_aliases[vn] for vn in var_names)
+        if alias_all_s not in var_candidates:
+            var_candidates.append(alias_all_s)
+        if len(var_names) >= 3:
+            n_inter = len(var_names) - 2
+            mid_s = (
+                f"{var_aliases[base_var]}{_MIDDOT}"
+                f"{n_inter} intermediate{'s' if n_inter != 1 else ''}"
+                f"{_MIDDOT}{var_aliases[cand_var]}"
+            )
+            if mid_s not in var_candidates:
+                var_candidates.append(mid_s)
+        endpoint_s = (
+            f"{var_aliases[base_var]} {_ARROW} {var_aliases[cand_var]}"
+            if len(var_names) >= 2
+            else var_aliases[base_var]
+        )
+        if endpoint_s not in var_candidates:
+            var_candidates.append(endpoint_s)
+
+    sub_text = ""
+    if var_candidates:
+        for vp in var_candidates:
+            cand_sub = f"{vp}{_MIDDOT}{full_suffix}" if full_suffix else vp
+            if len(cand_sub) <= sub_budget:
+                sub_text = cand_sub
+                break
+        if not sub_text:
+            ep = var_candidates[-1]
+            fixed_tail = _MIDDOT.join(tail_fixed_parts)
+            if comp_str:
+                rem_comp = sub_budget - len(ep) - len(_MIDDOT) - len(_MIDDOT) - len(fixed_tail)
+                if rem_comp >= 1:
+                    fit_comp = _fit_mono_chars(comp_str, rem_comp, middle=True)
+                    sub_text = f"{ep}{_MIDDOT}{fit_comp}{_MIDDOT}{fixed_tail}"
+                else:
+                    rem_ep = sub_budget - len(_MIDDOT) - len(fixed_tail)
+                    sub_text = (
+                        f"{_fit_mono_chars(ep, rem_ep, middle=True)}{_MIDDOT}{fixed_tail}"
+                        if rem_ep >= 1
+                        else fixed_tail
+                    )
+            else:
+                rem_ep = sub_budget - len(_MIDDOT) - len(fixed_tail)
+                sub_text = (
+                    f"{_fit_mono_chars(ep, rem_ep, middle=True)}{_MIDDOT}{fixed_tail}"
+                    if rem_ep >= 1
+                    else fixed_tail
+                )
+    else:
+        if len(full_suffix) <= sub_budget:
+            sub_text = full_suffix
+        else:
+            fixed_tail = _MIDDOT.join(tail_fixed_parts)
+            if comp_str:
+                rem_comp = sub_budget - len(_MIDDOT) - len(fixed_tail)
+                sub_text = (
+                    f"{_fit_mono_chars(comp_str, rem_comp, middle=True)}{_MIDDOT}{fixed_tail}"
+                    if rem_comp >= 1
+                    else fixed_tail
+                )
+            else:
+                sub_text = fixed_tail
+
+    orig_title_parts: list[str] = []
+    if full_var_with_rev:
+        orig_title_parts.extend(full_var_with_rev)
+    if seen_compilers:
+        orig_title_parts.append(", ".join(seen_compilers))
+    orig_title_parts.append(tu_str)
+    if undeclared_variants:
+        orig_title_parts.append(omit_str)
+        orig_title_parts.append(f"Omitted undeclared variants: {', '.join(undeclared_variants)}")
+    full_orig_title = _MIDDOT.join(orig_title_parts)
+    sub_title = full_orig_title if (full_orig_title != sub_text or undeclared_variants or multi_compiler) else ""
 
     _render_card_header(
         parts,
@@ -1701,41 +2079,50 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
         parts.append("  </g>")
         return _svg_shell(width, y + empty_h + 16.0, title, c, parts)
 
-    # Global maxima across EVERY valid successful declared row in EVERY group
+    # Global maxima across EVERY unambiguous validated successful declared cell in EVERY group
     wall_max = max(
         (
-            float(r["wall_s"])
-            for _, _, grows in groups
-            for r in grows
-            if r.get("ok") and _is_valid_num(r.get("wall_s"))
+            float(cell["row"]["wall_s"])
+            for _, _, gcells in groups
+            for cell in gcells
+            if cell["_cell_kind"] == "single"
+            and cell["row"].get("ok")
+            and _is_valid_num(cell["row"].get("wall_s"))
         ),
         default=0.0,
     )
     rss_max = max(
         (
-            float(r["rss_mb"])
-            for _, _, grows in groups
-            for r in grows
-            if r.get("ok") and _is_valid_num(r.get("rss_mb"))
+            float(cell["row"]["rss_mb"])
+            for _, _, gcells in groups
+            for cell in gcells
+            if cell["_cell_kind"] == "single"
+            and cell["row"].get("ok")
+            and _is_valid_num(cell["row"].get("rss_mb"))
         ),
         default=0.0,
     )
     obj_max = max(
         (
-            float(r["obj_bytes"])
-            for _, _, grows in groups
-            for r in grows
-            if r.get("ok") and _is_valid_num(r.get("obj_bytes"))
+            float(cell["row"]["obj_bytes"])
+            for _, _, gcells in groups
+            for cell in gcells
+            if cell["_cell_kind"] == "single"
+            and cell["row"].get("ok")
+            and _is_valid_num(cell["row"].get("obj_bytes"))
         ),
         default=0.0,
     )
 
-    # Precompute object composition decision ONCE per row (reused for legend and painting)
+    # Precompute object composition decision ONCE per unambiguous cell (reused for legend and painting)
     obj_comp_by_id: dict[int, tuple[str, list[tuple[str, float, str]], str]] = {}
     obj_drawn_secs: set[str] = set()
     obj_drawn_total = False
-    for _, _, grows in groups:
-        for r in grows:
+    for _, _, gcells in groups:
+        for cell in gcells:
+            if cell["_cell_kind"] != "single":
+                continue
+            r = cell["row"]
             decision = _classify_object_composition(r, c)
             obj_comp_by_id[id(r)] = decision
             mode, segs, _ = decision
@@ -1746,29 +2133,31 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
             elif mode == "total":
                 obj_drawn_total = True
 
-    # Active-only legend items (suppress unused swatches & empty legends)
+    # Active-only legend items (suppress unused swatches & empty legends; ambiguous cells excluded)
     wall_drawn_vars = [
         vn
         for vn in var_names
         if any(
-            str(r.get("variant")) == vn
-            and r.get("ok")
-            and _is_valid_num(r.get("wall_s"))
-            and float(r["wall_s"]) > 0.0
-            for _, _, grows in groups
-            for r in grows
+            cell["_cell_kind"] == "single"
+            and cell["variant"] == vn
+            and cell["row"].get("ok")
+            and _is_valid_num(cell["row"].get("wall_s"))
+            and float(cell["row"]["wall_s"]) > 0.0
+            for _, _, gcells in groups
+            for cell in gcells
         )
     ]
     rss_drawn_vars = [
         vn
         for vn in var_names
         if any(
-            str(r.get("variant")) == vn
-            and r.get("ok")
-            and _is_valid_num(r.get("rss_mb"))
-            and float(r["rss_mb"]) > 0.0
-            for _, _, grows in groups
-            for r in grows
+            cell["_cell_kind"] == "single"
+            and cell["variant"] == vn
+            and cell["row"].get("ok")
+            and _is_valid_num(cell["row"].get("rss_mb"))
+            and float(cell["row"]["rss_mb"]) > 0.0
+            for _, _, gcells in groups
+            for cell in gcells
         )
     ]
 
@@ -1848,15 +2237,28 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
             )
         else:
             hdr_avail = 912.0
-        parts.append(
-            f'    <text data-role="section-heading" x="34.000" y="{cy + 15.0:.3f}" fill="{c["muted"]}" '
-            f'font-family="{_MONO}" font-size="12" font-weight="600">'
-            f"{_esc(_fit_mono(grp_lbl, hdr_avail, 12.0, middle=True))}</text>"
+        _append_matrix_section_heading(
+            parts,
+            x=34.0,
+            y=cy + 15.0,
+            grp_lbl=grp_lbl,
+            hdr_avail=hdr_avail,
+            c=c,
         )
         cy += 22.0
 
-        vmap = by_grp_var[(tu_name, comp_name)]
-        base_r = vmap.get(base_var)
+        cmap = resolved_cells[(tu_name, comp_name)]
+        base_cell = cmap.get(base_var)
+        base_ambig_count = (
+            int(base_cell["obs_count"])
+            if (base_cell is not None and base_cell["_cell_kind"] == "ambiguous")
+            else 0
+        )
+        base_r = (
+            base_cell["row"]
+            if (base_cell is not None and base_cell["_cell_kind"] == "single")
+            else None
+        )
         base_failed = base_r is not None and not bool(base_r.get("ok"))
         base_wall = (
             base_r.get("wall_s")
@@ -1864,12 +2266,42 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
             else None
         )
 
-        for r in grows:
-            vname = str(r.get("variant") or "")
+        for cell in grows:
+            vname = str(cell["variant"])
             alias = var_aliases.get(vname, _fit_mono_chars(vname, 9, middle=True))
+            is_base = vname == base_var
+            if cell["_cell_kind"] == "ambiguous":
+                obs_cnt = int(cell["obs_count"])
+                tt_amb = (
+                    f"{grp_lbl}{_MIDDOT}{vname}{_MIDDOT}Wall{_MIDDOT}"
+                    f"{obs_cnt} observations{_MIDDOT}Ambiguous observations{_MIDDOT}measurement excluded"
+                )
+                parts.append(
+                    f'    <g data-role="matrix-bar" data-metric="wall_s" '
+                    f'data-group="{_esc(grp_lbl)}" data-variant="{_esc(vname)}" '
+                    f'data-baseline="{"true" if is_base else "false"}" data-state="ambiguous">'
+                )
+                parts.append(f"      <title>{_esc(tt_amb)}</title>")
+                parts.append(
+                    f'      <text x="42.000" y="{cy + 17.0:.3f}" fill="{c["fg"]}" '
+                    f'font-family="{_MONO}" font-size="12" font-weight="500">{_esc(alias)}</text>'
+                )
+                _render_matrix_status_pill(
+                    parts,
+                    track_x=160.0,
+                    track_w=552.0,
+                    cy=cy,
+                    status_label="DUPLICATE",
+                    bg_color=c["warn_bg"],
+                    fg_color=c["warn"],
+                )
+                parts.append("    </g>")
+                cy += 26.0
+                continue
+
+            r = cell["row"]
             ok = bool(r.get("ok"))
             ws = r.get("wall_s") if ok and _is_valid_num(r.get("wall_s")) else None
-            is_base = vname == base_var
             # §4.4 strict state precedence: fail > missing > baseline > classify_delta
             if not ok:
                 state, pct = ("fail", None)
@@ -1877,6 +2309,8 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
                 state, pct = ("missing", None)
             elif is_base:
                 state, pct = ("baseline", None)
+            elif base_ambig_count > 0:
+                state, pct = ("missing", None)
             else:
                 state, pct = classify_delta(base_wall, ws, "matrix_wall_s")
 
@@ -1910,6 +2344,7 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
                 base_var=base_var,
                 base_val=base_wall,
                 base_failed=base_failed,
+                base_ambig_count=base_ambig_count,
                 state=state,
                 pct=pct,
                 row=r,
@@ -2026,15 +2461,28 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
             )
         else:
             hdr_avail = 434.0
-        parts.append(
-            f'    <text data-role="section-heading" x="34.000" y="{cy + 15.0:.3f}" fill="{c["muted"]}" '
-            f'font-family="{_MONO}" font-size="12" font-weight="600">'
-            f"{_esc(_fit_mono(grp_lbl, hdr_avail, 12.0, middle=True))}</text>"
+        _append_matrix_section_heading(
+            parts,
+            x=34.0,
+            y=cy + 15.0,
+            grp_lbl=grp_lbl,
+            hdr_avail=hdr_avail,
+            c=c,
         )
         cy += 22.0
 
-        vmap = by_grp_var[(tu_name, comp_name)]
-        base_r = vmap.get(base_var)
+        cmap = resolved_cells[(tu_name, comp_name)]
+        base_cell = cmap.get(base_var)
+        base_ambig_count = (
+            int(base_cell["obs_count"])
+            if (base_cell is not None and base_cell["_cell_kind"] == "ambiguous")
+            else 0
+        )
+        base_r = (
+            base_cell["row"]
+            if (base_cell is not None and base_cell["_cell_kind"] == "single")
+            else None
+        )
         base_failed = base_r is not None and not bool(base_r.get("ok"))
         base_rss = (
             base_r.get("rss_mb")
@@ -2042,18 +2490,50 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
             else None
         )
 
-        for r in grows:
-            vname = str(r.get("variant") or "")
+        for cell in grows:
+            vname = str(cell["variant"])
             alias = var_aliases.get(vname, _fit_mono_chars(vname, 9, middle=True))
+            is_base = vname == base_var
+            if cell["_cell_kind"] == "ambiguous":
+                obs_cnt = int(cell["obs_count"])
+                tt_amb = (
+                    f"{grp_lbl}{_MIDDOT}{vname}{_MIDDOT}Peak RSS{_MIDDOT}"
+                    f"{obs_cnt} observations{_MIDDOT}Ambiguous observations{_MIDDOT}measurement excluded"
+                )
+                parts.append(
+                    f'    <g data-role="matrix-bar" data-metric="rss_mb" '
+                    f'data-group="{_esc(grp_lbl)}" data-variant="{_esc(vname)}" '
+                    f'data-baseline="{"true" if is_base else "false"}" data-state="ambiguous">'
+                )
+                parts.append(f"      <title>{_esc(tt_amb)}</title>")
+                parts.append(
+                    f'      <text x="40.000" y="{cy + 17.0:.3f}" fill="{c["fg"]}" '
+                    f'font-family="{_MONO}" font-size="12" font-weight="500">{_esc(alias)}</text>'
+                )
+                _render_matrix_status_pill(
+                    parts,
+                    track_x=122.0,
+                    track_w=192.0,
+                    cy=cy,
+                    status_label="DUPLICATE",
+                    bg_color=c["warn_bg"],
+                    fg_color=c["warn"],
+                )
+                parts.append("    </g>")
+                cy += 26.0
+                continue
+
+            r = cell["row"]
             ok = bool(r.get("ok"))
             rss = r.get("rss_mb") if ok and _is_valid_num(r.get("rss_mb")) else None
-            is_base = vname == base_var
             if not ok:
                 state, pct = ("fail", None)
             elif rss is None:
                 state, pct = ("missing", None)
             elif is_base:
                 state, pct = ("baseline", None)
+            elif base_ambig_count > 0:
+                state, pct = ("missing", None)
             else:
                 state, pct = classify_delta(base_rss, rss, "rss_mb")
 
@@ -2068,6 +2548,7 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
                 base_var=base_var,
                 base_val=base_rss,
                 base_failed=base_failed,
+                base_ambig_count=base_ambig_count,
                 state=state,
                 pct=pct,
                 row=r,
@@ -2172,15 +2653,28 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
             )
         else:
             hdr_avail = 434.0
-        parts.append(
-            f'    <text data-role="section-heading" x="512.000" y="{cy + 15.0:.3f}" fill="{c["muted"]}" '
-            f'font-family="{_MONO}" font-size="12" font-weight="600">'
-            f"{_esc(_fit_mono(grp_lbl, hdr_avail, 12.0, middle=True))}</text>"
+        _append_matrix_section_heading(
+            parts,
+            x=512.0,
+            y=cy + 15.0,
+            grp_lbl=grp_lbl,
+            hdr_avail=hdr_avail,
+            c=c,
         )
         cy += 22.0
 
-        vmap = by_grp_var[(tu_name, comp_name)]
-        base_r = vmap.get(base_var)
+        cmap = resolved_cells[(tu_name, comp_name)]
+        base_cell = cmap.get(base_var)
+        base_ambig_count = (
+            int(base_cell["obs_count"])
+            if (base_cell is not None and base_cell["_cell_kind"] == "ambiguous")
+            else 0
+        )
+        base_r = (
+            base_cell["row"]
+            if (base_cell is not None and base_cell["_cell_kind"] == "single")
+            else None
+        )
         base_failed = base_r is not None and not bool(base_r.get("ok"))
         base_obj = (
             base_r.get("obj_bytes")
@@ -2188,18 +2682,51 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
             else None
         )
 
-        for r in grows:
-            vname = str(r.get("variant") or "")
+        for cell in grows:
+            vname = str(cell["variant"])
             alias = var_aliases.get(vname, _fit_mono_chars(vname, 9, middle=True))
+            is_base = vname == base_var
+            if cell["_cell_kind"] == "ambiguous":
+                obs_cnt = int(cell["obs_count"])
+                tt_amb = (
+                    f"{grp_lbl}{_MIDDOT}{vname}{_MIDDOT}Object{_MIDDOT}"
+                    f"{obs_cnt} observations{_MIDDOT}Ambiguous observations{_MIDDOT}measurement excluded"
+                )
+                parts.append(
+                    f'    <g data-role="matrix-bar" data-metric="obj_bytes" '
+                    f'data-group="{_esc(grp_lbl)}" data-variant="{_esc(vname)}" '
+                    f'data-baseline="{"true" if is_base else "false"}" data-state="ambiguous">'
+                )
+                parts.append(f"      <title>{_esc(tt_amb)}</title>")
+                parts.append(
+                    f'      <text x="518.000" y="{cy + 17.0:.3f}" fill="{c["fg"]}" '
+                    f'font-family="{_MONO}" font-size="12" font-weight="500">{_esc(alias)}</text>'
+                )
+                _render_matrix_status_pill(
+                    parts,
+                    track_x=600.0,
+                    track_w=192.0,
+                    cy=cy,
+                    status_label="DUPLICATE",
+                    bg_color=c["warn_bg"],
+                    fg_color=c["warn"],
+                )
+                parts.append("    </g>")
+                obj_row_counter += 1
+                cy += 26.0
+                continue
+
+            r = cell["row"]
             ok = bool(r.get("ok"))
             ob = r.get("obj_bytes") if ok and _is_valid_num(r.get("obj_bytes")) else None
-            is_base = vname == base_var
             if not ok:
                 state, pct = ("fail", None)
             elif ob is None:
                 state, pct = ("missing", None)
             elif is_base:
                 state, pct = ("baseline", None)
+            elif base_ambig_count > 0:
+                state, pct = ("missing", None)
             else:
                 state, pct = classify_delta(base_obj, ob, "obj_bytes")
 
@@ -2216,6 +2743,7 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
                 base_var=base_var,
                 base_val=base_obj,
                 base_failed=base_failed,
+                base_ambig_count=base_ambig_count,
                 state=state,
                 pct=pct,
                 row=r,
@@ -2256,7 +2784,7 @@ def render_matrix_svg(matrix_report: dict[str, Any], *, theme: str = "dark") -> 
                                     sn,
                                     192.0 * sb / obj_max,
                                     sc,
-                                    f"{sn}: {int(round(sb)):,} B ({_fmt_bytes_bin(sb)})",
+                                    _fmt_obj_seg_tooltip(sn, sb),
                                 )
                                 for sn, sb, sc in comp_segs
                                 if sb > _EPS
@@ -2571,42 +3099,54 @@ def _extract_honest_phases(tr: dict[str, Any]) -> dict[str, Any]:
     if e_val is None:
         reason = "ExecuteCompiler total unavailable"
         state = "missing"
+        other_dec: Decimal | None = None
     elif e_val == 0.0:
+        other_dec = None
         if overlap:
             reason = "Overlapping Frontend/Backend spans in raw trace"
             state = "unsplit"
         elif (f_val is not None and f_val > _EPS) or (b_val is not None and b_val > _EPS):
             reason = (
-                f"Frontend ({_fmt_tooltip_val(f_val, 'ms')}) + Backend ({_fmt_tooltip_val(b_val, 'ms')}) "
+                f"Frontend ({_fmt_tooltip_val(f_raw, 'ms')}) + Backend ({_fmt_tooltip_val(b_raw, 'ms')}) "
                 f"exceeds ExecuteCompiler (0.00 ms)"
             )
             state = "unsplit"
         else:
             segments = []
             state = "zero"
+            other_dec = Decimal("0")
     elif overlap:
         reason = "Overlapping Frontend/Backend spans in raw trace"
         state = "unsplit"
+        other_dec = None
     elif f_val is None or b_val is None:
         reason = "Frontend or Backend total unavailable"
         state = "unsplit"
-    elif f_val + b_val > e_val + _EPS:
-        reason = (
-            f"Frontend ({_fmt_tooltip_val(f_val, 'ms')}) + Backend ({_fmt_tooltip_val(b_val, 'ms')}) "
-            f"exceeds ExecuteCompiler ({_fmt_tooltip_val(e_val, 'ms')})"
-        )
-        state = "unsplit"
+        other_dec = None
     else:
-        other = max(0.0, e_val - f_val - b_val)
-        segs: list[tuple[str, float]] = []
-        if f_val > _EPS:
-            segs.append(("Frontend", f_val))
-        if b_val > _EPS:
-            segs.append(("Backend", b_val))
-        if other > _EPS:
-            segs.append(("Other", other))
-        segments = segs
-        state = "ok"
+        e_dec = _dec(e_raw)
+        f_dec = _dec(f_raw)
+        b_dec = _dec(b_raw)
+        res_dec = e_dec - f_dec - b_dec
+        if res_dec < Decimal("0"):
+            reason = (
+                f"Frontend ({_fmt_tooltip_val(f_raw, 'ms')}) + Backend ({_fmt_tooltip_val(b_raw, 'ms')}) "
+                f"exceeds ExecuteCompiler ({_fmt_tooltip_val(e_raw, 'ms')})"
+            )
+            state = "unsplit"
+            other_dec = None
+        else:
+            other_dec = res_dec
+            other_f = float(other_dec)
+            segs: list[tuple[str, float]] = []
+            if f_val > _EPS:
+                segs.append(("Frontend", f_val))
+            if b_val > _EPS:
+                segs.append(("Backend", b_val))
+            if other_dec > Decimal("0") and other_f > _EPS:
+                segs.append(("Other", other_f))
+            segments = segs
+            state = "ok"
 
     return {
         "exec_ms": e_val,
@@ -2615,10 +3155,46 @@ def _extract_honest_phases(tr: dict[str, Any]) -> dict[str, Any]:
         "fe_raw": f_raw if f_val is not None else None,
         "be_ms": b_val,
         "be_raw": b_raw if b_val is not None else None,
+        "other_dec": other_dec,
         "segments": segments,
         "state": state,
         "reason": reason,
     }
+
+
+def _fmt_trace_hotspot_delta_bounded(delta_ms: float, *, max_chars: int = 11) -> str:
+    """Width-aware formatter for signed Trace hotspot ms deltas (budget <= 11 chars)."""
+    base = _fmt_signed_ms(delta_ms)
+    if len(base) <= max_chars:
+        return base
+    sign = _MINUS if delta_ms < 0 else "+"
+    sec = abs(delta_ms) / 1000.0
+    for dec, th in ((2, True), (1, True), (0, True), (0, False)):
+        cand = f"{sign}{_fmt_sec_clean(sec, dec, thousands=th)}s"
+        if len(cand) <= max_chars:
+            return cand
+    for dec in (2, 1, 0):
+        cand = f"{sign}{_fmt_sci_compact(sec, dec)}s"
+        if len(cand) <= max_chars:
+            return cand
+    return _fit_mono_chars(f"{sign}{_fmt_sci_compact(sec, 0)}s", max_chars)
+
+
+def _fmt_trace_hotspot_pct_bounded(pct: float | None, *, max_chars: int = 11) -> str:
+    """Width-aware formatter for signed Trace hotspot percentage deltas (budget <= 11 chars)."""
+    base = _fmt_pct_signed(pct)
+    if pct is None or len(base) <= max_chars:
+        return base
+    sign = _MINUS if pct < 0 else "+"
+    mag = abs(pct)
+    for fmt in (f"{sign}{mag:,.0f}%", f"{sign}{mag:.0f}%"):
+        if len(fmt) <= max_chars:
+            return fmt
+    for dec in (2, 1, 0):
+        cand = f"{sign}{_fmt_sci_compact(mag, dec)}%"
+        if len(cand) <= max_chars:
+            return cand
+    return _fit_mono_chars(f"{sign}{_fmt_sci_compact(mag, 0)}%", max_chars)
 
 
 def _format_trace_hotspot_delta(
@@ -2639,8 +3215,8 @@ def _format_trace_hotspot_delta(
         return ("new", "new")
     assert before_ms is not None and after_ms is not None
     if float(before_ms) < 20.0:
-        return (_fmt_signed_ms(float(after_ms) - float(before_ms)), state)
-    return (_fmt_pct_signed(pct), state)
+        return (_fmt_trace_hotspot_delta_bounded(float(after_ms) - float(before_ms), max_chars=11), state)
+    return (_fmt_trace_hotspot_pct_bounded(pct, max_chars=11), state)
 
 
 def _derive_trace_context_spec(
@@ -2779,6 +3355,88 @@ def _smell_evidence_title(smell: dict[str, Any], endpoint_label: str) -> str:
     return _MIDDOT.join(bits)
 
 
+def _fmt_sec_clean(sec: float, decimals: int, *, thousands: bool = True) -> str:
+    """Format nonnegative seconds with nonzero guard and stripped trailing zeros."""
+    if sec == 0.0:
+        return "0"
+    thresh = 0.5 * (10.0 ** (-decimals))
+    if sec < thresh:
+        if decimals > 0:
+            return f"<{10.0 ** (-decimals):.{decimals}f}"
+        return "<1"
+    s = f"{sec:,.{decimals}f}" if thousands else f"{sec:.{decimals}f}"
+    if decimals > 0 and "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return s
+
+
+def _fmt_sci_compact(val: float, decimals: int) -> str:
+    if val == 0.0:
+        return "0"
+    if val < 1e-6:
+        return "<1e-6"
+    raw = f"{val:.{decimals}e}"
+    mant, exp_s = raw.split("e", 1)
+    if "." in mant:
+        mant = mant.rstrip("0").rstrip(".")
+    return f"{mant}e{int(exp_s)}"
+
+
+def _fmt_trace_hotspot_ms_single(ms: float | None, *, max_chars: int = 17) -> str:
+    """Width-aware formatter for a single or one-sided Trace hotspot duration."""
+    if not _is_valid_num(ms):
+        return _EMDASH
+    base = _fmt_ms_compact(ms)
+    if len(base) <= max_chars:
+        return base
+    sec = float(ms) / 1000.0
+    for dec, th in ((2, True), (1, True), (0, True), (0, False)):
+        cand = f"{_fmt_sec_clean(sec, dec, thousands=th)}s"
+        if len(cand) <= max_chars:
+            return cand
+    for dec in (2, 1, 0):
+        cand = f"{_fmt_sci_compact(sec, dec)}s"
+        if len(cand) <= max_chars:
+            return cand
+    return _fit_mono_chars(f"{_fmt_sci_compact(sec, 0)}s", max_chars)
+
+
+def _fmt_trace_hotspot_ms_pair(
+    before_ms: float | None,
+    after_ms: float | None,
+    *,
+    max_chars: int = 17,
+) -> str:
+    """Width-aware formatter for Trace comparison hotspot pairs (budget 17 chars = 136px)."""
+    b_ok = _is_valid_num(before_ms)
+    a_ok = _is_valid_num(after_ms)
+    base = _fmt_ms_pair(before_ms, after_ms)
+    if len(base) <= max_chars:
+        return base
+    if not (b_ok and a_ok):
+        bs = _fmt_trace_hotspot_ms_single(before_ms, max_chars=max(4, max_chars - 4))
+        as_ = _fmt_trace_hotspot_ms_single(after_ms, max_chars=max(4, max_chars - 4))
+        return f"{bs} {_ARROW} {as_}"
+
+    bs_f = float(before_ms) / 1000.0
+    as_f = float(after_ms) / 1000.0
+    for dec, th in ((2, True), (1, True), (0, True), (0, False)):
+        cand = (
+            f"{_fmt_sec_clean(bs_f, dec, thousands=th)} {_ARROW} "
+            f"{_fmt_sec_clean(as_f, dec, thousands=th)}s"
+        )
+        if len(cand) <= max_chars:
+            return cand
+    for dec in (1, 0):
+        cand = f"{_fmt_sci_compact(bs_f, dec)} {_ARROW} {_fmt_sci_compact(as_f, dec)}s"
+        if len(cand) <= max_chars:
+            return cand
+    cand_tight = f"{_fmt_sci_compact(bs_f, 0)}{_ARROW}{_fmt_sci_compact(as_f, 0)}s"
+    if len(cand_tight) <= max_chars:
+        return cand_tight
+    return _fit_mono_chars(cand_tight, max_chars)
+
+
 def _fmt_trace_hero_dur(ms: float) -> str:
     """Format ExecuteCompiler duration for hero pill (seconds for >= 50ms, ms below)."""
     if ms == 0.0:
@@ -2830,10 +3488,10 @@ def render_trace_svg(
                 suffix_s = "same"
             else:
                 suffix_s = _fmt_pct_signed(h_pct)
-            h_txt = f"{b_disp} {_ARROW} {a_disp}  {suffix_s}"
+            h_txt = f"{b_disp} {_ARROW} {a_disp}{_MIDDOT}{suffix_s}"
             b_comp = _fmt_build_s(b_exec / 1000.0)
             a_comp = _fmt_build_s(a_exec / 1000.0)
-            h_compact = f"{b_comp} {_ARROW} {a_comp} {suffix_s}"
+            h_compact = f"{b_comp} {_ARROW} {a_comp}{_MIDDOT}{suffix_s}"
             if h_state == "good":
                 h_fg, h_bg = c["good"], c["good_bg"]
             elif h_state == "bad":
@@ -3190,16 +3848,26 @@ def render_trace_svg(
             tot_w = e_v * phase_scale
             fe_w = (f_v or 0.0) * phase_scale
             be_w = (b_v or 0.0) * phase_scale
-            seg_tuples = [
-                (
-                    seg_nm,
-                    seg_ms * phase_scale,
-                    phase_palette[seg_nm],
-                    f"{row_lbl} {seg_nm}: {_fmt_tooltip_val(seg_ms, 'ms')} ({(seg_ms / e_v) * 100.0:.1f}% of ExecuteCompiler)",
+            seg_tuples = []
+            for seg_nm, seg_ms in segs:
+                if seg_ms <= _EPS:
+                    continue
+                if seg_nm == "Frontend":
+                    seg_val_s = _fmt_tooltip_val(pinfo["fe_raw"], "ms")
+                elif seg_nm == "Backend":
+                    seg_val_s = _fmt_tooltip_val(pinfo["be_raw"], "ms")
+                elif seg_nm == "Other" and pinfo.get("other_dec") is not None:
+                    seg_val_s = f"{_fmt_dec_fixed(pinfo['other_dec'], 2, thousands=True)} ms"
+                else:
+                    seg_val_s = _fmt_tooltip_val(seg_ms, "ms")
+                seg_tuples.append(
+                    (
+                        seg_nm,
+                        seg_ms * phase_scale,
+                        phase_palette[seg_nm],
+                        f"{row_lbl} {seg_nm}: {seg_val_s} ({(seg_ms / e_v) * 100.0:.1f}% of ExecuteCompiler)",
+                    )
                 )
-                for seg_nm, seg_ms in segs
-                if seg_ms > _EPS
-            ]
             has_div = f_v is not None and f_v > 0.0 and b_v is not None and b_v > 0.0
             div_x = (108.0 + f_v * phase_scale) if has_div else None
             _render_compound_bar(
@@ -3255,7 +3923,7 @@ def render_trace_svg(
         parts.append("    </g>")
 
     if diag_lines:
-        first_diag_y = y + (96.0 if has_vs else 68.0)
+        first_diag_y = y + (92.0 if has_vs else 64.0)
         char_w = 0.64 * 11.0
         sep_w = len(_MIDDOT) * char_w
         for line_i, dline in enumerate(diag_lines):
@@ -3531,6 +4199,8 @@ def render_trace_svg(
         )
 
     if active_cats:
+        hs_track_w = 252.0 if has_vs else 396.0
+        hs_max_end_x = 452.0 + hs_track_w  # 704.0 comparison, 848.0 single
         cursor = y_b + 34.0
         flat_idx = 0
         for cat_pos, (cid, ctitle, crows) in enumerate(active_cats):
@@ -3547,9 +4217,9 @@ def render_trace_svg(
                 f'font-family="{_SANS}" font-size="12" font-weight="600">{_esc(ctitle)}</text>'
             )
             parts.append(
-                f'    <text x="704.000" y="{cursor + 16.0:.3f}" text-anchor="end" '
+                f'    <text x="{hs_max_end_x:.3f}" y="{cursor + 16.0:.3f}" text-anchor="end" '
                 f'fill="{c["muted"]}" font-family="{_MONO}" font-size="11">'
-                f'{_esc(f"max {_fmt_ms_compact(cat_max)}")}</text>'
+                f'{_esc(f"max {_fmt_trace_hotspot_ms_single(cat_max, max_chars=14)}")}</text>'
             )
             cursor += 24.0
 
@@ -3575,16 +4245,16 @@ def render_trace_svg(
                 if has_vs:
                     if one_sided_before:
                         d_txt, h_state = ("Before only", "missing")
-                        val_txt = _fmt_ms_compact(b_ms)
+                        val_txt = _fmt_trace_hotspot_ms_single(b_ms, max_chars=17)
                     elif one_sided_after:
                         d_txt, h_state = ("After only", "missing")
-                        val_txt = _fmt_ms_compact(a_ms)
+                        val_txt = _fmt_trace_hotspot_ms_single(a_ms, max_chars=17)
                     else:
                         d_txt, h_state = _format_trace_hotspot_delta(b_ms, a_ms, gate_total_ms)
-                        val_txt = _fmt_ms_pair(b_ms, a_ms)
+                        val_txt = _fmt_trace_hotspot_ms_pair(b_ms, a_ms, max_chars=17)
                 else:
                     d_txt, h_state = ("", "single")
-                    val_txt = _fmt_ms_compact(a_ms)
+                    val_txt = _fmt_trace_hotspot_ms_single(a_ms, max_chars=11)
 
                 tt_bits = [r["full_name"], f"Category: {cid}"]
                 if r["kind"]:
@@ -3628,19 +4298,19 @@ def render_trace_svg(
                     f'font-family="{_MONO}" font-size="12" font-weight="500">{_esc(lbl)}</text>'
                 )
                 parts.append(
-                    f'      <rect x="452.000" y="{cursor + 6.0:.3f}" width="252.000" height="14.000" '
+                    f'      <rect x="452.000" y="{cursor + 6.0:.3f}" width="{hs_track_w:.3f}" height="14.000" '
                     f'rx="2.500" fill="{c["track"]}"/>'
                 )
                 if has_vs:
-                    bw_b = (252.0 * b_ms / cat_max) if (b_ms is not None and b_ms > 0.0 and cat_max > 0.0) else 0.0
-                    bw_a = (252.0 * a_ms / cat_max) if (a_ms is not None and a_ms > 0.0 and cat_max > 0.0) else 0.0
+                    bw_b = (hs_track_w * b_ms / cat_max) if (b_ms is not None and b_ms > 0.0 and cat_max > 0.0) else 0.0
+                    bw_a = (hs_track_w * a_ms / cat_max) if (a_ms is not None and a_ms > 0.0 and cat_max > 0.0) else 0.0
                     _render_paired_bars(
                         parts,
                         defs,
                         clip_id=f"trace-hs-{row_clip_idx}",
                         x=452.0,
                         y=cursor + 6.0,
-                        track_w=252.0,
+                        track_w=hs_track_w,
                         top_w=bw_b,
                         bot_w=bw_a,
                         top_fill=c["slate"],
@@ -3657,7 +4327,7 @@ def render_trace_svg(
                     )
                 else:
                     if a_ms is not None and a_ms > 0.0 and cat_max > 0.0:
-                        bw_a = 252.0 * a_ms / cat_max
+                        bw_a = hs_track_w * a_ms / cat_max
                         parts.append(
                             f'      <rect x="452.000" y="{cursor + 6.0:.3f}" width="{bw_a:.6f}" height="14.000" '
                             f'rx="{min(2.5, bw_a / 2.0, 7.0):.6f}" fill="{c["blue"]}"/>'
@@ -3725,6 +4395,8 @@ def _index_diff_pass1(snap: dict[str, Any] | None) -> dict[str, Any]:
 
     hdrs: list[Any] = p1["headers"]
     valid_by_path: dict[str, dict[str, Any]] = {}
+    canon_banned_by_path: dict[str, dict[str, list[str]]] = {}
+    canon_culprits_by_path: dict[str, dict[str, str]] = {}
     all_paths: set[str] = set()
     duplicate_paths: set[str] = set()
     failed_paths: set[str] = set()
@@ -3744,6 +4416,8 @@ def _index_diff_pass1(snap: dict[str, Any] | None) -> dict[str, Any]:
         if hp in all_paths:
             duplicate_paths.add(hp)
             valid_by_path.pop(hp, None)
+            canon_banned_by_path.pop(hp, None)
+            canon_culprits_by_path.pop(hp, None)
             continue
         all_paths.add(hp)
         if item.get("timed_out"):
@@ -3756,21 +4430,33 @@ def _index_diff_pass1(snap: dict[str, Any] | None) -> dict[str, Any]:
         valid_by_path[hp] = item
         if not _is_valid_nonneg_int(item.get("pp_loc")):
             invalid_loc_paths.add(hp)
-        if not isinstance(item.get("banned"), dict):
+        c_banned, c_culs, b_ok = canonicalize_banned_observations(
+            hp,
+            item.get("banned"),
+            item.get("banned_culprits"),
+        )
+        if not b_ok:
             invalid_banned_paths.add(hp)
+        else:
+            canon_banned_by_path[hp] = c_banned
+            canon_culprits_by_path[hp] = c_culs
 
-    # Check declared banned_list
+    # Check declared banned_list using shared canonicalization helper
     has_banned_list = "banned_list" in p1 and p1["banned_list"] is not None
     banned_list_valid = True
     banned_set: frozenset[str] | None = None
     if has_banned_list:
         raw_bl = p1["banned_list"]
-        if isinstance(raw_bl, list) and all(isinstance(x, str) for x in raw_bl):
-            banned_set = frozenset(
-                x.strip().strip("<>").replace("\\", "/")
-                for x in raw_bl
-                if x.strip()
-            )
+        if isinstance(raw_bl, list):
+            canon_bl: set[str] = set()
+            for x in raw_bl:
+                cx = canonicalize_banned_key(x)
+                if cx is None:
+                    banned_list_valid = False
+                    break
+                canon_bl.add(cx)
+            if banned_list_valid:
+                banned_set = frozenset(canon_bl)
         else:
             banned_list_valid = False
 
@@ -3789,6 +4475,8 @@ def _index_diff_pass1(snap: dict[str, Any] | None) -> dict[str, Any]:
         "has_headers": True,
         "raw_count": len(hdrs),
         "valid_by_path": valid_by_path,
+        "canon_banned_by_path": canon_banned_by_path,
+        "canon_culprits_by_path": canon_culprits_by_path,
         "all_paths": all_paths,
         "duplicate_paths": duplicate_paths,
         "failed_paths": failed_paths,
@@ -3875,21 +4563,21 @@ def _extract_banned_scorecard(
     def _collect(idx: dict[str, Any]) -> tuple[dict[str, set[str]], dict[str, Counter[str]]]:
         b_hdrs: dict[str, set[str]] = defaultdict(set)
         b_culs: dict[str, Counter[str]] = defaultdict(Counter)
+        cb_map = idx.get("canon_banned_by_path") or {}
+        cc_map = idx.get("canon_culprits_by_path") or {}
         for hname, h in idx["valid_by_path"].items():
-            banned_dict = h.get("banned") or {}
-            culprits_dict = h.get("banned_culprits") if isinstance(h.get("banned_culprits"), dict) else {}
-            seen_bn: set[str] = set()
-            for bname, chain in banned_dict.items():
-                bn = str(bname)
-                if bn in seen_bn:
+            if hname in cb_map:
+                c_banned = cb_map[hname]
+                c_culs = cc_map.get(hname, {})
+            else:
+                c_banned, c_culs, ok_b = canonicalize_banned_observations(
+                    hname, h.get("banned"), h.get("banned_culprits")
+                )
+                if not ok_b:
                     continue
-                seen_bn.add(bn)
+            for bn in c_banned:
                 b_hdrs[bn].add(hname)
-                culprit = culprits_dict.get(bname)
-                if not culprit and isinstance(chain, list) and len(chain) >= 2:
-                    culprit = str(chain[-2])
-                if not culprit:
-                    culprit = hname
+                culprit = c_culs.get(bn) or hname
                 b_culs[bn][_short_culprit_name(str(culprit))] += 1
         return b_hdrs, b_culs
 
@@ -4010,6 +4698,106 @@ def _tornado_bar_path(bar_x: float, bar_y: float, bar_w: float, bar_h: float, *,
     )
 
 
+def _fmt_banned_count_pair(b_cnt: int, a_cnt: int, *, max_chars: int = 13) -> str:
+    """Format affected-header counts with commas, removing arrow padding or compacting only above max_chars."""
+    s = f"{b_cnt:,} {_ARROW} {a_cnt:,}"
+    if len(s) <= max_chars:
+        return s
+    s_tight = f"{b_cnt:,}{_ARROW}{a_cnt:,}"
+    if len(s_tight) <= max_chars:
+        return s_tight
+
+    def _compact_int(n: int) -> str:
+        if n >= 1_000_000_000:
+            v = n / 1_000_000_000.0
+            return f"{v:.0f}B" if v >= 100.0 else f"{v:.1f}B".replace(".0B", "B")
+        if n >= 1_000_000:
+            v = n / 1_000_000.0
+            return f"{v:.0f}M" if v >= 100.0 else f"{v:.1f}M".replace(".0M", "M")
+        if n >= 1_000:
+            v = n / 1_000.0
+            return f"{v:.0f}k" if v >= 100.0 else f"{v:.1f}k".replace(".0k", "k")
+        return str(n)
+
+    c_pad = f"{_compact_int(b_cnt)} {_ARROW} {_compact_int(a_cnt)}"
+    if len(c_pad) <= max_chars:
+        return c_pad
+    return f"{_compact_int(b_cnt)}{_ARROW}{_compact_int(a_cnt)}"
+
+
+def _disambiguate_diff_header_labels(top_hdr_groups: list[dict[str, Any]], *, max_chars: int = 39) -> dict[str, str]:
+    """
+    Collectively fit and disambiguate selected tornado header group labels after ranking/grouping.
+    Keys each row by its normalized full representative path, preserves exact ` (+N same)` suffix,
+    resolves colliding cores via `_ensure_unique_fitted_labels()`, rechecks globally, and allocates
+    deterministic `#1`, `#2` discriminators inside the core budget if necessary.
+    """
+    keys: list[str] = []
+    sfxs: dict[str, str] = {}
+    core_budgets: dict[str, int] = {}
+    cores: dict[str, str] = {}
+    labels: dict[str, str] = {}
+
+    for grp in top_hdr_groups:
+        k = grp["rep"]
+        n_extra = len(grp["members"]) - 1
+        sfx = f" (+{n_extra} same)" if n_extra > 0 else ""
+        cb = max(1, max_chars - len(sfx))
+        core = _fit_mono_chars(k, cb, middle=True)
+        keys.append(k)
+        sfxs[k] = sfx
+        core_budgets[k] = cb
+        cores[k] = core
+        labels[k] = f"{core}{sfx}"
+
+    if len(keys) <= 1:
+        return labels
+
+    def _label_collisions() -> list[list[str]]:
+        by_lbl: dict[str, list[str]] = defaultdict(list)
+        for k in keys:
+            by_lbl[labels[k]].append(k)
+        return [grp for grp in by_lbl.values() if len(grp) > 1]
+
+    # Step 1: resolve colliding visible labels over colliding cores using smallest core budget in group
+    for cgrp in _label_collisions():
+        min_cb = min(core_budgets[k] for k in cgrp)
+        resolved = _ensure_unique_fitted_labels(
+            cgrp,
+            {k: cores[k] for k in cgrp},
+            {k: k for k in cgrp},
+            min_cb,
+            middle=True,
+        )
+        for k in cgrp:
+            cores[k] = resolved[k]
+            labels[k] = f"{cores[k]}{sfxs[k]}"
+
+    # Step 2: global recheck with deterministic #1, #2 discriminators inside each row's core budget
+    for _ in range(len(keys) + 4):
+        cols = _label_collisions()
+        if not cols:
+            break
+        used = set(labels.values())
+        for cgrp in cols:
+            counter = 1
+            for k in cgrp:
+                cb = core_budgets[k]
+                sfx = sfxs[k]
+                while True:
+                    disc = f"#{counter}"
+                    cand_core = _fit_mono_chars(k, cb, suffix=disc, middle=True)
+                    cand_lbl = f"{cand_core}{sfx}"
+                    counter += 1
+                    if cand_lbl not in used:
+                        cores[k] = cand_core
+                        labels[k] = cand_lbl
+                        used.add(cand_lbl)
+                        break
+
+    return labels
+
+
 def render_diff_svg(
     diff_data: dict[str, Any],
     *,
@@ -4025,10 +4813,11 @@ def render_diff_svg(
     parts: list[str] = []
     defs: list[str] = []
 
+    snaps_is_seq = isinstance(snapshots, (list, tuple))
     labels: list[str] = list(diff_data.get("labels") or ["before", "after"])
     base_lbl = labels[0] if labels else "before"
     cand_lbl = labels[-1] if len(labels) >= 2 else base_lbl
-    multi_snap = len(labels) > 2 or (snapshots is not None and len(snapshots) > 2)
+    multi_snap = len(labels) > 2 or (snaps_is_seq and len(snapshots) > 2)
 
     title = f"BSSan Diff \u2014 {base_lbl} {_ARROW} {cand_lbl}"
     ctx_spec = {
@@ -4042,12 +4831,13 @@ def render_diff_svg(
     p1_source = (
         p1_data.get("_all_changed")
         if isinstance(p1_data.get("_all_changed"), list)
-        else (p1_data.get("headers") or [])
+        else (p1_data.get("headers") if isinstance(p1_data.get("headers"), list) else [])
     )
     raw_total_changed = p1_data.get("total_changed_headers")
+    has_explicit_total_changed = _is_valid_nonneg_int(raw_total_changed)
     total_changed_headers = (
         int(raw_total_changed)
-        if _is_valid_nonneg_int(raw_total_changed)
+        if has_explicit_total_changed
         else len(p1_source)
     )
 
@@ -4055,8 +4845,11 @@ def render_diff_svg(
     p3_tus: list[dict[str, Any]] = list(p3_data.get("tus") or [])
     n_tus = len(p3_tus)
 
-    # §2.1 Index actual endpoint Pass 1 snapshots ONCE before ranking
-    has_two_snaps = bool(snapshots and len(snapshots) >= 2)
+    # §2.1 Three explicit snapshot branches:
+    #   1. snapshots is None -> direct reduced diff observations
+    #   2. supplied sequence of >=2 snapshots with valid Pass 1 header lists -> indexed exclusively
+    #   3. any other supplied snapshots collection -> Pass 1 comparison unavailable (no fallback!)
+    has_two_snaps = bool(snaps_is_seq and len(snapshots) >= 2)
     base_p1_idx = _index_diff_pass1(snapshots[0]) if has_two_snaps else {"has_headers": False}
     cand_p1_idx = _index_diff_pass1(snapshots[-1]) if has_two_snaps else {"has_headers": False}
     have_p1_indexes = bool(base_p1_idx.get("has_headers") and cand_p1_idx.get("has_headers"))
@@ -4066,9 +4859,63 @@ def render_diff_svg(
     any_eligible_loc_pair = False
     comparable_loc_changes = 0
     unavailable_headers_set: set[str] = set()
+    unavailable_count = 0
     coverage_incomplete = False
+    supplied_unusable_reason = ""
 
-    if have_p1_indexes:
+    if snapshots is None:
+        # Branch 1: Direct render_diff_svg(diff_data) without snapshots
+        seen_p1_counts: Counter[str] = Counter()
+        for row in p1_source:
+            if isinstance(row, dict):
+                hp = _norm_diff_header(row.get("header"))
+                if hp:
+                    seen_p1_counts[hp] += 1
+        dup_p1 = {hp for hp, cnt in seen_p1_counts.items() if cnt > 1}
+        unavailable_headers_set |= dup_p1
+        if dup_p1:
+            coverage_incomplete = True
+
+        for row in p1_source:
+            if not isinstance(row, dict):
+                coverage_incomplete = True
+                continue
+            hp = _norm_diff_header(row.get("header"))
+            if not hp or hp in dup_p1:
+                continue
+            vals = row.get("pp_loc")
+            if (
+                not isinstance(vals, list)
+                or len(vals) < 2
+                or not _is_valid_nonneg_int(vals[0])
+                or not _is_valid_nonneg_int(vals[-1])
+            ):
+                unavailable_headers_set.add(hp)
+                coverage_incomplete = True
+                continue
+            bv_i, av_i = int(vals[0]), int(vals[-1])
+            any_eligible_loc_pair = True
+            if bv_i != av_i:
+                comparable_loc_changes += 1
+            state, _ = classify_delta(bv_i, av_i, "pp_loc")
+            if state in ("good", "bad") or (state == "new" and av_i >= absolute_floor("pp_loc") - _EPS):
+                hdr_groups_map[(bv_i, av_i)].append(hp)
+
+        has_comp_flag = p1_data.get("_has_comparable_loc")
+        if not p1_source:
+            if has_comp_flag is False:
+                any_eligible_loc_pair = False
+            elif has_explicit_total_changed and int(raw_total_changed) == 0 and has_comp_flag is not False:
+                any_eligible_loc_pair = True
+            else:
+                any_eligible_loc_pair = False
+                if has_explicit_total_changed and int(raw_total_changed) > 0:
+                    coverage_incomplete = True
+        elif has_comp_flag is False and not any_eligible_loc_pair:
+            any_eligible_loc_pair = False
+        unavailable_count = len(unavailable_headers_set)
+    elif have_p1_indexes:
+        # Branch 2: Authoritative indexed endpoint Pass 1 snapshots
         b_valid = base_p1_idx["valid_by_path"]
         a_valid = cand_p1_idx["valid_by_path"]
         unavailable_headers_set |= (
@@ -4123,37 +4970,34 @@ def render_diff_svg(
             any_eligible_loc_pair = True
         unavailable_count = len(unavailable_headers_set) + unavail_extra
     else:
-        # Direct render_diff_svg(diff_data) without snapshots
-        seen_p1_counts: Counter[str] = Counter()
-        for row in p1_source:
-            if isinstance(row, dict):
-                hp = _norm_diff_header(row.get("header"))
-                if hp:
-                    seen_p1_counts[hp] += 1
-        dup_p1 = {hp for hp, cnt in seen_p1_counts.items() if cnt > 1}
-        unavailable_headers_set |= dup_p1
-        if dup_p1:
-            coverage_incomplete = True
-
-        for row in p1_source:
-            if not isinstance(row, dict):
-                continue
-            hp = _norm_diff_header(row.get("header"))
-            if not hp or hp in dup_p1:
-                continue
-            vals = row.get("pp_loc") or []
-            if len(vals) < 2 or not _is_valid_nonneg_int(vals[0]) or not _is_valid_nonneg_int(vals[-1]):
-                unavailable_headers_set.add(hp)
-                coverage_incomplete = True
-                continue
-            bv_i, av_i = int(vals[0]), int(vals[-1])
-            any_eligible_loc_pair = True
-            if bv_i != av_i:
-                comparable_loc_changes += 1
-            state, _ = classify_delta(bv_i, av_i, "pp_loc")
-            if state in ("good", "bad") or (state == "new" and av_i >= absolute_floor("pp_loc") - _EPS):
-                hdr_groups_map[(bv_i, av_i)].append(hp)
-        unavailable_count = len(unavailable_headers_set)
+        # Branch 3: Supplied snapshots collection is unusable — NEVER fall back to reduced diff data!
+        coverage_incomplete = True
+        comparable_loc_changes = 0
+        any_eligible_loc_pair = False
+        unavail_extra = 0
+        if not snaps_is_seq:
+            supplied_unusable_reason = "Invalid snapshots collection"
+        elif len(snapshots) < 2:
+            supplied_unusable_reason = "Fewer than two snapshots supplied"
+            if len(snapshots) == 1:
+                only_idx = _index_diff_pass1(snapshots[0])
+                if only_idx.get("has_headers"):
+                    unavailable_headers_set |= only_idx["all_paths"]
+                    unavail_extra += only_idx["invalid_id_count"]
+        else:
+            if base_p1_idx.get("has_headers"):
+                unavailable_headers_set |= base_p1_idx["all_paths"]
+                unavail_extra += base_p1_idx["invalid_id_count"]
+            if cand_p1_idx.get("has_headers"):
+                unavailable_headers_set |= cand_p1_idx["all_paths"]
+                unavail_extra += cand_p1_idx["invalid_id_count"]
+            if not base_p1_idx.get("has_headers") and not cand_p1_idx.get("has_headers"):
+                supplied_unusable_reason = "Missing or invalid Pass 1 header scan on both sides"
+            elif not base_p1_idx.get("has_headers"):
+                supplied_unusable_reason = "Missing or invalid Pass 1 header scan in baseline"
+            else:
+                supplied_unusable_reason = "Missing or invalid Pass 1 header scan in candidate"
+        unavailable_count = len(unavailable_headers_set) + unavail_extra
 
     if coverage_incomplete:
         sub_parts = [
@@ -4185,11 +5029,20 @@ def render_diff_svg(
 
     # Extract measured ExecuteCompiler per TU from snapshots (if supplied) for timing gate
     tu_exec_gate_ms: dict[str, float] = {}
-    if snapshots and len(snapshots) >= 2:
+    if snaps_is_seq and len(snapshots) >= 2:
         for snap in (snapshots[0], snapshots[-1]):
-            for tu_obj in (snap.get("pass3") or {}).get("tus") or []:
+            if not isinstance(snap, dict):
+                continue
+            sp3 = snap.get("pass3")
+            if not isinstance(sp3, dict) or not isinstance(sp3.get("tus"), list):
+                continue
+            for tu_obj in sp3["tus"]:
+                if not isinstance(tu_obj, dict):
+                    continue
                 tname = str(tu_obj.get("tu") or "")
-                ex = ((tu_obj.get("trace") or {}).get("totals_ms") or {}).get("ExecuteCompiler")
+                tr_o = tu_obj.get("trace")
+                tot_o = tr_o.get("totals_ms") if isinstance(tr_o, dict) else None
+                ex = tot_o.get("ExecuteCompiler") if isinstance(tot_o, dict) else None
                 if tname and _is_valid_num(ex) and float(ex) > 0.0:
                     tu_exec_gate_ms[tname] = max(tu_exec_gate_ms.get(tname, 0.0), float(ex))
 
@@ -4463,6 +5316,7 @@ def render_diff_svg(
             tt_bits.append(f"Other materially changed TUs: {'; '.join(other_entries)}")
         tornado_row_specs.append(
             {
+                "section": 1,
                 "row_y": ry,
                 "zebra": (idx % 2 == 1),
                 "label_txt": fitted_lbl,
@@ -4474,12 +5328,11 @@ def render_diff_svg(
             }
         )
 
+    resolved_hdr_labels = _disambiguate_diff_header_labels(top_hdr_groups, max_chars=39)
     for idx, grp in enumerate(top_hdr_groups):
         ry = sec2_rows_y + 26.0 * idx
         sec2_track_ys.append(ry + 6.0)
-        n_extra = len(grp["members"]) - 1
-        sfx = f" (+{n_extra} same)" if n_extra > 0 else ""
-        fitted_hdr = _fit_mono_chars(grp["rep"], 39, suffix=sfx, middle=True)
+        fitted_hdr = resolved_hdr_labels[grp["rep"]]
         val_txt = _fmt_loc_pair(grp["before"], grp["after"])
         loc_pair_tt = _fmt_tooltip_pair(
             grp["before"], grp["after"], "int", pct=grp["pct"], state=grp["state"]
@@ -4487,6 +5340,7 @@ def render_diff_svg(
         tt_bits = [", ".join(grp["members"]), f"PP LOC {loc_pair_tt}"]
         tornado_row_specs.append(
             {
+                "section": 2,
                 "row_y": ry,
                 "zebra": (idx % 2 == 1),
                 "label_txt": fitted_hdr,
@@ -4572,7 +5426,8 @@ def render_diff_svg(
         )
 
     # Layer 3: Measured colored paths inside datum groups
-    measured_track_ys: list[float] = []
+    sec1_measured_ys: list[float] = []
+    sec2_measured_ys: list[float] = []
     for spec in tornado_row_specs:
         ry = spec["row_y"]
         st = spec["state"]
@@ -4591,7 +5446,10 @@ def render_diff_svg(
             bar_col = c["good"] if pct < 0.0 else c["bad"]
             is_overflow = pct > 100.0 + _EPS
             if bar_w > 0.0:
-                measured_track_ys.append(ry + 6.0)
+                if spec["section"] == 1:
+                    sec1_measured_ys.append(ry + 6.0)
+                else:
+                    sec2_measured_ys.append(ry + 6.0)
                 d_path = _tornado_bar_path(
                     bar_x, ry + 6.0, bar_w, 14.0, negative=(pct < 0.0), overflow=is_overflow
                 )
@@ -4625,13 +5483,17 @@ def render_diff_svg(
         )
         parts.append("    </g>")
 
-    # Layer 4: Exactly ONE continuous zero spine from first measured track top to last bottom
-    if measured_track_ys:
-        spine_top = min(measured_track_ys)
-        spine_bot = max(measured_track_ys) + 14.0
+    # Layer 4: Exactly ONE segmented zero-spine <path> spanning per-section measured track ranges
+    spine_cmds: list[str] = []
+    for sec_ys in (sec1_measured_ys, sec2_measured_ys):
+        if sec_ys:
+            s_top = min(sec_ys)
+            s_bot = max(sec_ys) + 14.0
+            spine_cmds.append(f"M 512.000 {s_top:.3f} V {s_bot:.3f}")
+    if spine_cmds:
         parts.append(
-            f'    <line data-role="zero-spine" x1="512.000" y1="{spine_top:.3f}" '
-            f'x2="512.000" y2="{spine_bot:.3f}" stroke="{c["spine"]}" stroke-width="1.5"/>'
+            f'    <path data-role="zero-spine" d="{" ".join(spine_cmds)}" '
+            f'fill="none" stroke="{c["spine"]}" stroke-width="1.5" stroke-linecap="butt"/>'
         )
 
     # Optional structural warning (22px allocation, baseline +16)
@@ -4657,6 +5519,8 @@ def render_diff_svg(
     banned_ok, banned_unavail_reason, banned_pop_note = _validate_banned_comparison(
         base_p1_idx, cand_p1_idx
     )
+    if not banned_ok and not banned_unavail_reason and supplied_unusable_reason:
+        banned_unavail_reason = supplied_unusable_reason
 
     if not banned_ok:
         panel_b_h = 68.0
@@ -4862,9 +5726,22 @@ def render_diff_svg(
             cul_disp = f"{cul_prefix}{fitted_path}{sfx_cul}"
 
         delta_inf = _fmt_tooltip_delta(b_cnt, a_cnt, "int")
-        tt_bits = [
-            f"{row['label']}{_MIDDOT}Affected headers: {b_cnt:,} {_ARROW} {a_cnt:,}{_MIDDOT}\u0394 {delta_inf}{_MIDDOT}{st_txt}"
+        tt_head_parts = [
+            row["label"],
+            f"Affected headers: {b_cnt:,} {_ARROW} {a_cnt:,}",
+            f"\u0394 {delta_inf}",
         ]
+        if row["pct"] is not None:
+            tt_head_parts.append(_fmt_pct_signed(row["pct"]))
+        if st == "eliminated":
+            tt_head_parts.append("Eliminated")
+        elif st == "added":
+            tt_head_parts.append("Added")
+        elif st == "increased":
+            tt_head_parts.append("Increased")
+        elif st == "reduced":
+            tt_head_parts.append("Reduced")
+        tt_bits = [_MIDDOT.join(tt_head_parts)]
         if added_culs:
             tt_bits.append("Added: " + ", ".join(f"{p} ({n})" for p, n in added_culs))
         if fixed_culs:
@@ -4872,6 +5749,7 @@ def render_diff_svg(
         if rem_culs:
             tt_bits.append("Remaining: " + ", ".join(f"{p} ({n})" for p, n in rem_culs))
 
+        cnt_disp = _fmt_banned_count_pair(b_cnt, a_cnt, max_chars=13)
         parts.append(
             f'    <g data-role="banned-row" data-state="{_esc(st_attr)}">'
         )
@@ -4902,7 +5780,7 @@ def render_diff_svg(
         parts.append(
             f'      <text x="434.000" y="{ry + 17.0:.3f}" text-anchor="end" fill="{c["fg"]}" '
             f'font-family="{_MONO}" font-size="12" font-weight="500">'
-            f"{_esc(f'{b_cnt} {_ARROW} {a_cnt}')}</text>"
+            f"{_esc(cnt_disp)}</text>"
         )
         parts.append(
             f'      <text x="450.000" y="{ry + 17.0:.3f}" fill="{st_col}" '
@@ -4987,6 +5865,7 @@ def _nice_time_ticks(max_s: float) -> list[float]:
     if max_s <= 0.0:
         return []
     candidates = [
+        0.0001, 0.0002, 0.0005, 0.001, 0.002,
         0.005, 0.01, 0.02, 0.05,
         0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 20.0,
         30.0, 60.0, 120.0, 180.0, 300.0, 600.0, 1200.0,
@@ -4999,14 +5878,51 @@ def _nice_time_ticks(max_s: float) -> list[float]:
     ticks: list[float] = []
     cur = step
     while cur < max_s - _EPS:
-        ticks.append(round(cur, 6))
+        ticks.append(round(cur, 8))
         cur += step
     return ticks
 
 
-def _fmt_axis_sec(sec: float, *, terminal: bool = False) -> str:
+def _fmt_axis_sec(
+    sec: float,
+    *,
+    terminal: bool = False,
+    use_ms: bool = False,
+    decimals: int | None = None,
+) -> str:
+    if use_ms:
+        ms = sec * 1000.0
+        if abs(ms) <= _EPS:
+            return "0 ms"
+        if decimals is not None:
+            if decimals == 0:
+                if ms >= 0.5 and abs(ms - round(ms)) < 1e-6:
+                    return f"{int(round(ms))} ms"
+                # Fall through to fractional precision if sub-integer
+                s = f"{ms:.3f}".rstrip("0").rstrip(".")
+                return f"{s} ms" if s != "0" else f"{ms:.4g} ms"
+            s = f"{ms:.{decimals}f}".rstrip("0").rstrip(".")
+            if s == "0" and ms > 0.0:
+                for p in range(decimals + 1, 7):
+                    s2 = f"{ms:.{p}f}".rstrip("0").rstrip(".")
+                    if s2 != "0":
+                        return f"{s2} ms"
+                return f"{ms:.2g} ms"
+            return f"{s} ms"
+        if ms >= 1.0 - 1e-6 and abs(ms - round(ms)) < 1e-6:
+            return f"{int(round(ms))} ms"
+        prec = 2 if ms >= 0.01 else (4 if ms >= 0.0001 else 6)
+        s = f"{ms:.{prec}f}".rstrip("0").rstrip(".")
+        if s == "0" and ms > 0.0:
+            return f"{ms:.2g} ms"
+        return f"{s} ms"
+
     if abs(sec) <= _EPS:
         return "0s"
+    if decimals is not None:
+        if decimals == 0 and abs(sec - round(sec)) < 1e-6:
+            return f"{int(round(sec))}s"
+        return f"{sec:.{decimals}f}s"
     if sec < 0.050:
         return _fmt_build_s(sec)
     if terminal:
@@ -5026,8 +5942,9 @@ def _select_collision_free_ticks(
     min_gap_px: float = 12.0,
 ) -> list[tuple[float, float, str, str]]:
     """
-    Return [(sec, x_px, label, anchor), ...] reserving 0s and exact max_wall_s,
-    greedily accepting interior ticks with >= min_gap_px bbox separation at 11px mono (7.04px/char).
+    Return [(sec, x_px, label, anchor), ...] reserving origin and exact max_wall_s,
+    selecting one unit from max_wall_s (ms for <1s, s for >=1s), guaranteeing unique
+    labels and >= min_gap_px bbox separation at 11px mono (7.04px/char).
     """
     if max_wall_s <= 0.0:
         return []
@@ -5035,21 +5952,37 @@ def _select_collision_free_ticks(
     def _tw(lbl: str) -> float:
         return len(lbl) * 7.04
 
-    origin_lbl = "0s"
+    use_ms = max_wall_s < 1.0 - _EPS
+    raw_ticks = _nice_time_ticks(max_wall_s)
+
+    # Pick minimum precision that distinguishes all candidate tick values
+    chosen_dec: int | None = None
+    for cand_dec in (None, 1, 2, 3, 4):
+        probe_lbls = [
+            _fmt_axis_sec(0.0, use_ms=use_ms, decimals=cand_dec),
+            *[_fmt_axis_sec(tk, terminal=False, use_ms=use_ms, decimals=cand_dec) for tk in raw_ticks],
+            _fmt_axis_sec(max_wall_s, terminal=True, use_ms=use_ms, decimals=cand_dec),
+        ]
+        if len(set(probe_lbls)) == len(probe_lbls):
+            chosen_dec = cand_dec
+            break
+
+    origin_lbl = _fmt_axis_sec(0.0, use_ms=use_ms, decimals=chosen_dec)
     origin_w = _tw(origin_lbl)
     origin_right = chart_x + origin_w
 
-    end_lbl = _fmt_axis_sec(max_wall_s, terminal=True)
+    end_lbl = _fmt_axis_sec(max_wall_s, terminal=True, use_ms=use_ms, decimals=chosen_dec)
     end_w = _tw(end_lbl)
     end_x = chart_x + chart_w
     end_left = end_x - end_w
 
     accepted: list[tuple[float, float, str, str]] = [(0.0, chart_x, origin_lbl, "start")]
+    used_labels: set[str] = {origin_lbl, end_lbl}
     prev_right = origin_right
 
-    for tk in _nice_time_ticks(max_wall_s):
-        lbl = _fmt_axis_sec(tk, terminal=False)
-        if lbl == origin_lbl or lbl == end_lbl:
+    for tk in raw_ticks:
+        lbl = _fmt_axis_sec(tk, terminal=False, use_ms=use_ms, decimals=chosen_dec)
+        if lbl in used_labels:
             continue
         tx = chart_x + (tk / max_wall_s) * chart_w
         tw = _tw(lbl)
@@ -5057,6 +5990,7 @@ def _select_collision_free_ticks(
         right = tx + tw / 2.0
         if left >= prev_right + min_gap_px and right <= end_left - min_gap_px:
             accepted.append((tk, tx, lbl, "middle"))
+            used_labels.add(lbl)
             prev_right = right
 
     if end_left >= origin_right + min_gap_px:
@@ -5091,10 +6025,11 @@ def _norm_int_opt(v: Any) -> int | None:
 def _normalize_build_band(rep: dict[str, Any]) -> dict[str, Any]:
     """
     Construct a validated per-band view before hero, subtitle, scale, events,
-    slowest jobs, directory rows, or finish positions (§5.2).
+    slowest jobs, directory rows, or finish positions (§5.1, §5.6).
     """
     wall_ms = _norm_num_opt(rep.get("wall_ms"))
-    work_ms = _norm_num_opt(rep.get("total_cpu_ms"))
+    raw_work_supplied = ("total_cpu_ms" in rep) and (rep.get("total_cpu_ms") is not None)
+    explicit_work_ms = _norm_num_opt(rep.get("total_cpu_ms"))
     eff_par = float(rep["effective_parallelism"]) if _is_valid_num(rep.get("effective_parallelism")) else None
     peak = _norm_int_opt(rep.get("peak_concurrency"))
     tu_count = _norm_int_opt(rep.get("tu_count"))
@@ -5103,71 +6038,86 @@ def _normalize_build_band(rep: dict[str, Any]) -> dict[str, Any]:
 
     timeline_events: list[dict[str, Any]] = []
     compile_events: list[dict[str, Any]] = []
+    positive_compile_events: list[dict[str, Any]] = []
+    all_valid_events: list[dict[str, Any]] = []
+    recorded_compile_count = 0
+    all_events_complete = has_events_array
+    observed_kind_counts: Counter[str] = Counter()
 
     if has_events_array:
         for ev_idx, ev in enumerate(rep["events"]):
             if not isinstance(ev, dict):
+                all_events_complete = False
                 continue
-            st = _norm_num_opt(ev.get("rel_start_ms"))
-            en = _norm_num_opt(ev.get("rel_end_ms"))
-            dur = _norm_num_opt(ev.get("dur_ms"))
+            iv = validate_build_event_interval(ev)
+            st = iv["rel_start_ms"]
+            en = iv["rel_end_ms"]
+            dur = iv["dur_ms"]
             lane = _norm_int_opt(ev.get("lane"))
+            kind_raw = str(ev.get("kind") or "other").strip() or "other"
+            kind_bucket = kind_raw if kind_raw in ("compile", "pch", "link", "other") else "other"
+            observed_kind_counts[kind_bucket] += 1
+            if kind_raw == "compile":
+                recorded_compile_count += 1
 
-            timeline_ok = False
-            if st is not None and en is not None:
-                if float(en) >= float(st):
-                    span = float(en) - float(st)
-                    if dur is None:
-                        dur = int(span) if span.is_integer() else span
-                        timeline_ok = lane is not None and float(dur) > 0.0
-                    elif abs(span - float(dur)) <= max(1.0, 0.01 * max(float(dur), span)):
-                        timeline_ok = lane is not None and float(dur) > 0.0
-            elif st is not None and dur is not None and en is None:
-                en_f = float(st) + float(dur)
-                en = int(en_f) if en_f.is_integer() else en_f
-                timeline_ok = lane is not None and float(dur) > 0.0
+            if iv["contradictory"] or dur is None:
+                all_events_complete = False
 
-            raw_out = str(ev.get("output") or "").strip()
-            norm_out = raw_out.replace("\\", "/")
-            raw_disp = str(ev.get("display_name") or "").strip().replace("\\", "/")
-            raw_src = str(ev.get("source_rel") or "").strip().replace("\\", "/")
-            raw_tgt = str(ev.get("target") or "").strip().replace("\\", "/")
-            raw_dir = str(ev.get("directory") or "").strip().replace("\\", "/")
-            if norm_out and (not raw_src or not raw_disp):
-                p_disp, p_tgt, p_dir, p_src = parse_ninja_output_display(norm_out)
-                if not raw_src:
-                    raw_src = p_src
-                if not raw_tgt:
-                    raw_tgt = "" if p_tgt == "(root)" else p_tgt
-                if not raw_dir:
-                    raw_dir = p_dir
-                if not raw_disp:
-                    raw_disp = p_disp
-            if ": " in raw_disp:
-                dt, ds = raw_disp.split(": ", 1)
-                if not raw_tgt:
-                    raw_tgt = dt.strip()
-                if not raw_src:
-                    raw_src = ds.strip()
-            kind = str(ev.get("kind") or "other").strip() or "other"
+            timeline_ok = bool(
+                iv["interval_ok"]
+                and lane is not None
+                and dur is not None
+                and float(dur) > 0.0
+            )
+
+            ident = normalize_compile_identity(ev, fallback_idx=ev_idx)
             rec = {
                 "event_idx": ev_idx,
-                "output": raw_out,
-                "display_name": raw_disp or raw_src or raw_out or f"job#{ev_idx}",
-                "source_rel": raw_src or raw_disp or raw_out,
-                "target": "" if raw_tgt == "(root)" else raw_tgt,
-                "directory": raw_dir or ".",
-                "kind": kind,
+                "output": ident["raw_out"],
+                "norm_out": ident["norm_out"],
+                "display_name": ident["display_name"],
+                "source_rel": ident["source_rel"],
+                "target": ident["norm_tgt"],
+                "directory": ident["directory"],
+                "kind": kind_raw,
                 "rel_start_ms": st,
                 "rel_end_ms": en,
                 "dur_ms": dur,
                 "lane": lane,
                 "timeline_ok": timeline_ok,
+                "contradictory": bool(iv["contradictory"]),
             }
+            if not iv["contradictory"] and dur is not None:
+                all_valid_events.append(rec)
             if timeline_ok:
                 timeline_events.append(rec)
-            if kind == "compile" and dur is not None and float(dur) > 0.0:
+            if kind_raw == "compile" and not iv["contradictory"] and dur is not None:
                 compile_events.append(rec)
+                if float(dur) > 0.0:
+                    positive_compile_events.append(rec)
+
+    # §5.1 Resolve Work denominator ONCE before constructing either panel
+    work_ms: int | float | None = None
+    if explicit_work_ms is not None:
+        work_ms = explicit_work_ms
+    elif not raw_work_supplied and has_events_array and all_events_complete:
+        total_targets = _norm_int_opt(rep.get("total_targets"))
+        if total_targets is not None and total_targets == len(rep["events"]):
+            kind_counts_ok = True
+            for field_k, kind_k in (
+                ("tu_count", "compile"),
+                ("pch_count", "pch"),
+                ("link_count", "link"),
+                ("other_count", "other"),
+            ):
+                if field_k in rep and rep[field_k] is not None:
+                    val_c = _norm_int_opt(rep[field_k])
+                    if val_c is None or val_c != observed_kind_counts[kind_k]:
+                        kind_counts_ok = False
+                        break
+            if kind_counts_ok:
+                total_sum = sum((float(e["dur_ms"]) for e in all_valid_events), 0.0)
+                work_ms = int(total_sum) if total_sum.is_integer() else total_sum
 
     # Derive layout-only lane count if peak_concurrency is missing (display '—' for actual missing peak)
     if peak is not None and peak > 0:
@@ -5175,12 +6125,13 @@ def _normalize_build_band(rep: dict[str, Any]) -> dict[str, Any]:
     else:
         layout_lanes = max((int(e["lane"]) + 1 for e in timeline_events if e["lane"] is not None), default=1)
 
-    # Slowest compile TU (never non-compile; complete events array overrides stale max_tu)
+    # Slowest compile TU (positive durations only; never non-compile; events array overrides stale max_tu)
     slowest_compile: dict[str, Any] | None = None
+    max_tu_compile: dict[str, Any] | None = None
     if has_events_array:
-        if compile_events:
+        if positive_compile_events:
             slowest_compile = min(
-                compile_events,
+                positive_compile_events,
                 key=lambda e: (
                     -float(e["dur_ms"]),
                     e["display_name"],
@@ -5193,33 +6144,115 @@ def _normalize_build_band(rep: dict[str, Any]) -> dict[str, Any]:
     else:
         mt = rep.get("max_tu")
         if isinstance(mt, dict) and (mt.get("kind") in (None, "", "compile")):
-            mt_dur = _norm_num_opt(mt.get("dur_ms"))
-            if mt_dur is not None and float(mt_dur) > 0.0:
-                mt_dn = str(mt.get("display_name") or mt.get("source_rel") or "")
-                if mt_dn:
-                    slowest_compile = {
+            recorded_compile_count += 1
+            mt_iv = validate_build_event_interval(mt)
+            if not mt_iv["contradictory"] and mt_iv["dur_ms"] is not None:
+                mt_ident = normalize_compile_identity(mt, fallback_idx=0)
+                if mt_ident["display_name"] or mt_ident["source_rel"]:
+                    max_tu_compile = {
                         "event_idx": None,
-                        "output": str(mt.get("output") or ""),
-                        "display_name": mt_dn,
-                        "source_rel": str(mt.get("source_rel") or mt_dn),
-                        "target": str(mt.get("target") or ""),
-                        "directory": str(mt.get("directory") or "."),
+                        "output": mt_ident["raw_out"],
+                        "norm_out": mt_ident["norm_out"],
+                        "display_name": mt_ident["display_name"],
+                        "source_rel": mt_ident["source_rel"],
+                        "target": mt_ident["norm_tgt"],
+                        "directory": mt_ident["directory"],
                         "kind": "compile",
-                        "rel_start_ms": _norm_num_opt(mt.get("rel_start_ms")),
-                        "rel_end_ms": _norm_num_opt(mt.get("rel_end_ms")),
-                        "dur_ms": mt_dur,
+                        "rel_start_ms": mt_iv["rel_start_ms"],
+                        "rel_end_ms": mt_iv["rel_end_ms"],
+                        "dur_ms": mt_iv["dur_ms"],
                         "lane": _norm_int_opt(mt.get("lane")),
                         "timeline_ok": False,
                     }
+                    if float(mt_iv["dur_ms"]) > 0.0:
+                        slowest_compile = max_tu_compile
 
-    # Validated single-mode compile top_tus (complete events array takes precedence over stale top_tus)
+    # Validate top_tus (when no events array) and directory rows BEFORE checking Work trustworthiness
+    raw_top_tus: list[dict[str, Any]] = []
+    if not has_events_array:
+        for t_idx, tr in enumerate(rep.get("top_tus") or []):
+            if not isinstance(tr, dict):
+                continue
+            if tr.get("kind") not in (None, "", "compile"):
+                continue
+            recorded_compile_count += 1
+            t_iv = validate_build_event_interval(tr)
+            if t_iv["contradictory"] or t_iv["dur_ms"] is None:
+                continue
+            t_ident = normalize_compile_identity(tr, fallback_idx=t_idx)
+            if not t_ident["display_name"]:
+                continue
+            raw_top_tus.append(
+                {
+                    "obs_key": f"t:{t_idx}:{t_ident['display_name']}",
+                    "display_name": t_ident["display_name"],
+                    "source_rel": t_ident["source_rel"],
+                    "target": t_ident["norm_tgt"],
+                    "dur_ms": t_iv["dur_ms"],
+                    "kind": "compile",
+                }
+            )
+        if not raw_top_tus and max_tu_compile is not None and max_tu_compile.get("dur_ms") is not None:
+            raw_top_tus.append(
+                {
+                    "obs_key": f"m:0:{max_tu_compile['display_name']}",
+                    "display_name": max_tu_compile["display_name"],
+                    "source_rel": max_tu_compile["source_rel"],
+                    "target": max_tu_compile["target"],
+                    "dur_ms": max_tu_compile["dur_ms"],
+                    "kind": "compile",
+                }
+            )
+
+    raw_dir_rows: list[dict[str, Any]] = []
+    for dr in rep.get("by_directory") or []:
+        if not isinstance(dr, dict):
+            continue
+        dms = _norm_num_opt(dr.get("cpu_ms"))
+        if dms is None or float(dms) <= 0.0:
+            continue
+        dcnt = _norm_int_opt(dr.get("count"))
+        raw_dir_rows.append(
+            {
+                "directory": str(dr.get("directory") or "."),
+                "cpu_ms": dms,
+                "count": dcnt,
+            }
+        )
+
+    # Check Work denominator trustworthiness and disjoint-sum consistency ONCE (§5.1)
+    # Propagates suppressed contradictory Work to hero, subtitle, TU shares, and directory shares.
+    ev_sum = sum((float(e["dur_ms"]) for e in all_valid_events), 0.0) if has_events_array else 0.0
+    top_sum = sum((float(t["dur_ms"]) for t in raw_top_tus), 0.0) if not has_events_array else 0.0
+    max_tu_dur = float(max_tu_compile["dur_ms"]) if max_tu_compile is not None else 0.0
+    known_activity_lb = max(ev_sum, top_sum, max_tu_dur)
+    if work_ms is not None:
+        w_raw_f = float(work_ms)
+        w_chk_tol = max(1e-6, 1e-9 * max(w_raw_f, known_activity_lb))
+        if known_activity_lb > w_raw_f + w_chk_tol:
+            work_ms = None
+
+    work_f = float(work_ms) if (work_ms is not None and float(work_ms) > 0.0) else None
+    work_tol = max(1e-6, 1e-9 * work_f) if work_f is not None else 0.0
+    dirs_sum_ok = True
+    if work_f is not None and raw_dir_rows:
+        dir_sum = sum((float(d["cpu_ms"]) for d in raw_dir_rows), 0.0)
+        if dir_sum > work_f + work_tol:
+            dirs_sum_ok = False
+
+    # Validated single-mode compile rows (complete events array takes precedence over stale top_tus)
     single_compile_rows: list[dict[str, Any]] = []
     if has_events_array:
-        denom = float(work_ms) if (work_ms is not None and float(work_ms) > 0.0) else (
-            sum(float(e["dur_ms"]) for e in timeline_events if e["dur_ms"] is not None) or 1.0
+        ordered_c = sorted(
+            compile_events,
+            key=lambda e: (-float(e["dur_ms"]), e["display_name"], e["event_idx"]),
         )
-        ordered_c = sorted(compile_events, key=lambda e: (-float(e["dur_ms"]), e["display_name"]))
         for ce in ordered_c[:8]:
+            cdur_f = float(ce["dur_ms"])
+            if work_f is not None and cdur_f <= work_f + work_tol:
+                pct_val: float | None = round((cdur_f / work_f) * 100.0, 1)
+            else:
+                pct_val = None
             single_compile_rows.append(
                 {
                     "obs_key": f"s:{ce['event_idx']}:{ce['display_name']}",
@@ -5227,52 +6260,33 @@ def _normalize_build_band(rep: dict[str, Any]) -> dict[str, Any]:
                     "source_rel": ce["source_rel"],
                     "target": ce["target"],
                     "dur_ms": ce["dur_ms"],
-                    "pct_total_cpu": round((float(ce["dur_ms"]) / denom) * 100.0, 1) if denom > 0 else None,
+                    "pct_total_cpu": pct_val,
                     "kind": "compile",
                 }
             )
     else:
-        for t_idx, tr in enumerate(rep.get("top_tus") or []):
-            if not isinstance(tr, dict):
-                continue
-            if tr.get("kind") not in (None, "", "compile"):
-                continue
-            tdur = _norm_num_opt(tr.get("dur_ms"))
-            if tdur is None:
-                continue
-            tdn = str(tr.get("display_name") or tr.get("source_rel") or "")
-            if not tdn:
-                continue
-            tpct = float(tr["pct_total_cpu"]) if _is_valid_num(tr.get("pct_total_cpu")) else None
-            single_compile_rows.append(
-                {
-                    "obs_key": f"t:{t_idx}:{tdn}",
-                    "display_name": tdn,
-                    "source_rel": str(tr.get("source_rel") or tdn),
-                    "target": str(tr.get("target") or ""),
-                    "dur_ms": tdur,
-                    "pct_total_cpu": tpct,
-                    "kind": "compile",
-                }
-            )
-        single_compile_rows = single_compile_rows[:8]
+        for row_t in raw_top_tus[:8]:
+            tdur_f = float(row_t["dur_ms"])
+            if work_f is not None and tdur_f <= work_f + work_tol:
+                row_t["pct_total_cpu"] = round((tdur_f / work_f) * 100.0, 1)
+            else:
+                row_t["pct_total_cpu"] = None
+            single_compile_rows.append(row_t)
 
-    # Validated directory rows
+    # Recalculate directory shares from resolved trustworthy Work (ignore stale supplied pct_cpu)
     dir_rows: list[dict[str, Any]] = []
-    for dr in rep.get("by_directory") or []:
-        if not isinstance(dr, dict):
-            continue
-        dms = _norm_num_opt(dr.get("cpu_ms"))
-        if dms is None or float(dms) <= 0.0:
-            continue
-        dpct = float(dr["pct_cpu"]) if _is_valid_num(dr.get("pct_cpu")) else None
-        dcnt = _norm_int_opt(dr.get("count"))
+    for dr in raw_dir_rows[:8]:
+        dms_f = float(dr["cpu_ms"])
+        if work_f is not None and dirs_sum_ok and dms_f <= work_f + work_tol:
+            dpct: float | None = round((dms_f / work_f) * 100.0, 1)
+        else:
+            dpct = None
         dir_rows.append(
             {
-                "directory": str(dr.get("directory") or "."),
-                "cpu_ms": dms,
+                "directory": dr["directory"],
+                "cpu_ms": dr["cpu_ms"],
                 "pct_cpu": dpct,
-                "count": dcnt,
+                "count": dr["count"],
             }
         )
 
@@ -5288,9 +6302,12 @@ def _normalize_build_band(rep: dict[str, Any]) -> dict[str, Any]:
         "has_events_array": has_events_array,
         "timeline_events": timeline_events,
         "compile_events": compile_events,
+        "positive_compile_events": positive_compile_events,
+        "recorded_compile_count": recorded_compile_count,
         "slowest_compile": slowest_compile,
+        "max_tu_compile": max_tu_compile,
         "single_compile_rows": single_compile_rows,
-        "dir_rows": dir_rows[:8],
+        "dir_rows": dir_rows,
     }
 
 
@@ -5449,12 +6466,14 @@ def render_build_svg(
         tu_a_s = f"{tu_cnt_a:,}" if tu_cnt_a is not None else _EMDASH
         pk_b_s = str(peak_b) if peak_b is not None else _EMDASH
         pk_a_s = str(peak_a) if peak_a is not None else _EMDASH
+        tu_unit_cmp = "TU" if (tu_cnt_b == 1 and tu_cnt_a == 1) else "TUs"
+        pk_unit_cmp = "worker" if (peak_b == 1 and peak_a == 1) else "workers"
 
         sub_txt = (
-            f"{tu_b_s} {_ARROW} {tu_a_s} TUs{_MIDDOT}"
+            f"{tu_b_s} {_ARROW} {tu_a_s} {tu_unit_cmp}{_MIDDOT}"
             f"Wall {_fmt_build_s_pair(wall_s_b, wall_s_a)}{_MIDDOT}"
             f"Work {_fmt_build_s_pair(work_s_b, work_s_a)}{_MIDDOT}"
-            f"Peak {pk_b_s} {_ARROW} {pk_a_s} workers"
+            f"Peak {pk_b_s} {_ARROW} {pk_a_s} {pk_unit_cmp}"
         )
 
         # Hero classification with strict worker-mismatch > toolchain > regression precedence
@@ -5515,7 +6534,7 @@ def render_build_svg(
         hero_tt = (
             f"Wall {_fmt_tooltip_pair(wall_ms_b, wall_ms_a, 'exact_ms', pct=w_pct, state=w_state)}{_MIDDOT}"
             f"Work (sum of job elapsed durations) {_fmt_tooltip_pair(work_ms_b, work_ms_a, 'exact_ms', pct=k_pct, state=k_state)}{_MIDDOT}"
-            f"Peak {pk_b_s} {_ARROW} {pk_a_s} workers{_MIDDOT}{hero_reason}"
+            f"Peak {pk_b_s} {_ARROW} {pk_a_s} {pk_unit_cmp}{_MIDDOT}{hero_reason}"
         )
         hero_spec = {
             "text": h_txt,
@@ -5530,11 +6549,16 @@ def render_build_svg(
         title = f"BSSan Build Timeline \u2014 {label}"
         ctx_spec = {"kind": "single", "text": label, "title": label}
         tu_a_s = f"{tu_cnt_a:,}" if tu_cnt_a is not None else _EMDASH
+        tu_unit_s = "TU" if tu_cnt_a == 1 else "TUs"
         par_s = f"{eff_par_a:.2f}{_MULT} parallel" if eff_par_a is not None else f"{_EMDASH} parallel"
-        pk_a_s = f"Peak {peak_a} workers" if peak_a is not None else f"Peak {_EMDASH} workers"
+        pk_a_s = (
+            f"Peak {peak_a} {'worker' if peak_a == 1 else 'workers'}"
+            if peak_a is not None
+            else f"Peak {_EMDASH} workers"
+        )
         tail_part = f"{_MIDDOT}Idle tail {_fmt_build_s(tail_s_a)}" if tail_s_a is not None else ""
         sub_txt = (
-            f"{tu_a_s} TUs{_MIDDOT}Wall {_fmt_build_s(wall_s_a)}{_MIDDOT}"
+            f"{tu_a_s} {tu_unit_s}{_MIDDOT}Wall {_fmt_build_s(wall_s_a)}{_MIDDOT}"
             f"Work {_fmt_build_s(work_s_a)}{_MIDDOT}{par_s}{_MIDDOT}{pk_a_s}{tail_part}"
         )
         par_hero = f"{eff_par_a:.1f}{_MULT} parallel" if eff_par_a is not None else f"{_EMDASH} parallel"
@@ -5593,13 +6617,34 @@ def render_build_svg(
         "other": c["slate"],
     }
 
+    # §5.3 Compute finish positions & reference eligibility BEFORE inline label fitting
+    pre_has_valid = [
+        bv["wall_ms"] is not None and float(bv["wall_ms"]) > 0.0 and scale > 0.0
+        for _, _, bv, _ in bands
+    ]
+    pre_fin_x = [
+        round(chart_x + float(bv["wall_ms"]) * scale, 3) if pre_has_valid[i] else chart_x
+        for i, (_, _, bv, _) in enumerate(bands)
+    ]
+    ref_x_global: float | None = None
+    longer_band_idx: int | None = None
+    if has_vs and len(bands) == 2 and pre_has_valid[0] and pre_has_valid[1]:
+        fx0, fx1 = pre_fin_x[0], pre_fin_x[1]
+        if abs(fx0 - fx1) >= 8.0:
+            if fx1 < fx0:
+                ref_x_global = fx1
+                longer_band_idx = 0
+            else:
+                ref_x_global = fx0
+                longer_band_idx = 1
+
     # Precompute band layouts, drawn categories, and whether slowest compile fits inline in amber bar
     band_layouts: list[dict[str, Any]] = []
     drawn_kinds: set[str] = set()
     any_slowest_drawn = False
 
-    for _, _, bv, _ in bands:
-        has_valid_wall = bv["wall_ms"] is not None and float(bv["wall_ms"]) > 0.0 and scale > 0.0
+    for b_idx, (_, _, bv, _) in enumerate(bands):
+        has_valid_wall = pre_has_valid[b_idx]
         layout_pk = max(1, int(bv["layout_lanes"]))
         shown = min(layout_pk, max_lanes_cap)
         omitted = max(0, layout_pk - shown)
@@ -5612,9 +6657,9 @@ def render_build_svg(
         sc = bv["slowest_compile"]
         sc_idx = sc["event_idx"] if sc is not None else None
         slowest_inline_fits = False
+        band_fin_x = pre_fin_x[b_idx]
 
         if has_valid_wall:
-            band_fin_x = round(chart_x + float(bv["wall_ms"]) * scale, 3)
             by_lane_pre: dict[int, list[dict[str, Any]]] = defaultdict(list)
             for ev in bv["timeline_events"]:
                 ln = ev["lane"]
@@ -5640,12 +6685,19 @@ def render_build_svg(
                         if lh >= 13.0:
                             base_nm = ev["source_rel"].replace("\\", "/").rsplit("/", 1)[-1]
                             if base_nm and w_ev >= len(base_nm) * 6.72 + 10.0:
-                                slowest_inline_fits = True
+                                clear_of_ref = True
+                                if ref_x_global is not None and b_idx == longer_band_idx:
+                                    ref_left = ref_x_global - 5.0
+                                    ref_right = ref_x_global + 5.0
+                                    text_left = x_ev + 5.0
+                                    text_right = text_left + 6.72 * len(base_nm)
+                                    if text_left <= ref_right and text_right >= ref_left:
+                                        clear_of_ref = False
+                                if clear_of_ref:
+                                    slowest_inline_fits = True
                     else:
                         k = ev["kind"]
                         drawn_kinds.add(k if k in ("compile", "pch", "link", "other") else "other")
-        else:
-            band_fin_x = chart_x
 
         band_layouts.append(
             {
@@ -5689,14 +6741,6 @@ def render_build_svg(
         if max_wall_ms > 0.0
         else []
     )
-
-    # Precompute reference x (so gridlines skip any coincident reference x!)
-    ref_x_global: float | None = None
-    if has_vs and len(bands) == 2 and band_layouts[0]["has_valid_wall"] and band_layouts[1]["has_valid_wall"]:
-        fx0 = band_layouts[0]["band_fin_x"]
-        fx1 = band_layouts[1]["band_fin_x"]
-        if abs(fx0 - fx1) >= 8.0:
-            ref_x_global = min(fx0, fx1)
 
     parts.append('  <g data-role="panel" data-metric="build-gantt">')
     parts.append(
@@ -5745,7 +6789,11 @@ def render_build_svg(
         # Left cell (x=68..566 when right cell present, else x=68..942): reserve numeric metadata first!
         wall_disp = _fmt_build_s(bw_s)
         par_disp = f"{bpar:.2f}{_MULT} parallel" if bpar is not None else f"{_EMDASH} parallel"
-        peak_disp = f"{bpeak} peak workers" if bpeak is not None else f"{_EMDASH} peak workers"
+        peak_disp = (
+            f"{bpeak} peak {'worker' if bpeak == 1 else 'workers'}"
+            if bpeak is not None
+            else f"{_EMDASH} peak workers"
+        )
         meta_tail = f"{_MIDDOT}{wall_disp}{_MIDDOT}{par_disp}{_MIDDOT}{peak_disp}"
         left_cell_w = (566.0 - chart_x) if show_right_callout else chart_w
         left_budget = int(math.floor(left_cell_w / 7.04))
@@ -5938,7 +6986,11 @@ def render_build_svg(
         parts.append("    </g>")
 
         if omitted > 0:
-            pk_txt = f"peak {bpeak} workers" if bpeak is not None else f"{bv['layout_lanes']} active lanes"
+            pk_txt = (
+                f"peak {bpeak} {'worker' if bpeak == 1 else 'workers'}"
+                if bpeak is not None
+                else f"{bv['layout_lanes']} active {'lane' if bv['layout_lanes'] == 1 else 'lanes'}"
+            )
             parts.append(
                 f'    <text x="{chart_x:.3f}" y="{lanes_bot + 14.0:.3f}" fill="{c["muted"]}" '
                 f'font-family="{_SANS}" font-size="10.5">+{omitted} additional worker lane(s) omitted '
@@ -5995,7 +7047,7 @@ def render_build_svg(
             parts.append(
                 f'      <line x1="{ref_x:.3f}" y1="{longer["lanes_top"]:.3f}" '
                 f'x2="{ref_x:.3f}" y2="{longer["lanes_bot"]:.3f}" '
-                f'stroke="{ref_col}" stroke-width="1.4" '
+                f'stroke="{c["fg"]}" stroke-width="1.4" '
                 f'stroke-dasharray="4,3" stroke-dashoffset="0" stroke-linecap="butt"/>'
             )
             parts.append(
@@ -6037,19 +7089,88 @@ def render_build_svg(
     y_b = y + gantt_h + 12.0
 
     if has_vs and before is not None and b_view is not None:
-        # §5.1 & §5.2 Shared one-to-one matcher when event arrays exist; fallback only when absent on BOTH sides
+        # §5.1 & §5.5 Shared one-to-one matcher for events OR normalized comparison-only observations
         if b_view["has_events_array"] or a_view["has_events_array"]:
             match_res = match_compile_tus(before, report)
             matched_items = list(match_res["matched"])
             unmatched_items = [*match_res["unmatched_after"], *match_res["unmatched_before"]]
             all_pool = [*matched_items, *unmatched_items]
             matched_total_count = len(matched_items)
-            has_any_compiles = (
-                match_res["before_compile_count"] > 0 or match_res["after_compile_count"] > 0
+            has_recorded_compiles = (
+                match_res["before_compile_count"] > 0
+                or match_res["after_compile_count"] > 0
+                or b_view["recorded_compile_count"] > 0
+                or a_view["recorded_compile_count"] > 0
             )
+            has_valid_compiles = bool(all_pool)
         else:
-            # Comparison-only inputs without event arrays
-            pool_by_key: dict[str, dict[str, Any]] = {}
+            # Comparison-only inputs without event arrays: extract normalized per-side observations,
+            # coalesce repeated identical entries across presentation lists, preserve conflicting
+            # explicit targets & same-side measurements, and apply the shared one-to-one matcher.
+            b_side_obs: list[dict[str, Any]] = []
+            a_side_obs: list[dict[str, Any]] = []
+            cmp_recorded_count = 0
+
+            def _dur_same(d1: int | float, d2: int | float) -> bool:
+                return math.isclose(float(d1), float(d2), rel_tol=1e-9, abs_tol=1e-6)
+
+            def _add_side_obs(
+                side_list: list[dict[str, Any]],
+                ident: dict[str, str],
+                dur_ms: int | float,
+            ) -> None:
+                if not ident["source_rel"] and not ident["display_name"]:
+                    return
+                # Check if an identical/compatible observation already exists on this side
+                compat_idxs: list[int] = []
+                for oi, ex in enumerate(side_list):
+                    if ex["source_rel"] != ident["source_rel"]:
+                        continue
+                    if not _dur_same(ex["dur_ms"], dur_ms):
+                        continue
+                    t1, t2 = ex["norm_tgt"], ident["norm_tgt"]
+                    o1, o2 = ex["norm_out"], ident["norm_out"]
+                    tgt_compat = (t1 == t2) or (not t1) or (not t2)
+                    out_compat = (o1 == o2) or (not o1) or (not o2)
+                    if tgt_compat and out_compat:
+                        compat_idxs.append(oi)
+                if len(compat_idxs) == 1:
+                    ex = side_list[compat_idxs[0]]
+                    # Merge richer metadata without overwriting explicit differing targets
+                    if not ex["norm_tgt"] and ident["norm_tgt"]:
+                        ex["norm_tgt"] = ident["norm_tgt"]
+                        ex["exact_key"] = (ex["norm_tgt"], ex["source_rel"])
+                        if ": " not in ex["display_name"]:
+                            ex["display_name"] = ident["display_name"]
+                    if not ex["norm_out"] and ident["norm_out"]:
+                        ex["norm_out"] = ident["norm_out"]
+                        ex["raw_out"] = ident["raw_out"]
+                    if ex["directory"] == "." and ident["directory"] != ".":
+                        ex["directory"] = ident["directory"]
+                    return
+                if len(compat_idxs) > 1:
+                    # Prefer exact target+output duplicate if present
+                    for oi in compat_idxs:
+                        ex = side_list[oi]
+                        if ex["norm_tgt"] == ident["norm_tgt"] and ex["norm_out"] == ident["norm_out"]:
+                            return
+                idx_new = len(side_list)
+                side_list.append(
+                    {
+                        "idx": idx_new,
+                        "norm_out": ident["norm_out"],
+                        "raw_out": ident["raw_out"],
+                        "norm_tgt": ident["norm_tgt"],
+                        "source_rel": ident["source_rel"],
+                        "directory": ident["directory"],
+                        "display_name": ident["display_name"],
+                        "dur_ms": dur_ms,
+                        "exact_key": (ident["norm_tgt"], ident["source_rel"]),
+                    }
+                )
+
+            cmp_matched_rows_seen: set[tuple[str, str, str, str, float, float]] = set()
+            cmp_conflicting_pairs: set[tuple[str, str, str, str, float, float]] = set()
             if isinstance(comparison, dict):
                 for key_list in ("matched_tus", "top_regressions", "top_speedups"):
                     for m_idx, m in enumerate(comparison.get(key_list) or []):
@@ -6057,56 +7178,106 @@ def render_build_svg(
                             continue
                         if m.get("kind") not in (None, "", "compile"):
                             continue
-                        dn = str(m.get("display_name") or "").strip()
-                        if not dn:
-                            continue
+                        cmp_recorded_count += 1
                         b_m = _norm_num_opt(m.get("before_ms"))
                         a_m = _norm_num_opt(m.get("after_ms"))
-                        if b_m is None and a_m is None:
-                            continue
-                        obs_k = f"cmp:{dn}"
-                        if obs_k not in pool_by_key:
-                            pool_by_key[obs_k] = {
-                                "obs_key": obs_k,
-                                "display_name": dn,
-                                "source_rel": str(m.get("source_rel") or dn),
-                                "target": str(m.get("target") or ""),
-                                "directory": str(m.get("directory") or "."),
-                                "before_ms": b_m,
-                                "after_ms": a_m,
-                                "delta_ms": (a_m - b_m) if (b_m is not None and a_m is not None) else None,
-                                "matched": (b_m is not None and a_m is not None),
-                                "after_event_idx": None,
-                                "before_event_idx": None,
-                            }
-            # Include compile max_tu records if missing from pool
-            for side_tag, view_obj in (("after", a_view), ("before", b_view)):
-                sc_mt = view_obj["slowest_compile"]
-                if sc_mt is not None:
-                    obs_k = f"cmp:{sc_mt['display_name']}"
-                    if obs_k not in pool_by_key:
-                        pool_by_key[obs_k] = {
-                            "obs_key": obs_k,
-                            "display_name": sc_mt["display_name"],
-                            "source_rel": sc_mt["source_rel"],
-                            "target": sc_mt["target"],
-                            "directory": sc_mt["directory"],
-                            "before_ms": sc_mt["dur_ms"] if side_tag == "before" else None,
-                            "after_ms": sc_mt["dur_ms"] if side_tag == "after" else None,
-                            "delta_ms": None,
-                            "matched": False,
-                            "after_event_idx": None,
-                            "before_event_idx": None,
-                        }
-            all_pool = list(pool_by_key.values())
-            matched_items = [it for it in all_pool if it["matched"]]
-            unmatched_items = [it for it in all_pool if not it["matched"]]
-            cmp_mc = _norm_int_opt((comparison or {}).get("matched_tu_count"))
-            matched_total_count = cmp_mc if (cmp_mc is not None and cmp_mc >= len(matched_items)) else len(matched_items)
-            has_any_compiles = bool(all_pool)
+                        b_ident = (
+                            normalize_compile_identity(m, fallback_idx=m_idx, side_prefix="before_")
+                            if b_m is not None
+                            else None
+                        )
+                        a_ident = (
+                            normalize_compile_identity(m, fallback_idx=m_idx, side_prefix="after_")
+                            if a_m is not None
+                            else None
+                        )
+                        if b_ident is not None and b_m is not None:
+                            _add_side_obs(b_side_obs, b_ident, b_m)
+                        if a_ident is not None and a_m is not None:
+                            _add_side_obs(a_side_obs, a_ident, a_m)
+                        if b_ident is not None and a_ident is not None and b_m is not None and a_m is not None:
+                            pair_sig = (
+                                b_ident["norm_tgt"],
+                                b_ident["source_rel"],
+                                a_ident["norm_tgt"],
+                                a_ident["source_rel"],
+                                float(b_m),
+                                float(a_m),
+                            )
+                            if key_list == "matched_tus":
+                                cmp_matched_rows_seen.add(pair_sig)
+                            if (
+                                b_ident["norm_tgt"]
+                                and a_ident["norm_tgt"]
+                                and b_ident["norm_tgt"] != a_ident["norm_tgt"]
+                            ) or (
+                                b_ident["source_rel"]
+                                and a_ident["source_rel"]
+                                and b_ident["source_rel"] != a_ident["source_rel"]
+                            ):
+                                cmp_conflicting_pairs.add(pair_sig)
 
-        if not has_any_compiles:
+            # Include validated compile max_tu records (including zero-duration compiles)
+            for side_list, view_obj in ((b_side_obs, b_view), (a_side_obs, a_view)):
+                mt_rec = view_obj.get("max_tu_compile")
+                if mt_rec is not None and mt_rec.get("dur_ms") is not None:
+                    mt_ident = {
+                        "norm_out": mt_rec["norm_out"],
+                        "raw_out": mt_rec["output"],
+                        "norm_tgt": mt_rec["target"],
+                        "source_rel": mt_rec["source_rel"],
+                        "directory": mt_rec["directory"],
+                        "display_name": mt_rec["display_name"],
+                    }
+                    _add_side_obs(side_list, mt_ident, mt_rec["dur_ms"])
+
+            match_res = match_compile_observation_lists(b_side_obs, a_side_obs)
+            matched_items = list(match_res["matched"])
+            unmatched_items = [*match_res["unmatched_after"], *match_res["unmatched_before"]]
+            all_pool = [*matched_items, *unmatched_items]
+            cmp_mc = _norm_int_opt((comparison or {}).get("matched_tu_count"))
+            n_matched = len(matched_items)
+            if cmp_mc is not None:
+                reconciled_mc = max(0, cmp_mc - len(cmp_conflicting_pairs))
+                if len(cmp_matched_rows_seen) >= cmp_mc:
+                    reconciled_mc = n_matched
+                else:
+                    n_b_obs = len(b_side_obs)
+                    n_a_obs = len(a_side_obs)
+                    unmatched_b = n_b_obs - n_matched
+                    unmatched_a = n_a_obs - n_matched
+                    tu_b_c = b_view["tu_count"]
+                    tu_a_c = a_view["tu_count"]
+                    if tu_b_c is not None and tu_a_c is not None:
+                        unseen_b = max(0, tu_b_c - n_b_obs)
+                        unseen_a = max(0, tu_a_c - n_a_obs)
+                        max_possible = n_matched + min(
+                            unmatched_b + unseen_b,
+                            unmatched_a + unseen_a,
+                            unseen_b + unseen_a,
+                        )
+                        reconciled_mc = min(reconciled_mc, max_possible)
+                    elif tu_b_c is not None:
+                        reconciled_mc = min(reconciled_mc, tu_b_c)
+                    elif tu_a_c is not None:
+                        reconciled_mc = min(reconciled_mc, tu_a_c)
+                matched_total_count = max(n_matched, reconciled_mc)
+            else:
+                matched_total_count = n_matched
+            has_recorded_compiles = (
+                cmp_recorded_count > 0
+                or b_view["recorded_compile_count"] > 0
+                or a_view["recorded_compile_count"] > 0
+            )
+            has_valid_compiles = bool(all_pool)
+
+        if not has_valid_compiles:
             panel_b_h = 68.0
+            empty_tu_msg = (
+                "No valid compilation durations"
+                if has_recorded_compiles
+                else "No compilation jobs recorded"
+            )
             parts.append('  <g data-role="panel" data-metric="tu-changes">')
             parts.append(
                 f'    <rect x="20.000" y="{y_b:.3f}" width="940.000" height="{panel_b_h:.3f}" '
@@ -6118,7 +7289,7 @@ def render_build_svg(
             )
             parts.append(
                 f'    <text x="34.000" y="{y_b + 48.0:.3f}" fill="{c["muted"]}" '
-                f'font-family="{_MONO}" font-size="11">No compilation jobs recorded</text>'
+                f'font-family="{_MONO}" font-size="11">{_esc(empty_tu_msg)}</text>'
             )
             parts.append("  </g>")
             return _svg_shell(width, y_b + panel_b_h + 16.0, title, c, parts, defs=defs or None)
@@ -6146,7 +7317,7 @@ def render_build_svg(
             key=lambda r: (-(float(r["before_ms"]) - float(r["after_ms"])), r["display_name"], r["obs_key"])
         )
 
-        # Identify candidate band's slowest compile TU row
+        # Identify candidate band's slowest compile TU row (normalized identity fallback for comparison-only)
         cand_sc = a_view["slowest_compile"]
         slowest_cand: dict[str, Any] | None = None
         if cand_sc is not None:
@@ -6156,10 +7327,39 @@ def render_build_svg(
                     slowest_cand = enr
                     break
             if slowest_cand is None:
+                sc_tgt = cand_sc.get("target") or ""
+                sc_src = cand_sc.get("source_rel") or ""
+                sc_out = cand_sc.get("norm_out") or ""
+                sc_dur = float(cand_sc["dur_ms"])
+                # Pass 1: exact normalized (target, source_rel) + matching duration
                 for enr in enriched_all:
-                    if enr["display_name"] == cand_sc["display_name"] and enr["after_ms"] is not None:
+                    if enr["after_ms"] is None:
+                        continue
+                    e_tgt = enr.get("after_target") or enr.get("target") or ""
+                    e_src = enr.get("after_source_rel") or enr.get("source_rel") or ""
+                    e_out = enr.get("after_output") or ""
+                    if (
+                        e_src == sc_src
+                        and e_tgt == sc_tgt
+                        and (not sc_out or not e_out or e_out == sc_out)
+                        and math.isclose(float(enr["after_ms"]), sc_dur, rel_tol=1e-9, abs_tol=1e-6)
+                    ):
                         slowest_cand = enr
                         break
+                # Pass 2: compatible target when one side omitted target
+                if slowest_cand is None:
+                    for enr in enriched_all:
+                        if enr["after_ms"] is None:
+                            continue
+                        e_tgt = enr.get("after_target") or enr.get("target") or ""
+                        e_src = enr.get("after_source_rel") or enr.get("source_rel") or ""
+                        if (
+                            e_src == sc_src
+                            and (e_tgt == sc_tgt or not e_tgt or not sc_tgt)
+                            and math.isclose(float(enr["after_ms"]), sc_dur, rel_tol=1e-9, abs_tol=1e-6)
+                        ):
+                            slowest_cand = enr
+                            break
         slowest_cand_key = slowest_cand["obs_key"] if slowest_cand is not None else None
 
         # Select up to 7 rows: reserve slowest_cand + up to 3 regressions + up to 3 savings, then backfill
@@ -6279,9 +7479,7 @@ def render_build_svg(
                 is_cand_slowest = slowest_cand_key is not None and obs_k == slowest_cand_key
                 short_tu = tu_disp_map.get(obs_k, _fit_mono_chars(dn, 38, middle=True))
 
-                b_sec = (float(b_ms) / 1000.0) if b_ms is not None else None
-                a_sec = (float(a_ms) / 1000.0) if a_ms is not None else None
-                pair_txt = _fmt_wall_s_pair(b_sec, a_sec)
+                pair_txt = _fmt_build_tu_pair(b_ms, a_ms)
 
                 if st in ("missing", "same"):
                     d_txt = _EMDASH
@@ -6390,7 +7588,7 @@ def render_build_svg(
                 pct_work = row["pct_total_cpu"]
                 dn = row["display_name"]
                 short_tu = tu_disp_map.get(row["obs_key"], _fit_mono_chars(dn, 38, middle=True))
-                is_slowest_s = idx == 0
+                is_slowest_s = idx == 0 and float(d_ms) > 0.0
                 bar_col = c["amber"] if is_slowest_s else c["blue"]
                 pct_s = f"{pct_work:.1f}% Work" if pct_work is not None else f"{_EMDASH} Work"
                 tt_str = f"{dn}{_MIDDOT}{_fmt_tooltip_val(d_ms, 'exact_ms')} ({pct_s})"
@@ -6415,7 +7613,7 @@ def render_build_svg(
                         f'      <rect x="356.000" y="{ry + 6.0:.3f}" width="{bw:.6f}" height="14.000" '
                         f'rx="{min(2.5, bw / 2.0, 7.0):.6f}" fill="{bar_col}"/>'
                     )
-                single_val_txt = f"{_fmt_wall_s(float(d_ms) / 1000.0)}{_MIDDOT}{pct_s}"
+                single_val_txt = f"{_fmt_build_tu_ms(d_ms)}{_MIDDOT}{pct_s}"
                 parts.append(
                     f'      <text x="946.000" y="{ry + 17.0:.3f}" text-anchor="end" fill="{c["fg"]}" '
                     f'font-family="{_MONO}" font-size="12" font-weight="500">'
@@ -6424,9 +7622,14 @@ def render_build_svg(
                 parts.append("    </g>")
                 ry += 26.0
         else:
+            empty_single_msg = (
+                "No valid compilation durations"
+                if a_view["recorded_compile_count"] > 0
+                else "No compilation jobs recorded"
+            )
             parts.append(
                 f'    <text x="34.000" y="{ry + 17.0:.3f}" fill="{c["muted"]}" '
-                f'font-family="{_MONO}" font-size="11">No compilation jobs recorded</text>'
+                f'font-family="{_MONO}" font-size="11">{_esc(empty_single_msg)}</text>'
             )
             ry += 26.0
 
@@ -6453,7 +7656,7 @@ def render_build_svg(
                 d_name = drow["directory"]
                 pct_part = f"{d_pct:.0f}%" if d_pct is not None else _EMDASH
                 cnt_part = f" ({d_cnt})" if d_cnt is not None else ""
-                tt_cnt = f", {d_cnt} jobs" if d_cnt is not None else ""
+                tt_cnt = f", {d_cnt} {'job' if d_cnt == 1 else 'jobs'}" if d_cnt is not None else ""
                 dir_ms_s = _fmt_tooltip_val(d_ms, "exact_ms")
                 parts.append('    <g data-role="dir-row" data-state="single">')
                 parts.append(

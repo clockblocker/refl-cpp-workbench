@@ -286,8 +286,8 @@ def parse_ninja_log(
         cmd_hash = parts[4].strip() if len(parts) >= 5 else ""
         if not output:
             continue
-        if en < st:
-            en = st
+        if st < 0 or en < st:
+            continue
         mt_s = _normalize_mtime_seconds(mt)
         origin_s = (mt_s - en / 1000.0) if mt_s is not None else None
         raw_entries.append(
@@ -650,6 +650,218 @@ def _pct_delta(before: float | int, after: float | int) -> float | None:
     return round(((float(after) - float(before)) / float(before)) * 100.0, 1)
 
 
+def _norm_nonneg_num_value(v: Any) -> int | float | None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        fv = float(v)
+    except OverflowError:
+        return None
+    if not math.isfinite(fv) or fv < 0.0:
+        return None
+    if isinstance(v, int):
+        return v
+    return int(fv) if fv.is_integer() else fv
+
+
+def validate_build_event_interval(ev: dict[str, Any]) -> dict[str, Any]:
+    """
+    Shared interval validator for build events (`rel_start_ms`, `rel_end_ms`, `dur_ms`).
+
+    Rules:
+      - Valid ordered integral endpoints + explicit integral duration require exact
+        `end - start == duration`.
+      - Fractional values allow `abs_tol=1e-6 ms`, `rel_tol=1e-9` (still rejecting
+        zero span with positive duration and positive span with zero duration).
+      - Reversed intervals and contradictory/malformed triples are rejected.
+      - Duration or end is derived ONLY when that field is genuinely absent (`None`/missing).
+      - Missing coordinates alone do not invalidate an independently recorded duration.
+    """
+    raw_st = ev.get("rel_start_ms")
+    raw_en = ev.get("rel_end_ms")
+    raw_dur = ev.get("dur_ms")
+
+    st_absent = ("rel_start_ms" not in ev) or (raw_st is None)
+    en_absent = ("rel_end_ms" not in ev) or (raw_en is None)
+    dur_absent = ("dur_ms" not in ev) or (raw_dur is None)
+
+    st = None if st_absent else _norm_nonneg_num_value(raw_st)
+    en = None if en_absent else _norm_nonneg_num_value(raw_en)
+    dur = None if dur_absent else _norm_nonneg_num_value(raw_dur)
+
+    if (not st_absent and st is None) or (not en_absent and en is None) or (not dur_absent and dur is None):
+        return {
+            "rel_start_ms": None,
+            "rel_end_ms": None,
+            "dur_ms": None,
+            "interval_ok": False,
+            "contradictory": True,
+        }
+
+    if st is not None and en is not None:
+        st_f = float(st)
+        en_f = float(en)
+        if en_f < st_f:
+            return {
+                "rel_start_ms": None,
+                "rel_end_ms": None,
+                "dur_ms": None,
+                "interval_ok": False,
+                "contradictory": True,
+            }
+        span = en_f - st_f
+        if dur is None:
+            if isinstance(st, int) and isinstance(en, int):
+                dur = en - st
+            else:
+                dur = int(span) if span.is_integer() else span
+            return {
+                "rel_start_ms": st,
+                "rel_end_ms": en,
+                "dur_ms": dur,
+                "interval_ok": True,
+                "contradictory": False,
+            }
+        dur_f = float(dur)
+        if (span == 0.0 and dur_f > 0.0) or (span > 0.0 and dur_f == 0.0):
+            return {
+                "rel_start_ms": None,
+                "rel_end_ms": None,
+                "dur_ms": None,
+                "interval_ok": False,
+                "contradictory": True,
+            }
+        if st_f.is_integer() and en_f.is_integer() and dur_f.is_integer():
+            if int(en_f) - int(st_f) != int(dur_f):
+                return {
+                    "rel_start_ms": None,
+                    "rel_end_ms": None,
+                    "dur_ms": None,
+                    "interval_ok": False,
+                    "contradictory": True,
+                }
+        else:
+            if not math.isclose(span, dur_f, rel_tol=1e-9, abs_tol=1e-6):
+                return {
+                    "rel_start_ms": None,
+                    "rel_end_ms": None,
+                    "dur_ms": None,
+                    "interval_ok": False,
+                    "contradictory": True,
+                }
+        return {
+            "rel_start_ms": st,
+            "rel_end_ms": en,
+            "dur_ms": dur,
+            "interval_ok": True,
+            "contradictory": False,
+        }
+
+    if st is not None and dur is not None and en_absent:
+        if isinstance(st, int) and isinstance(dur, int):
+            en_val: int | float = st + dur
+        else:
+            en_f = float(st) + float(dur)
+            en_val = int(en_f) if en_f.is_integer() else en_f
+        return {
+            "rel_start_ms": st,
+            "rel_end_ms": en_val,
+            "dur_ms": dur,
+            "interval_ok": True,
+            "contradictory": False,
+        }
+
+    if dur is not None:
+        return {
+            "rel_start_ms": st,
+            "rel_end_ms": en,
+            "dur_ms": dur,
+            "interval_ok": False,
+            "contradictory": False,
+        }
+
+    return {
+        "rel_start_ms": st,
+        "rel_end_ms": en,
+        "dur_ms": None,
+        "interval_ok": False,
+        "contradictory": False,
+    }
+
+
+def normalize_compile_identity(
+    ev: dict[str, Any],
+    *,
+    fallback_idx: int = 0,
+    side_prefix: str = "",
+) -> dict[str, str]:
+    """
+    Normalize target, source_rel, output, directory, and display_name for a compile observation.
+    Falls back to normalized display identity only when stronger source metadata is absent.
+    """
+    def _pick(field: str) -> str:
+        if side_prefix:
+            v = ev.get(f"{side_prefix}{field}")
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        v = ev.get(field)
+        return v.strip() if isinstance(v, str) else ""
+
+    raw_out = _pick("output")
+    norm_out = re.sub(r"^(?:\./)+", "", raw_out.replace("\\", "/"))
+    raw_disp = _pick("display_name").replace("\\", "/")
+    raw_tgt = _pick("target").replace("\\", "/")
+    raw_src = _pick("source_rel").replace("\\", "/")
+
+    if ": " in raw_disp:
+        d_tgt, d_src = raw_disp.split(": ", 1)
+        if not raw_tgt:
+            raw_tgt = d_tgt.strip()
+        if not raw_src:
+            raw_src = d_src.strip()
+
+    if norm_out and (not raw_src or not raw_tgt):
+        _, p_tgt, _, p_src = parse_ninja_output_display(norm_out)
+        if not raw_src:
+            raw_src = p_src
+        if not raw_tgt:
+            raw_tgt = "" if p_tgt == "(root)" else p_tgt
+
+    if not raw_src and raw_disp:
+        raw_src = raw_disp
+
+    source_rel = re.sub(r"^(?:\./)+", "", raw_src)
+    norm_tgt = "" if raw_tgt in ("", "(root)") else raw_tgt
+    directory = _pick("directory").replace("\\", "/")
+    if not directory:
+        directory = source_rel.rsplit("/", 1)[0] if "/" in source_rel else "."
+
+    if raw_disp:
+        # Preserve explicit normalized display_name when consistent, stripping leading ./ on bare path
+        if ": " in raw_disp:
+            dt, ds = raw_disp.split(": ", 1)
+            dt_c = dt.strip()
+            ds_c = re.sub(r"^(?:\./)+", "", ds.strip())
+            display_name = f"{dt_c}: {ds_c}" if (dt_c and ds_c) else (ds_c or raw_disp)
+        else:
+            display_name = re.sub(r"^(?:\./)+", "", raw_disp)
+    else:
+        display_name = (
+            f"{norm_tgt}: {source_rel}"
+            if (norm_tgt and source_rel)
+            else (source_rel or norm_out or f"tu#{fallback_idx}")
+        )
+
+    return {
+        "norm_out": norm_out,
+        "raw_out": raw_out,
+        "norm_tgt": norm_tgt,
+        "source_rel": source_rel,
+        "directory": directory,
+        "display_name": display_name,
+    }
+
+
 def _extract_compile_observations(report: dict[str, Any]) -> list[dict[str, Any]]:
     """Extract normalized `kind == 'compile'` observations without overwriting duplicates."""
     out: list[dict[str, Any]] = []
@@ -659,90 +871,34 @@ def _extract_compile_observations(report: dict[str, Any]) -> list[dict[str, Any]
         if ev.get("kind") != "compile":
             continue
 
-        dur_raw = ev.get("dur_ms")
-        dur_val: int | float | None = None
-        if _is_valid_nonneg_num(dur_raw):
-            dur_val = int(dur_raw) if isinstance(dur_raw, int) else float(dur_raw)
-            if isinstance(dur_val, float) and dur_val.is_integer():
-                dur_val = int(dur_val)
-        else:
-            st_raw = ev.get("rel_start_ms")
-            en_raw = ev.get("rel_end_ms")
-            if (
-                _is_valid_nonneg_num(st_raw)
-                and _is_valid_nonneg_num(en_raw)
-                and float(en_raw) >= float(st_raw)
-            ):
-                diff = float(en_raw) - float(st_raw)
-                dur_val = int(diff) if diff.is_integer() else diff
-
-        raw_out = str(ev.get("output") or "").strip()
-        norm_out = re.sub(r"^(?:\./)+", "", raw_out.replace("\\", "/"))
-        raw_disp = str(ev.get("display_name") or "").strip().replace("\\", "/")
-        raw_tgt = str(ev.get("target") or "").strip().replace("\\", "/")
-        raw_src = str(ev.get("source_rel") or "").strip().replace("\\", "/")
-
-        if ": " in raw_disp:
-            d_tgt, d_src = raw_disp.split(": ", 1)
-            if not raw_tgt:
-                raw_tgt = d_tgt.strip()
-            if not raw_src:
-                raw_src = d_src.strip()
-
-        if norm_out and (not raw_src or not raw_tgt):
-            _, p_tgt, _, p_src = parse_ninja_output_display(norm_out)
-            if not raw_src:
-                raw_src = p_src
-            if not raw_tgt:
-                raw_tgt = "" if p_tgt == "(root)" else p_tgt
-
-        source_rel = re.sub(r"^(?:\./)+", "", raw_src)
-        norm_tgt = "" if raw_tgt in ("", "(root)") else raw_tgt
-        directory = str(ev.get("directory") or "").strip().replace("\\", "/")
-        if not directory:
-            directory = source_rel.rsplit("/", 1)[0] if "/" in source_rel else "."
-
-        display_name = raw_disp or (
-            f"{norm_tgt}: {source_rel}"
-            if (norm_tgt and source_rel)
-            else (source_rel or norm_out or f"tu#{idx}")
-        )
+        iv = validate_build_event_interval(ev)
+        dur_val = None if iv["contradictory"] else iv["dur_ms"]
+        ident = normalize_compile_identity(ev, fallback_idx=idx)
 
         out.append(
             {
                 "idx": idx,
-                "norm_out": norm_out,
-                "raw_out": raw_out,
-                "norm_tgt": norm_tgt,
-                "source_rel": source_rel,
-                "directory": directory,
-                "display_name": display_name,
+                "norm_out": ident["norm_out"],
+                "raw_out": ident["raw_out"],
+                "norm_tgt": ident["norm_tgt"],
+                "source_rel": ident["source_rel"],
+                "directory": ident["directory"],
+                "display_name": ident["display_name"],
                 "dur_ms": dur_val,
-                "exact_key": (norm_tgt, source_rel),
+                "exact_key": (ident["norm_tgt"], ident["source_rel"]),
             }
         )
     return out
 
 
-def match_compile_tus(
-    before: dict[str, Any],
-    after: dict[str, Any],
+def match_compile_observation_lists(
+    b_obs: list[dict[str, Any]],
+    a_obs: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """
-    One-to-one compile TU matcher shared by `compare_build_reports()` and `render_build_svg()`.
-
-    Rules:
-      1. Filter `kind == 'compile'` strictly; never fall back to non-compile jobs.
-      2. Match unambiguous exact `(target, source_rel)` identities first, consuming both sides.
-      3. Resolve duplicate exact identities only via unique matching normalized output path;
-         leave remaining ambiguous duplicates unmatched.
-      4. Allow source-only fallback only when exactly one unmatched non-ambiguous observation
-         exists on each side and target metadata is absent or compatible.
-      5. Retain all unmatched compile observations with the missing side set to `None`.
+    One-to-one matcher operating directly on normalized compile observation lists.
+    Shared by authoritative-event `match_compile_tus()` and comparison-only SVG rendering.
     """
-    b_obs = _extract_compile_observations(before)
-    a_obs = _extract_compile_observations(after)
-
     b_used: set[int] = set()
     a_used: set[int] = set()
     b_ambig: set[int] = set()
@@ -963,6 +1119,28 @@ def match_compile_tus(
         "before_compile_count": len(b_obs),
         "after_compile_count": len(a_obs),
     }
+
+
+def match_compile_tus(
+    before: dict[str, Any],
+    after: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    One-to-one compile TU matcher shared by `compare_build_reports()` and `render_build_svg()`.
+
+    Rules:
+      1. Filter `kind == 'compile'` strictly; never fall back to non-compile jobs.
+      2. Match unambiguous exact `(target, source_rel)` identities first, consuming both sides.
+      3. Resolve duplicate exact identities only via unique matching normalized output path;
+         leave remaining ambiguous duplicates unmatched.
+      4. Allow source-only fallback only when exactly one unmatched non-ambiguous observation
+         exists on each side and target metadata is absent or compatible.
+      5. Retain all unmatched compile observations with the missing side set to `None`.
+    """
+    return match_compile_observation_lists(
+        _extract_compile_observations(before),
+        _extract_compile_observations(after),
+    )
 
 
 def compare_build_reports(

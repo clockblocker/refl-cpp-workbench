@@ -200,6 +200,108 @@ def _is_header_row_ok(row: Any) -> bool:
     return True
 
 
+def canonicalize_banned_key(raw: Any) -> str | None:
+    """
+    Canonicalize a banned-header identity for rules, observations, and culprits.
+    Normalizes outer whitespace, one balanced enclosing <...> pair, slash direction,
+    and leading './' while preserving case. Rejects empty, non-string, or malformed
+    bracketed identities.
+    """
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    if not s:
+        return None
+    if s.startswith("<") or s.endswith(">"):
+        if not (s.startswith("<") and s.endswith(">")):
+            return None
+        s = s[1:-1].strip()
+        if not s or "<" in s or ">" in s:
+            return None
+    elif "<" in s or ">" in s:
+        return None
+    s = s.replace("\\", "/")
+    while s.startswith("./"):
+        s = s[2:]
+    s = s.strip()
+    if not s or "<" in s or ">" in s:
+        return None
+    return s
+
+
+def canonicalize_banned_observations(
+    header_name: str,
+    banned_raw: Any,
+    culprits_raw: Any = None,
+) -> tuple[dict[str, list[str]], dict[str, str], bool]:
+    """
+    Canonicalize and deduplicate a single affected header's `banned` and
+    `banned_culprits` maps.
+
+    Returns `(canon_banned, canon_culprits, ok)`.
+    For duplicate equivalent keys on the same header, resolves routes by priority:
+      1. explicit canonical culprit from `banned_culprits`,
+      2. valid chain predecessor (`chain[-2]`),
+      3. the affected header itself,
+    breaking equal-priority ties lexicographically for order independence.
+    """
+    if not isinstance(banned_raw, dict):
+        return ({}, {}, False)
+    if culprits_raw is not None and not isinstance(culprits_raw, dict):
+        return ({}, {}, False)
+
+    explicit_culs: dict[str, set[str]] = {}
+    if isinstance(culprits_raw, dict):
+        for ck, cv in culprits_raw.items():
+            cb = canonicalize_banned_key(ck)
+            if cb is None:
+                return ({}, {}, False)
+            if isinstance(cv, str):
+                norm_c = _norm_header_path(cv)
+                if norm_c:
+                    explicit_culs.setdefault(cb, set()).add(norm_c)
+
+    chains_by_canon: dict[str, list[list[str]]] = {}
+    preds_by_canon: dict[str, set[str]] = {}
+    for bk, chain in banned_raw.items():
+        cb = canonicalize_banned_key(bk)
+        if cb is None:
+            return ({}, {}, False)
+        norm_chain: list[str] = []
+        if isinstance(chain, list):
+            for el in chain:
+                if isinstance(el, str):
+                    norm_chain.append(el)
+            if len(chain) >= 2 and isinstance(chain[-2], str):
+                pred = _norm_header_path(chain[-2])
+                if pred:
+                    preds_by_canon.setdefault(cb, set()).add(pred)
+        chains_by_canon.setdefault(cb, []).append(norm_chain)
+
+    canon_banned: dict[str, list[str]] = {}
+    canon_culprits: dict[str, str] = {}
+    for cb in sorted(chains_by_canon.keys()):
+        if explicit_culs.get(cb):
+            chosen_cul = sorted(explicit_culs[cb])[0]
+        elif preds_by_canon.get(cb):
+            chosen_cul = sorted(preds_by_canon[cb])[0]
+        else:
+            chosen_cul = header_name
+        canon_culprits[cb] = chosen_cul
+
+        # Deterministically pick a representative chain matching chosen_cul if available
+        cands = chains_by_canon[cb]
+        matching = [
+            ch
+            for ch in cands
+            if len(ch) >= 2 and _norm_header_path(ch[-2]) == chosen_cul
+        ]
+        pool = matching if matching else cands
+        canon_banned[cb] = min(pool, key=lambda ch: tuple(ch)) if pool else []
+
+    return (canon_banned, canon_culprits, True)
+
+
 def compute_multi_diff(
     snapshots: list[dict[str, Any]],
     labels: list[str],
@@ -230,26 +332,42 @@ def compute_multi_diff(
     # --- Pass 1 multi-snapshot diff ---
     p1_maps: list[dict[str, dict[str, Any]]] = []
     p1_dups: list[set[str]] = []
+    p1_valid_lists: list[bool] = []
+    p1_has_invalid_entry: list[bool] = []
     for s in snapshots:
         smap: dict[str, dict[str, Any]] = {}
         dups: set[str] = set()
-        for h in (s.get("pass1") or {}).get("headers", []):
-            if not isinstance(h, dict):
-                continue
-            hp = _norm_header_path(h.get("header"))
-            if not hp:
-                continue
-            if hp in smap or hp in dups:
-                dups.add(hp)
-                smap.pop(hp, None)
-            else:
-                smap[hp] = h
+        invalid_entry = False
+        p1_obj = s.get("pass1") if isinstance(s, dict) else None
+        raw_hdrs = p1_obj.get("headers") if isinstance(p1_obj, dict) else None
+        if isinstance(raw_hdrs, list):
+            p1_valid_lists.append(True)
+            for h in raw_hdrs:
+                if not isinstance(h, dict):
+                    invalid_entry = True
+                    continue
+                hp = _norm_header_path(h.get("header"))
+                if not hp:
+                    invalid_entry = True
+                    continue
+                if hp in smap or hp in dups:
+                    dups.add(hp)
+                    smap.pop(hp, None)
+                else:
+                    smap[hp] = h
+        else:
+            p1_valid_lists.append(False)
         p1_maps.append(smap)
         p1_dups.append(dups)
+        p1_has_invalid_entry.append(invalid_entry)
 
     all_headers = sorted(set().union(*(m.keys() for m in p1_maps)))
     p1_all_changed: list[dict[str, Any]] = []
     banned_changes: list[dict[str, Any]] = []
+    has_comparable_loc = False
+
+    first_valid_p1 = p1_valid_lists[0]
+    last_valid_p1 = p1_valid_lists[-1]
 
     for hname in all_headers:
         if h_pats and not _matches_any(hname, h_pats):
@@ -258,13 +376,26 @@ def compute_multi_diff(
         valid_rows: list[dict[str, Any] | None] = []
         for idx, m in enumerate(p1_maps):
             row_h = m.get(hname)
-            if row_h is not None and hname not in p1_dups[idx] and _is_header_row_ok(row_h):
+            if (
+                p1_valid_lists[idx]
+                and row_h is not None
+                and hname not in p1_dups[idx]
+                and _is_header_row_ok(row_h)
+            ):
                 valid_rows.append(row_h)
                 raw_loc = row_h.get("pp_loc")
                 pp_locs.append(int(raw_loc) if _is_valid_nonneg_int(raw_loc) else None)
             else:
                 valid_rows.append(None)
                 pp_locs.append(None)
+
+        if (
+            first_valid_p1
+            and last_valid_p1
+            and pp_locs[0] is not None
+            and pp_locs[-1] is not None
+        ):
+            has_comparable_loc = True
 
         base_loc = pp_locs[0]
         deltas = [
@@ -274,33 +405,61 @@ def compute_multi_diff(
         pcts = [_pct_delta(base_loc, v) for v in pp_locs]
 
         base_row = valid_rows[0]
-        base_has_failed = (hname in p1_maps[0] and base_row is None) or (hname in p1_dups[0])
-        base_banned = (
-            base_row.get("banned")
-            if (base_row is not None and isinstance(base_row.get("banned"), dict))
-            else {}
+        base_has_failed = (
+            (not p1_valid_lists[0])
+            or p1_has_invalid_entry[0]
+            or (hname in p1_maps[0] and base_row is None)
+            or (hname in p1_dups[0])
         )
+        if base_row is not None:
+            base_banned, _, base_banned_ok = canonicalize_banned_observations(
+                hname,
+                base_row.get("banned"),
+                base_row.get("banned_culprits"),
+            )
+        else:
+            base_banned, base_banned_ok = {}, True
+
         per_snap_new: list[dict[str, list[str]]] = [{}]
         per_snap_removed: list[dict[str, list[str]]] = [{}]
         any_banned_change = False
         for idx in range(1, len(snapshots)):
             cur_row = valid_rows[idx]
-            cur_has_failed = (hname in p1_maps[idx] and cur_row is None) or (hname in p1_dups[idx])
-            if base_has_failed or cur_has_failed:
+            cur_has_failed = (
+                (not p1_valid_lists[idx])
+                or p1_has_invalid_entry[idx]
+                or (hname in p1_maps[idx] and cur_row is None)
+                or (hname in p1_dups[idx])
+            )
+            if base_has_failed or cur_has_failed or not base_banned_ok:
                 per_snap_new.append({})
                 per_snap_removed.append({})
                 continue
-            cur_banned = (
-                cur_row.get("banned")
-                if (cur_row is not None and isinstance(cur_row.get("banned"), dict))
-                else {}
+            if cur_row is None:
+                # Missing endpoint row must never imply banned-rule removal
+                per_snap_new.append({})
+                per_snap_removed.append({})
+                continue
+            cur_banned, _, cur_banned_ok = canonicalize_banned_observations(
+                hname,
+                cur_row.get("banned"),
+                cur_row.get("banned_culprits"),
             )
+            if not cur_banned_ok:
+                per_snap_new.append({})
+                per_snap_removed.append({})
+                continue
             new_b = {
                 b: cur_banned[b] for b in sorted(set(cur_banned) - set(base_banned))
             }
-            rem_b = {
-                b: base_banned[b] for b in sorted(set(base_banned) - set(cur_banned))
-            }
+            rem_b = (
+                {
+                    b: base_banned[b]
+                    for b in sorted(set(base_banned) - set(cur_banned))
+                }
+                if base_row is not None
+                else {}
+            )
             per_snap_new.append(new_b)
             per_snap_removed.append(rem_b)
             if new_b or rem_b:
@@ -334,14 +493,22 @@ def compute_multi_diff(
     )
 
     # --- Pass 2 multi-snapshot diff ---
+    def _p2_findings(snap: Any) -> list[dict[str, Any]]:
+        if not isinstance(snap, dict):
+            return []
+        p2_obj = snap.get("pass2")
+        if not isinstance(p2_obj, dict):
+            return []
+        raw_f = p2_obj.get("findings")
+        if not isinstance(raw_f, list):
+            return []
+        return [_normalize_finding(f) for f in raw_f if isinstance(f, dict)]
+
     p2_totals = [
-        (s.get("pass2") or {}).get("total_findings") if "pass2" in s else None
+        (s["pass2"].get("total_findings") if (isinstance(s, dict) and isinstance(s.get("pass2"), dict)) else None)
         for s in snapshots
     ]
-    base_findings_raw = [
-        _normalize_finding(f)
-        for f in (snapshots[0].get("pass2") or {}).get("findings", [])
-    ]
+    base_findings_raw = _p2_findings(snapshots[0])
     base_map: dict[tuple[str, str, str], dict[str, Any]] = {
         (f["file"], f["check"], f["message"]): f for f in base_findings_raw
     }
@@ -357,10 +524,7 @@ def compute_multi_diff(
     final_fixed: list[dict[str, Any]] = []
 
     for idx in range(1, len(snapshots)):
-        cur_raw = [
-            _normalize_finding(f)
-            for f in (snapshots[idx].get("pass2") or {}).get("findings", [])
-        ]
+        cur_raw = _p2_findings(snapshots[idx])
         cur_map = {(f["file"], f["check"], f["message"]): f for f in cur_raw}
         new_f = sorted(
             (f for k, f in cur_map.items() if k not in base_map and _keep_finding(f)),
@@ -384,10 +548,16 @@ def compute_multi_diff(
             final_fixed = fixed_f
 
     # --- Pass 3 multi-snapshot diff ---
-    p3_maps = [
-        {t["tu"]: t for t in (s.get("pass3") or {}).get("tus", [])}
-        for s in snapshots
-    ]
+    p3_maps: list[dict[str, dict[str, Any]]] = []
+    for s in snapshots:
+        tmap: dict[str, dict[str, Any]] = {}
+        p3_obj = s.get("pass3") if isinstance(s, dict) else None
+        raw_tus = p3_obj.get("tus") if isinstance(p3_obj, dict) else None
+        if isinstance(raw_tus, list):
+            for t in raw_tus:
+                if isinstance(t, dict) and isinstance(t.get("tu"), str) and t["tu"]:
+                    tmap[t["tu"]] = t
+        p3_maps.append(tmap)
     all_tus = sorted(set().union(*(m.keys() for m in p3_maps)))
     p3_tus: list[dict[str, Any]] = []
     p3_alerts: list[dict[str, Any]] = []
@@ -448,6 +618,7 @@ def compute_multi_diff(
             "total_changed_headers": len(p1_all_changed),
             "banned_changes": banned_changes,
             "_all_changed": p1_all_changed,
+            "_has_comparable_loc": has_comparable_loc,
         },
         "pass2": {
             "totals": p2_totals,
@@ -901,11 +1072,13 @@ def run_diff_cli(argv: list[str], *, prog: str = "bssan diff") -> int:
         diff_data["regressions"] = regressions
         diff_data["passed"] = len(regressions) == 0
 
-    # Strip internal _all_changed list before JSON serialization,
-    # keeping a local reference for SVG rendering.
+    # Strip internal Pass 1 private metadata before public JSON serialization,
+    # keeping local references for SVG rendering.
     p1_all_changed = None
+    p1_has_comparable_loc = None
     if isinstance(diff_data.get("pass1"), dict):
         p1_all_changed = diff_data["pass1"].pop("_all_changed", None)
+        p1_has_comparable_loc = diff_data["pass1"].pop("_has_comparable_loc", None)
 
     if args.json_out:
         raw = json.dumps(diff_data, indent=2) + "\n"
@@ -920,10 +1093,16 @@ def run_diff_cli(argv: list[str], *, prog: str = "bssan diff") -> int:
         from .svg import render_diff_svg, write_svg_outputs
 
         svg_diff = diff_data
-        if p1_all_changed is not None and isinstance(diff_data.get("pass1"), dict):
+        if (
+            (p1_all_changed is not None or p1_has_comparable_loc is not None)
+            and isinstance(diff_data.get("pass1"), dict)
+        ):
             svg_diff = dict(diff_data)
             svg_diff["pass1"] = dict(diff_data["pass1"])
-            svg_diff["pass1"]["_all_changed"] = p1_all_changed
+            if p1_all_changed is not None:
+                svg_diff["pass1"]["_all_changed"] = p1_all_changed
+            if p1_has_comparable_loc is not None:
+                svg_diff["pass1"]["_has_comparable_loc"] = p1_has_comparable_loc
 
         written = write_svg_outputs(
             args.svg,
