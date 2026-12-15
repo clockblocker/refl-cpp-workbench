@@ -876,6 +876,7 @@ def run_matrix(
     existing_report: dict[str, Any] | None = None,
     checkpoint_path: Path | None = None,
     timeout_s: float | None = DEFAULT_TIMEOUT_S,
+    progress: bool = False,
 ) -> dict[str, Any]:
     """Run the full single-threaded compile-time & Peak-RSS benchmark matrix."""
     if not ref_specs and glaze_include is None:
@@ -1028,11 +1029,23 @@ def run_matrix(
         # Fail-fast `-fsyntax-only` preflight on first TU
         preflight_res: list[dict[str, Any]] = []
         if preflight and tu_entries and variants:
+            if progress:
+                print(
+                    f"[bssan matrix] preflight ({len(variants)} variant(s) x {len(compiler_specs)} compiler(s))...",
+                    file=sys.stderr,
+                    flush=True,
+                )
             preflight_res = _run_syntax_preflight(
                 variants, tu_entries[0], compiler_specs, all_extra, timeout_s
             )
             failed_pf = [p for p in preflight_res if not p["ok"]]
             if failed_pf:
+                if progress:
+                    print(
+                        f"[bssan matrix] preflight FAILED ({len(failed_pf)} cell(s))",
+                        file=sys.stderr,
+                        flush=True,
+                    )
                 snap = _build_snapshot([], preflight_res, preflight_failed=True)
                 if checkpoint_path is not None:
                     _atomic_write_json(checkpoint_path, snap)
@@ -1041,11 +1054,14 @@ def run_matrix(
         work_build = tmp_root / "build"
         work_build.mkdir(parents=True, exist_ok=True)
 
+        total_cells = len(compiler_specs) * len(tu_entries) * len(variants)
+        done_cells = 0
         rows: list[dict[str, Any]] = []
         for comp_lbl, comp_bin, comp_flags in compiler_specs:
             if not shutil.which(comp_bin):
                 for tu_e in tu_entries:
                     for v in variants:
+                        done_cells += 1
                         rows.append(
                             {
                                 "tu": tu_e["label"],
@@ -1057,25 +1073,31 @@ def run_matrix(
                                 "error": f"compiler '{comp_bin}' not found on PATH",
                             }
                         )
+                if progress:
+                    print(
+                        f"[bssan matrix {done_cells}/{total_cells}] {comp_lbl}: MISSING_COMPILER ({comp_bin})",
+                        file=sys.stderr,
+                        flush=True,
+                    )
                 if checkpoint_path is not None:
                     _atomic_write_json(checkpoint_path, _build_snapshot(rows, preflight_res))
                 continue
 
             for tu_e in tu_entries:
                 for v in variants:
+                    done_cells += 1
                     tu_path: Path | None = tu_e.get(v["backend"])
                     if tu_path is None:
-                        rows.append(
-                            {
-                                "tu": tu_e["label"],
-                                "variant": v["label"],
-                                "compiler": comp_lbl,
-                                "ok": False,
-                                "timed_out": False,
-                                "status": "N/A",
-                                "error": "custom TU not applicable to glaze backend",
-                            }
-                        )
+                        cell = {
+                            "tu": tu_e["label"],
+                            "variant": v["label"],
+                            "compiler": comp_lbl,
+                            "ok": False,
+                            "timed_out": False,
+                            "status": "N/A",
+                            "error": "custom TU not applicable to glaze backend",
+                        }
+                        rows.append(cell)
                     else:
                         cell = _compile_matrix_cell(
                             tu_label=tu_e["label"],
@@ -1094,6 +1116,30 @@ def run_matrix(
                             timeout_s=timeout_s,
                         )
                         rows.append(cell)
+
+                    if progress:
+                        w_s = (
+                            f"{cell['wall_s']:.2f}s"
+                            if cell.get("wall_s") is not None
+                            else "-"
+                        )
+                        r_s = (
+                            f"{cell['rss_mb']:.0f} MB"
+                            if cell.get("rss_mb") is not None
+                            else "-"
+                        )
+                        o_s = (
+                            fmt_kb(cell.get("obj_bytes"))
+                            if cell.get("obj_bytes") is not None
+                            else "-"
+                        )
+                        print(
+                            f"[bssan matrix {done_cells}/{total_cells}] "
+                            f"{tu_e['label']} · {v['label']} · {comp_lbl}  "
+                            f"{w_s}  {r_s}  .o={o_s}  {cell.get('status', 'OK')}",
+                            file=sys.stderr,
+                            flush=True,
+                        )
 
                     # Per-row atomic JSON checkpoint
                     if checkpoint_path is not None:
@@ -1507,6 +1553,12 @@ def build_matrix_parser(
         choices=["dark", "light", "both"],
         help="SVG theme: dark, light, or both (default: dark)",
     )
+    ap.add_argument(
+        "-q",
+        "--quiet",
+        action="store_true",
+        help="Suppress per-cell stderr progress lines during matrix runs",
+    )
     ap.add_argument("--no-color", action="store_true", help="Disable ANSI colors")
     return ap
 
@@ -1611,6 +1663,7 @@ def run_matrix_cli(
             existing_report=existing_report,
             checkpoint_path=checkpoint_path,
             timeout_s=args.timeout,
+            progress=(not args.quiet),
         )
     except (ValueError, RuntimeError, OSError) as ex:
         print(f"error: {ex}", file=sys.stderr)

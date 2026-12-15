@@ -15,6 +15,7 @@ import argparse
 import fnmatch
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -272,10 +273,17 @@ def canonicalize_banned_observations(
             for el in chain:
                 if isinstance(el, str):
                     norm_chain.append(el)
-            if len(chain) >= 2 and isinstance(chain[-2], str):
-                pred = _norm_header_path(chain[-2])
+            # Walk backwards from chain[:-1] skipping intermediate system <...>
+            # headers (e.g. TypeTraits.hpp -> <memory> -> <ostream>) to find
+            # the project culprit header.
+            for el in reversed(norm_chain[:-1]):
+                el_s = el.strip()
+                if el_s.startswith("<") and el_s.endswith(">"):
+                    continue
+                pred = _norm_header_path(el_s)
                 if pred:
                     preds_by_canon.setdefault(cb, set()).add(pred)
+                    break
         chains_by_canon.setdefault(cb, []).append(norm_chain)
 
     canon_banned: dict[str, list[str]] = {}
@@ -289,13 +297,17 @@ def canonicalize_banned_observations(
             chosen_cul = header_name
         canon_culprits[cb] = chosen_cul
 
+        def _chain_proj_pred(ch: list[str]) -> str:
+            for el in reversed(ch[:-1]):
+                el_s = el.strip()
+                if el_s.startswith("<") and el_s.endswith(">"):
+                    continue
+                return _norm_header_path(el_s)
+            return ""
+
         # Deterministically pick a representative chain matching chosen_cul if available
         cands = chains_by_canon[cb]
-        matching = [
-            ch
-            for ch in cands
-            if len(ch) >= 2 and _norm_header_path(ch[-2]) == chosen_cul
-        ]
+        matching = [ch for ch in cands if len(ch) >= 2 and _chain_proj_pred(ch) == chosen_cul]
         pool = matching if matching else cands
         canon_banned[cb] = min(pool, key=lambda ch: tuple(ch)) if pool else []
 
@@ -493,6 +505,19 @@ def compute_multi_diff(
     )
 
     # --- Pass 2 multi-snapshot diff ---
+    # Normalize volatile line-count / line-number tokens in messages for diff-matching
+    # and compare as multisets so duplicate findings on different lines preserve exact
+    # `base_total + new_count - fixed_count == cur_total` accounting.
+    _line_cnt_re = re.compile(r"\(\d+-line\b")
+    _line_ref_re = re.compile(r"\bline\s+\d+\b")
+    _loc_col_re = re.compile(r":\d+:\d+\b")
+
+    def _finding_diff_key(f: dict[str, Any]) -> tuple[str, str, str]:
+        msg_n = _line_cnt_re.sub("(<N>-line", f["message"])
+        msg_n = _line_ref_re.sub("line <N>", msg_n)
+        msg_n = _loc_col_re.sub(":<L>:<C>", msg_n)
+        return (f["file"], f["check"], msg_n)
+
     def _p2_findings(snap: Any) -> list[dict[str, Any]]:
         if not isinstance(snap, dict):
             return []
@@ -504,14 +529,20 @@ def compute_multi_diff(
             return []
         return [_normalize_finding(f) for f in raw_f if isinstance(f, dict)]
 
+    def _group_findings(items: list[dict[str, Any]]) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
+        grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+        for f in items:
+            grouped.setdefault(_finding_diff_key(f), []).append(f)
+        for lst in grouped.values():
+            lst.sort(key=lambda x: (x["line"], x["message"]))
+        return grouped
+
     p2_totals = [
         (s["pass2"].get("total_findings") if (isinstance(s, dict) and isinstance(s.get("pass2"), dict)) else None)
         for s in snapshots
     ]
     base_findings_raw = _p2_findings(snapshots[0])
-    base_map: dict[tuple[str, str, str], dict[str, Any]] = {
-        (f["file"], f["check"], f["message"]): f for f in base_findings_raw
-    }
+    base_groups = _group_findings(base_findings_raw)
 
     def _keep_finding(f: dict[str, Any]) -> bool:
         if not f_pats:
@@ -525,13 +556,24 @@ def compute_multi_diff(
 
     for idx in range(1, len(snapshots)):
         cur_raw = _p2_findings(snapshots[idx])
-        cur_map = {(f["file"], f["check"], f["message"]): f for f in cur_raw}
+        cur_groups = _group_findings(cur_raw)
+        new_f_raw: list[dict[str, Any]] = []
+        fixed_f_raw: list[dict[str, Any]] = []
+        for k in set(base_groups) | set(cur_groups):
+            b_lst = base_groups.get(k, [])
+            c_lst = cur_groups.get(k, [])
+            nb = len(b_lst)
+            nc = len(c_lst)
+            if nc > nb:
+                new_f_raw.extend(c_lst[nb:])
+            elif nb > nc:
+                fixed_f_raw.extend(b_lst[nc:])
         new_f = sorted(
-            (f for k, f in cur_map.items() if k not in base_map and _keep_finding(f)),
+            (f for f in new_f_raw if _keep_finding(f)),
             key=lambda x: (x["file"], x["line"], x["check"]),
         )
         fixed_f = sorted(
-            (f for k, f in base_map.items() if k not in cur_map and _keep_finding(f)),
+            (f for f in fixed_f_raw if _keep_finding(f)),
             key=lambda x: (x["file"], x["line"], x["check"]),
         )
         p2_comparisons.append(
@@ -981,9 +1023,10 @@ def build_diff_parser(prog: str = "bssan diff") -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--headers",
-        action="append",
+        action="extend",
+        nargs="+",
         default=[],
-        help="Pass 1 filter: exact header name, substring, or glob (repeatable or comma-separated)",
+        help="Pass 1 filter: exact header name, substring, or glob (space-separated, comma-separated, or repeatable)",
     )
     ap.add_argument(
         "--top",

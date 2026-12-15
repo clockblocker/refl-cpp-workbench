@@ -29,7 +29,7 @@ from typing import Any
 
 from .trace import run_subprocess_guarded
 
-CACHE_SCHEMA_VERSION = 1
+CACHE_SCHEMA_VERSION = 2
 MAX_LRU_SLOTS = 4
 
 _SYSTEM_PREFIXES = ("/usr/", "/lib/", "/Library/Developer/")
@@ -265,17 +265,21 @@ def compute_manifest_key(
     pass_id: str,
     compiler_sig: dict[str, Any],
     canonical_flags: list[str],
-    include_tree_hash: str,
+    include_tree_hash: str = "",
     header_rel: str,
     header_sha256: str,
     pass_opts: Any,
 ) -> str:
+    # Note: `include_tree_hash` is intentionally enforced in Stage 2 ONLY for
+    # headers whose transitive project deps use `__has_include(...)`, so adding
+    # unrelated headers in another worktree/branch never invalidates unchanged
+    # headers.
+    _ = include_tree_hash
     payload = {
         "v": f"cache_v{CACHE_SCHEMA_VERSION}",
         "pass_id": pass_id,
         "compiler_sig": compiler_sig,
         "canonical_flags": canonical_flags,
-        "include_tree_hash": include_tree_hash,
         "header_rel": header_rel,
         "header_sha256": header_sha256,
         "pass_opts": pass_opts,
@@ -305,6 +309,7 @@ class DepHashCache:
 
         self._lock = threading.Lock()
         self._sha_memo: dict[str, str | None] = {}
+        self._has_inc_memo: dict[str, bool] = {}
         self._stat_memo: dict[str, tuple[int, int] | None] = {}
         self._dot_tidy_memo: dict[str, str | None] = {}
 
@@ -407,7 +412,28 @@ class DepHashCache:
             except OSError:
                 pass
 
-    def lookup(self, key: str) -> dict[str, Any] | None:
+    def file_uses_has_include(self, path: Path | str) -> bool:
+        norm = os.path.normpath(str(Path(path).resolve()))
+        with self._lock:
+            if norm in self._has_inc_memo:
+                return self._has_inc_memo[norm]
+        found = False
+        try:
+            with open(norm, "rb") as fh:
+                found = b"__has_include" in fh.read()
+        except OSError:
+            found = False
+        with self._lock:
+            self._has_inc_memo[norm] = found
+        return found
+
+    def lookup(
+        self,
+        key: str,
+        *,
+        include_tree_hash: str | None = None,
+        search_dirs: list[Path] | None = None,
+    ) -> dict[str, Any] | None:
         """Stage 2 transitive dep check across up to 4 LRU slots."""
         mpath = self._manifest_path(key)
         if mpath is None or not mpath.is_file():
@@ -424,6 +450,33 @@ class DepHashCache:
                 or not isinstance(result, dict)
             ):
                 continue
+
+            slot_tree_hash = slot.get("include_tree_hash")
+            if slot_tree_hash is not None:
+                if include_tree_hash is None or slot_tree_hash != include_tree_hash:
+                    continue
+
+            shadow_checks = slot.get("shadow_checks")
+            if isinstance(shadow_checks, list) and shadow_checks:
+                if not search_dirs:
+                    continue
+                shadowed = False
+                for sc in shadow_checks:
+                    if not isinstance(sc, list) or len(sc) != 2:
+                        shadowed = True
+                        break
+                    dir_idx, rel_in_dir = sc[0], sc[1]
+                    if not isinstance(dir_idx, int) or not isinstance(rel_in_dir, str):
+                        shadowed = True
+                        break
+                    for earlier_i in range(min(dir_idx, len(search_dirs))):
+                        if (search_dirs[earlier_i] / rel_in_dir).exists():
+                            shadowed = True
+                            break
+                    if shadowed:
+                        break
+                if shadowed:
+                    continue
 
             matched = True
             for item in proj_deps:
@@ -467,6 +520,9 @@ class DepHashCache:
         proj_dep_paths: set[str],
         sys_dep_paths: set[str],
         result: dict[str, Any],
+        header_path: Path | str | None = None,
+        include_tree_hash: str | None = None,
+        search_dirs: list[Path] | None = None,
     ) -> None:
         """Persist a verified clean result into the 4-slot LRU manifest atomically."""
         mpath = self._manifest_path(key)
@@ -475,10 +531,28 @@ class DepHashCache:
 
         proj_deps: list[list[str]] = []
         seen_proj: set[str] = set()
+        uses_has_include = (
+            self.file_uses_has_include(header_path) if header_path is not None else False
+        )
+        shadow_checks_set: set[tuple[int, str]] = set()
+        resolved_search_dirs = [d.resolve() for d in (search_dirs or ())]
+
         for raw_p in sorted(proj_dep_paths):
             sha = self.sha256_file(raw_p)
             if sha is None:
                 return  # Never cache if any project dependency could not be hashed
+            if not uses_has_include and self.file_uses_has_include(raw_p):
+                uses_has_include = True
+            if len(resolved_search_dirs) > 1:
+                rp = Path(raw_p).resolve()
+                for sd_idx, sd in enumerate(resolved_search_dirs):
+                    try:
+                        rel_sd = rp.relative_to(sd).as_posix()
+                    except ValueError:
+                        continue
+                    if sd_idx > 0:
+                        shadow_checks_set.add((sd_idx, rel_sd))
+                    break
             canon = canonicalize_path(raw_p, self.header_root, self.repo_root)
             if canon not in seen_proj:
                 seen_proj.add(canon)
@@ -494,9 +568,14 @@ class DepHashCache:
             sys_deps.append([norm_p, st[0], st[1]])
         sys_deps.sort(key=lambda x: x[0])
 
+        shadow_checks = [[i, r] for i, r in sorted(shadow_checks_set)]
+        slot_tree_hash = include_tree_hash if uses_has_include else None
+
         new_slot = {
             "proj_deps": proj_deps,
             "sys_deps": sys_deps,
+            "include_tree_hash": slot_tree_hash,
+            "shadow_checks": shadow_checks,
             "result": result,
         }
         existing = self._read_slots(mpath) if mpath.is_file() else []
@@ -504,7 +583,10 @@ class DepHashCache:
             s
             for s in existing
             if not (
-                s.get("proj_deps") == proj_deps and s.get("sys_deps") == sys_deps
+                s.get("proj_deps") == proj_deps
+                and s.get("sys_deps") == sys_deps
+                and s.get("include_tree_hash") == slot_tree_hash
+                and (s.get("shadow_checks") or []) == shadow_checks
             )
         ]
         updated = [new_slot, *filtered][:MAX_LRU_SLOTS]

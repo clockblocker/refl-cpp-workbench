@@ -31,19 +31,21 @@ from .core import (
     evaluate_budgets,
     print_report,
     resolve_header_root,
+    run_elf_diff_cli,
     run_scan,
     run_whatif_cli,
 )
 from .diff import run_diff_cli
 from .graph_html import run_graph_cli
 from .matrix import run_matrix_cli
-from .trace import Colors, detect_include_dirs_for_repo, run_trace_cli
+from .trace import Colors, detect_include_dirs_for_repo, normalize_opt_argv, run_trace_cli
 
 BSSAN_SUBCOMMANDS: tuple[str, ...] = (
     "build",
     "trace",
     "matrix",
     "diff",
+    "elf-diff",
     "what-if-drop",
     "graph",
     "explore",
@@ -67,6 +69,8 @@ Commands:
                                         (pass --suite-header <hdr>, --tu <f> --suite none, or --suite-kind rfl)
   bssan diff a.json b.json [c.json...]  Multi-snapshot Pass 1/2/3 comparison + culprit scorecard,
                                         --fail-on-regressions / --max-regression-pct, and --svg
+  bssan elf-diff before.o after.o       Compare two ELF .o files (Clang or GCC) for section, symbol,
+                                        and duplicated template-family code-size bloat
   bssan what-if-drop <dir> <hdr> --drop Simulate removing #include lines in-memory (no disk edits)
   bssan graph --before-dir ... -o out.html Interactive header graph. Add --json-out graph.json for data.
                                         Agent API: await window.bssanGraph.step({scope:'all'})
@@ -100,6 +104,7 @@ Subcommands:
   trace <tu|json|->         Deep -ftime-trace & single-TU profiler (+ --vs, --ladder, --svg)
   matrix                    Multi-variant x multi-compiler x multi-TU matrix (+ preflight, --merge)
   diff a.json b.json [...]  Multi-snapshot Pass 1/2/3 diff (+ --fail-on-regressions, --svg)
+  elf-diff a.o b.o          Compare two ELF .o files (Clang or GCC) for symbol & family bloat
   what-if-drop <dir> <hdr>  In-memory #include drop simulator (PP LOC & banned header impact)
   graph                     Interactive 60fps HTML5 <canvas> multi-hop header-poison graph explorer
   explore REPORT OUTPUT_DIR Inspect a template grid or header graph, capture WebP and save state
@@ -114,6 +119,7 @@ Examples:
   bssan trace - -I include < snippet.cpp
   bssan matrix --refs base=main,cand=HEAD --suite minimal,medium --suite-header mylib/api.hpp --json mat.json --svg matrix.svg
   bssan diff base.json cand.json --fail-on-regressions --svg diff.svg --theme both
+  bssan elf-diff before.o after.o --top 15
   bssan what-if-drop /path/to/repo api/header.hpp --drop heavy.hpp
 
 Run `bssan <subcommand> --help` for full options on any subcommand."""
@@ -132,7 +138,7 @@ def build_scan_parser(prog: str = "bssan") -> argparse.ArgumentParser:
 
 def run_scan_cli(argv: list[str], *, prog: str = "bssan") -> int:
     ap = build_scan_parser(prog=prog)
-    args = ap.parse_args(argv)
+    args = ap.parse_args(normalize_opt_argv(argv))
     args.no_missing_includes = not args.show_missing_includes
 
     if not shutil.which(args.clang):
@@ -283,6 +289,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_matrix_cli(raw_argv[1:], prog="bssan matrix")
         if head == "diff":
             return run_diff_cli(raw_argv[1:], prog="bssan diff")
+        if head == "elf-diff":
+            return run_elf_diff_cli(raw_argv[1:], prog="bssan elf-diff")
         if head == "what-if-drop":
             return run_whatif_cli(raw_argv[1:], prog="bssan what-if-drop")
         if head == "graph":

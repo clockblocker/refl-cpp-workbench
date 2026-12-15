@@ -29,6 +29,7 @@ from .cache import (
     canonicalize_flags,
     compute_include_tree_hash,
     compute_manifest_key,
+    extract_user_include_dirs,
     get_tool_signature,
     prepare_pass1_for_cache,
     prepare_pass2_for_cache,
@@ -494,11 +495,29 @@ def collect_headers(
     cwd = Path.cwd().resolve()
     cwd_inc = cwd / "include"
 
-    for item in explicit_headers:
+    expanded_items = [
+        tok.strip()
+        for raw_item in explicit_headers
+        for tok in str(raw_item).split(",")
+        if tok.strip()
+    ]
+
+    for item in expanded_items:
         p = Path(item)
         if not p.is_absolute():
             if header_root is not None and (header_root / item).exists():
                 p = header_root / item
+            elif (
+                header_root is not None
+                and header_root.parent != header_root
+                and (header_root.parent / item).exists()
+            ):
+                cand = (header_root.parent / item).resolve()
+                try:
+                    cand.relative_to(header_root.resolve())
+                    p = cand
+                except ValueError:
+                    pass
             elif not p.exists() and header_root is None and cwd_inc.is_dir() and (cwd_inc / item).exists():
                 p = cwd_inc / item
         if p.is_file():
@@ -510,6 +529,8 @@ def collect_headers(
             bases: list[Path] = []
             if header_root and not Path(item).is_absolute():
                 bases.append(header_root)
+                if header_root.parent != header_root:
+                    bases.append(header_root.parent)
             if cwd not in bases:
                 bases.append(cwd)
             if header_root is None and cwd_inc.is_dir() and cwd_inc not in bases:
@@ -619,15 +640,23 @@ def _analyze_preprocessed_source(
 
         banned = extract_banned_match(inc_path, banned_set)
         if banned and banned not in banned_chains:
-            proj_chain = [
-                rel_display(Path(p), display_roots)
-                for p in stack[:-1]
-                if not is_system_path(p, user_root_strs)
-            ]
+            last_proj_idx = -1
+            proj_chain: list[str] = []
+            for s_idx, p in enumerate(stack[:-1]):
+                if not is_system_path(p, user_root_strs):
+                    proj_chain.append(rel_display(Path(p), display_roots))
+                    last_proj_idx = s_idx
             if header_norm is None and (not proj_chain or proj_chain[0] != rel_label):
                 proj_chain = [rel_label, *proj_chain]
             culprit = proj_chain[-1] if proj_chain else rel_label
-            banned_chains[banned] = proj_chain + [f"<{banned}>"]
+            mid_sys: list[str] = []
+            for p in stack[last_proj_idx + 1 : -1]:
+                if is_system_path(p, user_root_strs):
+                    first_sys = _display_system_header(p)
+                    if first_sys and first_sys != f"<{banned}>":
+                        mid_sys.append(first_sys)
+                    break
+            banned_chains[banned] = proj_chain + mid_sys + [f"<{banned}>"]
             banned_culprits[banned] = culprit
 
     pp_text = proc.stdout
@@ -682,10 +711,79 @@ def _bit_count(mask: int) -> int:
     return bin(mask).count("1")
 
 
+_SRC_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+_SRC_LINE_COMMENT_RE = re.compile(r"//[^\n]*")
+_SRC_INCLUDE_RE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
+
+
+def _augment_direct_project_includes(
+    row: dict[str, Any],
+    by_hdr: dict[str, dict[str, Any]],
+    display_roots: list[Path] | None = None,
+) -> tuple[list[str], list[str]]:
+    """
+    Combine `-H` direct project includes with regex-parsed `#include` lines from
+    the header source so include-guard-suppressed sibling edges aren't missed.
+
+    Returns `(scanned_direct_projs, unscanned_direct_projs)`.
+    """
+    a = row["header"]
+    scanned: set[str] = set()
+    unscanned: set[str] = set()
+    for p in row.get("direct_project_includes") or []:
+        if p == a:
+            continue
+        if p in by_hdr:
+            scanned.add(p)
+        else:
+            unscanned.add(p)
+
+    abs_p_str = str(row.get("abs_path") or "")
+    if abs_p_str:
+        abs_p = Path(abs_p_str)
+        if abs_p.is_file():
+            try:
+                raw_src = abs_p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                raw_src = ""
+            if raw_src:
+                cleaned = _SRC_LINE_COMMENT_RE.sub("", _SRC_BLOCK_COMMENT_RE.sub("", raw_src))
+                roots = list(display_roots or [])
+                hdr_dir = abs_p.parent
+                for delim, target in _SRC_INCLUDE_RE.findall(cleaned):
+                    t_norm = target.strip().replace("\\", "/")
+                    if not t_norm:
+                        continue
+                    resolved_rel: str | None = None
+                    if t_norm in by_hdr:
+                        resolved_rel = t_norm
+                    else:
+                        cand_paths: list[Path] = []
+                        if delim == '"':
+                            cand_paths.append(hdr_dir / t_norm)
+                        for dr in roots:
+                            cand_paths.append(dr / t_norm)
+                        for cp in cand_paths:
+                            if cp.is_file():
+                                rdisp = rel_display(cp.resolve(), roots) if roots else t_norm
+                                if rdisp in by_hdr:
+                                    resolved_rel = rdisp
+                                elif rdisp != a:
+                                    unscanned.add(rdisp)
+                                break
+                    if resolved_rel and resolved_rel != a:
+                        scanned.add(resolved_rel)
+                        unscanned.discard(resolved_rel)
+
+    return (sorted(scanned), sorted(unscanned))
+
+
 def compute_cut_edge_ranking(
     results: list[dict[str, Any]],
     banned_set: set[str],
     top_n: int = 10,
+    *,
+    display_roots: list[Path] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Zero-extra-compile Include-DAG Cut-Edge / Dominator Ranking from Pass 1 `-H` data.
@@ -694,6 +792,10 @@ def compute_cut_edge_ranking(
     project-to-system, covering non-banned heavy headers too), computes the
     exclusive transitive headers & estimated PP LOC freed from `A` when `A -> B`
     is severed, multiplied by consumer fan-in of `A`.
+
+    Augments `-H` first-inclusion tree edges with source-parsed `#include` edges
+    and intersects freed masks with `B`'s own reachable set so sibling re-inclusion
+    or partial `--headers` scans never attribute unrelated headers/banned sinks to `B`.
     """
     ok_rows = [r for r in results if r.get("ok")]
     if not ok_rows:
@@ -753,7 +855,17 @@ def compute_cut_edge_ranking(
         a_net_pp = max(0, a_pp - a_raw)
         fan_in = consumers_of[a]
 
-        d_projs = [p for p in (r.get("direct_project_includes") or []) if p in by_hdr and p != a]
+        d_projs, unscanned_d_projs = _augment_direct_project_includes(
+            r, by_hdr, display_roots=display_roots
+        )
+        # All scanned project headers reachable from A (needed to catch sibling re-inclusion)
+        all_a_projs = [
+            p for p in (r.get("project_include_list") or []) if p in by_hdr and p != a
+        ]
+        for dp in d_projs:
+            if dp not in all_a_projs:
+                all_a_projs.append(dp)
+
         d_sys_map = direct_sys_masks[a]
         all_d_sys_union = 0
         for m in d_sys_map.values():
@@ -761,14 +873,23 @@ def compute_cut_edge_ranking(
 
         # 1. Project -> Project direct edges A -> B
         for b in d_projs:
+            b_reach_p = reach_proj[b]
+            b_reach_s = reach_sys[b]
             alt_proj = 1 << hdr_idx[a]
             alt_sys = all_d_sys_union
             for other in d_projs:
                 if other != b:
                     alt_proj |= reach_proj[other]
                     alt_sys |= reach_sys[other]
-            freed_p_mask = reach_proj[a] & ~alt_proj
-            freed_s_mask = reach_sys[a] & ~alt_sys
+            # Any scanned project header in A that is NOT reachable via B must be
+            # reached through an independent path from A and therefore survives cutting A -> B.
+            for other in all_a_projs:
+                if other != b and not (b_reach_p & (1 << hdr_idx[other])):
+                    alt_proj |= reach_proj[other]
+                    alt_sys |= reach_sys[other]
+            # Severing A -> B can ONLY free headers actually reachable through B!
+            freed_p_mask = (reach_proj[a] & b_reach_p) & ~alt_proj
+            freed_s_mask = (reach_sys[a] & b_reach_s) & ~alt_sys
             freed_p = _bit_count(freed_p_mask)
             freed_s = _bit_count(freed_s_mask)
             freed_tot = freed_p + freed_s
@@ -782,6 +903,7 @@ def compute_cut_edge_ranking(
             if est_pp <= 0 and freed_tot > 0:
                 est_pp = min(a_net_pp, int(b_row.get("raw_loc") or 1))
 
+            b_banned_keys = set((b_row.get("banned") or {}).keys())
             freed_banned: list[str] = []
             if freed_s_mask:
                 m_tmp = freed_s_mask
@@ -789,30 +911,32 @@ def compute_cut_edge_ranking(
                     lsb = m_tmp & -m_tmp
                     bidx = lsb.bit_length() - 1
                     bn = sys_banned_by_idx[bidx]
-                    if bn and bn not in freed_banned:
+                    if bn and (not b_banned_keys or bn in b_banned_keys) and bn not in freed_banned:
                         freed_banned.append(bn)
                     m_tmp ^= lsb
             freed_banned.sort()
 
             leverage = est_pp * fan_in
-            candidates.append(
-                {
-                    "from_header": a,
-                    "to_header": b,
-                    "is_system": False,
-                    "freed_project_includes": freed_p,
-                    "freed_system_includes": freed_s,
-                    "freed_includes": freed_tot,
-                    "est_freed_pp_loc": est_pp,
-                    "consumer_fan_in": fan_in,
-                    "leverage_score": leverage,
-                    "freed_banned": freed_banned,
-                }
-            )
+            cand_rec: dict[str, Any] = {
+                "from_header": a,
+                "to_header": b,
+                "is_system": False,
+                "freed_project_includes": freed_p,
+                "freed_system_includes": freed_s,
+                "freed_includes": freed_tot,
+                "est_freed_pp_loc": est_pp,
+                "consumer_fan_in": fan_in,
+                "leverage_score": leverage,
+                "freed_banned": freed_banned,
+            }
+            if unscanned_d_projs:
+                cand_rec["partial_scan_siblings"] = len(unscanned_d_projs)
+            candidates.append(cand_rec)
 
         # 2. Project -> Direct System edges A -> <sys>
+        # Union across ALL scanned project includes of A (including guard-suppressed siblings!)
         proj_sys_union = 0
-        for p in d_projs:
+        for p in all_a_projs:
             proj_sys_union |= reach_sys[p]
 
         for d_sp, sub_mask in d_sys_map.items():
@@ -836,20 +960,21 @@ def compute_cut_edge_ranking(
                 m_tmp ^= lsb
             freed_banned.sort()
             leverage = est_pp * fan_in
-            candidates.append(
-                {
-                    "from_header": a,
-                    "to_header": _display_system_header(d_sp),
-                    "is_system": True,
-                    "freed_project_includes": 0,
-                    "freed_system_includes": freed_s,
-                    "freed_includes": freed_s,
-                    "est_freed_pp_loc": est_pp,
-                    "consumer_fan_in": fan_in,
-                    "leverage_score": leverage,
-                    "freed_banned": freed_banned,
-                }
-            )
+            sys_cand: dict[str, Any] = {
+                "from_header": a,
+                "to_header": _display_system_header(d_sp),
+                "is_system": True,
+                "freed_project_includes": 0,
+                "freed_system_includes": freed_s,
+                "freed_includes": freed_s,
+                "est_freed_pp_loc": est_pp,
+                "consumer_fan_in": fan_in,
+                "leverage_score": leverage,
+                "freed_banned": freed_banned,
+            }
+            if unscanned_d_projs:
+                sys_cand["partial_scan_siblings"] = len(unscanned_d_projs)
+            candidates.append(sys_cand)
 
     candidates.sort(
         key=lambda x: (
@@ -875,6 +1000,7 @@ def run_pass1_header(
     compiler_sig: dict[str, Any] | None = None,
     canonical_flags: list[str] | None = None,
     include_tree_hash: str | None = None,
+    search_dirs: list[Path] | None = None,
     pass_opts: Any = None,
 ) -> dict[str, Any]:
     rel = rel_display(header, display_roots)
@@ -897,7 +1023,11 @@ def run_pass1_header(
                 header_sha256=hdr_sha,
                 pass_opts=pass_opts if pass_opts is not None else sorted(banned_set),
             )
-            cached = cache.lookup(cache_key)
+            cached = cache.lookup(
+                cache_key,
+                include_tree_hash=include_tree_hash,
+                search_dirs=search_dirs,
+            )
             if cached is not None:
                 out = rehydrate_pass1_from_cache(cached, header, rel)
                 out["_cache_hit"] = True
@@ -935,6 +1065,9 @@ def run_pass1_header(
             proj_dep_paths=set(res.get("_project_include_paths") or ()),
             sys_dep_paths=set(res.get("_system_include_set") or ()),
             result=prepare_pass1_for_cache(res),
+            header_path=header,
+            include_tree_hash=include_tree_hash,
+            search_dirs=search_dirs,
         )
     res["_cache_hit"] = False
     return res
@@ -978,12 +1111,14 @@ def run_pass1(
     canon_flags: list[str] | None = None
     tree_hash: str | None = None
     p1_opts = sorted(banned_set)
+    search_dirs: list[Path] | None = None
     if cache.enabled and headers:
         compiler_sig = get_tool_signature(args.clang)
         canon_flags = canonicalize_flags(
             common_flags, cache.header_root, cache.repo_root
         )
         tree_hash = compute_include_tree_hash(common_flags, PRUNED_WALK_DIRS)
+        search_dirs = extract_user_include_dirs(common_flags)
 
     results: list[dict[str, Any]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
@@ -1001,6 +1136,7 @@ def run_pass1(
                 compiler_sig=compiler_sig,
                 canonical_flags=canon_flags,
                 include_tree_hash=tree_hash,
+                search_dirs=search_dirs,
                 pass_opts=p1_opts,
             )
             for h in headers
@@ -1010,7 +1146,12 @@ def run_pass1(
 
     results.sort(key=lambda r: (-r["pp_loc"], r["header"]))
 
-    top_cut_edges = compute_cut_edge_ranking(results, banned_set, top_n=min(10, max(args.top, 10)))
+    top_cut_edges = compute_cut_edge_ranking(
+        results,
+        banned_set,
+        top_n=min(10, max(args.top, 10)),
+        display_roots=display_roots,
+    )
 
     cache_hits = 0
     # Strip internal bitmask/cache helper fields so JSON stays clean & compact
@@ -1574,7 +1715,12 @@ def build_whatif_parser(prog: str = "bssan what-if-drop") -> argparse.ArgumentPa
         help="C++ standard (default: CDB -std= when -p given, else c++20)",
     )
     ap.add_argument(
-        "--clang", default="clang++", help="clang++ executable (default: clang++)"
+        "--clang",
+        "--cxx",
+        "--compiler",
+        dest="clang",
+        default="clang++",
+        help="C++ compiler executable (default: clang++; g++ also supported for Pass 1 / --flag-matrix)",
     )
     ap.add_argument(
         "--extra-flag",
@@ -1946,6 +2092,7 @@ def run_pass2_header(
     tidy_sig: dict[str, Any] | None = None,
     canonical_flags: list[str] | None = None,
     include_tree_hash: str | None = None,
+    search_dirs: list[Path] | None = None,
     header_filter_mode: str = "all",
     cdb_sha256: str | None = None,
 ) -> dict[str, Any]:
@@ -1988,7 +2135,11 @@ def run_pass2_header(
                 header_sha256=hdr_sha,
                 pass_opts=p2_opts,
             )
-            cached = cache.lookup(cache_key)
+            cached = cache.lookup(
+                cache_key,
+                include_tree_hash=include_tree_hash,
+                search_dirs=search_dirs,
+            )
             if cached is not None:
                 out = rehydrate_pass2_from_cache(cached, rel)
                 out["_cache_hit"] = True
@@ -2093,6 +2244,11 @@ def run_pass2_header(
             tidy_cmd.extend([str(header), "--", "-x", "c++", *common_flags])
         p_tidy = run_subprocess_guarded(tidy_cmd, timeout_s=timeout_s)
         timed_out = timed_out or p_tidy.timed_out
+        hdr_has_cpp_lib = False
+        try:
+            hdr_has_cpp_lib = "__cpp_lib_" in header.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
         for line in p_tidy.stdout.splitlines():
             m = DIAG_RE.match(line)
             if not m:
@@ -2107,6 +2263,8 @@ def run_pass2_header(
             if check == "misc-include-cleaner":
                 if "is not used directly" in msg:
                     if is_umbrella:
+                        continue
+                    if hdr_has_cpp_lib and "<version>" in msg:
                         continue
                     subkind = "include-cleaner:unused"
                 elif "no header providing" in msg:
@@ -2158,6 +2316,9 @@ def run_pass2_header(
             proj_dep_paths=p2_proj_deps,
             sys_dep_paths=p2_sys_deps,
             result=prepare_pass2_for_cache(res),
+            header_path=header,
+            include_tree_hash=include_tree_hash,
+            search_dirs=search_dirs,
         )
 
     res["_cache_hit"] = False
@@ -2245,6 +2406,7 @@ def run_pass2(
     tidy_sig: dict[str, Any] | None = None
     canon_flags: list[str] | None = None
     tree_hash: str | None = None
+    search_dirs: list[Path] | None = None
     cdb_sha256: str | None = None
     if cache.enabled and headers:
         compiler_sig = get_tool_signature(args.clang)
@@ -2258,6 +2420,7 @@ def run_pass2(
             common_flags, cache.header_root, cache.repo_root
         )
         tree_hash = compute_include_tree_hash(common_flags, PRUNED_WALK_DIRS)
+        search_dirs = extract_user_include_dirs(common_flags)
 
     timeout_s = getattr(args, "timeout", DEFAULT_TIMEOUT_S)
     results: list[dict[str, Any]] = []
@@ -2282,6 +2445,7 @@ def run_pass2(
                 tidy_sig=tidy_sig,
                 canonical_flags=canon_flags,
                 include_tree_hash=tree_hash,
+                search_dirs=search_dirs,
                 header_filter_mode=header_filter_mode,
                 cdb_sha256=cdb_sha256,
             )
@@ -2597,6 +2761,14 @@ def inspect_object_symbols(
         ),
         key=lambda kv: -kv[1][1],
     )[:top_n]
+    top_code_families = sorted(
+        (
+            (fam, vals)
+            for fam, vals in families.items()
+            if vals[2] > 0
+        ),
+        key=lambda kv: (-kv[1][2], -kv[1][0], kv[0]),
+    )[: max(top_n, 25)]
 
     out.update(
         {
@@ -2624,9 +2796,433 @@ def inspect_object_symbols(
                 }
                 for fam, vals in top_mangled_families
             ],
+            "top_code_symbol_families": [
+                {
+                    "family": shorten(fam, 100),
+                    "full_family": fam,
+                    "count": vals[0],
+                    "total_code_bytes": vals[2],
+                    "avg_code_bytes": vals[2] // max(vals[0], 1),
+                    "total_mangled_bytes": vals[1],
+                }
+                for fam, vals in top_code_families
+            ],
         }
     )
     return out
+
+
+def extract_elf_symbol_table(
+    obj_path: Path,
+    clang: str = "clang++",
+    *,
+    timeout_s: float | None = 30.0,
+) -> dict[str, Any]:
+    """Extract full defined symbol sizes & family aggregates from an ELF `.o` (Clang or GCC)."""
+    if not obj_path.is_file():
+        raise FileNotFoundError(f"object file not found: {obj_path}")
+    obj_bytes = obj_path.stat().st_size
+    sections = inspect_elf_sections(obj_path, clang, timeout_s=timeout_s)
+    nm = find_companion_tool(clang, ("llvm-nm", "nm"))
+    if not nm:
+        raise RuntimeError("neither llvm-nm nor nm found on PATH")
+
+    p_raw = run_subprocess_guarded(
+        [nm, "-S", "--defined-only", str(obj_path)], timeout_s=timeout_s
+    )
+    p_dem = run_subprocess_guarded(
+        [nm, "-C", "-S", "--defined-only", str(obj_path)], timeout_s=timeout_s
+    )
+    if (
+        p_raw.timed_out
+        or p_dem.timed_out
+        or p_raw.returncode != 0
+        or p_dem.returncode != 0
+    ):
+        err = (p_raw.stderr or p_dem.stderr or "nm failed").strip()
+        raise RuntimeError(f"{nm} failed on {obj_path}: {err[:240]}")
+
+    symbols: dict[str, dict[str, Any]] = {}
+    families: dict[str, dict[str, int]] = {}
+    total_mangled_bytes = 0
+    total_code_bytes = 0
+    defined_count = 0
+
+    for rln, dln in zip(p_raw.stdout.splitlines(), p_dem.stdout.splitlines()):
+        rparts = rln.split(None, 3)
+        dparts = dln.split(None, 3)
+        if len(rparts) < 3 or len(dparts) < 3:
+            continue
+        if len(rparts) == 4:
+            try:
+                sz = int(rparts[1], 16)
+            except ValueError:
+                sz = 0
+            stype, mname = rparts[2], rparts[3]
+            dname = dparts[3] if len(dparts) == 4 else mname
+        else:
+            sz = 0
+            stype, mname = rparts[1], rparts[2]
+            dname = dparts[2] if len(dparts) == 3 else mname
+
+        mlen = len(mname)
+        defined_count += 1
+        total_mangled_bytes += mlen
+        total_code_bytes += sz
+
+        # Aggregate duplicate local symbol names cleanly
+        s_ent = symbols.get(dname)
+        if s_ent is None:
+            symbols[dname] = {
+                "name": dname,
+                "type": stype,
+                "bytes": sz,
+                "count": 1,
+                "mangled_bytes": mlen,
+            }
+        else:
+            s_ent["bytes"] += sz
+            s_ent["count"] += 1
+            s_ent["mangled_bytes"] += mlen
+
+        fam = strip_template_args(dname) or dname
+        f_ent = families.get(fam)
+        if f_ent is None:
+            families[fam] = {
+                "count": 1,
+                "code_bytes": sz,
+                "mangled_bytes": mlen,
+            }
+        else:
+            f_ent["count"] += 1
+            f_ent["code_bytes"] += sz
+            f_ent["mangled_bytes"] += mlen
+
+    return {
+        "path": str(obj_path),
+        "obj_bytes": obj_bytes,
+        "sections": sections,
+        "defined_symbols": defined_count,
+        "total_code_bytes": total_code_bytes,
+        "total_mangled_name_bytes": total_mangled_bytes,
+        "symbols": symbols,
+        "families": families,
+    }
+
+
+def compute_elf_diff(
+    before_obj: Path,
+    after_obj: Path,
+    *,
+    clang: str = "clang++",
+    top_n: int = 15,
+    timeout_s: float | None = 30.0,
+) -> dict[str, Any]:
+    """Compare two ELF `.o` files (Clang or GCC) for section, symbol, and template-family bloat."""
+    def _elf_pct_delta(b_val: int, a_val: int) -> float | None:
+        if b_val <= 0:
+            return None
+        return round(((a_val - b_val) / b_val) * 100.0, 1)
+
+    b_info = extract_elf_symbol_table(before_obj, clang=clang, timeout_s=timeout_s)
+    a_info = extract_elf_symbol_table(after_obj, clang=clang, timeout_s=timeout_s)
+
+    all_secs = sorted(set(b_info["sections"]) | set(a_info["sections"]))
+    sec_diffs: list[dict[str, Any]] = []
+    for sec in all_secs:
+        bv = int(b_info["sections"].get(sec, 0))
+        av = int(a_info["sections"].get(sec, 0))
+        sec_diffs.append(
+            {
+                "section": sec,
+                "before_bytes": bv,
+                "after_bytes": av,
+                "delta_bytes": av - bv,
+                "delta_pct": _elf_pct_delta(bv, av),
+            }
+        )
+
+    b_syms = b_info["symbols"]
+    a_syms = a_info["symbols"]
+    sym_deltas: list[dict[str, Any]] = []
+    for nm in set(b_syms) | set(a_syms):
+        bs = b_syms.get(nm)
+        as_ = a_syms.get(nm)
+        bb = int(bs["bytes"]) if bs else 0
+        ab = int(as_["bytes"]) if as_ else 0
+        db = ab - bb
+        if db == 0:
+            continue
+        status = "new" if bs is None else ("removed" if as_ is None else "changed")
+        sym_deltas.append(
+            {
+                "name": nm,
+                "short_name": shorten(nm, 110),
+                "type": (as_ or bs or {}).get("type", "?"),
+                "status": status,
+                "before_bytes": bb,
+                "after_bytes": ab,
+                "delta_bytes": db,
+                "before_count": int(bs["count"]) if bs else 0,
+                "after_count": int(as_["count"]) if as_ else 0,
+            }
+        )
+
+    b_fams = b_info["families"]
+    a_fams = a_info["families"]
+    fam_deltas: list[dict[str, Any]] = []
+    for fam in set(b_fams) | set(a_fams):
+        bf = b_fams.get(fam)
+        af = a_fams.get(fam)
+        bc = int(bf["count"]) if bf else 0
+        ac = int(af["count"]) if af else 0
+        bb = int(bf["code_bytes"]) if bf else 0
+        ab = int(af["code_bytes"]) if af else 0
+        bm = int(bf["mangled_bytes"]) if bf else 0
+        am = int(af["mangled_bytes"]) if af else 0
+        db = ab - bb
+        dm = am - bm
+        if db == 0 and dm == 0 and ac == bc:
+            continue
+        fam_deltas.append(
+            {
+                "family": fam,
+                "short_family": shorten(fam, 100),
+                "before_count": bc,
+                "after_count": ac,
+                "delta_count": ac - bc,
+                "before_code_bytes": bb,
+                "after_code_bytes": ab,
+                "delta_code_bytes": db,
+                "before_mangled_bytes": bm,
+                "after_mangled_bytes": am,
+                "delta_mangled_bytes": dm,
+            }
+        )
+
+    grown_syms = sorted(
+        (r for r in sym_deltas if r["delta_bytes"] > 0),
+        key=lambda r: (-r["delta_bytes"], r["name"]),
+    )[:top_n]
+    shrunk_syms = sorted(
+        (r for r in sym_deltas if r["delta_bytes"] < 0),
+        key=lambda r: (r["delta_bytes"], r["name"]),
+    )[:top_n]
+    grown_fams = sorted(
+        (r for r in fam_deltas if r["delta_code_bytes"] > 0),
+        key=lambda r: (-r["delta_code_bytes"], -r["delta_count"], r["family"]),
+    )[:top_n]
+    shrunk_fams = sorted(
+        (r for r in fam_deltas if r["delta_code_bytes"] < 0),
+        key=lambda r: (r["delta_code_bytes"], r["delta_count"], r["family"]),
+    )[:top_n]
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "tool": "bssan",
+        "subcommand": "elf-diff",
+        "before": {
+            "path": b_info["path"],
+            "obj_bytes": b_info["obj_bytes"],
+            "defined_symbols": b_info["defined_symbols"],
+            "total_code_bytes": b_info["total_code_bytes"],
+            "total_mangled_name_bytes": b_info["total_mangled_name_bytes"],
+            "sections": b_info["sections"],
+        },
+        "after": {
+            "path": a_info["path"],
+            "obj_bytes": a_info["obj_bytes"],
+            "defined_symbols": a_info["defined_symbols"],
+            "total_code_bytes": a_info["total_code_bytes"],
+            "total_mangled_name_bytes": a_info["total_mangled_name_bytes"],
+            "sections": a_info["sections"],
+        },
+        "delta": {
+            "obj_bytes": a_info["obj_bytes"] - b_info["obj_bytes"],
+            "obj_pct": _elf_pct_delta(b_info["obj_bytes"], a_info["obj_bytes"]),
+            "defined_symbols": a_info["defined_symbols"] - b_info["defined_symbols"],
+            "total_code_bytes": a_info["total_code_bytes"] - b_info["total_code_bytes"],
+            "total_mangled_name_bytes": (
+                a_info["total_mangled_name_bytes"] - b_info["total_mangled_name_bytes"]
+            ),
+        },
+        "sections": sec_diffs,
+        "grown_families": grown_fams,
+        "shrunk_families": shrunk_fams,
+        "grown_symbols": grown_syms,
+        "shrunk_symbols": shrunk_syms,
+    }
+
+
+def format_elf_diff_report(
+    report: dict[str, Any],
+    *,
+    markdown: bool = False,
+    colors: Colors | None = None,
+) -> str:
+    c = colors or Colors(False)
+    b = report["before"]
+    a = report["after"]
+    d = report["delta"]
+    b_lbl = Path(b["path"]).name
+    a_lbl = Path(a["path"]).name
+    lines: list[str] = []
+
+    def _signed_b(v: int) -> str:
+        sign = "+" if v > 0 else ("-" if v < 0 else "")
+        av = abs(v)
+        if av >= 1024:
+            return f"{sign}{av / 1024.0:.1f} KB"
+        return f"{sign}{av} B"
+
+    if markdown:
+        lines.append(f"## BSSan ELF Diff: `{b_lbl}` -> `{a_lbl}`")
+        lines.append("")
+        dp_s = f" ({d['obj_pct']:+.1f}%)" if d.get("obj_pct") is not None else ""
+        lines.append(
+            f"- **.o size**: {fmt_kb(b['obj_bytes'])} -> {fmt_kb(a['obj_bytes'])} "
+            f"({_signed_b(d['obj_bytes'])}{dp_s}) | "
+            f"**Defined syms**: {fmt_int(b['defined_symbols'])} -> {fmt_int(a['defined_symbols'])} ({d['defined_symbols']:+d}) | "
+            f"**Mangled**: {fmt_kb(b['total_mangled_name_bytes'])} -> {fmt_kb(a['total_mangled_name_bytes'])}"
+        )
+        lines.append("")
+        if report["sections"]:
+            lines.append("| Section | Before | After | Delta |")
+            lines.append("| --- | ---: | ---: | ---: |")
+            for s in report["sections"]:
+                lines.append(
+                    f"| `{s['section']}` | {fmt_kb(s['before_bytes'])} | {fmt_kb(s['after_bytes'])} | {_signed_b(s['delta_bytes'])} |"
+                )
+            lines.append("")
+        for title_s, rows in (
+            ("Top Grown Symbol Families (Code Bytes)", report["grown_families"]),
+            ("Top Shrunk Symbol Families (Code Bytes)", report["shrunk_families"]),
+        ):
+            if not rows:
+                continue
+            lines.append(f"### {title_s}")
+            lines.append("| Delta | Count | Before -> After | Family |")
+            lines.append("| ---: | ---: | ---: | --- |")
+            for r in rows:
+                lines.append(
+                    f"| {_signed_b(r['delta_code_bytes'])} | {r['before_count']}->{r['after_count']} | "
+                    f"{fmt_kb(r['before_code_bytes'])} -> {fmt_kb(r['after_code_bytes'])} | `{r['short_family']}` |"
+                )
+            lines.append("")
+        for title_s, rows in (
+            ("Top New / Grown Symbols", report["grown_symbols"]),
+            ("Top Removed / Shrunk Symbols", report["shrunk_symbols"]),
+        ):
+            if not rows:
+                continue
+            lines.append(f"### {title_s}")
+            lines.append("| Delta | Status | Before -> After | Symbol |")
+            lines.append("| ---: | --- | ---: | --- |")
+            for r in rows:
+                lines.append(
+                    f"| {_signed_b(r['delta_bytes'])} | {r['status']} | "
+                    f"{fmt_kb(r['before_bytes'])} -> {fmt_kb(r['after_bytes'])} | `{r['short_name']}` |"
+                )
+            lines.append("")
+        return "\n".join(lines) + "\n"
+
+    dp_s = f" ({d['obj_pct']:+.1f}%)" if d.get("obj_pct") is not None else ""
+    lines.append(c.bold(f"=== BSSan ELF Diff: {b_lbl} -> {a_lbl} ==="))
+    lines.append(
+        f"  .o size   : {fmt_kb(b['obj_bytes'])} -> {c.bold(fmt_kb(a['obj_bytes']))}  "
+        f"{_signed_b(d['obj_bytes'])}{dp_s}"
+    )
+    lines.append(
+        f"  Symbols   : {fmt_int(b['defined_symbols'])} -> {fmt_int(a['defined_symbols'])} "
+        f"({d['defined_symbols']:+d}) | Code={fmt_kb(b['total_code_bytes'])} -> {fmt_kb(a['total_code_bytes'])} "
+        f"({_signed_b(d['total_code_bytes'])}) | Mangled={fmt_kb(b['total_mangled_name_bytes'])} -> "
+        f"{fmt_kb(a['total_mangled_name_bytes'])} ({_signed_b(d['total_mangled_name_bytes'])})"
+    )
+    if report["sections"]:
+        lines.append(c.bold(c.cyan("\nELF Sections:")))
+        for s in report["sections"]:
+            dp = f" ({s['delta_pct']:+.1f}%)" if s.get("delta_pct") is not None else ""
+            lines.append(
+                f"  {s['section']:<12} {fmt_kb(s['before_bytes']):>10} -> {fmt_kb(s['after_bytes']):>10}  "
+                f"{_signed_b(s['delta_bytes']):>10}{dp}"
+            )
+    for heading, rows, col_fn in (
+        ("\nTop Grown Symbol Families (Code Bytes):", report["grown_families"], c.red),
+        ("\nTop Shrunk Symbol Families (Code Bytes):", report["shrunk_families"], c.green),
+    ):
+        if not rows:
+            continue
+        lines.append(c.bold(heading))
+        for r in rows:
+            db_s = _signed_b(r["delta_code_bytes"])
+            lines.append(
+                f"  {col_fn(f'{db_s:>10}')}  "
+                f"{r['before_count']:>4}->{r['after_count']:<4}x  "
+                f"({fmt_kb(r['before_code_bytes'])} -> {fmt_kb(r['after_code_bytes'])})  "
+                f"{r['short_family']}"
+            )
+    for heading, rows, col_fn in (
+        ("\nTop New / Grown Symbols:", report["grown_symbols"], c.red),
+        ("\nTop Removed / Shrunk Symbols:", report["shrunk_symbols"], c.green),
+    ):
+        if not rows:
+            continue
+        lines.append(c.bold(heading))
+        for r in rows:
+            db_s = _signed_b(r["delta_bytes"])
+            lines.append(
+                f"  {col_fn(f'{db_s:>10}')}  [{r['status']:<7}]  "
+                f"{r['short_name']}"
+            )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def run_elf_diff_cli(argv: list[str], *, prog: str = "bssan elf-diff") -> int:
+    ap = argparse.ArgumentParser(
+        prog=prog,
+        description=(
+            "Compare two ELF .o object files (Clang or GCC) for section, symbol-size, "
+            "and duplicated template-family code bloat."
+        ),
+    )
+    ap.add_argument("before_obj", type=Path, help="Baseline .o object file")
+    ap.add_argument("after_obj", type=Path, help="Candidate .o object file")
+    ap.add_argument("--top", type=int, default=15, help="Rows in top-N diff tables (default: 15)")
+    ap.add_argument(
+        "--clang",
+        "--cxx",
+        "--compiler",
+        dest="clang",
+        default="clang++",
+        help="Compiler prefix used to locate companion llvm-nm/nm/readelf (default: clang++)",
+    )
+    ap.add_argument("--json", dest="json_out", help="Write full JSON diff to PATH (or '-' for stdout)")
+    ap.add_argument("--markdown", action="store_true", help="Emit Markdown tables")
+    ap.add_argument("--no-color", action="store_true", help="Disable ANSI colors")
+    args = ap.parse_args(argv)
+
+    try:
+        report = compute_elf_diff(
+            args.before_obj, args.after_obj, clang=args.clang, top_n=args.top
+        )
+    except (OSError, RuntimeError) as ex:
+        print(f"error: {ex}", file=sys.stderr)
+        return 2
+
+    if args.json_out:
+        raw = json.dumps(report, indent=2) + "\n"
+        if args.json_out == "-":
+            sys.stdout.write(raw)
+        else:
+            out_p = Path(args.json_out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(raw, encoding="utf-8")
+
+    if args.json_out != "-":
+        c = Colors(enabled=(not args.no_color and not args.markdown and sys.stdout.isatty()))
+        sys.stdout.write(format_elf_diff_report(report, markdown=args.markdown, colors=c))
+    return 0
 
 
 def run_pass3_tu(
@@ -3654,9 +4250,10 @@ def add_bssan_flags(
     )
     ap.add_argument(
         "--headers",
+        action="extend",
         nargs="+",
         default=[],
-        help="Explicit header files, dirs, or globs to scan",
+        help="Explicit header files, dirs, or globs to scan (space-separated, comma-separated, or repeatable)",
     )
     ap.add_argument(
         "--exclude",
@@ -3708,7 +4305,12 @@ def add_bssan_flags(
         help="Pass 3 compile preset: default, o3, avx2, asan-ubsan, glt-asan-ubsan",
     )
     ap.add_argument(
-        "--clang", default="clang++", help="clang++ executable (default: clang++)"
+        "--clang",
+        "--cxx",
+        "--compiler",
+        dest="clang",
+        default="clang++",
+        help="C++ compiler executable (default: clang++; g++ also supported for Pass 1 / --flag-matrix)",
     )
     ap.add_argument("--clang-tidy", default="clang-tidy", help="clang-tidy executable")
     ap.add_argument(

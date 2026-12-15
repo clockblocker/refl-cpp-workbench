@@ -378,6 +378,32 @@ def resolve_preset_flags(preset: str | None, opt: str = "-O2") -> list[str]:
     return flags
 
 
+def normalize_opt_argv(argv: list[str]) -> list[str]:
+    """Rewrite `--opt -O3` / `--opt O3` so argparse accepts leading-dash opt flags cleanly."""
+    out: list[str] = []
+    i = 0
+    n = len(argv)
+    while i < n:
+        tok = argv[i]
+        if tok == "--opt" and i + 1 < n:
+            val = argv[i + 1]
+            if val and not val.startswith("-") and val[0] in ("O", "0", "1", "2", "3", "s", "z", "g"):
+                val = f"-{val}" if val.startswith("O") else f"-O{val}"
+            out.append(f"--opt={val}")
+            i += 2
+            continue
+        if tok.startswith("--opt=") and len(tok) > 6:
+            val = tok[6:]
+            if val and not val.startswith("-") and val[0] in ("O", "0", "1", "2", "3", "s", "z", "g"):
+                val = f"-{val}" if val.startswith("O") else f"-O{val}"
+            out.append(f"--opt={val}")
+            i += 1
+            continue
+        out.append(tok)
+        i += 1
+    return out
+
+
 def extract_parse_inst_be_ms(
     trace: dict[str, Any] | None,
 ) -> tuple[float | None, float | None, float | None]:
@@ -1236,20 +1262,31 @@ def analyze_pass3_smells(
             }
         )
 
-    # 4. max-cfg-cliff (MaxCFG > 500 blocks -> LLVM RegAlloc/ISel cliff proxy)
+    # 4. max-cfg-cliff (MaxCFG > 500 blocks -> Sema AST CFG upper bound; check BE share to distinguish consteval folds)
     max_cfg = int(ast.get("max_cfg_blocks") or 0)
     if max_cfg > 500:
+        be_ctx_bits: list[str] = []
+        if exec_ms > 0.0:
+            be_ctx_bits.append(f"BE={backend_pct:.0f}%")
+        cfg_opt_fns = tr.get("top_opt_functions") or []
+        if cfg_opt_fns:
+            be_ctx_bits.append(
+                f"top OptFn={shorten(cfg_opt_fns[0]['demangled'], 48)} ({cfg_opt_fns[0]['total_ms']:.0f} ms)"
+            )
+        be_ctx = f"; {', '.join(be_ctx_bits)}" if be_ctx_bits else ""
         smells.append(
             {
                 "id": "max-cfg-cliff",
                 "severity": "warning",
                 "summary": (
-                    f"MaxCFG={max_cfg:,} blocks in a single function (> 500 threshold; "
-                    f"LLVM RegAlloc/ISel quadratic compile-time cliff risk)"
+                    f"MaxCFG={max_cfg:,} Sema AST blocks (> 500 threshold; includes consteval/if-constexpr "
+                    f"folds that may emit 0 IR — verify against BE/OptFunction{be_ctx})"
                 ),
                 "details": {
                     "max_cfg_blocks": max_cfg,
                     "threshold": 500,
+                    "backend_pct": backend_pct if exec_ms > 0.0 else None,
+                    "note": "Clang -print-stats reports Sema AST CFG blocks before consteval/constexpr folding",
                 },
             }
         )
@@ -1617,30 +1654,15 @@ def format_trace_ladder_report(
     rungs = ladder.get("rungs") or []
     lines: list[str] = []
 
+    ladder_note = (
+        "*Inst sums Total InstantiateClass + Total InstantiateFunction (overlapping when nested, "
+        "may exceed FE ms); Wall/RSS include -ftime-trace overhead."
+    )
     if markdown:
-        lines.append(f"## BSSan Trace Ladder: `{ladder.get('label', 'tu')}`")
-        lines.append("")
-        lines.append(
-            "| Rung | Wall | Δ Wall | Peak RSS | .o | .debug | Parse ms | Inst ms | FE ms | BE ms |"
-        )
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-        for idx, r in enumerate(rungs):
-            if not r["ok"]:
-                st = "TIMEOUT" if r.get("timed_out") else "FAIL"
-                lines.append(f"| `{r['rung']}` | {st} | - | - | - | - | - | - | - | - |")
-                continue
-            dw = "base" if idx == 0 else (f"{r['delta_wall_pct']:+.1f}%" if r.get("delta_wall_pct") is not None else "-")
-            rss_s = f"{r['rss_mb']:.0f} MB" if r.get("rss_mb") is not None else "-"
-            lines.append(
-                f"| `{r['rung']}` | {r['wall_s']:.2f}s | {dw} | {rss_s} | "
-                f"{fmt_kb(r.get('obj_bytes'))} | {fmt_kb(r.get('debug_bytes'))} | "
-                f"{r['parse_ms']:.0f}" if r.get("parse_ms") is not None else f"| `{r['rung']}` | {r['wall_s']:.2f}s | {dw} | {rss_s} | {fmt_kb(r.get('obj_bytes'))} | {fmt_kb(r.get('debug_bytes'))} | -"
-            )
-        # Clean rebuild of markdown rows without awkward ternary
         lines = [
             f"## BSSan Trace Ladder: `{ladder.get('label', 'tu')}`",
             "",
-            "| Rung | Wall | Δ Wall | Peak RSS | .o | .debug | Parse ms | Inst ms | FE ms | BE ms |",
+            "| Rung | Wall | Δ Wall | Peak RSS | .o | .debug | Parse ms | Inst ms* | FE ms | BE ms |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ]
         for idx, r in enumerate(rungs):
@@ -1660,12 +1682,14 @@ def format_trace_ladder_report(
                 f"{p_s} | {i_s} | {fe_s} | {be_s} |"
             )
         lines.append("")
+        lines.append(f"_{ladder_note}_")
+        lines.append("")
         return "\n".join(lines) + "\n"
 
     lines.append(c.bold(f"=== BSSan Trace Ladder: {ladder.get('label', 'tu')} ==="))
     lines.append(
         f"  {'Rung':<18} {'Wall':>7} {'ΔWall':>8} {'RSS':>9} {'.o':>10} {'.debug':>10} "
-        f"{'Parse':>8} {'Inst':>8} {'FE ms':>8} {'BE ms':>8}"
+        f"{'Parse':>8} {'Inst*':>8} {'FE ms':>8} {'BE ms':>8}"
     )
     lines.append(
         f"  {'-'*18} {'-'*7} {'-'*8} {'-'*9} {'-'*10} {'-'*10} {'-'*8} {'-'*8} {'-'*8} {'-'*8}"
@@ -1687,6 +1711,7 @@ def format_trace_ladder_report(
             f"{rss_s:>9} {fmt_kb(r.get('obj_bytes')):>10} {fmt_kb(r.get('debug_bytes')):>10} "
             f"{p_s:>8} {i_s:>8} {fe_s:>8} {be_s:>8}"
         )
+    lines.append(f"  {c.dim(ladder_note)}")
     lines.append("")
     return "\n".join(lines)
 
@@ -1767,6 +1792,86 @@ def format_trace_report(
     b_exec_ms = b_totals.get("ExecuteCompiler")
     parse_ms, inst_ms, be_ms = extract_parse_inst_be_ms(tr)
     b_parse_ms, b_inst_ms, b_be_ms = extract_parse_inst_be_ms(b_tr) if before else (None, None, None)
+
+    def _diff_family_rows(
+        b_rows: list[dict[str, Any]],
+        a_rows: list[dict[str, Any]],
+        *,
+        key_fn: Any,
+        label_fn: Any,
+        val_key: str,
+        cnt_key: str = "count",
+        min_abs_delta: float = 1.0,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        b_map: dict[Any, dict[str, Any]] = {}
+        a_map: dict[Any, dict[str, Any]] = {}
+        for r in b_rows:
+            k = key_fn(r)
+            if k not in b_map:
+                b_map[k] = r
+        for r in a_rows:
+            k = key_fn(r)
+            if k not in a_map:
+                a_map[k] = r
+        deltas_all: list[dict[str, Any]] = []
+        for k in set(b_map) | set(a_map):
+            br = b_map.get(k)
+            ar = a_map.get(k)
+            bv = float(br.get(val_key) or 0.0) if br else 0.0
+            av = float(ar.get(val_key) or 0.0) if ar else 0.0
+            dv = av - bv
+            if abs(dv) < min_abs_delta:
+                continue
+            deltas_all.append(
+                {
+                    "label": label_fn(ar or br),
+                    "before": bv,
+                    "after": av,
+                    "delta": dv,
+                    "before_cnt": int(br.get(cnt_key) or 0) if br else 0,
+                    "after_cnt": int(ar.get(cnt_key) or 0) if ar else 0,
+                    "pct": _pct_delta(bv, av) if bv > 0 else None,
+                }
+            )
+        regs = sorted(
+            (d for d in deltas_all if d["delta"] > 0), key=lambda d: (-d["delta"], d["label"])
+        )
+        wins = sorted(
+            (d for d in deltas_all if d["delta"] < 0), key=lambda d: (d["delta"], d["label"])
+        )
+        return regs, wins
+
+    fe_regs: list[dict[str, Any]] = []
+    fe_wins: list[dict[str, Any]] = []
+    opt_regs: list[dict[str, Any]] = []
+    opt_wins: list[dict[str, Any]] = []
+    elf_regs: list[dict[str, Any]] = []
+    elf_wins: list[dict[str, Any]] = []
+    if before:
+        fe_regs, fe_wins = _diff_family_rows(
+            b_tr.get("top_families_by_self_time") or [],
+            tr.get("top_families_by_self_time") or [],
+            key_fn=lambda r: (r.get("kind", ""), r.get("full_family") or r.get("family", "")),
+            label_fn=lambda r: f"[{r.get('kind', '')}] {shorten(r.get('family', ''), 88)}",
+            val_key="self_ms",
+            min_abs_delta=2.0,
+        )
+        opt_regs, opt_wins = _diff_family_rows(
+            b_tr.get("top_opt_function_families") or [],
+            tr.get("top_opt_function_families") or [],
+            key_fn=lambda r: r.get("family", ""),
+            label_fn=lambda r: shorten(r.get("family", ""), 95),
+            val_key="total_ms",
+            min_abs_delta=2.0,
+        )
+        elf_regs, elf_wins = _diff_family_rows(
+            b_obj.get("top_code_symbol_families") or [],
+            obj.get("top_code_symbol_families") or [],
+            key_fn=lambda r: r.get("full_family") or r.get("family", ""),
+            label_fn=lambda r: shorten(r.get("family", ""), 90),
+            val_key="total_code_bytes",
+            min_abs_delta=64.0,
+        )
 
     if markdown:
         title = f"## BSSan Trace: `{label}`"
@@ -1901,6 +2006,48 @@ def format_trace_report(
                 for r in (tr.get("top_parsed_headers") or [])
             ],
         )
+        if before:
+            md_diff_cap = min(top_n, 8)
+            for heading, rows, unit in (
+                ("Biggest Frontend Template Regressions (SELF ms)", fe_regs[:md_diff_cap], "ms"),
+                ("Biggest Frontend Template Wins (SELF ms)", fe_wins[:md_diff_cap], "ms"),
+                ("Biggest Backend OptFunction Regressions (ms)", opt_regs[:md_diff_cap], "ms"),
+                ("Biggest Backend OptFunction Wins (ms)", opt_wins[:md_diff_cap], "ms"),
+                ("Biggest ELF Symbol Family Code Regressions", elf_regs[:md_diff_cap], "B"),
+                ("Biggest ELF Symbol Family Code Wins", elf_wins[:md_diff_cap], "B"),
+            ):
+                if not rows:
+                    continue
+                if unit == "ms":
+                    _md_table(
+                        heading,
+                        ["Family", "Before", "After", "Delta"],
+                        [
+                            [
+                                f"`{r['label']}`",
+                                f"{r['before']:.1f} ms",
+                                f"{r['after']:.1f} ms",
+                                f"{r['delta']:+.1f} ms"
+                                + (f" ({r['pct']:+.1f}%)" if r["pct"] is not None else ""),
+                            ]
+                            for r in rows
+                        ],
+                    )
+                else:
+                    _md_table(
+                        heading,
+                        ["Family", "Count", "Before", "After", "Delta"],
+                        [
+                            [
+                                f"`{r['label']}`",
+                                f"{r['before_cnt']}->{r['after_cnt']}",
+                                fmt_kb(int(r["before"])),
+                                fmt_kb(int(r["after"])),
+                                f"{r['delta']:+.0f} B",
+                            ]
+                            for r in rows
+                        ],
+                    )
         if smells:
             lines.append("### Detected Pass 3 Smells")
             for sm in smells:
@@ -1948,24 +2095,28 @@ def format_trace_report(
     if ast:
         lines.append(
             f"  Deterministic AST : "
-            f"AST mem={c.bold(fmt_mb(ast.get('ast_alloc_bytes')))} | "
-            f"ClsTpl={c.bold(fmt_int(ast.get('class_tpl_specs')))} | "
-            f"TplTyp={fmt_int(ast.get('template_spec_types'))} | "
-            f"Subst={fmt_int(ast.get('subst_tpl_parm_types'))} | "
-            f"Decls={fmt_int(ast.get('decls_total'))} | "
-            f"Stmts={fmt_int(ast.get('stmts_total'))} | "
-            f"MaxCFG={c.bold(fmt_int(ast.get('max_cfg_blocks')))}"
+            f"AST mem={c.bold(fmt_mb(ast.get('ast_alloc_bytes')))}{_fmt_delta_str(b_ast.get('ast_alloc_bytes'), ast.get('ast_alloc_bytes'))} | "
+            f"ClsTpl={c.bold(fmt_int(ast.get('class_tpl_specs')))}{_fmt_delta_str(b_ast.get('class_tpl_specs'), ast.get('class_tpl_specs'))} | "
+            f"TplTyp={fmt_int(ast.get('template_spec_types'))}{_fmt_delta_str(b_ast.get('template_spec_types'), ast.get('template_spec_types'))} | "
+            f"Subst={fmt_int(ast.get('subst_tpl_parm_types'))}{_fmt_delta_str(b_ast.get('subst_tpl_parm_types'), ast.get('subst_tpl_parm_types'))} | "
+            f"Decls={fmt_int(ast.get('decls_total'))}{_fmt_delta_str(b_ast.get('decls_total'), ast.get('decls_total'))} | "
+            f"Stmts={fmt_int(ast.get('stmts_total'))}{_fmt_delta_str(b_ast.get('stmts_total'), ast.get('stmts_total'))} | "
+            f"MaxCFG={c.bold(fmt_int(ast.get('max_cfg_blocks')))}{_fmt_delta_str(b_ast.get('max_cfg_blocks'), ast.get('max_cfg_blocks'))}"
         )
 
     if obj:
         secs = obj.get("sections") or {}
-        sec_str = " ".join(f"{k}={fmt_kb(v)}" for k, v in sorted(secs.items()))
+        b_secs = b_obj.get("sections") or {}
+        sec_str = " ".join(
+            f"{k}={fmt_kb(v)}{_fmt_delta_str(b_secs.get(k), v)}"
+            for k, v in sorted(secs.items())
+        )
         lines.append(
             f"  Object & Symbols  : "
-            f".o={c.bold(fmt_kb(obj.get('obj_bytes')))} "
-            f"({fmt_int(obj.get('defined_symbols'))} syms) | "
-            f"Mangled={fmt_kb(obj.get('total_mangled_name_bytes'))} | "
-            f"MaxSym={fmt_int(obj.get('max_mangled_name_len'))}B"
+            f".o={c.bold(fmt_kb(obj.get('obj_bytes')))}{_fmt_delta_str(b_obj.get('obj_bytes'), obj.get('obj_bytes'))} "
+            f"({fmt_int(obj.get('defined_symbols'))}{_fmt_delta_str(b_obj.get('defined_symbols'), obj.get('defined_symbols'))} syms) | "
+            f"Mangled={fmt_kb(obj.get('total_mangled_name_bytes'))}{_fmt_delta_str(b_obj.get('total_mangled_name_bytes'), obj.get('total_mangled_name_bytes'))} | "
+            f"MaxSym={fmt_int(obj.get('max_mangled_name_len'))}B{_fmt_delta_str(b_obj.get('max_mangled_name_len'), obj.get('max_mangled_name_len'))}"
             + (f" | {c.dim(sec_str)}" if sec_str else "")
         )
 
@@ -2074,6 +2225,42 @@ def format_trace_report(
         for r in srcs[:top_n]:
             lines.append(f"  {r['total_ms']:8.1f} ms ({r['count']:3d}x)  {r['file']}")
 
+    if before:
+        diff_cap = min(top_n, 8)
+        for heading, rows, col_fn in (
+            ("\nBiggest Frontend Template Regressions (SELF ms, Before -> After):", fe_regs[:diff_cap], c.red),
+            ("\nBiggest Frontend Template Wins (SELF ms, Before -> After):", fe_wins[:diff_cap], c.green),
+            ("\nBiggest Backend OptFunction Regressions (ms, Before -> After):", opt_regs[:diff_cap], c.red),
+            ("\nBiggest Backend OptFunction Wins (ms, Before -> After):", opt_wins[:diff_cap], c.green),
+        ):
+            if not rows:
+                continue
+            lines.append(c.bold(heading))
+            for r in rows:
+                dp_s = f" ({r['pct']:+.1f}%)" if r["pct"] is not None else ""
+                d_ms_s = f"{r['delta']:+8.1f} ms"
+                lines.append(
+                    f"  {col_fn(d_ms_s)}  "
+                    f"({r['before']:7.1f} -> {r['after']:7.1f} ms{dp_s})  {r['label']}"
+                )
+        for heading, rows, col_fn in (
+            ("\nBiggest ELF Symbol Family Code Regressions (Before -> After):", elf_regs[:diff_cap], c.red),
+            ("\nBiggest ELF Symbol Family Code Wins (Before -> After):", elf_wins[:diff_cap], c.green),
+        ):
+            if not rows:
+                continue
+            lines.append(c.bold(heading))
+            for r in rows:
+                db_s = (
+                    f"{r['delta'] / 1024.0:+.1f} KB"
+                    if abs(r["delta"]) >= 1024.0
+                    else f"{r['delta']:+.0f} B"
+                )
+                lines.append(
+                    f"  {col_fn(f'{db_s:>10}')}  {r['before_cnt']:>4}->{r['after_cnt']:<4}x  "
+                    f"({fmt_kb(int(r['before']))} -> {fmt_kb(int(r['after']))})  {r['label']}"
+                )
+
     if smells:
         lines.append(c.bold(c.red("\nDetected Pass 3 Smells:")))
         for sm in smells:
@@ -2138,7 +2325,11 @@ def build_trace_parser(prog: str = "bssan trace") -> argparse.ArgumentParser:
         default=None,
         help="C++ standard (default: CDB -std= when -p given, else c++20)",
     )
-    ap.add_argument("--opt", default="-O2", help="Optimization flag (default: -O2)")
+    ap.add_argument(
+        "--opt",
+        default="-O2",
+        help="Optimization flag (default: -O2; supports --opt -O3, --opt=-O3, or --opt O3)",
+    )
     ap.add_argument(
         "--preset",
         default="default",
@@ -2216,7 +2407,22 @@ def run_trace_cli(
     )
 
     ap = build_trace_parser(prog=prog)
-    args = ap.parse_args(argv)
+    args = ap.parse_args(normalize_opt_argv(argv))
+
+    if args.ladder and args.svg:
+        print(
+            "error: --svg is not supported with --ladder "
+            "(omit --svg for a ladder run, or run without --ladder for the trace SVG)",
+            file=sys.stderr,
+        )
+        return 2
+    if args.ladder and args.grid_html:
+        print(
+            "error: --grid-html is not supported with --ladder "
+            "(omit --grid-html for a ladder run, or run without --ladder for the template grid)",
+            file=sys.stderr,
+        )
+        return 2
 
     from_stdin = args.path == "-"
     if not from_stdin:

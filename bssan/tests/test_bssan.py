@@ -5272,5 +5272,505 @@ class TestNinjaBuildAnalyzer(unittest.TestCase):
         self.assertEqual(len(_groups_by_role(rf, "tu-row")), 1)
 
 
+class TestAuditCFeedbackFixes(unittest.TestCase):
+    def test_graph_before_json_ingests_scan_headers_and_fails_on_empty_json(self) -> None:
+        import contextlib
+        import io
+
+        with tempfile.TemporaryDirectory(prefix="bssan-ac-graph-") as td:
+            root = Path(td)
+            d1 = root / "before" / "include"
+            d2 = root / "after" / "include"
+            d1.mkdir(parents=True)
+            d2.mkdir(parents=True)
+            (d1 / "leaf.hpp").write_text("#pragma once\n#include <sstream>\ninline int lf() { return 1; }\n", encoding="utf-8")
+            (d1 / "api.hpp").write_text('#pragma once\n#include "leaf.hpp"\ninline int api() { return lf(); }\n', encoding="utf-8")
+            (d2 / "leaf.hpp").write_text("#pragma once\ninline int lf() { return 1; }\n", encoding="utf-8")
+            (d2 / "api.hpp").write_text('#pragma once\n#include "leaf.hpp"\ninline int api() { return lf(); }\n', encoding="utf-8")
+
+            j1 = root / "b.json"
+            j2 = root / "a.json"
+            self.assertEqual(
+                bssan_main(["scan", str(root / "before"), "--passes", "includes", "--no-cache", "--json", str(j1)]),
+                0,
+            )
+            self.assertEqual(
+                bssan_main(["scan", str(root / "after"), "--passes", "includes", "--no-cache", "--json", str(j2)]),
+                0,
+            )
+
+            out_html = root / "graph.html"
+            out_json = root / "graph.json"
+            out_buf = io.StringIO()
+            with contextlib.redirect_stdout(out_buf):
+                rc = bssan_main(
+                    [
+                        "graph",
+                        "--before-json",
+                        str(j1),
+                        "--after-json",
+                        str(j2),
+                        "-o",
+                        str(out_html),
+                        "--json-out",
+                        str(out_json),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            payload = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(payload["summary"]["before_headers"], 2)
+            self.assertEqual(payload["summary"]["after_headers"], 2)
+            self.assertGreater(payload["summary"]["before_edges"], 0)
+            self.assertGreater(payload["summary"]["severed_poison_edges"], 0)
+
+            # Empty / malformed JSON fails fast with exit 2 (never silently writes 0 headers with exit 0)
+            bad_j = root / "empty.json"
+            bad_j.write_text('{"pass1": {}}\n', encoding="utf-8")
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc_bad = bssan_main(["graph", "--before-json", str(bad_j), "-o", str(root / "bad.html")])
+            self.assertEqual(rc_bad, 2)
+            self.assertIn("yielded 0 headers", err_buf.getvalue())
+
+    def test_pass1_dominator_respects_target_reachability_and_sibling_reinclusion(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="bssan-ac-dom-") as td:
+            inc = Path(td) / "include"
+            inc.mkdir()
+            # 1. Partial --headers scan: traits.hpp includes tiny_prim.hpp (no <map>/<sstream>)
+            #    AND unscanned heavy_other.hpp (<map>, <sstream>).
+            (inc / "tiny_prim.hpp").write_text("#pragma once\n#include <cstdint>\ninline uint32_t tp() { return 1; }\n", encoding="utf-8")
+            (inc / "heavy_other.hpp").write_text("#pragma once\n#include <map>\n#include <sstream>\ninline int ho() { return 2; }\n", encoding="utf-8")
+            (inc / "traits.hpp").write_text(
+                '#pragma once\n#include "tiny_prim.hpp"\n#include "heavy_other.hpp"\ninline int tr() { return (int)tp() + ho(); }\n',
+                encoding="utf-8",
+            )
+            ns_sub = make_default_namespace(
+                header_root=inc,
+                includes=[str(inc)],
+                strict_banned=True,
+                jobs=2,
+            )
+            p1_sub = run_pass1(
+                [inc / "traits.hpp", inc / "tiny_prim.hpp"],
+                ns_sub,
+                ["-std=c++20", f"-I{inc}"],
+                [inc],
+                [inc],
+            )
+            tiny_row = next(h for h in p1_sub["headers"] if h["header"] == "tiny_prim.hpp")
+            for edge in p1_sub["top_cut_edges"]:
+                if edge["from_header"] == "traits.hpp" and edge["to_header"] == "tiny_prim.hpp":
+                    self.assertNotIn("map", edge["freed_banned"])
+                    self.assertNotIn("sstream", edge["freed_banned"])
+                    self.assertLessEqual(edge["freed_includes"], tiny_row["unique_includes"] + 1)
+                    self.assertEqual(edge.get("partial_scan_siblings"), 1)
+
+            # 2. Sibling re-inclusion: tt.hpp includes <memory> BEFORE sibling box.hpp,
+            #    and box.hpp also includes <memory>. Cutting tt.hpp -> <memory> frees 0!
+            (inc / "box.hpp").write_text("#pragma once\n#include <memory>\ninline int bx() { return 1; }\n", encoding="utf-8")
+            (inc / "tt.hpp").write_text('#pragma once\n#include <memory>\n#include "box.hpp"\ninline int ttf() { return bx(); }\n', encoding="utf-8")
+            p1_sib = run_pass1(
+                [inc / "tt.hpp", inc / "box.hpp"],
+                make_default_namespace(header_root=inc, includes=[str(inc)], jobs=2),
+                ["-std=c++20", f"-I{inc}"],
+                [inc],
+                [inc],
+            )
+            tt_mem = [
+                e for e in p1_sib["top_cut_edges"]
+                if e["from_header"] == "tt.hpp" and e["to_header"] == "<memory>"
+            ]
+            self.assertEqual(tt_mem, [], f"Expected sibling box.hpp to cancel tt.hpp -> <memory>, got {tt_mem}")
+
+    def test_banned_chain_includes_first_intermediate_system_header(self) -> None:
+        from bssan.diff import canonicalize_banned_observations
+
+        with tempfile.TemporaryDirectory(prefix="bssan-ac-chain-") as td:
+            inc = Path(td) / "include"
+            inc.mkdir()
+            (inc / "uses_mem.hpp").write_text("#pragma once\n#include <memory>\ninline int um() { return 1; }\n", encoding="utf-8")
+            p1 = run_pass1(
+                [inc / "uses_mem.hpp"],
+                make_default_namespace(header_root=inc, includes=[str(inc)], jobs=1),
+                ["-std=c++20", f"-I{inc}"],
+                [inc],
+                [inc],
+            )
+            row = p1["headers"][0]
+            # On libstdc++ <memory> pulls <ostream>; if present, chain must include <memory> before <ostream>
+            if "ostream" in row["banned"]:
+                chain = row["banned"]["ostream"]
+                self.assertEqual(chain[0], "uses_mem.hpp")
+                self.assertEqual(chain[-1], "<ostream>")
+                self.assertIn("<memory>", chain)
+                self.assertEqual(row["banned_culprits"]["ostream"], "uses_mem.hpp")
+            # And diff.canonicalize_banned_observations resolves project culprit skipping intermediate <...>
+            cb, cc, ok = canonicalize_banned_observations(
+                "top.hpp",
+                {"ostream": ["top.hpp", "rfl/TypeTraits.hpp", "<memory>", "<ostream>"]},
+                None,
+            )
+            self.assertTrue(ok)
+            self.assertEqual(cc["ostream"], "rfl/TypeTraits.hpp")
+            self.assertEqual(cb["ostream"], ["top.hpp", "rfl/TypeTraits.hpp", "<memory>", "<ostream>"])
+
+    def test_cross_worktree_cache_hits_when_unrelated_headers_added(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="bssan-ac-cache-") as td:
+            root = Path(td)
+            cdir = root / "cache"
+            inc_a = root / "core_335" / "include"
+            inc_b = root / "stack3_353" / "include"
+            for inc in (inc_a, inc_b):
+                (inc / "rfl" / "internal").mkdir(parents=True)
+                (inc / "rfl" / "internal" / "numconv.hpp").write_text(
+                    "#pragma once\n#include <cstdint>\ninline int nc(int x) { return x + 1; }\n",
+                    encoding="utf-8",
+                )
+            # stack3_353 adds brand-new unrelated headers elsewhere in include/
+            (inc_b / "rfl" / "json" / "internal").mkdir(parents=True)
+            for idx in range(5):
+                (inc_b / "rfl" / "json" / "internal" / f"NewHeader{idx}.hpp").write_text(
+                    f"#pragma once\ninline int nh{idx}() {{ return {idx}; }}\n",
+                    encoding="utf-8",
+                )
+
+            rep_a = run_scan(
+                make_default_namespace(
+                    header_root=inc_a,
+                    headers=["rfl/internal/numconv.hpp"],
+                    includes=[str(inc_a)],
+                    passes="includes,hygiene",
+                    no_tidy=True,
+                    cache_dir=cdir,
+                    jobs=1,
+                )
+            )
+            self.assertEqual(rep_a["pass1"]["cache_hits"], 0)
+            self.assertEqual(rep_a["pass2"]["cache_hits"], 0)
+
+            rep_b = run_scan(
+                make_default_namespace(
+                    header_root=inc_b,
+                    headers=["rfl/internal/numconv.hpp"],
+                    includes=[str(inc_b)],
+                    passes="includes,hygiene",
+                    no_tidy=True,
+                    cache_dir=cdir,
+                    jobs=1,
+                )
+            )
+            self.assertEqual(rep_b["pass1"]["cache_hits"], 1)
+            self.assertEqual(rep_b["pass1"]["cache_misses"], 0)
+            self.assertEqual(rep_b["pass2"]["cache_hits"], 1)
+            self.assertEqual(rep_b["pass2"]["cache_misses"], 0)
+
+            # Verify -I shadowing still invalidates when an earlier -I dir adds a shadowing header
+            ov = root / "override"
+            ov.mkdir()
+            (inc_a / "sub.hpp").write_text("#pragma once\ninline int sv() { return 1; }\n", encoding="utf-8")
+            (inc_a / "uses_sub.hpp").write_text("#pragma once\n#include <sub.hpp>\ninline int us() { return sv(); }\n", encoding="utf-8")
+            ns_sh = make_default_namespace(
+                header_root=inc_a,
+                headers=["uses_sub.hpp"],
+                includes=[str(ov), str(inc_a)],
+                passes="includes",
+                cache_dir=cdir,
+                jobs=1,
+            )
+            sh1 = run_scan(ns_sh)
+            self.assertEqual(sh1["pass1"]["cache_hits"], 0)
+            sh2 = run_scan(ns_sh)
+            self.assertEqual(sh2["pass1"]["cache_hits"], 1)
+            (ov / "sub.hpp").write_text("#pragma once\n#include <sstream>\ninline int sv() { return 2; }\n", encoding="utf-8")
+            sh3 = run_scan(ns_sh)
+            self.assertEqual(sh3["pass1"]["cache_hits"], 0)
+            self.assertIn("sstream", sh3["pass1"]["headers"][0]["banned"])
+
+    def test_trace_ladder_rejects_svg_and_opt_normalization_and_vs_diffs(self) -> None:
+        import contextlib
+        import io
+        from bssan.trace import (
+            analyze_pass3_smells,
+            format_trace_ladder_report,
+            format_trace_report,
+            normalize_opt_argv,
+        )
+
+        # 1. --opt -O3 and --opt O3 normalization
+        self.assertEqual(normalize_opt_argv(["foo.cpp", "--opt", "-O3"]), ["foo.cpp", "--opt=-O3"])
+        self.assertEqual(normalize_opt_argv(["foo.cpp", "--opt", "O3"]), ["foo.cpp", "--opt=-O3"])
+        self.assertEqual(normalize_opt_argv(["foo.cpp", "--opt=O2"]), ["foo.cpp", "--opt=-O2"])
+
+        # 2. --ladder --svg fails fast with exit 2 (never silently ignores --svg)
+        with tempfile.TemporaryDirectory(prefix="bssan-ac-lad-") as td:
+            tu = Path(td) / "t.cpp"
+            tu.write_text("int main() { return 0; }\n", encoding="utf-8")
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc = bssan_main(["trace", str(tu), "--ladder", "--svg", str(Path(td) / "out.svg")])
+            self.assertEqual(rc, 2)
+            self.assertIn("--svg is not supported with --ladder", err_buf.getvalue())
+
+        # 3. Ladder table clarifies Inst* overlap & -ftime-trace overhead
+        lad = {
+            "label": "tu.cpp",
+            "rungs": [
+                {
+                    "rung": "-O2",
+                    "ok": True,
+                    "wall_s": 1.0,
+                    "delta_wall_pct": 0.0,
+                    "rss_mb": 200.0,
+                    "obj_bytes": 4096,
+                    "debug_bytes": 0,
+                    "parse_ms": 100.0,
+                    "inst_ms": 600.0,
+                    "fe_ms": 550.0,
+                    "be_ms": 300.0,
+                }
+            ],
+        }
+        for md in (False, True):
+            txt = format_trace_ladder_report(lad, markdown=md)
+            self.assertIn("Inst", txt)
+            self.assertIn("overlapping when nested", txt)
+            self.assertIn("-ftime-trace overhead", txt)
+
+        # 4. --vs output prints Before/After AST & ELF deltas + Template/OptFn/ELF diffs + Sema CFG note
+        before_res = {
+            "ok": True,
+            "label": "tu.cpp [before]",
+            "timing": {"wall_s": 4.0, "rss_mb": 400.0},
+            "ast_stats": {
+                "ast_alloc_bytes": 200_000_000,
+                "class_tpl_specs": 1000,
+                "template_spec_types": 2000,
+                "subst_tpl_parm_types": 5000,
+                "decls_total": 10000,
+                "stmts_total": 20000,
+                "max_cfg_blocks": 200,
+            },
+            "object": {
+                "obj_bytes": 100_000,
+                "defined_symbols": 100,
+                "total_mangled_name_bytes": 20_000,
+                "max_mangled_name_len": 500,
+                "sections": {".text": 40_000, ".strtab": 20_000},
+                "top_code_symbol_families": [
+                    {"family": "demo::write_str_into_p<...>", "full_family": "demo::write_str_into_p<...>", "count": 1, "total_code_bytes": 720}
+                ],
+            },
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 3000.0, "Frontend": 2000.0, "Backend": 1000.0},
+                "phase_breakdown": [],
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateFunction", "family": "demo::old_slow<...>", "full_family": "demo::old_slow<...>", "count": 10, "self_ms": 300.0, "pct": 10.0}
+                ],
+                "top_opt_function_families": [
+                    {"family": "demo::opt_fn<...>", "count": 2, "total_ms": 100.0, "pct": 3.3}
+                ],
+            },
+            "smells": [],
+        }
+        after_res = {
+            "ok": True,
+            "label": "tu.cpp [after]",
+            "timing": {"wall_s": 3.0, "rss_mb": 320.0},
+            "ast_stats": {
+                "ast_alloc_bytes": 150_000_000,
+                "class_tpl_specs": 800,
+                "template_spec_types": 1600,
+                "subst_tpl_parm_types": 4000,
+                "decls_total": 9000,
+                "stmts_total": 18000,
+                "max_cfg_blocks": 1029,
+            },
+            "object": {
+                "obj_bytes": 140_000,
+                "defined_symbols": 150,
+                "total_mangled_name_bytes": 25_000,
+                "max_mangled_name_len": 600,
+                "sections": {".text": 75_000, ".strtab": 25_000},
+                "top_code_symbol_families": [
+                    {"family": "demo::write_str_into_p<...>", "full_family": "demo::write_str_into_p<...>", "count": 48, "total_code_bytes": 34560}
+                ],
+            },
+            "trace": {
+                "totals_ms": {"ExecuteCompiler": 2500.0, "Frontend": 1500.0, "Backend": 1000.0},
+                "phase_breakdown": [],
+                "top_families_by_self_time": [
+                    {"kind": "InstantiateFunction", "family": "demo::old_slow<...>", "full_family": "demo::old_slow<...>", "count": 2, "self_ms": 40.0, "pct": 1.6}
+                ],
+                "top_opt_function_families": [
+                    {"family": "demo::opt_fn<...>", "count": 10, "total_ms": 250.0, "pct": 10.0}
+                ],
+            },
+            "smells": analyze_pass3_smells(
+                trace={"totals_ms": {"ExecuteCompiler": 2500.0, "Frontend": 1500.0, "Backend": 1000.0}},
+                ast_stats={"max_cfg_blocks": 1029},
+            ),
+        }
+        term_vs = format_trace_report(after_res, before=before_res, markdown=False)
+        self.assertIn("(-25.0%)", term_vs)  # AST mem delta
+        self.assertIn("(+40.0%)", term_vs)  # .o delta
+        self.assertIn("Biggest Frontend Template Wins", term_vs)
+        self.assertIn("Biggest Backend OptFunction Regressions", term_vs)
+        self.assertIn("Biggest ELF Symbol Family Code Regressions", term_vs)
+        self.assertIn("demo::write_str_into_p<...>", term_vs)
+        self.assertIn("consteval/if-constexpr", term_vs)
+        md_vs = format_trace_report(after_res, before=before_res, markdown=True)
+        self.assertIn("Biggest ELF Symbol Family Code Regressions", md_vs)
+
+    def test_elf_diff_cli_catches_duplicated_weak_symbol_bloat(self) -> None:
+        import contextlib
+        import io
+        import shutil
+        import subprocess
+
+        with tempfile.TemporaryDirectory(prefix="bssan-ac-elf-") as td:
+            root = Path(td)
+            src_b = root / "before.cpp"
+            src_a = root / "after.cpp"
+            src_b.write_text(
+                "__attribute__((noinline)) int sink_val(int x) { volatile int y = x * 3; return y + 1; }\n"
+                "int entry(int x) { return sink_val(x); }\n",
+                encoding="utf-8",
+            )
+            src_a.write_text(
+                "template <int I>\n"
+                "__attribute__((noinline)) int write_str_into_p(int x) {\n"
+                "  volatile int a = x + I; volatile int b = a * (I + 3); volatile int c = b ^ (I * 7);\n"
+                "  return a + b + c;\n"
+                "}\n"
+                "int entry(int x) {\n"
+                "  return write_str_into_p<0>(x) + write_str_into_p<1>(x) + write_str_into_p<2>(x)\n"
+                "       + write_str_into_p<3>(x) + write_str_into_p<4>(x) + write_str_into_p<5>(x)\n"
+                "       + write_str_into_p<6>(x) + write_str_into_p<7>(x);\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            obj_b = root / "before.o"
+            obj_a = root / "after.o"
+            for comp in ("clang++", "g++"):
+                if not shutil.which(comp):
+                    continue
+                with self.subTest(compiler=comp):
+                    subprocess.run([comp, "-std=c++20", "-O2", "-c", str(src_b), "-o", str(obj_b)], check=True)
+                    subprocess.run([comp, "-std=c++20", "-O2", "-c", str(src_a), "-o", str(obj_a)], check=True)
+                    j_out = root / f"elf_{comp}.json"
+                    out_buf = io.StringIO()
+                    with contextlib.redirect_stdout(out_buf):
+                        rc = bssan_main(["elf-diff", str(obj_b), str(obj_a), "--json", str(j_out)])
+                    self.assertEqual(rc, 0)
+                    rep = json.loads(j_out.read_text(encoding="utf-8"))
+                    self.assertEqual(rep["schema_version"], 1)
+                    self.assertGreater(rep["delta"]["obj_bytes"], 0)
+                    grown_fams = {r["family"]: r for r in rep["grown_families"]}
+                    matched = [r for fam, r in grown_fams.items() if "write_str_into_p" in fam]
+                    self.assertTrue(matched, f"Expected write_str_into_p family in {list(grown_fams)}")
+                    self.assertEqual(matched[0]["before_count"], 0)
+                    self.assertEqual(matched[0]["after_count"], 8)
+                    self.assertGreater(matched[0]["delta_code_bytes"], 0)
+                    self.assertIn("write_str_into_p", out_buf.getvalue())
+
+    def test_diff_pass2_multiset_exact_accounting_and_line_shift_stability(self) -> None:
+        from bssan.diff import build_diff_parser, compute_multi_diff
+
+        base = {
+            "pass2": {
+                "total_findings": 3,
+                "findings": [
+                    {"file": "a.hpp", "line": 10, "check": "bssan:always-inline-large-fn", "message": "always_inline on large (26-line function)"},
+                    {"file": "a.hpp", "line": 20, "check": "bssan:signed-char-ctype", "message": "signed char passed to isdigit"},
+                    {"file": "a.hpp", "line": 30, "check": "bssan:signed-char-ctype", "message": "signed char passed to isdigit"},
+                ],
+            }
+        }
+        cand = {
+            "pass2": {
+                "total_findings": 4,
+                "findings": [
+                    # Shifted line + volatile line count 26 -> 30: NOT a new+fixed pair!
+                    {"file": "a.hpp", "line": 14, "check": "bssan:always-inline-large-fn", "message": "always_inline on large (30-line function)"},
+                    # Same duplicate finding now appears 3 times instead of 2 -> exactly +1 new, -0 fixed!
+                    {"file": "a.hpp", "line": 24, "check": "bssan:signed-char-ctype", "message": "signed char passed to isdigit"},
+                    {"file": "a.hpp", "line": 34, "check": "bssan:signed-char-ctype", "message": "signed char passed to isdigit"},
+                    {"file": "a.hpp", "line": 44, "check": "bssan:signed-char-ctype", "message": "signed char passed to isdigit"},
+                ],
+            }
+        }
+        d = compute_multi_diff([base, cand], ["base", "cand"])
+        p2 = d["pass2"]
+        cmp_p2 = p2["comparisons"][-1]
+        self.assertEqual(cmp_p2["new_count"], 1)
+        self.assertEqual(cmp_p2["fixed_count"], 0)
+        self.assertEqual(len(p2["new_findings"]), 1)
+        self.assertEqual(len(p2["fixed_findings"]), 0)
+        self.assertEqual(p2["totals"][0] + cmp_p2["new_count"] - cmp_p2["fixed_count"], p2["totals"][1])
+
+        # diff --headers accepts space-separated, comma-separated, and repeatable forms
+        ap = build_diff_parser()
+        ns = ap.parse_args(["b.json", "c.json", "--headers", "a.hpp", "b.hpp", "--headers", "c.hpp,d.hpp"])
+        self.assertEqual(ns.headers, ["a.hpp", "b.hpp", "c.hpp,d.hpp"])
+
+    def test_scan_cli_headers_prefix_strip_cxx_alias_and_matrix_progress(self) -> None:
+        import contextlib
+        import io
+        from bssan.cli import build_scan_parser
+        from bssan.core import collect_headers
+        from bssan.matrix import run_matrix
+
+        with tempfile.TemporaryDirectory(prefix="bssan-ac-cli-") as td:
+            repo = Path(td) / "repo"
+            inc = repo / "include"
+            (inc / "rfl").mkdir(parents=True)
+            (inc / "rfl" / "a.hpp").write_text("#pragma once\ninline int fa() { return 1; }\n", encoding="utf-8")
+            (inc / "rfl" / "b.hpp").write_text("#pragma once\ninline int fb() { return 2; }\n", encoding="utf-8")
+
+            # Auto-strips repo-relative include/ prefix and splits comma-separated args
+            got = collect_headers(inc, ["include/rfl/a.hpp,rfl/b.hpp"], [])
+            self.assertEqual([p.name for p in got], ["a.hpp", "b.hpp"])
+
+            # --cxx and --compiler aliases + space-separated & repeatable --headers
+            ap = build_scan_parser()
+            ns = ap.parse_args(
+                [str(repo), "--cxx", "g++", "--headers", "rfl/a.hpp", "--headers", "rfl/b.hpp"]
+            )
+            self.assertEqual(ns.clang, "g++")
+            self.assertEqual(ns.headers, ["rfl/a.hpp", "rfl/b.hpp"])
+
+            # Matrix stderr progress streaming + quiet suppression
+            err_on = io.StringIO()
+            with contextlib.redirect_stderr(err_on):
+                run_matrix(
+                    ref_specs=[("v1", str(repo))],
+                    compiler_specs=[("clang++:-O2", "clang++", ["-O2"])],
+                    suites=["minimal"],
+                    custom_tus=[],
+                    suite_kind="generic",
+                    suite_header="rfl/a.hpp",
+                    collect_stats=False,
+                    preflight=False,
+                    progress=True,
+                )
+            self.assertIn("[bssan matrix 1/1]", err_on.getvalue())
+            self.assertIn("minimal", err_on.getvalue())
+
+            err_off = io.StringIO()
+            with contextlib.redirect_stderr(err_off):
+                run_matrix(
+                    ref_specs=[("v1", str(repo))],
+                    compiler_specs=[("clang++:-O2", "clang++", ["-O2"])],
+                    suites=["minimal"],
+                    custom_tus=[],
+                    suite_kind="generic",
+                    suite_header="rfl/a.hpp",
+                    collect_stats=False,
+                    preflight=False,
+                    progress=False,
+                )
+            self.assertEqual(err_off.getvalue(), "")
+
+
 if __name__ == "__main__":
     unittest.main()

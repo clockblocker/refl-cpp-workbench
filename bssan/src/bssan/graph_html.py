@@ -862,7 +862,11 @@ def graph_from_pass1_report(
     Pass 1 dict (`{"results": [...]}`).
     """
     p1 = report.get("pass1") if isinstance(report.get("pass1"), dict) else report
-    results = p1.get("results") or []
+    results = (
+        p1.get("headers")
+        if isinstance(p1.get("headers"), list)
+        else (p1.get("results") or [])
+    )
     if banned_headers is not None:
         banned_set = set(banned_headers)
     elif isinstance(p1.get("banned_list"), list) and p1["banned_list"]:
@@ -3031,7 +3035,21 @@ def run_graph_cli(
     before_g = _load_side(args.before_ref, args.before_dir, args.before_json, args.before_label)
     if before_g is None:
         ap.error("Specify at least one of --before-ref, --before-dir, or --before-json")
+    if args.before_json is not None and not (before_g.get("nodes") or []):
+        print(
+            f"error: --before-json '{args.before_json}' yielded 0 headers "
+            "(expected a bssan scan --json report with pass1.headers or pass1.results)",
+            file=sys.stderr,
+        )
+        return 2
     after_g = _load_side(args.after_ref, args.after_dir, args.after_json, args.after_label)
+    if after_g is not None and args.after_json is not None and not (after_g.get("nodes") or []):
+        print(
+            f"error: --after-json '{args.after_json}' yielded 0 headers "
+            "(expected a bssan scan --json report with pass1.headers or pass1.results)",
+            file=sys.stderr,
+        )
+        return 2
 
     payload = build_graph_payload(
         before_g,
