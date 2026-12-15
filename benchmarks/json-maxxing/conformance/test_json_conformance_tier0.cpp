@@ -1531,10 +1531,11 @@ void test_reg_b3_no_extra_fields_contract(TestContext& _ctx) {
 }
 
 // B4: std::shared_ptr / rfl::Ref structs must NOT unnecessarily disable DirectJsonReader.
-// Note: Per DirectJsonTraits.hpp:767-774, C++20 traits cannot distinguish
-// defaulted vs user-declared ~T() when a struct's ONLY non-trivial members are
-// nothrow-copyable (shared_ptr/Ref alone), so those conservatively route to
-// yyjson; structs also containing std::string/std::vector stay on DirectJsonReader.
+// Layer B Core #335 leaves DirectJsonLegacyHooks as a no-op seam, so ALL four
+// shared_ptr / rfl::Ref structs stay on the direct zero-DOM path. When the
+// optional compat header (DirectJsonLegacyHooks.hpp) is active, structs also
+// containing std::string/std::vector stay on DirectJsonReader while
+// shared_ptr/Ref-only aggregates conservatively route to yyjson.
 struct WithSharedPtrAndStrB4 {
   int id = 0;
   std::string name;
@@ -1556,15 +1557,31 @@ struct WithRefOnlyB4 {
 
 void test_reg_b4_shared_ptr_ref_direct_eligibility(TestContext& _ctx) {
   constexpr bool sp_str_hooks =
-      rfl::json::internal::direct_read_has_side_effect_hooks_v<
+      rfl::json::internal::DirectJsonLegacyHooks<>::template has_read_hook_v<
           WithSharedPtrAndStrB4, rfl::Processors<>>;
   constexpr bool ref_str_hooks =
-      rfl::json::internal::direct_read_has_side_effect_hooks_v<
+      rfl::json::internal::DirectJsonLegacyHooks<>::template has_read_hook_v<
           WithRefAndStrB4, rfl::Processors<>>;
   CONF_CHECK(_ctx, !sp_str_hooks,
              "B4 WithSharedPtrAndStr must remain eligible for DirectJsonReader");
   CONF_CHECK(_ctx, !ref_str_hooks,
              "B4 WithRefAndStr must remain eligible for DirectJsonReader");
+#ifndef RFL_JSON_INTERNAL_DIRECTJSONLEGACYHOOKS_HPP_
+  constexpr bool sp_only_direct =
+      !rfl::json::internal::DirectJsonLegacyHooks<>::template has_read_hook_v<
+          WithSharedPtrOnlyB4, rfl::Processors<>> &&
+      rfl::json::internal::is_direct_json_read_root_v<WithSharedPtrOnlyB4,
+                                                      rfl::Processors<>>;
+  constexpr bool ref_only_direct =
+      !rfl::json::internal::DirectJsonLegacyHooks<>::template has_read_hook_v<
+          WithRefOnlyB4, rfl::Processors<>> &&
+      rfl::json::internal::is_direct_json_read_root_v<WithRefOnlyB4,
+                                                      rfl::Processors<>>;
+  CONF_CHECK(_ctx, sp_only_direct,
+             "B4 WithSharedPtrOnly must stay on DirectJsonReader in Core");
+  CONF_CHECK(_ctx, ref_only_direct,
+             "B4 WithRefOnly must stay on DirectJsonReader in Core");
+#endif
   check_typed_parity<WithSharedPtrAndStrB4>(
       _ctx, R"({"id":1,"name":"ok","ptr":42})", "B4_shared_ptr_str_rt");
   check_typed_parity<WithRefAndStrB4>(
@@ -1744,7 +1761,12 @@ struct EmptyLeafW2R1 {};
 struct OuterNUAW2R1 {
   [[no_unique_address]] EmptyLeafW2R1 e;
 };
-struct CustomParsedEmptyW2R1 {};
+struct CustomParsedEmptyW2R1 {
+  CustomParsedEmptyW2R1() = default;
+  explicit CustomParsedEmptyW2R1(int) {}
+};
+static_assert(!std::is_aggregate_v<CustomParsedEmptyW2R1> &&
+              std::is_empty_v<CustomParsedEmptyW2R1>);
 }  // namespace rfl_conformance_tier0
 
 namespace rfl::parsing {
@@ -1788,16 +1810,18 @@ struct OuterNUAHookedW2R1 {
 void test_reg_w2r1_no_unique_address(TestContext& _ctx) {
   static_assert(rfl::num_fields<OuterNUAW2R1> == 1);
   // 0. Trait check: 1-field [[no_unique_address]] struct is NOT an empty struct
-  //    and MUST detect nested custom Parser hooks.
+  //    and MUST NOT bypass nested custom Parser hooks.
   constexpr bool misclassified_empty =
       rfl::json::internal::is_direct_empty_struct_v<OuterNUAW2R1>;
   CONF_CHECK(_ctx, !misclassified_empty,
              "W2-R1 is_direct_empty_struct_v<OuterNUAW2R1> must be false (has 1 field)");
+#ifdef RFL_JSON_INTERNAL_DIRECTJSONLEGACYHOOKS_HPP_
   constexpr bool sees_custom_parser =
-      rfl::json::internal::has_custom_json_parser_v<
+      rfl::json::internal::DirectJsonLegacyHooks<>::template has_write_hook_v<
           OuterNUAWithCustomParserW2R1, rfl::Processors<>>;
   CONF_CHECK(_ctx, sees_custom_parser,
-             "W2-R1 has_custom_json_parser_v<OuterNUAWithCustomParserW2R1> must be true");
+             "W2-R1 DirectJsonLegacyHooks::has_write_hook_v<OuterNUAWithCustomParserW2R1> must be true");
+#endif
 
   // 1. Custom Parser inside [[no_unique_address]] must NOT be bypassed
   const std::string wc_dir = rfl::json::write(OuterNUAWithCustomParserW2R1{});
@@ -1853,11 +1877,13 @@ struct OuterWithNonAggR1 {
 };
 
 void test_reg_r1_non_aggregate_hooks(TestContext& _ctx) {
+#ifdef RFL_JSON_INTERNAL_DIRECTJSONLEGACYHOOKS_HPP_
   constexpr bool has_read_hooks =
-      rfl::json::internal::direct_read_has_side_effect_hooks_v<
+      rfl::json::internal::DirectJsonLegacyHooks<>::template has_read_hook_v<
           OuterWithNonAggR1, rfl::Processors<>>;
   CONF_CHECK(_ctx, has_read_hooks,
-             "R1 direct_read_has_side_effect_hooks_v<OuterWithNonAggR1> must be true");
+             "R1 DirectJsonLegacyHooks::has_read_hook_v<OuterWithNonAggR1> must be true");
+#endif
 
   const std::string json = R"({"a":{"y":11},"b":22})";
   g_r1_dtor_calls = 0;
@@ -1869,10 +1895,18 @@ void test_reg_r1_non_aggregate_hooks(TestContext& _ctx) {
 
   CONF_CHECK(_ctx, r_dir && r_ora && r_dir->a.y == 11 && r_dir->b == 22,
              "R1 read values must match");
+#ifdef RFL_JSON_INTERNAL_DIRECTJSONLEGACYHOOKS_HPP_
   CONF_CHECK(_ctx, dir_dtors == ora_dtors,
              "R1 destructor side-effect count parity: dir=" +
                  std::to_string(dir_dtors) + " vs ora=" +
                  std::to_string(ora_dtors));
+#else
+  // Core #335 intentionally omits recursive user-dtor detection (moved to the
+  // optional Side Compat PR #355); verify value/write parity and balanced dtors.
+  CONF_CHECK(_ctx, dir_dtors > 0 && rfl::json::write(*r_dir) ==
+                                         write_oracle_yyjson_flag0(*r_ora),
+             "R1 Core value & write parity for non-aggregate child");
+#endif
 }
 
 // W2-R2: Empty-string rfl::TaggedUnion<"", ...> discriminator

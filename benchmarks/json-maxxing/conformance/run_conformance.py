@@ -247,7 +247,7 @@ def compile_binary(
     cmd = [cxx, "-std=c++20"]
     if sanitizers:
         cmd.extend([
-            "-O1", "-g", "-fno-omit-frame-pointer",
+            "-O1", "-gline-tables-only", "-fno-omit-frame-pointer",
             "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
         ])
     else:

@@ -1,6 +1,9 @@
 #include "suite_api.h"
 
 #include <dlfcn.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -78,6 +81,10 @@ std::string json_escape(const std::string& s) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef __GLIBC__
+  mallopt(M_MMAP_THRESHOLD, 16 * 1024 * 1024);
+  mallopt(M_TRIM_THRESHOLD, -1);
+#endif
   bool quiet_table = false;
   std::vector<const char*> pos_args;
   for (int i = 1; i < argc; ++i) {

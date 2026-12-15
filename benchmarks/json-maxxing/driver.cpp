@@ -1,6 +1,9 @@
 #include "suite_api.h"
 
 #include <dlfcn.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -79,6 +82,13 @@ std::string json_escape(const std::string& s) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef __GLIBC__
+  // Prevent glibc dynamic mmap threshold oscillation (>128 KiB payloads like
+  // citm_write 480 KiB / record16_write 2.29 MiB switching between brk and
+  // mmap/munmap+page-faults across interleaved variants).
+  mallopt(M_MMAP_THRESHOLD, 16 * 1024 * 1024);
+  mallopt(M_TRIM_THRESHOLD, -1);
+#endif
   bool quiet_table = false;
   bool allow_subset = false;
   bool allow_golden_diff = false;
