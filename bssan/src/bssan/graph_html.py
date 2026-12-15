@@ -6,7 +6,7 @@ Zero external dependencies; zero imports from workbench/harness code.
 Extracts the full multi-hop `#include` DAG via parallel `clang++ -H -E -P`
 (or ingests saved BSSan Pass 1 JSON), builds Before vs After diff payloads
 with blast-radius & poison-sink analytics, and renders a self-contained
-60fps HTML5 `<canvas>` explorer (Depth Columns, Clustered Force, Radial Poison).
+HTML5 `<canvas>` explorer with sink-specific paths and a full dependency view.
 """
 
 from __future__ import annotations
@@ -29,6 +29,13 @@ import tempfile
 from collections import Counter, defaultdict, deque
 from pathlib import Path
 from typing import Any, Iterable, Sequence
+
+if __package__:
+    from .palette import PALETTE_CSS, THEME_SELECT
+    from .report_html import REPLAY_CSS, REPLAY_JS, replay_notice
+else:  # Running graph_html.py directly
+    from palette import PALETTE_CSS, THEME_SELECT
+    from report_html import REPLAY_CSS, REPLAY_JS, replay_notice
 
 SCHEMA_VERSION = 1
 DEFAULT_TIMEOUT_S = 60.0
@@ -1155,7 +1162,7 @@ def build_graph_payload(
 
 
 # =============================================================================
-# Compact Wire Format + Self-Contained 60fps HTML5 <canvas> Explorer
+# Compact Wire Format + Self-Contained HTML5 <canvas> Explorer
 # =============================================================================
 
 _KIND_CODE: dict[str, int] = {
@@ -1250,2344 +1257,1577 @@ def encode_compact_wire_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 _HTML_CSS = """\
-html, body {
-  margin: 0;
-  padding: 0;
-  background: #0d1117;
-  color: #e6edf3;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
+:root {
+  --mono:var(--font-mono,"SFMono-Regular",Consolas,"Liberation Mono",monospace);
+  --sans:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif);
 }
-* { box-sizing: border-box; }
-.app {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 700px;
-  min-height: 700px;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  overflow: hidden;
-  position: relative;
+* {box-sizing:border-box}
+html,body {margin: 0; padding: 0; color:var(--ink); font:13px var(--sans); font-variant-numeric:tabular-nums}
+[hidden] {display:none!important}
+#app {background:var(--sheet); height:762px; display:grid; grid-template-rows:auto minmax(0,1fr) auto var(--detail,308px)}
+button,input,select {font:inherit; color:inherit; margin:0; border:0; background:transparent; min-width:0}
+button,select {cursor:pointer; padding:0}
+button:hover,select:hover {color:var(--blue); background:var(--tint)}
+button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid var(--blue); outline-offset:-2px}
+svg {width:16px; height:16px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none}
+.flex,header,.group,.legend,.trail,.row,.search,.heading,.stats {display:flex; align-items:center; gap:8px; min-width:0}
+header {position:relative; height:48px; gap:14px; padding:0 12px}
+h1,h2 {font-size:14px; margin:0}
+.refs,.mono,.name,.trail button,.row b,.searchItem {font:12px var(--mono)}
+.refs {font-size:11px; color:var(--soft)}
+.clip,.name,.refs {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+#scope {gap:12px; min-width:0; flex:1}
+#scope button {max-width:100%; gap:10px}
+#scope strong {font:600 16px var(--mono); overflow:hidden; text-overflow:ellipsis}
+#scope b {font-size:14px; white-space:nowrap}
+#scope .refs {margin-left:10px}
+.group,select,.search,#info {height:30px; color:var(--soft); font-size:12px}
+.group {gap:0}
+.group button {height:100%; padding:0 10px}
+.group button[aria-pressed=true] {box-shadow:inset 0 -2px var(--blue); color:var(--blue); font-weight:600}
+select {padding:0 3px; background:var(--sheet)}
+#filter {width:102px}
+#info {width:28px; font-size:19px; line-height:1}
+#theme {border:1px solid var(--line); width:54%}
+.search {padding:0 7px; width:clamp(125px,18vw,235px); color:var(--soft); gap:5px; background:var(--field)}
+input {width:100%; height:100%; color:var(--ink)}
+input::placeholder {color:var(--soft)}
+kbd {font:12px var(--mono)}
+#matches,#help,#tip {position:absolute; z-index:5; border:1px solid var(--line); background:var(--sheet);
+  box-shadow:0 8px 26px #14285220; color:var(--ink); font-size:12px}
+#matches {right:10px; top:44px; width:min(440px,92vw); max-height:330px; overflow:auto; padding:5px}
+.searchItem,.neighbor {display:flex; width:100%; align-items:center; text-align:left; padding:7px; gap:8px}
+.searchItem.active {background:var(--tint); color:var(--blue)}
+.good {color:var(--green)}
+.bad {color:var(--red)}
+.muted,small {color:var(--soft); font:11px var(--sans)}
+#zoom {gap:4px}
+#zoom button {min-width:32px; border:1px solid var(--line)}
+#help {top:44px; right:6px; width:min(360px,96%); line-height:1.55; padding:16px; max-height:650px; overflow:auto}
+#help .flex {justify-content:space-between; margin-bottom:9px}
+#help h1 {overflow-wrap:anywhere}
+#help .refs {white-space:normal; overflow-wrap:anywhere; margin-bottom:10px}
+#help p {margin:10px 0 0}
+#field {position:relative; overflow:hidden; min-height:0; background:var(--field)}
+canvas {position:absolute; width:100%; height:100%; touch-action:none; cursor:default}
+#tip {pointer-events:none; padding:8px 10px; max-width:min(420px,96%); overflow-wrap:anywhere; line-height:1.6}
+#empty {position:absolute; inset:0; display:grid; gap:12px; place-content:center; text-align:center; color:var(--soft); padding:16px}
+.legend {padding:8px 0; display:grid; grid-template-columns:repeat(3,auto); gap:6px; font-size:11px; color:var(--soft); flex-wrap:wrap}
+.legend span {display:flex; align-items:center; gap:5px}
+.key:before {content:""; width:9px; height:9px; background:var(--link)}
+.entry:before {background:var(--blue)}
+.bridge:before {background:var(--amber); transform:rotate(45deg)}
+.cured:before {background:var(--green)}
+.added:before {background:var(--red)}
+.cut:before {height:0; width:16px; border-top:2px dashed var(--green); background:none}
+.push {margin-left:auto}
+.trail {min-height:37px; gap:6px; border-top:1px solid var(--line); padding:5px 10px}
+#paths {overflow:auto; scrollbar-width:thin; max-height:64px; flex:1}
+.path {display:flex; gap:5px; align-items:center; flex-wrap:wrap; color:var(--soft); font-size:11px}
+.path button {font-size:11px; padding:3px 4px; color:var(--ink); max-width:100%; overflow-wrap:anywhere}
+.path button:hover,.path button.current {background:var(--tint); color:var(--blue)}
+.path button:last-child {color:var(--amber); font-weight:bold}
+.path button:last-child.good {color:var(--green)}
+#detail {grid-row:4; min-height:0; display:flex; flex-direction:column}
+.row,.heading {display:grid; grid-template-columns: minmax(110px,1fr) minmax(175px,2fr) minmax(150px,2fr) 50px; gap:20px; padding:0 12px}
+.heading {min-height:31px; font-size:11px; color:var(--soft)}
+.row {min-height:var(--row,25px); position:relative; cursor:pointer}
+.row:hover {background:var(--field)}
+.row.selected {background:var(--tint); box-shadow:inset 3px 0 var(--blue)}
+.row button {text-align:left; height:100%}
+.row button:hover,.neighbor:hover {text-decoration:underline}
+.heading :last-child,.row button.bridges {text-align:right}
+.row b {font-weight:600}
+.row.selected .name {font-weight:600; color:var(--blue)}
+.row .lead {font:12px var(--mono); color:var(--soft); display:flex; align-items:center; gap:6px}
+.tag {font:600 10px var(--sans); padding:2px 4px; background:var(--mint); color:var(--green)}
+.tag.bad {color:var(--red); background:var(--peach)}
+.metric {display:flex; align-items:center; gap:8px; font:12px var(--mono)}
+.bar {flex:1; height:5px; background:color-mix(in srgb,var(--link) 10%,transparent); display:flex; overflow:hidden}
+.bar i {background:var(--blue)}
+.bar i.good {background:var(--green)}
+.bar i.bad {background:var(--red)}
+.numbers {color:var(--soft); min-width:11ch; text-align:right; white-space:pre}
+.numbers.single {min-width:4ch}
+.numbers b:not(.good,.bad) {font-weight:400; color:var(--ink)}
+#rows,.scroll {min-height:0; overflow:auto; scrollbar-width:thin}
+#detail .empty {padding:18px 5px; color:var(--soft)}
+.inspect {padding:9px 12px; gap:10px}
+.inspect strong {font:600 13px var(--mono); overflow-wrap:anywhere}
+.action {padding:5px 8px; border:1px solid var(--line); font-size:12px; white-space:nowrap}
+.stats {padding:0 12px; flex-shrink:0; overflow:auto; max-height:72px; font-size:12px; flex-wrap:wrap; gap:5px 15px; padding-bottom:8px}
+.stats b {margin-left:4px}
+.lists {padding:0 12px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; min-height:0; flex:1}
+.lists section {display:flex; flex-direction:column; min-height:0}
+h2 {font-size:12px; letter-spacing:0; border-bottom:1px solid var(--line); padding-bottom:3px}
+.neighbor {font:12px var(--mono); padding:5px 3px}
+.breakdown {padding:0 6px; display:flex; flex-direction:column; min-height:0}
+.changeRow {display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 85px; width:100%; align-items:center; text-align:left; gap:14px; padding:0 6px; min-height:var(--row); font:12px var(--mono)}
+.changeRow > :last-child {text-align:right}
+.changeRow .exclusive {color:var(--amber)}
+.breakdown > .changeRow {font:600 12px var(--sans); color:var(--soft); border-bottom:1px solid var(--line)}
+.changeRow:is(:hover,:focus-visible) .clip {white-space:normal; overflow-wrap:anywhere}
+.breakdown > .muted {line-height:1.55}
+.split {display:flex; margin-top:5px; gap:14px; align-items:center; font-size:12px}
+.split i {flex:1; height:6px; background:var(--line); display:flex; overflow:hidden}
+.split i span {background:var(--blue)}
+.split i span:last-child {background:var(--purple)}
+.split strong {color:var(--purple)}
+.breakdown .bridgeRow {display:grid; grid-template-columns:minmax(0,1fr) repeat(2, minmax(78px,17%)); text-align:right; width:100%; align-items:center; gap:5px; padding:6px}
+.bridgeRow > :first-child {text-align:left}
+.bridgeRow b {color:var(--amber)}
+.breakdown > .bridgeRow {font-size:12px; font-weight:600; border-bottom:1px solid var(--line); margin-top:5px}
+.stats .neighbor {width:auto; padding:1px}
+@media(min-width:1000px) {
+  .row,.heading {grid-template-columns:1fr 2fr 2fr 66px; gap:36px; padding:0 16px}
+  .row .name,.row .lead,.metric,.path button {font-size:13px}
+  small,.muted,.heading {font-size:12px}
 }
-.app.full {
-  border: none;
-  border-radius: 0;
+@media(min-width:801px) {
+  #app {padding-inline:clamp(12px,2vw,40px)}
 }
-.topbar {
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
-  padding: 5px 8px 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex-shrink: 0;
-  z-index: 5;
+@media(max-width:999px) {
+  #scope .refs {display:none}
 }
-.row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  min-height: 26px;
+@media(max-width:650px) {
+  header {gap:5px; padding:0 5px}
+  #scope button {gap:4px}
+  #scope strong {font-size:13px}
+  #scope b {font-size:12px}
+  .group button {padding:0 6px}
+  .search {width:30px; background:transparent; flex:none}
+  .search:not(:focus-within) :is(input,kbd) {position:absolute; width:1px; opacity:0}
+  .search:focus-within {position:absolute; inset:9px 6px auto; width:auto; background:var(--sheet); z-index:2}
+  #matches {width:100%; right:0; top:35px}
+  .row,.heading {grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 44px; gap:7px; padding:0 7px}
+  .row .lead,.heading .lead {display:none}
+  .row .name,.row b,.metric {font-size:11px}
+  .metric {gap:3px}
+  .inspect {flex-wrap:wrap}
+  .inspect strong {width:100%}
+  .neighbor {font-size:11px}
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1 1 auto;
+@media(max-width:510px) {
+  header {height:auto; min-height:48px; flex-wrap:wrap; padding:6px; justify-content:space-between}
+  #scope:not(:empty) {flex-basis:100%; padding-left:4px}
+  .search:focus-within {height:auto; bottom:6px}
+  #matches {top:100%}
 }
-.logo {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .04em;
-  color: #58a6ff;
-  background: #122238;
-  border: 1px solid #1f6feb66;
-  border-radius: 4px;
-  padding: 2px 5px;
-  flex-shrink: 0;
-}
-.title {
-  font-size: 12px;
-  font-weight: 700;
-  color: #e6edf3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.subtitle {
-  font-size: 10.5px;
-  color: #8b949e;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.seg {
-  display: inline-flex;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  padding: 1px;
-  flex-shrink: 0;
-}
-.seg button {
-  background: transparent;
-  border: none;
-  color: #8b949e;
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 3px 7px;
-  border-radius: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background .12s, color .12s;
-}
-.seg button:hover { color: #e6edf3; }
-.seg button.active {
-  background: #1f6feb;
-  color: #ffffff;
-}
-.seg.mode button.active[data-mode="diff"] { background: #238636; }
-.seg.mode button.active[data-mode="before"] { background: #9e6a03; }
-.seg.mode button.active[data-mode="after"] { background: #1f6feb; }
-.chips {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.chips::-webkit-scrollbar { display: none; }
-.chip {
-  background: #0d1117;
-  border: 1px solid #30363d;
-  color: #8b949e;
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 2.5px 7px;
-  border-radius: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .12s;
-}
-.chip:hover { color: #e6edf3; border-color: #6e7681; }
-.chip.active {
-  background: #1f6feb28;
-  border-color: #58a6ff;
-  color: #e6edf3;
-}
-.chip.active[data-filter="wins"] {
-  background: #23863630;
-  border-color: #3fb950;
-  color: #3fb950;
-}
-.chip.active[data-filter="sinks"] {
-  background: #f8514925;
-  border-color: #f85149;
-  color: #ff7b72;
-}
-.search-wrap {
-  position: relative;
-  flex: 1 1 120px;
-  min-width: 105px;
-  max-width: 240px;
-}
-.search-wrap input {
-  width: 100%;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  color: #e6edf3;
-  font-size: 11px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  padding: 3px 20px 3px 7px;
-  outline: none;
-}
-.search-wrap input:focus { border-color: #58a6ff; }
-.search-clear {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  color: #8b949e;
-  cursor: pointer;
-  font-size: 12px;
-  line-height: 1;
-  padding: 0 3px;
-  display: none;
-}
-.search-clear.show { display: block; }
-.search-dd {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 26px;
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.55);
-  max-height: 220px;
-  overflow-y: auto;
-  z-index: 40;
-  display: none;
-}
-.search-dd.open { display: block; }
-.search-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  font-size: 11px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  cursor: pointer;
-  border-bottom: 1px solid #21262d;
-}
-.search-item:last-child { border-bottom: none; }
-.search-item:hover, .search-item.hi { background: #1f6feb2e; }
-.search-item .sn {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.search-item .sb { color: #8b949e; font-size: 10px; flex-shrink: 0; }
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.slider-wrap {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-  font-size: 10.5px;
-  color: #8b949e;
-  white-space: nowrap;
-}
-.slider-wrap input[type="range"] {
-  width: 68px;
-  accent-color: #58a6ff;
-  cursor: pointer;
-  margin: 0;
-}
-.slider-val {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: #e6edf3;
-  min-width: 24px;
-  text-align: right;
-  font-weight: 600;
-}
-.kpi-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 8px;
-  background: #12171e;
-  border-bottom: 1px solid #21262d;
-  font-size: 10.5px;
-  flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.kpi-bar::-webkit-scrollbar { display: none; }
-.kpis {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
-.kpi { display: inline-flex; align-items: baseline; gap: 4px; color: #8b949e; }
-.kpi b {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: #e6edf3;
-  font-weight: 700;
-}
-.kpi.good b { color: #3fb950; }
-.kpi.warn b { color: #d29922; }
-.kpi.bad b { color: #f85149; }
-.kpi-hint {
-  color: #6e7681;
-  font-size: 10px;
-  white-space: nowrap;
-}
-@media (max-width: 840px) {
-  .kpi-hint { display: none; }
-}
-.stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  background: #0d1117;
-  overflow: hidden;
-  user-select: none;
-}
-#graphCanvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-}
-#graphCanvas.dragging { cursor: grabbing; }
-#graphCanvas.hovering { cursor: pointer; }
-.zoom-box {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  display: flex;
-  gap: 3px;
-  background: rgba(22, 27, 34, 0.88);
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  padding: 2px;
-  backdrop-filter: blur(6px);
-  z-index: 10;
-}
-.zoom-box button {
-  background: transparent;
-  border: none;
-  color: #c9d1d9;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 7px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.zoom-box button:hover { background: #30363d; color: #fff; }
-.zoom-box button.active { background: #1f6feb44; color: #58a6ff; }
-.legend {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  background: rgba(22, 27, 34, 0.88);
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 10px;
-  color: #8b949e;
-  backdrop-filter: blur(6px);
-  pointer-events: none;
-  max-width: calc(100% - 20px);
-  z-index: 8;
-}
-.lg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.lg-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.lg-dia {
-  width: 7px;
-  height: 7px;
-  transform: rotate(45deg);
-  display: inline-block;
-  border: 1.5px solid #f85149;
-  background: #f8514955;
-}
-.lg-dash {
-  width: 14px;
-  height: 0;
-  border-top: 2px dashed #3fb950;
-  display: inline-block;
-}
-.tooltip {
-  position: absolute;
-  pointer-events: none;
-  background: rgba(22, 27, 34, 0.96);
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  padding: 6px 8px;
-  font-size: 11px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.55);
-  z-index: 25;
-  max-width: 280px;
-  display: none;
-}
-.tooltip .tt-id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-weight: 700;
-  color: #e6edf3;
-  word-break: break-all;
-  margin-bottom: 3px;
-}
-.tooltip .tt-meta {
-  color: #8b949e;
-  font-size: 10.5px;
-  line-height: 1.4;
-}
-.inspector {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 288px;
-  max-width: calc(100% - 20px);
-  max-height: calc(100% - 20px);
-  background: rgba(22, 27, 34, 0.95);
-  border: 1px solid #30363d;
-  border-radius: 8px;
-  box-shadow: 0 12px 32px rgba(0,0,0,.6);
-  backdrop-filter: blur(8px);
-  display: none;
-  flex-direction: column;
-  z-index: 20;
-  overflow: hidden;
-}
-@media (min-width: 1100px) {
-  .inspector { width: 332px; }
-}
-.inspector.open { display: flex; }
-.insp-head {
-  padding: 8px 10px;
-  border-bottom: 1px solid #21262d;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.insp-title {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #e6edf3;
-  word-break: break-all;
-  line-height: 1.3;
-}
-.insp-close {
-  background: none;
-  border: none;
-  color: #8b949e;
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 2px;
-  flex-shrink: 0;
-}
-.insp-close:hover { color: #e6edf3; }
-.insp-body {
-  padding: 8px 10px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 11px;
-}
-.badges { display: flex; flex-wrap: wrap; gap: 4px; }
-.badge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1.5px 6px;
-  border-radius: 10px;
-  border: 1px solid #30363d;
-  background: #21262d;
-  color: #c9d1d9;
-}
-.badge.elim { background: #12261e; border-color: #3fb95066; color: #3fb950; }
-.badge.rem { background: #2b2111; border-color: #d2992266; color: #e3b341; }
-.badge.add { background: #2f1619; border-color: #f8514966; color: #ff7b72; }
-.badge.clean { background: #122238; border-color: #58a6ff55; color: #58a6ff; }
-.mgrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-}
-.mbox {
-  background: #0d1117;
-  border: 1px solid #21262d;
-  border-radius: 6px;
-  padding: 5px 7px;
-}
-.mbox .ml { font-size: 9.5px; color: #8b949e; text-transform: uppercase; letter-spacing: .03em; }
-.mbox .mv {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #e6edf3;
-  margin-top: 2px;
-}
-.mbox .mv .good { color: #3fb950; }
-.mbox .mv .bad { color: #f85149; }
-.mbox .mv .warn { color: #d29922; }
-.sec-lbl {
-  font-size: 10px;
-  font-weight: 700;
-  color: #8b949e;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  margin-bottom: 3px;
-}
-.chain {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px;
-  background: #0d1117;
-  border: 1px solid #21262d;
-  border-radius: 6px;
-  padding: 5px 6px;
-}
-.chain-arr { color: #6e7681; font-size: 10px; }
-.nchip {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
-  padding: 2px 5px;
-  border-radius: 4px;
-  border: 1px solid #30363d;
-  background: #1c2128;
-  color: #c9d1d9;
-  cursor: pointer;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: border-color .1s, background .1s;
-}
-.nchip:hover { border-color: #58a6ff; background: #1f6feb2a; color: #fff; }
-.nchip.elim { border-color: #3fb95066; color: #3fb950; background: #12261e; }
-.nchip.rem { border-color: #d2992266; color: #e3b341; background: #2b2111; }
-.nchip.add { border-color: #f8514966; color: #ff7b72; background: #2f1619; }
-.nchip.up { border-color: #58a6ff55; color: #79c0ff; background: #122238; }
-.chiplist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.more-btn {
-  background: transparent;
-  border: 1px dashed #30363d;
-  color: #8b949e;
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.more-btn:hover { color: #e6edf3; border-color: #6e7681; }
 """
+
+
+_GRAPH_MODEL_JS = r"""
+  // Bit 1 is Before, bit 2 is After. Preserve these bits throughout traversal:
+  // a union of includes can contain paths that never existed in either revision.
+  function graphModel(data) {
+    const nodes = data.n.map(([id, kind, , depth, status, mask, b, a, bp, ap, , bi, ai, bs, as]) => ({
+      id,
+      kind,
+      depth,
+      status,
+      mask,
+      blast: [0, b, a, Math.max(b, a)],
+      pp: [0, bp, ap],
+      degree: [0, bi, ai],
+      sinks: [[], bs, as],
+      shed: bs.some((k) => !as.includes(k)),
+      incoming: [],
+      outgoing: [],
+      short: id.split('/').pop(),
+    }));
+    const edges = data.e.map(([i, j, status, mask]) => {
+      const e = { from: nodes[i], to: nodes[j], status, mask };
+      e.from.outgoing.push(e);
+      e.to.incoming.push(e);
+      return e;
+    });
+    const sinks = nodes.filter((n) => n.kind === 3).sort((a, b) => b.blast[3] - a.blast[3]);
+    const start = sinks.find((n) => n.blast[1] && !n.blast[2]) || sinks[0];
+    const sides = (mode) => (mode === 3 ? [2, 1] : [mode]);
+    const entry = (n, mode) => n.kind === 0 && sides(mode).some((s) => n.mask & s && !n.degree[s]);
+    // A header may reach several direct includes of the same sink. Only
+    // headers with exactly one such route lose the sink when that edge goes.
+    // Count each project header once per edge, even through include cycles.
+    const impact = new Map();
+    function analyzeSink(sink) {
+      for (const e of sink.incoming) impact.set(e, { reach: [0, 0, 0, 0], exclusive: [0, 0, 0, 0] });
+      for (const side of [1, 2]) {
+        const owner = new Map();
+        for (const e of sink.incoming) {
+          if (!(e.mask & side)) continue;
+          const { dist } = walk(e.from, side, true, new Set([sink]));
+          for (const n of dist.keys()) {
+            if (n.kind >= 2) continue;
+            impact.get(e).reach[side]++;
+            owner.set(n, owner.has(n) ? null : e);
+          }
+        }
+        for (const edge of owner.values()) if (edge) impact.get(edge).exclusive[side]++;
+      }
+      for (const e of sink.incoming) {
+        for (const values of Object.values(impact.get(e))) values[3] = Math.max(values[1], values[2]);
+      }
+    }
+    for (const sink of sinks) analyzeSink(sink);
+    const rank = (e, mode) => impact.get(e)?.exclusive[mode] ?? 0;
+    const reach = (e, mode) => impact.get(e)?.reach[mode] ?? e.from.blast[e.mask & mode];
+    const leads = (n, mode) =>
+      n.incoming
+        .filter((e) => e.mask & mode)
+        .sort((a, b) => rank(b, mode) - rank(a, mode) || reach(b, mode) - reach(a, mode));
+    const neighbors = (n, mode, incoming) =>
+      incoming ? leads(n, mode) : n.outgoing.filter((e) => e.mask & mode);
+
+    // Shortest distances and one deterministic next step, including cycles.
+    function walk(root, side, reverse, skip = new Set(), omit = null) {
+      const dist = new Map(),
+        prev = new Map();
+      if (root && root.mask & side) {
+        dist.set(root, 0);
+        for (const [n, d] of dist) {
+          for (const e of reverse ? n.incoming : n.outgoing) {
+            const next = reverse ? e.from : e.to;
+            if (e === omit || !(e.mask & side) || dist.has(next) || skip.has(next)) continue;
+            dist.set(next, d + 1);
+            prev.set(next, n);
+          }
+        }
+      }
+      return { dist, prev };
+    }
+
+    // For an interior cut, several paths can reach the same sink after
+    // diverging upstream. Test the edge in isolation in the Before graph.
+    // Count each affected project header only once across all lost sinks.
+    const cutCache = new Map();
+    function cutImpact(edge) {
+      if (cutCache.has(edge)) return cutCache.get(edge);
+      const affected = new Set(),
+        lost = [];
+      for (const k of edge.to.sinks[1]) {
+        const sink = sinks.find((n) => n.id === data.k[k]);
+        if (!sink) continue;
+        const remaining = walk(sink, 1, true, new Set(), edge).dist;
+        if (remaining.has(edge.from)) continue;
+        lost.push(sink.id);
+        for (const n of nodes) {
+          if (n.kind < 2 && n.sinks[1].includes(k) && !remaining.has(n)) affected.add(n);
+        }
+      }
+      const row = { id: edge.from.id, include: edge.to.id, exclusive: affected.size, sinks: lost };
+      cutCache.set(edge, row);
+      return row;
+    }
+
+    function changes(filter, visible, links) {
+      if (filter === 'cuts') return links.map(cutImpact).sort((a, b) => b.exclusive - a.exclusive);
+      if (filter === 'wins') {
+        return [...visible]
+          .map((n) => ({
+            id: n.id,
+            shed: n.sinks[1].filter((k) => !n.sinks[2].includes(k)).map((k) => data.k[k]),
+            remaining: n.sinks[2].map((k) => data.k[k]),
+            pp_delta: n.pp[1] && n.pp[2] ? n.pp[2] - n.pp[1] : null,
+          }))
+          .sort((a, b) => b.shed.length - a.shed.length || (a.pp_delta ?? 0) - (b.pp_delta ?? 0));
+      }
+      return [];
+    }
+
+    function view(mode, filter, sink) {
+      const target = filter === 'sink' ? sink : null;
+      const upstream = new Map(),
+        dist = new Map(),
+        routes = new Map();
+      for (const side of sides(mode)) {
+        const w = walk(target, side, true);
+        routes.set(side, w);
+        for (const [n, d] of w.dist) {
+          upstream.set(n, (upstream.get(n) || 0) | side);
+          dist.set(n, Math.min(dist.get(n) ?? Infinity, d));
+        }
+      }
+      const cut = (e) => e.mask === 1 && e.status === 1;
+      const keep = (n) => {
+        if (!(n.mask & mode)) return false;
+        switch (filter) {
+          case 'sink':
+            return upstream.has(n);
+          case 'cuts':
+            return n.incoming.some(cut) || n.outgoing.some(cut);
+          case 'wins':
+            return n.kind < 2 && n.shed;
+          case 'poison':
+            return sides(mode).some((s) => n.sinks[s].length);
+          default:
+            return true;
+        }
+      };
+      const visible = new Set(nodes.filter(keep));
+      const links = edges.filter(
+        (e) =>
+          e.mask & mode &&
+          visible.has(e.from) &&
+          visible.has(e.to) &&
+          (!target || e.mask & upstream.get(e.to)) &&
+          (filter !== 'cuts' || cut(e))
+      );
+      const bridges = new Set(
+        links.filter((e) => (target ? e.to === target : e.to.kind === 3)).map((e) => e.from)
+      );
+      const entries = new Set([...visible].filter((n) => entry(n, target ? upstream.get(n) : mode)));
+      return {
+        visible,
+        links,
+        bridges,
+        entries,
+        target,
+        dist,
+        routes,
+        changes: changes(filter, visible, links),
+      };
+    }
+
+    function chain(view, node, side, avoid = []) {
+      if (!node || !(node.mask & side)) return [];
+      const path = [node];
+      if (view.target) {
+        const w = view.routes.get(side);
+        if (!w.dist.has(node)) return [];
+        while (w.prev.has(path.at(-1))) path.push(w.prev.get(path.at(-1)));
+      } else if (node.kind !== 3) {
+        const w = walk(node, side, false);
+        const end = [...w.dist.keys()].find(
+          (n) => n.kind === 3 && !(side === 1 && node.shed && node.sinks[2].includes(data.k.indexOf(n.id)))
+        );
+        if (!end) return [];
+        for (let n = end; n !== node; n = w.prev.get(n)) path.splice(1, 0, n);
+      }
+      // When the direct include is another system header, show the project
+      // bridge with the widest reach instead of an incidental nearby import.
+      if (node.kind >= 2) {
+        const bridge = leads(node, side).find(
+          (e) => e.from.kind < 2 && !avoid.includes(e.from) && !path.includes(e.from)
+        );
+        if (bridge) path.unshift(bridge.from);
+      }
+      // Include a public example above a bridge or sink, when one exists.
+      const up = walk(path[0], side, true, new Set([...path, ...avoid]));
+      const origin =
+        [...up.dist.keys()].find((n) => entry(n, side)) ||
+        [...up.dist.keys()].find((n) => n.kind < 2 && n !== node);
+      const prefix = [];
+      for (let n = origin; n && n !== path[0]; n = up.prev.get(n)) prefix.push(n);
+      return prefix.concat(path);
+    }
+    function examples(view, mode) {
+      if (!view.target) return [];
+      const result = [];
+      for (const edge of leads(view.target, mode).slice(0, 2)) {
+        const side = sides(mode).find((m) => m & edge.mask);
+        const route = chain(view, edge.from, side, result.flat());
+        result.push(route);
+      }
+      return result;
+    }
+    return { nodes, edges, sinks, start, sides, leads, neighbors, impact, view, chain, examples };
+  }
+"""
+
 
 _HTML_JS = r"""
 (() => {
   'use strict';
 
-  const RAW = JSON.parse(document.getElementById('bssan-graph-data').textContent);
-  const KIND_NAMES = ['public', 'internal', 'stdlib', 'banned'];
-  const STATUS_NAMES = ['clean', 'eliminated', 'remaining', 'added'];
-  const COLORS = {
-    bg: '#0d1117',
-    clean: '#6e7681',
-    cleanPub: '#58a6ff',
-    cleanStd: '#484f58',
-    eliminated: '#3fb950',
-    remaining: '#d29922',
-    added: '#f85149',
-    banned: '#f85149',
-    up: '#58a6ff',
-    downClean: '#39c5cf',
-    text: '#e6edf3',
-    muted: '#8b949e',
-    grid: '#21262d'
-  };
-
-  const IS_DIFF = RAW.m === 'diff';
-  const GROUPS = RAW.g || [];
-  const SINKS_TBL = RAW.k || [];
-
-  // Unpack compact nodes
-  const NODES = RAW.n.map((r, idx) => ({
-    idx,
-    id: r[0],
-    short: shortName(r[0]),
-    kind: KIND_NAMES[r[1]] || 'internal',
-    group: GROUPS[r[2]] || 'root',
-    groupIdx: r[2],
-    depth: r[3],
-    status: STATUS_NAMES[r[4]] || 'clean',
-    statusCode: r[4],
-    pres: r[5],
-    bBlast: r[6],
-    aBlast: r[7],
-    bPp: r[8],
-    aPp: r[9],
-    rawLoc: r[10],
-    bInDeg: r[11],
-    aInDeg: r[12],
-    bSinks: r[13].map(i => SINKS_TBL[i]),
-    aSinks: r[14].map(i => SINKS_TBL[i]),
-    lostSinks: [],
-    x: 0, y: 0, sx: 0, sy: 0, tx: 0, ty: 0, r: 5
-  }));
-  for (const n of NODES) {
-    if (n.bSinks.length) {
-      const aSet = new Set(n.aSinks);
-      n.lostSinks = n.bSinks.filter(s => !aSet.has(s));
-    }
+""" + _GRAPH_MODEL_JS + r"""
+  const $ = (id) => document.getElementById(id);
+  const data = JSON.parse($('bssan-graph-data').textContent);
+  const model = graphModel(data),
+    diff = data.m === 'diff',
+    stats = data.s;
+  const byId = new Map(model.nodes.map((n) => [n.id, n]));
+  let mode = diff ? 3 : 1,
+    sink = model.start,
+    filter = sink ? 'sink' : 'all',
+    selected = null,
+    hover = null;
+  let view,
+    path = [],
+    trails = [],
+    examples = [],
+    anchors = new Set(),
+    labels = [],
+    pending = false,
+    drag = null;
+  const canvas = $('graphCanvas'),
+    ctx = canvas.getContext('2d');
+  const camera = { x: 0, y: 0, k: 1 };
+  let width = 0,
+    height = 0,
+    ratio = 1;
+  const fmt = (n) => (n ?? 0).toLocaleString('en-US');
+  const pair = (values, m = mode) => (m === 3 ? fmt(values[1]) + ' → ' + fmt(values[2]) : fmt(values[m]));
+  const change = (v) => (v[2] < v[1] ? 'good' : v[2] > v[1] ? 'bad' : '');
+  const compact = (n) => n.id.split('/').slice(-2).join('/');
+  function el(tag, cls = '', text = '') {
+    const x = document.createElement(tag);
+    x.className = cls;
+    x.textContent = text;
+    return x;
   }
-
-  const ID_TO_IDX = new Map();
-  NODES.forEach(n => ID_TO_IDX.set(n.id, n.idx));
-
-  const EDGES = RAW.e.map((r, idx) => ({
-    idx,
-    u: r[0],
-    v: r[1],
-    status: STATUS_NAMES[r[2]] || 'clean',
-    statusCode: r[2],
-    pres: r[3],
-    cut: r[4] === 1
-  }));
-
-  // Build adjacency for before, after, and diff (union)
-  const ADJ = {
-    diff: { out: NODES.map(() => []), inn: NODES.map(() => []) },
-    before: { out: NODES.map(() => []), inn: NODES.map(() => []) },
-    after: { out: NODES.map(() => []), inn: NODES.map(() => []) }
-  };
-  for (const e of EDGES) {
-    ADJ.diff.out[e.u].push(e);
-    ADJ.diff.inn[e.v].push(e);
-    if (e.pres & 1) {
-      ADJ.before.out[e.u].push(e);
-      ADJ.before.inn[e.v].push(e);
-    }
-    if (e.pres & 2) {
-      ADJ.after.out[e.u].push(e);
-      ADJ.after.inn[e.v].push(e);
-    }
+  function button(label, cls, action, title = '') {
+    const b = el('button', cls, label);
+    b.title = title;
+    b.onclick = (e) => {
+      e.stopPropagation();
+      action();
+    };
+    return b;
   }
-
-  // Detect Core entrypoint set (rfl.hpp / rfl/json.hpp if present, else top public entrypoints)
-  const CORE_SEEDS = new Set();
-  for (const n of NODES) {
-    if (n.id === 'rfl.hpp' || n.id === 'rfl/json.hpp') CORE_SEEDS.add(n.idx);
+  function edgeTag(e) {
+    return e.mask === 1 ? el('span', 'tag', 'Cut') : el('span', 'tag bad', 'New');
   }
-  if (CORE_SEEDS.size === 0) {
-    const eps = NODES.filter(n => n.kind === 'public' && Math.max(n.bInDeg, n.aInDeg) === 0);
-    eps.slice(0, 6).forEach(n => CORE_SEEDS.add(n.idx));
+  function pickSink(n) {
+    sink = n;
+    filter = 'sink';
+    selected = null;
+    refresh();
+    copySelection();
   }
-  const CORE_REACH = new Set(CORE_SEEDS);
-  {
-    const q = Array.from(CORE_SEEDS);
-    let head = 0;
-    while (head < q.length) {
-      const cur = q[head++];
-      for (const e of ADJ.diff.out[cur]) {
-        if (!CORE_REACH.has(e.v)) {
-          CORE_REACH.add(e.v);
-          q.push(e.v);
-        }
-      }
-    }
-  }
-
-  // State
-  const state = {
-    mode: IS_DIFF ? 'diff' : 'before',
-    layout: 'columns',
-    filter: hasAnyNonClean() ? 'poison' : 'all',
-    minBlast: 0,
-    search: '',
-    selected: -1,
-    hovered: -1,
-    showLabels: true,
-    cam: { x: 0, y: 0, k: 1 },
-    targetCam: null,
-    animT: 1,
-    animStart: 0,
-    visibleNodes: new Set(),
-    visibleEdges: [],
-    visList: [],
-    focus: null, // { root, upDist: Map, downDist: Map, directUp: Set, directDown: Set }
-    layoutMeta: null,
-    dirty: true,
-    rafId: 0
-  };
-
-  function hasAnyNonClean() {
-    for (const n of NODES) if (n.statusCode !== 0) return true;
-    return false;
-  }
-
-  function shortName(id) {
-    if (id.startsWith('<')) return id;
-    const parts = id.split('/');
-    return parts.length <= 2 ? id : parts[parts.length - 2] + '/' + parts[parts.length - 1];
-  }
-
-  function fmtNum(v) {
-    if (v == null || !isFinite(v)) return '-';
-    if (Math.abs(v) >= 1000000) return (v / 1000000).toFixed(2) + 'M';
-    if (Math.abs(v) >= 10000) return (v / 1000).toFixed(1) + 'K';
-    return Math.round(v).toLocaleString();
-  }
-
-  function fmtPct(before, after) {
-    if (!before) return '';
-    const p = ((after - before) / before) * 100;
-    if (Math.abs(p) < 0.05) return '0%';
-    return (p < 0 ? '\u2212' : '+') + Math.abs(p).toFixed(1) + '%';
-  }
-
-  function escHtml(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  function nodeActiveInMode(n, mode) {
-    if (mode === 'before') return (n.pres & 1) !== 0;
-    if (mode === 'after') return (n.pres & 2) !== 0;
-    return true;
-  }
-
-  function edgeActiveInMode(e, mode) {
-    if (mode === 'before') return (e.pres & 1) !== 0;
-    if (mode === 'after') return (e.pres & 2) !== 0;
-    return true;
-  }
-
-  function nodeBlast(n, mode) {
-    if (mode === 'before') return n.bBlast;
-    if (mode === 'after') return n.aBlast;
-    return Math.max(n.bBlast, n.aBlast);
-  }
-
-  function nodeSinks(n, mode) {
-    if (mode === 'before') return n.bSinks;
-    if (mode === 'after') return n.aSinks;
-    return n.aSinks.length ? n.aSinks : n.bSinks;
-  }
-
-  function nodeIsPoisonedInMode(n, mode) {
-    if (n.kind === 'banned') return nodeBlast(n, mode) > 0;
-    return nodeSinks(n, mode).length > 0;
-  }
-
-  function nodeDisplayStatus(n, mode) {
-    if (mode === 'diff') return n.status;
-    return nodeIsPoisonedInMode(n, mode) ? 'remaining' : 'clean';
-  }
-
-  function edgeDisplayStatus(e, mode) {
-    if (mode === 'diff') return e.status;
-    const dst = NODES[e.v];
-    return nodeIsPoisonedInMode(dst, mode) ? 'remaining' : 'clean';
-  }
-
-  function nodeColor(n, mode) {
-    const st = nodeDisplayStatus(n, mode);
-    if (n.kind === 'banned') {
-      if (mode === 'diff' && st === 'eliminated') return COLORS.eliminated;
-      if (mode === 'diff' && st === 'added') return COLORS.added;
-      return COLORS.banned;
-    }
-    if (st === 'eliminated') return COLORS.eliminated;
-    if (st === 'remaining') return COLORS.remaining;
-    if (st === 'added') return COLORS.added;
-    if (n.kind === 'public') return COLORS.cleanPub;
-    if (n.kind === 'stdlib') return COLORS.cleanStd;
-    return COLORS.clean;
-  }
-
-  function computeNodeRadii() {
-    for (const n of NODES) {
-      const b = nodeBlast(n, state.mode);
-      if (n.kind === 'banned') {
-        n.r = Math.max(7.5, Math.min(16, 6.5 + Math.sqrt(b) * 0.72));
-      } else if (n.kind === 'public') {
-        n.r = Math.max(4.6, Math.min(14, 4.2 + Math.sqrt(b) * 0.62));
-      } else if (n.kind === 'stdlib') {
-        n.r = Math.max(4.0, Math.min(11, 3.6 + Math.sqrt(b) * 0.45));
-      } else {
-        n.r = Math.max(3.6, Math.min(13, 3.3 + Math.sqrt(b) * 0.58));
-      }
-    }
-  }
-
-  function recomputeVisible() {
-    const mode = state.mode;
-    const filt = state.filter;
-    const minB = state.minBlast;
-    const vis = new Set();
-
-    // Precompute direct culprits for banned sinks filter
-    const sinkNeighbors = new Set();
-    if (filt === 'sinks') {
-      for (const e of EDGES) {
-        if (!edgeActiveInMode(e, mode)) continue;
-        if (NODES[e.v].kind === 'banned') {
-          sinkNeighbors.add(e.v);
-          sinkNeighbors.add(e.u);
-        }
-      }
-      for (const n of NODES) {
-        if (n.kind === 'banned' && nodeActiveInMode(n, mode)) sinkNeighbors.add(n.idx);
-      }
-    }
-
-    // Precompute severed poison-edge endpoints for Wins filter
-    const winCutEndpoints = new Set();
-    if (filt === 'wins' && mode === 'diff') {
-      for (const e of EDGES) {
-        if (e.cut && e.status === 'eliminated') {
-          winCutEndpoints.add(e.u);
-          winCutEndpoints.add(e.v);
-        }
-      }
-    }
-
-    for (const n of NODES) {
-      if (!nodeActiveInMode(n, mode)) continue;
-      const b = nodeBlast(n, mode);
-      let keep = true;
-      if (filt === 'poison') {
-        keep = nodeDisplayStatus(n, mode) !== 'clean' || n.kind === 'banned';
-      } else if (filt === 'wins') {
-        if (mode === 'diff') {
-          keep = n.status === 'eliminated'
-            || n.lostSinks.length > 0
-            || winCutEndpoints.has(n.idx)
-            || (n.kind === 'banned' && n.bBlast > n.aBlast);
-        } else {
-          keep = n.status === 'eliminated' || n.lostSinks.length > 0;
-        }
-      } else if (filt === 'sinks') {
-        keep = sinkNeighbors.has(n.idx);
-      } else if (filt === 'core') {
-        keep = CORE_REACH.has(n.idx);
-      }
-      if (keep && minB > 0 && n.kind !== 'banned' && b < minB) {
-        keep = false;
-      }
-      if (keep) vis.add(n.idx);
-    }
-
-    // If 'wins' has eliminated nodes, also include the banned sinks they used to reach
-    if (filt === 'wins' && vis.size > 0) {
-      for (const e of EDGES) {
-        if (!edgeActiveInMode(e, mode)) continue;
-        if (vis.has(e.u) && NODES[e.v].kind === 'banned' && nodeActiveInMode(NODES[e.v], mode)) {
-          vis.add(e.v);
-        }
-      }
-    }
-
-    // Always keep selected node visible if active in mode
-    if (state.selected >= 0 && nodeActiveInMode(NODES[state.selected], mode)) {
-      vis.add(state.selected);
-    }
-
-    // Fallback: if filter produces 0 nodes (e.g. Wins on a regression-only graph), stay empty cleanly
-    const vEdges = [];
-    for (const e of EDGES) {
-      if (!edgeActiveInMode(e, mode)) continue;
-      if (vis.has(e.u) && vis.has(e.v)) vEdges.push(e);
-    }
-
-    state.visibleNodes = vis;
-    state.visList = Array.from(vis).map(i => NODES[i]);
-    state.visibleEdges = vEdges;
-    computeNodeRadii();
-    updateKPIs();
-  }
-
-  // =========================================================================
-  // 3 Layouts: Depth Columns, Clustered Force, Radial Poison
-  // =========================================================================
-
-  function computeLayout(animate) {
-    const nodes = state.visList;
-    for (const n of nodes) {
-      n.sx = n.x;
-      n.sy = n.y;
-    }
-
-    if (nodes.length === 0) {
-      state.layoutMeta = null;
+  function inspect(n, reveal = false) {
+    if (!(n.mask & mode)) mode = 3;
+    if (reveal && n.kind === 3) {
+      pickSink(n);
       return;
     }
-
-    if (state.layout === 'columns') {
-      layoutColumns(nodes);
-    } else if (state.layout === 'clusters') {
-      layoutClusters(nodes);
+    if (!view.visible.has(n)) filter = 'all';
+    selected = n;
+    refresh(false);
+    if (reveal && n.spacing * camera.k < 14) camera.k = Math.max(camera.k, Math.min(4, 20 / n.spacing));
+    if ((reveal && camera.k > 1) || !onScreen(n)) center(n);
+    copySelection();
+  }
+  function clear() {
+    if (selected) {
+      selected = null;
+      refresh(false);
     } else {
-      layoutRadial(nodes);
+      filter = 'all';
+      refresh();
     }
-
-    if (!animate) {
-      for (const n of nodes) {
-        n.x = n.tx;
-        n.y = n.ty;
-      }
-      state.animT = 1;
-    } else {
-      state.animT = 0;
-      state.animStart = performance.now();
-    }
-    requestDraw();
   }
 
-  function layoutColumns(nodes) {
-    // Group visible nodes by column depth; compact sparse deep tail (>=7) into a single Hop 7+ column
-    const rawCols = new Map();
-    const maxProjD = Math.max(0, ...nodes.filter(n => n.kind === 'public' || n.kind === 'internal').map(n => n.depth));
-    const tailCap = maxProjD > 7 ? 7 : maxProjD;
-    for (const n of nodes) {
-      let c = n.depth;
-      if (n.kind === 'public' || n.kind === 'internal') {
-        c = Math.min(n.depth, tailCap);
-      } else if (n.kind === 'stdlib') {
-        c = tailCap + 1;
-      } else {
-        c = tailCap + 2;
-      }
-      if (!rawCols.has(c)) rawCols.set(c, []);
-      rawCols.get(c).push(n);
-    }
-    const sortedDepths = Array.from(rawCols.keys()).sort((a, b) => a - b);
-    const numCols = sortedDepths.length;
-    const colGap = numCols <= 6 ? 210 : numCols <= 9 ? 172 : 152;
-    const totalW = Math.max(0, (numCols - 1) * colGap);
-    const colLabels = [];
-
-    sortedDepths.forEach((d, ci) => {
-      const col = rawCols.get(d);
-      const isBannedCol = col.every(n => n.kind === 'banned');
-      const isStdCol = col.every(n => n.kind === 'stdlib');
-      col.sort((a, b) => {
-        if (a.group !== b.group) return a.group < b.group ? -1 : 1;
-        const db = nodeBlast(b, state.mode) - nodeBlast(a, state.mode);
-        if (db !== 0) return db;
-        return a.id < b.id ? -1 : 1;
-      });
-
-      const baseX = -totalW / 2 + ci * colGap;
-      // Adaptive vertical spacing & gentle 2-lane stagger for dense columns
-      const stagger = !isBannedCol && col.length > 42;
-      const stepY = isBannedCol ? 40 : col.length > 90 ? 11.5 : col.length > 45 ? 14 : col.length > 20 ? 19.5 : 28;
-      const totalH = (col.length - 1) * stepY;
-
-      col.forEach((n, idx) => {
-        const laneOffset = stagger ? ((idx % 2 === 0 ? -1 : 1) * 19) : 0;
-        n.tx = baseX + laneOffset;
-        n.ty = -totalH / 2 + idx * stepY;
-      });
-
-      let lbl = isBannedCol ? 'Banned Sinks'
-        : isStdCol ? 'Stdlib'
-        : (d === 0 ? 'Entrypoints' : (d === tailCap && maxProjD > tailCap ? 'Hop ' + tailCap + '+' : 'Hop ' + d));
-      colLabels.push({
-        x: baseX,
-        topY: -totalH / 2 - 26,
-        bottomY: totalH / 2 + 20,
-        label: lbl + ' (' + col.length + ')',
-        isBanned: isBannedCol
-      });
-    });
-
-    state.layoutMeta = { type: 'columns', colLabels };
-  }
-
-  function layoutClusters(nodes) {
-    // Cluster by folder group; put Banned Sinks in their own highlighted cluster
-    const byCluster = new Map();
-    for (const n of nodes) {
-      const cname = n.kind === 'banned' ? 'Banned Sinks' : n.group;
-      if (!byCluster.has(cname)) byCluster.set(cname, []);
-      byCluster.get(cname).push(n);
-    }
-
-    const clusters = Array.from(byCluster.entries()).sort((a, b) => {
-      if (a[0] === 'Banned Sinks') return -1;
-      if (b[0] === 'Banned Sinks') return 1;
-      return b[1].length - a[1].length;
-    });
-
-    // Place cluster centers in non-overlapping layout
-    const centers = new Map();
-    const radii = new Map();
-    clusters.forEach(([cname, list]) => {
-      list.sort((a, b) => nodeBlast(b, state.mode) - nodeBlast(a, state.mode));
-      const rad = Math.max(44, Math.sqrt(list.length) * 19 + 22);
-      radii.set(cname, rad);
-    });
-
-    const ringClusters = clusters.filter(([c]) => c !== 'Banned Sinks');
-    const bannedRad = radii.get('Banned Sinks') || 0;
-    if (bannedRad > 0) {
-      centers.set('Banned Sinks', { x: 0, y: 0 });
-    }
-
-    const nRing = ringClusters.length;
-    const sumPerim = ringClusters.reduce((acc, [c]) => acc + radii.get(c) * 2 + 46, 0);
-    const orbitR = Math.max(bannedRad + 165, sumPerim / (2 * Math.PI) + 40);
-
-    let angle = -Math.PI / 2;
-    ringClusters.forEach(([cname], i) => {
-      const r = radii.get(cname);
-      const frac = (r * 2 + 46) / Math.max(1, sumPerim);
-      const midA = angle + frac * Math.PI;
-      const rx = nRing <= 1 ? (bannedRad > 0 ? orbitR : 0) : Math.cos(midA) * orbitR * 1.18;
-      const ry = nRing <= 1 ? 0 : Math.sin(midA) * orbitR * 0.92;
-      centers.set(cname, { x: rx, y: ry });
-      angle += frac * Math.PI * 2;
-    });
-
-    // Initialize golden-angle phyllotaxis spiral per cluster
-    const golden = Math.PI * (3 - Math.sqrt(5));
-    const nodeCluster = new Map();
-    for (const [cname, list] of clusters) {
-      const c = centers.get(cname);
-      const maxR = radii.get(cname) - 12;
-      list.forEach((n, i) => {
-        nodeCluster.set(n.idx, cname);
-        if (list.length === 1) {
-          n.tx = c.x;
-          n.ty = c.y;
-        } else {
-          const frac = Math.sqrt((i + 0.5) / list.length);
-          const a = i * golden;
-          n.tx = c.x + Math.cos(a) * frac * maxR;
-          n.ty = c.y + Math.sin(a) * frac * maxR;
-        }
-      });
-    }
-
-    // Fast bounded deterministic settlement (28 steps): pull along edges + cluster gravity + collision
-    const visSet = state.visibleNodes;
-    const vEdges = state.visibleEdges;
-    const fx = new Float64Array(NODES.length);
-    const fy = new Float64Array(NODES.length);
-    for (let iter = 0; iter < 28; iter++) {
-      fx.fill(0);
-      fy.fill(0);
-      const cooling = 1 - iter / 32;
-      // Gentle edge attraction (capped)
-      for (const e of vEdges) {
-        const a = NODES[e.u], b = NODES[e.v];
-        const dx = b.tx - a.tx, dy = b.ty - a.ty;
-        const d = Math.hypot(dx, dy) || 1;
-        const w = e.statusCode !== 0 ? 0.018 : 0.006;
-        const f = Math.min(8, d * w);
-        const gx = (dx / d) * f, gy = (dy / d) * f;
-        fx[a.idx] += gx; fy[a.idx] += gy;
-        fx[b.idx] -= gx; fy[b.idx] -= gy;
-      }
-      // Cluster gravity + intra-cluster pairwise collision
-      for (const [cname, list] of clusters) {
-        const c = centers.get(cname);
-        const maxR = radii.get(cname) - 6;
-        for (let i = 0; i < list.length; i++) {
-          const a = list[i];
-          fx[a.idx] += (c.x - a.tx) * 0.09;
-          fy[a.idx] += (c.y - a.ty) * 0.09;
-          // Local repulsion within same cluster
-          const limit = Math.min(list.length, i + 26);
-          for (let j = i + 1; j < limit; j++) {
-            const b = list[j];
-            let dx = a.tx - b.tx, dy = a.ty - b.ty;
-            let d2 = dx * dx + dy * dy;
-            const minD = a.r + b.r + 7;
-            if (d2 < minD * minD) {
-              const d = Math.sqrt(d2) || 0.5;
-              const push = (minD - d) * 0.42;
-              const px = (dx / d) * push, py = (dy / d) * push;
-              fx[a.idx] += px; fy[a.idx] += py;
-              fx[b.idx] -= px; fy[b.idx] -= py;
-            }
-          }
-        }
-        for (const n of list) {
-          n.tx += Math.max(-14, Math.min(14, fx[n.idx])) * cooling;
-          n.ty += Math.max(-14, Math.min(14, fy[n.idx])) * cooling;
-          const dx = n.tx - c.x, dy = n.ty - c.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist > maxR) {
-            n.tx = c.x + (dx / dist) * maxR;
-            n.ty = c.y + (dy / dist) * maxR;
-          }
-        }
-      }
-    }
-
-    const halos = clusters.map(([cname, list]) => {
-      const c = centers.get(cname);
-      return {
-        x: c.x,
-        y: c.y,
-        r: radii.get(cname) + 12,
-        label: cname + ' (' + list.length + ')',
-        isBanned: cname === 'Banned Sinks'
+  function changeTable() {
+    const cuts = filter === 'cuts';
+    const table = el('div', 'breakdown');
+    const head = el('div', 'changeRow');
+    const titles = cuts
+      ? ['Removed from', 'Included header', 'Exclusive']
+      : ['Header', 'Sinks shed', 'Δ PP lines'];
+    for (const title of titles) head.append(el('span', '', title));
+    const rows = el('div', 'scroll');
+    for (const item of view.changes) {
+      const name = cuts ? item.include : item.shed.join(' ');
+      const number = cuts ? item.exclusive : item.pp_delta;
+      const value = number == null ? '—' : (!cuts && number > 0 ? '+' : '') + fmt(number);
+      const source = byId.get(item.id);
+      const row = button('', 'changeRow', () => inspect(source), item.id + ' → ' + name);
+      row.onmouseenter = () => {
+        hover = source;
+        schedule();
       };
-    });
-    state.layoutMeta = { type: 'clusters', halos };
+      row.onmouseleave = () => {
+        hover = null;
+        schedule();
+      };
+      row.append(
+        el('span', 'clip', item.id),
+        el('span', 'clip', name),
+        el('b', cuts ? 'exclusive' : number < 0 ? 'good' : number > 0 ? 'bad' : '', value)
+      );
+      rows.append(row);
+    }
+    if (!view.changes.length) rows.append(el('div', 'empty', 'No matching changes.'));
+    table.append(head, rows);
+    $('detail').replaceChildren(table);
   }
 
-  function layoutRadial(nodes) {
-    // Reverse-BFS hop distance from banned sinks
-    const vis = state.visibleNodes;
-    const adjIn = ADJ[state.mode].inn;
-    const hop = new Map();
-    const srcSink = new Map();
-    const q = [];
-
-    const bannedList = nodes.filter(n => n.kind === 'banned').sort((a, b) => nodeBlast(b, state.mode) - nodeBlast(a, state.mode));
-    bannedList.forEach(b => {
-      hop.set(b.idx, 0);
-      srcSink.set(b.idx, b.idx);
-      q.push(b.idx);
-    });
-
-    let head = 0;
-    while (head < q.length) {
-      const cur = q[head++];
-      const h = hop.get(cur);
-      const s = srcSink.get(cur);
-      for (const e of adjIn[cur]) {
-        if (!vis.has(e.u)) continue;
-        if (!hop.has(e.u)) {
-          hop.set(e.u, h + 1);
-          srcSink.set(e.u, s);
-          q.push(e.u);
-        }
+  function table() {
+    if (filter === 'cuts' || filter === 'wins') return changeTable();
+    const host = $('detail');
+    const head = el('div', 'heading');
+    head.append(
+      el('span', '', 'Sink'),
+      el('span', '', 'Headers'),
+      el('span', 'lead', 'Top bridge'),
+      el('span', '', 'Bridges')
+    );
+    const rows = el('div');
+    rows.id = 'rows';
+    host.replaceChildren(head, rows);
+    const max = Math.max(1, ...model.sinks.map((n) => n.blast[mode]));
+    for (const n of model.sinks) {
+      const chosen = view.target === n;
+      const row = el('div', 'row' + (chosen ? ' selected' : ''));
+      row.onclick = () => pickSink(n);
+      const name = button(n.id, 'name', row.onclick, 'Trace all paths into ' + n.id);
+      name.setAttribute('aria-pressed', chosen);
+      const metric = el('div', 'metric');
+      const bar = el('span', 'bar');
+      const v = n.blast,
+        delta = v[2] - v[1];
+      const segment = (value, cls) => {
+        const part = el('i', cls);
+        part.style.width = (value / max) * 100 + '%';
+        bar.append(part);
+      };
+      segment(mode === 3 ? Math.min(v[1], v[2]) : v[mode], '');
+      if (mode === 3) segment(Math.abs(delta), change(v));
+      const nums = el('span', 'numbers' + (mode === 3 ? '' : ' single'));
+      if (mode === 3 && delta) nums.append(el('span', '', String(v[1]).padStart(3) + ' → '));
+      nums.append(el('b', mode === 3 ? change(v) : '', String(v[mode === 3 ? 2 : mode]).padStart(3)));
+      metric.append(bar, nums);
+      metric.title =
+        'Affected headers: ' +
+        pair(v) +
+        (mode === 3 && delta ? ' (' + (delta > 0 ? '+' : '') + delta + ')' : '');
+      const incoming = model.leads(n, mode),
+        first = incoming[0];
+      const lead = first
+        ? button(
+            '',
+            'lead',
+            () => {
+              pickSink(n);
+              inspect(first.from);
+            },
+            first.from.id + ' → ' + n.id
+          )
+        : el('span', 'lead muted', '—');
+      if (first) {
+        const name = first.from.id;
+        lead.append(
+          el('span', 'clip', name.length > 27 && window.innerWidth < 900 ? first.from.short : name)
+        );
+        const edge = mode === 3 && first.mask !== 3 ? (first.mask === 1 ? ' · Cut' : ' · New') : '';
+        lead.title +=
+          edge +
+          ' · ' +
+          fmt(model.impact.get(first).exclusive[mode]) +
+          ' exclusive headers' +
+          (mode === 3 ? ' (higher of Before and After)' : '');
       }
+      const all = button(
+        incoming.length + ' ›',
+        'bridges muted',
+        () => {
+          pickSink(n);
+          inspect(n);
+        },
+        'Inspect all direct includes of ' + n.id
+      );
+      all.disabled = !(n.mask & mode);
+      row.append(name, metric, lead, all);
+      rows.append(row);
+      if (chosen)
+        rows.scrollTop = Math.max(0, row.offsetTop - rows.offsetTop + row.offsetHeight - rows.clientHeight);
     }
-
-    // Group into concentric rings: 0=banned, 1..4=poison hops, 5=clean outer halo
-    const rings = new Map();
-    const MAX_POISON_RING = 4;
-    for (const n of nodes) {
-      const h = hop.has(n.idx) ? Math.min(hop.get(n.idx), MAX_POISON_RING) : MAX_POISON_RING + 1;
-      if (!rings.has(h)) rings.set(h, []);
-      rings.get(h).push(n);
-    }
-
-    // Assign angular order to banned sinks first
-    const sinkAngles = new Map();
-    const bCount = bannedList.length;
-    const r0 = bCount <= 1 ? 0 : Math.max(46, bCount * 10);
-    bannedList.forEach((b, i) => {
-      const a = -Math.PI / 2 + (i / Math.max(1, bCount)) * Math.PI * 2;
-      sinkAngles.set(b.idx, a);
-      b.tx = Math.cos(a) * r0;
-      b.ty = Math.sin(a) * r0;
-    });
-
-    const ringGuides = [];
-    if (bCount > 0) ringGuides.push({ r: r0 + 24, label: 'Banned Sinks' });
-
-    let prevR = r0 + 26;
-    for (let h = 1; h <= MAX_POISON_RING + 1; h++) {
-      const list = rings.get(h);
-      if (!list || list.length === 0) continue;
-      list.sort((a, b) => {
-        const sa = sinkAngles.get(srcSink.get(a.idx)) ?? 99;
-        const sb = sinkAngles.get(srcSink.get(b.idx)) ?? 99;
-        if (Math.abs(sa - sb) > 1e-6) return sa - sb;
-        if (a.group !== b.group) return a.group < b.group ? -1 : 1;
-        return nodeBlast(b, state.mode) - nodeBlast(a, state.mode);
-      });
-
-      const neededCircum = list.length * 15;
-      const ringR = Math.max(prevR + 82, neededCircum / (2 * Math.PI));
-      const useSubRing = list.length > 75;
-      list.forEach((n, i) => {
-        const a = -Math.PI / 2 + (i / list.length) * Math.PI * 2;
-        const dr = useSubRing ? ((i % 2 === 0 ? -1 : 1) * 16) : 0;
-        n.tx = Math.cos(a) * (ringR + dr);
-        n.ty = Math.sin(a) * (ringR + dr);
-      });
-
-      const lbl = h === 1 ? '1 hop · Direct Culprits'
-        : h <= MAX_POISON_RING ? (h === MAX_POISON_RING ? h + '+ hops' : h + ' hops')
-        : 'Clean / Uninfected';
-      ringGuides.push({ r: ringR, label: lbl + ' (' + list.length + ')' });
-      prevR = ringR + (useSubRing ? 22 : 10);
-    }
-
-    state.layoutMeta = { type: 'radial', ringGuides };
+    if (!model.sinks.length)
+      rows.append(el('div', 'empty', 'No banned headers found. Select a header to inspect its includes.'));
   }
 
-  // =========================================================================
-  // Focus / Transitive Highlight & Shortest Poison Chain BFS
-  // =========================================================================
-
-  function computeFocus(rootIdx) {
-    if (rootIdx < 0) return null;
-    const vis = state.visibleNodes;
-    const adj = ADJ[state.mode];
-
-    const upDist = new Map();
-    const downDist = new Map();
-    const directUp = new Set();
-    const directDown = new Set();
-
-    // Upstream BFS (importers)
-    const uq = [rootIdx];
-    upDist.set(rootIdx, 0);
-    let h = 0;
-    while (h < uq.length) {
-      const cur = uq[h++];
-      const d = upDist.get(cur);
-      for (const e of adj.inn[cur]) {
-        if (!vis.has(e.u)) continue;
-        if (cur === rootIdx) directUp.add(e.u);
-        if (!upDist.has(e.u)) {
-          upDist.set(e.u, d + 1);
-          uq.push(e.u);
-        }
-      }
+  function bridgeTable(n) {
+    const panel = el('div', 'breakdown');
+    const head = el('div', 'bridgeRow');
+    head.append(
+      el('span', '', 'Direct include of ' + n.id),
+      el('span', '', 'Reach'),
+      el('span', '', 'Exclusive')
+    );
+    const rows = el('div', 'scroll');
+    for (const e of model.leads(n, mode)) {
+      const { reach, exclusive } = model.impact.get(e);
+      const b = button('', 'bridgeRow neighbor', () => inspect(e.from), e.from.id + ' → ' + n.id);
+      const name = el('span', 'flex');
+      name.append(el('span', 'clip', e.from.id));
+      if (mode === 3 && e.mask !== 3) name.append(edgeTag(e));
+      b.append(name, el('span', '', pair(reach)), el('b', '', pair(exclusive)));
+      rows.append(b);
     }
-
-    // Downstream BFS (includes)
-    const dq = [rootIdx];
-    downDist.set(rootIdx, 0);
-    h = 0;
-    while (h < dq.length) {
-      const cur = dq[h++];
-      const d = downDist.get(cur);
-      for (const e of adj.out[cur]) {
-        if (!vis.has(e.v)) continue;
-        if (cur === rootIdx) directDown.add(e.v);
-        if (!downDist.has(e.v)) {
-          downDist.set(e.v, d + 1);
-          dq.push(e.v);
-        }
+    panel.append(
+      el(
+        'span',
+        'muted',
+        'Reach counts project headers using each edge. Exclusive counts those with no alternate route.'
+      )
+    );
+    for (const side of mode === 3 ? [1, 2] : [mode]) {
+      const total = n.blast[side];
+      if (!total) continue;
+      const unique = n.incoming.reduce((sum, e) => sum + model.impact.get(e).exclusive[side], 0);
+      const row = el('div', 'split');
+      const bar = el('i');
+      for (const value of [unique, total - unique]) {
+        const segment = el('span');
+        segment.style.width = (100 * value) / total + '%';
+        bar.append(segment);
       }
+      if (mode === 3) row.append(el('span', 'muted', side === 1 ? 'Before' : 'After'));
+      row.append(
+        el('span', '', fmt(unique) + ' exclusive'),
+        bar,
+        el('strong', '', fmt(total - unique) + ' shared')
+      );
+      panel.append(row);
     }
-
-    return { root: rootIdx, upDist, downDist, directUp, directDown };
+    panel.append(head, rows);
+    return panel;
   }
 
-  function findShortestPoisonChain(startIdx, whichMode) {
-    const adj = ADJ[whichMode].out;
-    if (NODES[startIdx].kind === 'banned') return [startIdx];
-    const parent = new Map();
-    parent.set(startIdx, -1);
-    const q = [startIdx];
-    let h = 0;
-    while (h < q.length) {
-      const cur = q[h++];
-      for (const e of adj[cur]) {
-        if (parent.has(e.v)) continue;
-        parent.set(e.v, cur);
-        if (NODES[e.v].kind === 'banned') {
-          const chain = [];
-          let x = e.v;
-          while (x !== -1) {
-            chain.push(x);
-            x = parent.get(x);
+  function inspector(n) {
+    const head = el('div', 'inspect flex');
+    head.append(
+      el('strong', '', n.id),
+      el('span', 'muted', ['Public', 'Internal', 'Standard library', 'Banned sink'][n.kind]),
+      button(view.changes.length ? 'Changes ×' : 'All sinks ×', 'action push', clear, 'Close inspector (Esc)')
+    );
+    const metrics = el('div', 'stats');
+    function metric(label, v) {
+      const item = el('span', '', label);
+      item.append(el('b', '', pair(v)));
+      metrics.append(item);
+    }
+    metric('Upstream headers', n.blast);
+    metric('Direct project importers', n.degree);
+    if (n.kind < 2) metric('Preprocessed lines', n.pp);
+    if (mode === 3) {
+      const state =
+        n.mask === 1
+          ? 'Removed'
+          : n.mask === 2
+            ? 'New file'
+            : n.status === 1
+              ? 'Cured'
+              : n.status === 3
+                ? 'Newly exposed'
+                : n.shed
+                  ? 'Shed sinks'
+                  : '';
+      if (state) metrics.append(el('b', n.status === 1 ? 'good' : n.status === 3 ? 'bad' : '', state));
+    }
+    if (n.kind < 3) {
+      for (const s of model.sinks) {
+        const k = data.k.indexOf(s.id);
+        if (!model.sides(mode).some((m) => n.sinks[m].includes(k))) continue;
+        const lost = mode === 3 && !n.sinks[2].includes(k),
+          gained = mode === 3 && !n.sinks[1].includes(k);
+        metrics.append(
+          button(
+            (lost ? '− ' : gained ? '+ ' : '') + s.id,
+            'mono ' + (lost ? 'good' : gained ? 'bad' : ''),
+            () => {
+              pickSink(s);
+              inspect(n);
+            },
+            'Trace ' + n.id + ' → ' + s.id
+          )
+        );
+      }
+    }
+    if (n.kind === 3) {
+      for (const e of model.neighbors(n, mode, false)) {
+        const b = button('→ ' + e.to.id, 'neighbor', () => inspect(e.to, true), 'Includes ' + e.to.id);
+        if (mode === 3 && e.mask !== 3) b.append(edgeTag(e));
+        metrics.append(b);
+      }
+      $('detail').replaceChildren(head, metrics, bridgeTable(n));
+      return;
+    }
+    const lists = el('div', 'lists');
+    for (const incoming of [true, false]) {
+      const section = el('section'),
+        list = el('div', 'scroll');
+      const edges = model.neighbors(n, mode, incoming);
+      section.append(el('h2', '', (incoming ? 'Included by' : 'Includes') + ' · ' + edges.length), list);
+      for (const e of edges) {
+        const other = incoming ? e.from : e.to;
+        const b = button('', 'neighbor', () => inspect(other, true), other.id);
+        b.append(el('span', 'clip', other.id));
+        if (mode === 3 && e.mask !== 3) b.append(edgeTag(e));
+        b.append(el('small', 'push', pair(other.blast)));
+        list.append(b);
+      }
+      if (!edges.length) list.append(el('div', 'empty', 'None in this snapshot'));
+      lists.append(section);
+    }
+    $('detail').replaceChildren(head, metrics, lists);
+  }
+
+  function showPath(node) {
+    const host = $('paths');
+    host.replaceChildren();
+    path = [];
+    trails = [];
+    const first = view.target && model.leads(view.target, mode)[0];
+    if (!node && first) node = first.from;
+    if (node) {
+      for (const side of model.sides(mode)) {
+        if (!selected && first && !(first.mask & side)) continue;
+        const route = model.chain(view, node, side);
+        if (!route.length) continue;
+        trails.push({ mode: side === 1 ? 'before' : 'after', ids: route.map((n) => n.id) });
+        if (route.length === path.length && route.every((n, i) => n === path[i])) {
+          host.firstChild.firstChild.textContent = 'Both';
+          continue;
+        }
+        if (!path.length) path = route;
+        const line = el('div', 'path');
+        line.append(el('span', 'muted', mode === 3 ? (side === 1 ? 'Before' : 'After') : 'Path'));
+        route.forEach((n, i) => {
+          if (i) {
+            const edge = route[i - 1].outgoing.find((e) => e.to === n);
+            const cut = mode === 3 && edge.mask === 1;
+            line.append(el('span', cut ? 'good' : '', cut ? '⇢' : '→'));
           }
-          chain.reverse();
-          return chain;
+          const duplicate = route.some((m) => m !== n && m.short === n.short);
+          const bridge = n.kind === 1 && route[i + 1]?.kind >= 2;
+          const label = i === 0 || duplicate || bridge ? compact(n) : n.short;
+          line.append(
+            button(
+              label,
+              (n === selected ? 'current ' : '') + (mode === 3 && n.status === 1 ? 'good' : ''),
+              () => inspect(n),
+              n.id
+            )
+          );
+        });
+        host.append(line);
+        if (!selected) break;
+      }
+    }
+    if (!node && filter === 'cuts') {
+      host.append(
+        el(
+          'span',
+          'muted',
+          'Exclusive counts project headers that lose at least one sink if only this edge is removed from Before.'
+        )
+      );
+    } else if (!node && filter === 'wins') {
+      host.append(
+        el(
+          'span',
+          'muted',
+          'Headers ranked by number of sinks shed, then by reduction in preprocessed lines.'
+        )
+      );
+    } else if (view.target && !first) {
+      host.append(el('span', 'muted', 'Choose another sink below to follow its includes.'));
+    } else if (!path.length)
+      host.append(
+        el(
+          'span',
+          'muted',
+          node
+            ? 'No path to a banned sink in this view.'
+            : 'Select a sink below or find a header to trace its includes.'
+        )
+      );
+  }
+
+  // Reverse distance to the chosen sink keeps direct bridges in their own lane.
+  // In the full graph use the recorded project depths and two system lanes.
+  function layout() {
+    const lanes = new Map(),
+      target = view.target;
+    // Reserve an uninterrupted lane for the selected path. Keep the endpoint
+    // in the sink column so the other routes still converge on it.
+    anchors = new Set();
+    const tracing = selected && selected !== target && path.length && path.every((n) => view.visible.has(n));
+    function anchor(route, y) {
+      if (!route || route.length < 3 || route.length >= view.visible.size || width < 580 || height < 200)
+        return 0;
+      ctx.font = '600 ' + fontSize() + 'px ' + color('mono');
+      const nodes = target ? route.slice(0, -1) : route;
+      const widths = nodes.map((n) => ctx.measureText(nodeLabel(n, route)).width + 14);
+      const end = target ? width - Math.min(width * 0.13, 202) - 61 : width - 10 - widths.at(-1) / 2;
+      const gap = (end + widths.at(-1) / 2 - widths.reduce((a, b) => a + b, 0) - 10) / (nodes.length - 1);
+      if (gap < 6 || nodes.some((n) => anchors.has(n))) return 0;
+      let x = 10;
+      nodes.forEach((n, i) => {
+        n.labelWidth = widths[i];
+        n.x = x + widths[i] / 2;
+        n.y = y;
+        n.spacing = 36;
+        n.neighbors = [];
+        anchors.add(n);
+        x += widths[i] + gap;
+      });
+      return 42;
+    }
+    const top = anchor(tracing ? path : examples[0], 26);
+    const bottom = top && !tracing && view.bridges.size === 2 ? anchor(examples[1], height - 26) : 0;
+    const maxDepth = Math.max(0, ...view.dist.values());
+    for (const n of view.visible) {
+      if (anchors.has(n)) continue;
+      const d = view.dist.get(n);
+      const lane = target ? (d > 1 && view.entries.has(n) ? -maxDepth - 1 : -d) : n.depth;
+      if (!lanes.has(lane)) lanes.set(lane, []);
+      lanes.get(lane).push(n);
+    }
+    const cols = [...lanes].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const roomy = target && width >= 580 && cols.length > 2;
+    const left = roomy ? 61 : Math.min(width * 0.16, 53),
+      right = width - left;
+    const last = cols.length - 1;
+    cols.forEach((col, i) => {
+      let x = last ? left + ((right - left) * i) / last : width / 2;
+      if (roomy && i < last) x = left + ((right - left - Math.min(width * 0.21, 202)) * i) / (last - 1);
+      col.forEach((n, j) => {
+        n.x = x;
+        n.y = (j + 0.5) / col.length;
+        n.neighbors = [];
+      });
+    });
+    for (const { from, to } of view.links) {
+      from.neighbors.push(to);
+      to.neighbors.push(from);
+    }
+    // Alternate sorting sweeps reduce crossings without a force simulation.
+    for (let pass = 0; pass < 5; pass++) {
+      for (const col of pass % 2 ? cols : cols.slice().reverse()) {
+        for (const n of col) {
+          const near = n.neighbors.filter((m) => !anchors.has(m) && (pass % 2 ? m.x < n.x : m.x > n.x));
+          n.sortKey = near.length ? near.reduce((sum, m) => sum + m.y, 0) / near.length : n.y;
         }
-        q.push(e.v);
+        col.sort((a, b) => a.sortKey - b.sortKey);
+        col.forEach((n, j) => (n.y = (j + 0.5) / col.length));
       }
     }
-    return [];
-  }
-
-  // =========================================================================
-  // Canvas Rendering Engine (HiDPI 60fps)
-  // =========================================================================
-
-  const canvas = document.getElementById('graphCanvas');
-  const ctx = canvas.getContext('2d');
-  let cw = 720, ch = 540, dpr = 1;
-
-  function resizeCanvas() {
-    const rect = canvas.parentElement.getBoundingClientRect();
-    cw = Math.max(100, Math.floor(rect.width));
-    ch = Math.max(100, Math.floor(rect.height));
-    dpr = Math.min(2.5, window.devicePixelRatio || 1);
-    canvas.width = Math.round(cw * dpr);
-    canvas.height = Math.round(ch * dpr);
-    requestDraw();
-  }
-
-  function worldToScreen(wx, wy) {
-    return [wx * state.cam.k + state.cam.x, wy * state.cam.k + state.cam.y];
-  }
-
-  function screenToWorld(sx, sy) {
-    return [(sx - state.cam.x) / state.cam.k, (sy - state.cam.y) / state.cam.k];
-  }
-
-  function fitView(animate) {
-    const nodes = state.visList;
-    if (nodes.length === 0) return;
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const n of nodes) {
-      const x = animate ? n.tx : n.x;
-      const y = animate ? n.ty : n.y;
-      if (x - n.r < minX) minX = x - n.r;
-      if (x + n.r > maxX) maxX = x + n.r;
-      if (y - n.r < minY) minY = y - n.r;
-      if (y + n.r > maxY) maxY = y + n.r;
-    }
-    const padX = 56, padY = 52;
-    const spanX = Math.max(80, maxX - minX);
-    const spanY = Math.max(80, maxY - minY);
-    const k = Math.max(0.14, Math.min(2.4, Math.min((cw - padX * 2) / spanX, (ch - padY * 2) / spanY)));
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    const target = { x: cw / 2 - cx * k, y: ch / 2 - cy * k, k };
-    if (animate) {
-      state.targetCam = target;
-    } else {
-      state.cam = target;
-      state.targetCam = null;
-    }
-    requestDraw();
-  }
-
-  function panToNode(idx) {
-    const n = NODES[idx];
-    if (!n) return;
-    const k = Math.max(state.cam.k, 1.15);
-    // Offset slightly left if inspector drawer is open
-    const shiftX = state.selected >= 0 ? -Math.min(130, cw * 0.16) : 0;
-    state.targetCam = { x: cw / 2 + shiftX - n.tx * k, y: ch / 2 - n.ty * k, k };
-    requestDraw();
-  }
-
-  function requestDraw() {
-    state.dirty = true;
-    if (!state.rafId) {
-      state.rafId = requestAnimationFrame(tick);
-    }
-  }
-
-  function tick(now) {
-    state.rafId = 0;
-    let keepGoing = false;
-
-    if (state.animT < 1) {
-      const elapsed = now - state.animStart;
-      const raw = Math.min(1, elapsed / 420);
-      const ease = 1 - Math.pow(1 - raw, 3);
-      for (const n of state.visList) {
-        n.x = n.sx + (n.tx - n.sx) * ease;
-        n.y = n.sy + (n.ty - n.sy) * ease;
-      }
-      state.animT = raw;
-      if (raw < 1) keepGoing = true;
-    }
-
-    if (state.targetCam) {
-      const c = state.cam, t = state.targetCam;
-      c.x += (t.x - c.x) * 0.2;
-      c.y += (t.y - c.y) * 0.2;
-      c.k += (t.k - c.k) * 0.2;
-      if (Math.abs(t.x - c.x) < 0.4 && Math.abs(t.y - c.y) < 0.4 && Math.abs(t.k - c.k) < 0.002) {
-        state.cam = { ...t };
-        state.targetCam = null;
-      } else {
-        keepGoing = true;
+    for (const col of cols) {
+      const span = Math.max(1, height - 30 - top - bottom) * Math.min(1, 0.43 + col.length * 0.09);
+      for (const n of col) {
+        n.y = (height + top - bottom) / 2 + (n.y - 0.5) * span;
+        n.spacing = span / col.length;
       }
     }
+  }
 
-    draw();
-    state.dirty = false;
-    if (keepGoing) {
-      state.rafId = requestAnimationFrame(tick);
+  const fontSize = () => (width >= 1050 ? 13 : 11.5);
+  function nodeLabel(n, route = []) {
+    const text =
+      view.entries.has(n) || route.some((m) => m !== n && m.short === n.short) ? compact(n) : n.short;
+    const cap = width < 900 ? 22 : 36;
+    return text.length > cap ? text.slice(0, cap - 10) + '…' + text.slice(-9) : text;
+  }
+  const styles = getComputedStyle(document.documentElement);
+  const color = (key) => styles.getPropertyValue('--' + key).trim();
+  const point = (n) => ({ x: n.x * camera.k + camera.x, y: n.y * camera.k + camera.y });
+  const inside = (x, y, pad = 0) => x >= pad && x <= width - pad && y >= pad && y <= height - pad;
+  const onScreen = (n) => {
+    const p = point(n);
+    return inside(p.x, p.y, 12);
+  };
+  function schedule() {
+    if (!pending) {
+      pending = true;
+      requestAnimationFrame(draw);
     }
   }
-
-  function drawEdgeCurve(a, b, layout) {
-    const x1 = a.x, y1 = a.y, x2 = b.x, y2 = b.y;
-    const dx = x2 - x1, dy = y2 - y1;
-    let cpx, cpy;
-    if (layout === 'columns') {
-      if (Math.abs(dx) < 35) {
-        cpx = x1 + Math.max(26, Math.abs(dy) * 0.22);
-        cpy = (y1 + y2) * 0.5;
-      } else {
-        cpx = (x1 + x2) * 0.5;
-        cpy = y1 * 0.65 + y2 * 0.35;
-      }
-    } else {
-      // Gentle bundling bow toward origin
-      cpx = (x1 + x2) * 0.42;
-      cpy = (y1 + y2) * 0.42;
-    }
-    ctx.moveTo(x1, y1);
-    ctx.quadraticCurveTo(cpx, cpy, x2, y2);
-    return [cpx, cpy];
-  }
-
-  function drawArrowHead(cpx, cpy, bx, by, r, color, lw) {
-    const ang = Math.atan2(by - cpy, bx - cpx);
-    const tipX = bx - Math.cos(ang) * (r + 2.5);
-    const tipY = by - Math.sin(ang) * (r + 2.5);
-    const sz = Math.max(4.5, 3.5 + lw * 1.4);
-    ctx.beginPath();
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(tipX - Math.cos(ang - 0.42) * sz, tipY - Math.sin(ang - 0.42) * sz);
-    ctx.lineTo(tipX - Math.cos(ang + 0.42) * sz, tipY - Math.sin(ang + 0.42) * sz);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-
   function draw() {
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, 0, cw, ch);
-
-    if (state.visList.length === 0) {
-      ctx.fillStyle = COLORS.muted;
-      ctx.font = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('No headers match the current filter / blast threshold.', cw / 2, ch / 2);
-      ctx.restore();
-      return;
+    pending = false;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    labels = [];
+    if (!view.visible.size || width < 1 || height < 1) return;
+    const blue = color('blue'),
+      green = color('green'),
+      amber = color('amber'),
+      red = color('red');
+    const ink = color('ink'),
+      link = color('link'),
+      field = color('field'),
+      sheet = color('sheet');
+    const active = hover || selected;
+    const focus = new Set(selected ? path : [...path, ...anchors]);
+    if (!active && view.changes.length) {
+      for (const change of view.changes.slice(0, 4)) focus.add(byId.get(change.id));
     }
-
-    const cam = state.cam;
-    const focus = state.focus;
-    const searchQ = state.search.trim().toLowerCase();
-    const layout = state.layout;
-
-    // World space transform
-    ctx.translate(cam.x, cam.y);
-    ctx.scale(cam.k, cam.k);
-
-    // 1. Layout background guides
-    drawLayoutGuides();
-
-    // 2. Edges
-    const edges = state.visibleEdges;
-    const invK = 1 / Math.max(0.35, cam.k);
-
-    if (!focus) {
-      // Fast batched default rendering (zero hairball!)
-      ctx.lineCap = 'round';
-      // Pass A: Clean edges (very subtle)
+    const related = new Set(active ? [active, ...active.neighbors] : []);
+    const pathNext = new Map(path.slice(1).map((n, i) => [path[i], n]));
+    if (!selected) {
+      for (const route of examples) {
+        for (let i = 1; i < route.length; i++)
+          if (anchors.has(route[i - 1])) pathNext.set(route[i - 1], route[i]);
+      }
+    }
+    const points = new Map();
+    for (const n of view.visible) points.set(n, point(n));
+    const crowded = view.links.length > 300;
+    function stroke(e, emphasis) {
+      const a = points.get(e.from),
+        b = points.get(e.to);
+      const cut = mode === 3 && e.mask === 1 && (emphasis || e.status === 1);
+      const added = mode === 3 && e.mask === 2 && (emphasis || e.status === 3);
+      const dx = b.x - a.x,
+        offset = dx === 0 ? Math.min(36, Math.abs(b.y - a.y) * 0.5) : dx * 0.48;
       ctx.beginPath();
-      let cleanCount = 0;
-      for (const e of edges) {
-        if (edgeDisplayStatus(e, state.mode) === 'clean') {
-          drawEdgeCurve(NODES[e.u], NODES[e.v], layout);
-          cleanCount++;
-        }
-      }
-      if (cleanCount > 0) {
-        ctx.strokeStyle = 'rgba(110, 118, 129, 0.11)';
-        ctx.lineWidth = Math.min(1.4, 0.75 * invK);
-        ctx.stroke();
-      }
-
-      // Pass B: Poison-critical edges grouped by status
-      const buckets = {
-        remaining: [],
-        eliminatedSolid: [],
-        eliminatedCut: [],
-        added: []
-      };
-      for (const e of edges) {
-        const st = edgeDisplayStatus(e, state.mode);
-        if (st === 'remaining') buckets.remaining.push(e);
-        else if (st === 'eliminated') {
-          if (e.cut) buckets.eliminatedCut.push(e);
-          else buckets.eliminatedSolid.push(e);
-        } else if (st === 'added') buckets.added.push(e);
-      }
-
-      const strokeBucket = (list, color, alpha, lw, dashed) => {
-        if (!list.length) return;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = Math.min(2.6, lw * invK);
-        if (dashed) ctx.setLineDash([5 * invK, 3.5 * invK]);
-        ctx.beginPath();
-        for (const e of list) drawEdgeCurve(NODES[e.u], NODES[e.v], layout);
-        ctx.stroke();
-        ctx.restore();
-      };
-
-      const remAlpha = Math.max(0.11, Math.min(0.45, 3.6 / Math.sqrt(Math.max(1, buckets.remaining.length))));
-      const elimAlpha = Math.max(0.32, Math.min(0.62, 4.5 / Math.sqrt(Math.max(1, buckets.eliminatedSolid.length))));
-      strokeBucket(buckets.remaining, COLORS.remaining, remAlpha, 1.1, false);
-      strokeBucket(buckets.eliminatedSolid, COLORS.eliminated, elimAlpha, 1.35, false);
-      strokeBucket(buckets.eliminatedCut, COLORS.eliminated, 0.86, 1.85, true);
-      strokeBucket(buckets.added, COLORS.added, 0.72, 1.5, false);
-    } else {
-      // Focused rendering: dim unrelated edges to 2.5%, crisp-highlight upstream & downstream!
-      const { root, upDist, downDist } = focus;
-      ctx.beginPath();
-      for (const e of edges) {
-        const isUp = upDist.has(e.u) && upDist.has(e.v) && e.u !== root;
-        const isDown = downDist.has(e.u) && downDist.has(e.v) && e.v !== root;
-        if (!isUp && !isDown) {
-          drawEdgeCurve(NODES[e.u], NODES[e.v], layout);
-        }
-      }
-      ctx.strokeStyle = 'rgba(110, 118, 129, 0.025)';
-      ctx.lineWidth = Math.min(1.2, 0.7 * invK);
+      ctx.moveTo(a.x, a.y);
+      const x1 = a.x + offset,
+        x2 = dx === 0 ? b.x + offset : b.x - offset;
+      ctx.bezierCurveTo(x1, a.y, x2, b.y, b.x, b.y);
+      ctx.strokeStyle = cut ? green : added ? red : emphasis ? blue : link;
+      ctx.lineWidth = emphasis ? 2.3 : cut || added ? 1.5 : 1;
+      ctx.setLineDash(cut ? [5, 4] : []);
+      const density = Math.min(1, Math.sqrt(100 / view.links.length));
+      ctx.globalAlpha = emphasis ? 0.95 : (active ? 0.24 : cut || added ? 0.69 : 0.43) * density;
       ctx.stroke();
-
-      // Highlighted edges (transitive first, then direct on top)
-      const hiEdges = [];
-      for (const e of edges) {
-        const isUp = upDist.has(e.u) && upDist.has(e.v) && e.u !== root;
-        const isDown = downDist.has(e.u) && downDist.has(e.v) && e.v !== root;
-        if (!isUp && !isDown) continue;
-        const isDirect = (e.u === root || e.v === root);
-        hiEdges.push({ e, isUp, isDown, isDirect });
-      }
-      hiEdges.sort((a, b) => (a.isDirect ? 1 : 0) - (b.isDirect ? 1 : 0));
-
-      for (const item of hiEdges) {
-        const { e, isUp, isDown, isDirect } = item;
-        const st = edgeDisplayStatus(e, state.mode);
-        let color = COLORS.up;
-        if (isDown) {
-          if (st === 'eliminated') color = COLORS.eliminated;
-          else if (st === 'remaining') color = COLORS.remaining;
-          else if (st === 'added') color = COLORS.added;
-          else color = COLORS.downClean;
-        }
-        const lw = Math.min(3.2, (isDirect ? 2.1 : 1.25) * invK);
+      // Tangent at t=1/2, including same-column curves and back edges.
+      if (emphasis && (highlights.length <= 12 || pathNext.get(e.from) === e.to)) {
         ctx.save();
-        ctx.globalAlpha = isDirect ? 0.94 : 0.56;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = lw;
-        if (state.mode === 'diff' && e.cut) ctx.setLineDash([5 * invK, 3 * invK]);
+        // On the horizontal example paths, center the arrow in the visible gap.
+        const betweenLabels = anchors.has(e.from) && anchors.has(e.to) && a.y === b.y;
+        const arrowX = betweenLabels
+          ? (a.x + b.x) / 2 + (Math.sign(dx) * (e.from.labelWidth - e.to.labelWidth)) / 4
+          : (a.x + 3 * x1 + 3 * x2 + b.x) / 8;
+        ctx.translate(arrowX, (a.y + b.y) / 2);
+        ctx.rotate(Math.atan2(2 * (b.y - a.y), dx + x2 - x1));
+        ctx.fillStyle = ctx.strokeStyle;
         ctx.beginPath();
-        const [cpx, cpy] = drawEdgeCurve(NODES[e.u], NODES[e.v], layout);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        if (isDirect || cam.k >= 0.65 || hiEdges.length < 90) {
-          drawArrowHead(cpx, cpy, NODES[e.v].x, NODES[e.v].y, NODES[e.v].r, color, lw);
-        }
+        ctx.moveTo(5, 0);
+        ctx.lineTo(-4, -4.5);
+        ctx.lineTo(-4, 4.5);
+        ctx.fill();
         ctx.restore();
       }
     }
-
-    // 3. Nodes
-    for (const n of state.visList) {
-      let alpha = 1.0;
-      let isFocusNode = false;
-      if (focus) {
-        const inF = focus.upDist.has(n.idx) || focus.downDist.has(n.idx);
-        alpha = inF ? 1.0 : 0.10;
-        isFocusNode = inF;
-      } else if (searchQ && !n.id.toLowerCase().includes(searchQ)) {
-        alpha = 0.16;
-      }
-
-      const col = nodeColor(n, state.mode);
-      const isSel = n.idx === state.selected;
-      const isHov = n.idx === state.hovered;
-      const r = n.r;
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-
-      if (isSel || isHov) {
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, r + 5 * invK, 0, Math.PI * 2);
-        ctx.fillStyle = isSel ? 'rgba(88, 166, 255, 0.24)' : 'rgba(230, 237, 243, 0.16)';
-        ctx.fill();
-      }
-
-      if (n.kind === 'banned') {
-        // Diamond badge for banned sinks
-        ctx.beginPath();
-        ctx.moveTo(n.x, n.y - r * 1.15);
-        ctx.lineTo(n.x + r * 1.15, n.y);
-        ctx.lineTo(n.x, n.y + r * 1.15);
-        ctx.lineTo(n.x - r * 1.15, n.y);
-        ctx.closePath();
-        ctx.fillStyle = (state.mode === 'diff' && n.status === 'eliminated') ? '#12261e' : '#2f1619';
-        ctx.fill();
-        ctx.strokeStyle = col;
-        ctx.lineWidth = Math.max(1.5, 2.0 * invK);
-        if (state.mode === 'diff' && n.status === 'eliminated') ctx.setLineDash([3 * invK, 2 * invK]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      } else if (n.kind === 'stdlib') {
-        // Rounded square for non-banned stdlib
-        const s = r * 1.65;
-        ctx.beginPath();
-        ctx.rect(n.x - s / 2, n.y - s / 2, s, s);
-        ctx.fillStyle = col;
-        ctx.fill();
-        ctx.strokeStyle = '#0d1117';
-        ctx.lineWidth = 0.9 * invK;
-        ctx.stroke();
-      } else {
-        // Circle for project headers (public gets crisp rim; partial-win shed-sink headers get emerald ring!)
-        const isPartialWin = state.mode === 'diff' && n.status === 'remaining' && n.lostSinks.length > 0;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = col;
-        ctx.fill();
-        if (isPartialWin || n.kind === 'public' || isSel || isHov || isFocusNode) {
-          ctx.strokeStyle = isSel ? '#ffffff'
-            : isHov ? '#e6edf3'
-            : isPartialWin ? COLORS.eliminated
-            : (n.kind === 'public' ? '#e6edf3aa' : '#0d1117');
-          ctx.lineWidth = (isSel ? 2.2 : isPartialWin ? 1.85 : n.kind === 'public' ? 1.3 : 0.9) * invK;
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
+    const highlights = [];
+    for (const e of view.links) {
+      if (
+        (active && (e.from === active || e.to === active)) ||
+        (!hover &&
+          (pathNext.get(e.from) === e.to ||
+            (!selected && e.to === view.target) ||
+            (!selected && filter === 'cuts' && focus.has(e.from))))
+      )
+        highlights.push(e);
+      else stroke(e, false);
     }
-
-    ctx.restore();
-
-    // 4. Screen-space crisp labels + hop badges (collision-culled!)
-    if (state.showLabels || focus) {
-      drawScreenLabels();
-    }
-  }
-
-  function drawLayoutGuides() {
-    const meta = state.layoutMeta;
-    if (!meta) return;
-    const invK = 1 / Math.max(0.4, state.cam.k);
-    ctx.save();
-
-    if (meta.type === 'columns') {
-      ctx.font = `700 ${Math.min(13, 10.5 * invK)}px -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.textAlign = 'center';
-      for (const c of meta.colLabels) {
-        ctx.strokeStyle = c.isBanned ? 'rgba(248, 81, 73, 0.18)' : 'rgba(48, 54, 61, 0.45)';
-        ctx.lineWidth = 1 * invK;
-        ctx.setLineDash([4 * invK, 4 * invK]);
-        ctx.beginPath();
-        ctx.moveTo(c.x, c.topY + 8);
-        ctx.lineTo(c.x, c.bottomY);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = c.isBanned ? '#ff7b72' : '#8b949e';
-        ctx.fillText(c.label, c.x, c.topY);
-      }
-    } else if (meta.type === 'clusters') {
-      ctx.font = `700 ${Math.min(14, 11 * invK)}px -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.textAlign = 'center';
-      for (const h of meta.halos) {
-        ctx.beginPath();
-        ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
-        ctx.fillStyle = h.isBanned ? 'rgba(248, 81, 73, 0.06)' : 'rgba(88, 166, 255, 0.035)';
-        ctx.fill();
-        ctx.strokeStyle = h.isBanned ? 'rgba(248, 81, 73, 0.30)' : 'rgba(48, 54, 61, 0.65)';
-        ctx.lineWidth = 1.1 * invK;
-        ctx.stroke();
-        ctx.fillStyle = h.isBanned ? '#ff7b72' : '#8b949e';
-        ctx.fillText(h.label, h.x, h.y - h.r - 6 * invK);
-      }
-    } else if (meta.type === 'radial') {
-      ctx.font = `600 ${Math.min(12.5, 10 * invK)}px -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.textAlign = 'center';
-      for (const g of meta.ringGuides) {
-        ctx.beginPath();
-        ctx.arc(0, 0, g.r, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(48, 54, 61, 0.55)';
-        ctx.lineWidth = 1 * invK;
-        ctx.setLineDash([4 * invK, 4 * invK]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#8b949e';
-        ctx.fillText(g.label, 0, -g.r - 5 * invK);
-      }
-    }
-
-    ctx.restore();
-  }
-
-  function drawScreenLabels() {
-    const focus = state.focus;
-    const cam = state.cam;
-    const searchQ = state.search.trim().toLowerCase();
+    for (const e of highlights) stroke(e, true);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
     const candidates = [];
-
-    for (const n of state.visList) {
-      const [sx, sy] = worldToScreen(n.x, n.y);
-      if (sx < -80 || sx > cw + 80 || sy < -30 || sy > ch + 30) continue;
-
-      let prio = 0;
-      let hopBadge = null;
-      if (n.idx === state.selected) prio = 10000;
-      else if (n.idx === state.hovered) prio = 9000;
-      else if (focus) {
-        const upD = focus.upDist.get(n.idx);
-        const dnD = focus.downDist.get(n.idx);
-        if (upD == null && dnD == null) continue;
-        if (n.kind === 'banned') prio = 5000 + nodeBlast(n, state.mode);
-        else if (focus.directDown.has(n.idx)) prio = 4000 + nodeBlast(n, state.mode);
-        else if (focus.directUp.has(n.idx)) prio = 3500 + nodeBlast(n, state.mode);
-        else prio = 1000 + nodeBlast(n, state.mode);
-        if (dnD != null && dnD > 0) hopBadge = { txt: '+' + dnD, col: nodeColor(n, state.mode) };
-        else if (upD != null && upD > 0) hopBadge = { txt: '\u2212' + upD, col: COLORS.up };
-      } else {
-        if (searchQ && n.id.toLowerCase().includes(searchQ)) prio = 6000 + nodeBlast(n, state.mode);
-        else if (n.kind === 'banned') prio = 5000 + nodeBlast(n, state.mode);
-        else if (n.id === 'rfl.hpp' || n.id === 'rfl/json.hpp') prio = 4500;
-        else if (cam.k >= 1.35) prio = 200 + nodeBlast(n, state.mode);
-        else if (nodeBlast(n, state.mode) >= 12 || n.statusCode !== 0) prio = 100 + nodeBlast(n, state.mode);
-        else continue;
+    function box(x, y, w, h, r, fill, border) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (border) {
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
-      candidates.push({ n, sx, sy, prio, hopBadge });
     }
-
-    candidates.sort((a, b) => b.prio - a.prio);
-
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    for (const [n, { x, y }] of points) {
+      if (!inside(x, y, -4)) continue;
+      const entry = view.entries.has(n),
+        bridge = view.bridges.has(n),
+        banned = n.kind === 3;
+      const resolved = mode === 3 && n.status === 1,
+        added = mode === 3 && n.status === 3;
+      const hot = focus.has(n) || related.has(n);
+      const c = resolved ? green : added ? red : bridge || banned ? amber : entry || hot ? blue : link;
+      const radius = Math.min(
+        6,
+        Math.max(
+          0.85,
+          Math.min(n.spacing * camera.k * 0.36, (hot ? 4 : 2.5) + Math.log2(1 + n.blast[mode]) * 0.26)
+        )
+      );
+      ctx.globalAlpha = active && !hot && n !== view.target ? 0.42 : 1;
+      if (bridge || banned) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        box(-radius, -radius, 2 * radius, 2 * radius, 1, c, field);
+        ctx.restore();
+      } else box(x - radius, y - radius, 2 * radius, 2 * radius, radius * 0.45, c, field);
+      const score =
+        n === hover
+          ? 10000
+          : n === selected
+            ? 9000
+            : n === view.target
+              ? 8000
+              : focus.has(n)
+                ? 1600
+                : related.has(n)
+                  ? 1300
+                  : bridge && view.target
+                    ? 1200
+                    : anchors.has(n)
+                      ? 1000
+                      : banned
+                        ? 750
+                        : entry
+                          ? 500
+                          : 0;
+      candidates.push({
+        n,
+        x,
+        y,
+        c,
+        score: score + Math.log2(n.blast[mode] + 1),
+        entry,
+        bridge,
+        banned,
+        resolved,
+        hot,
+      });
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-
-    const boxes = [];
-    const maxLabels = focus ? 48 : (cam.k > 1.6 ? 95 : 46);
-    let drawn = 0;
-
-    for (const c of candidates) {
-      if (drawn >= maxLabels && c.prio < 5000) break;
-      const lbl = (c.n.idx === state.selected || c.n.idx === state.hovered) ? c.n.id : c.n.short;
-      const textW = ctx.measureText(lbl).width;
-      const badgeW = c.hopBadge ? ctx.measureText(c.hopBadge.txt).width + 8 : 0;
-      const sr = c.n.r * cam.k;
-      const lx = c.sx + sr + 5;
-      const ly = c.sy;
-      const bx1 = lx - 2, by1 = ly - 7.5, bx2 = lx + textW + badgeW + 6, by2 = ly + 7.5;
-
-      // Skip if overlapping a higher-priority label (unless selected/hovered)
-      if (c.prio < 8000) {
-        let hit = false;
-        for (const b of boxes) {
-          if (!(bx2 < b[0] || bx1 > b[2] || by2 < b[1] || by1 > b[3])) {
-            hit = true;
-            break;
-          }
-        }
-        if (hit) continue;
-      }
-      boxes.push([bx1, by1, bx2, by2]);
-      drawn++;
-
-      // Pill background for contrast
-      ctx.fillStyle = 'rgba(13, 17, 23, 0.84)';
-      ctx.fillRect(bx1, by1, bx2 - bx1, by2 - by1);
-
-      if (c.hopBadge) {
-        ctx.fillStyle = c.hopBadge.col;
-        ctx.fillRect(lx, ly - 6, badgeW - 2, 12);
-        ctx.fillStyle = '#0d1117';
-        ctx.fillText(c.hopBadge.txt, lx + 3, ly + 0.5);
-      }
-
-      ctx.fillStyle = c.n.kind === 'banned' ? '#ff7b72'
-        : (c.n.idx === state.selected ? '#ffffff' : '#e6edf3');
-      ctx.fillText(lbl, lx + badgeW, ly + 0.5);
+    const budget = Math.floor((width * height) / (crowded ? 24500 : 21500));
+    const intersects = (a, b) =>
+      a.left < b.right + 4 && a.right + 4 > b.left && a.top < b.bottom + 3 && a.bottom + 3 > b.top;
+    for (const item of candidates.sort((a, b) => b.score - a.score)) {
+      const { n, x, y, c, entry, bridge, banned, resolved, hot, score } = item;
+      if (camera.k < 1.6 && !hot && !banned && !bridge && !entry && (view.target || labels.length >= budget))
+        continue;
+      if (n.spacing * camera.k < 12 && score < 900 && labels.length >= 3) continue;
+      const key = n === view.target || n === active || n === selected || (bridge && view.target);
+      const emphasis = key || hot || banned;
+      const text = nodeLabel(n, hot ? path : []);
+      ctx.font = (emphasis ? '600 ' : '') + fontSize() + 'px ' + color('mono');
+      const w = ctx.measureText(text).width + 14,
+        h = key ? 25 : 20;
+      if (w > width - 4) continue;
+      const cx = Math.max(w / 2 + 3, Math.min(width - w / 2 - 3, x));
+      const cy = Math.max(h / 2 + 3, Math.min(height - h / 2 - 3, y));
+      const rect = { n, left: cx - w / 2, top: cy - h / 2, right: cx + w / 2, bottom: cy + h / 2 };
+      if (labels.some((b) => intersects(rect, b))) continue;
+      // At low magnification keep large nameplates off adjacent rows.
+      if (
+        !key &&
+        !focus.has(n) &&
+        !anchors.has(n) &&
+        candidates.some((o) => o !== item && Math.abs(o.x - cx) < w / 2 + 3 && Math.abs(o.y - cy) < h / 2 + 1)
+      )
+        continue;
+      const solid = n === view.target || n === selected || n === hover;
+      const tint = resolved
+        ? color('mint')
+        : bridge || banned
+          ? color('peach')
+          : entry || hot
+            ? color('tint')
+            : sheet;
+      box(rect.left, rect.top, w, h, 4, solid ? c : emphasis || entry ? tint : field, null);
+      ctx.fillStyle = solid ? sheet : emphasis || entry ? c : ink;
+      ctx.fillText(text, cx, cy + 0.5);
+      labels.push(rect);
     }
-
-    ctx.restore();
   }
-
-  // =========================================================================
-  // Pointer Interaction (Pan, Zoom, Hover, Select)
-  // =========================================================================
-
-  let dragging = false, moved = false, dragX = 0, dragY = 0;
-
-  function hitTest(sx, sy) {
-    const [wx, wy] = screenToWorld(sx, sy);
-    let best = -1, bestD2 = Infinity;
-    const hitPad = 5 / Math.max(0.3, state.cam.k);
-    for (const n of state.visList) {
-      const dx = n.x - wx, dy = n.y - wy;
-      const d2 = dx * dx + dy * dy;
-      const lim = n.r + hitPad;
-      if (d2 <= lim * lim && d2 < bestD2) {
-        best = n.idx;
-        bestD2 = d2;
+  function resize() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    const r = Math.min(window.devicePixelRatio || 1, 3);
+    if (!w || !h || (width === w && height === h && ratio === r)) return false;
+    if (width && height) {
+      camera.x *= w / width;
+      camera.y *= h / height;
+    }
+    width = w;
+    height = h;
+    ratio = r;
+    canvas.width = Math.round(width * r);
+    canvas.height = Math.round(height * r);
+    layout();
+    schedule();
+    return true;
+  }
+  function fit() {
+    Object.assign(camera, { x: 0, y: 0, k: 1 });
+    schedule();
+  }
+  function center(n) {
+    camera.x = width / 2 - n.x * camera.k;
+    camera.y = height / 2 - n.y * camera.k;
+    schedule();
+  }
+  function zoom(factor, x, y) {
+    // Buttons, keys and agent steps zoom around the inspection target.
+    // The mouse wheel always uses its pointer as the anchor.
+    if (x === undefined) {
+      if (selected && onScreen(selected)) {
+        const anchor = point(selected);
+        x = anchor.x;
+        y = anchor.y;
+      } else {
+        if (selected) center(selected);
+        x = width / 2;
+        y = height / 2;
+      }
+    }
+    const k = Math.max(0.5, Math.min(32, camera.k * factor));
+    camera.x = x - ((x - camera.x) * k) / camera.k;
+    camera.y = y - ((y - camera.y) * k) / camera.k;
+    camera.k = k;
+    tooltip(null);
+    schedule();
+  }
+  function hit(x, y) {
+    const label = labels.find((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+    if (label) return label.n;
+    let best = null,
+      nearest = 10;
+    for (const n of view.visible) {
+      const p = point(n),
+        d = Math.hypot(x - p.x, y - p.y);
+      if (d < nearest) {
+        nearest = d;
+        best = n;
       }
     }
     return best;
   }
-
-  canvas.addEventListener('mousedown', e => {
-    if (e.button !== 0) return;
-    dragging = true;
-    moved = false;
-    dragX = e.clientX;
-    dragY = e.clientY;
-    state.targetCam = null;
-    canvas.classList.add('dragging');
-  });
-
-  window.addEventListener('mousemove', e => {
-    const rect = canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-
-    if (dragging) {
-      const dx = e.clientX - dragX;
-      const dy = e.clientY - dragY;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
-      dragX = e.clientX;
-      dragY = e.clientY;
-      state.cam.x += dx;
-      state.cam.y += dy;
-      hideTooltip();
-      requestDraw();
-      return;
+  function tooltip(n, x, y) {
+    const tip = $('tip');
+    if (hover !== n) {
+      hover = n;
+      schedule();
     }
-
-    if (sx < 0 || sy < 0 || sx > cw || sy > ch) {
-      if (state.hovered !== -1) {
-        state.hovered = -1;
-        state.focus = state.selected >= 0 ? computeFocus(state.selected) : null;
-        canvas.classList.remove('hovering');
-        hideTooltip();
-        requestDraw();
-      }
-      return;
-    }
-
-    const hit = hitTest(sx, sy);
-    if (hit !== state.hovered) {
-      state.hovered = hit;
-      canvas.classList.toggle('hovering', hit >= 0);
-      if (state.selected < 0) {
-        state.focus = hit >= 0 ? computeFocus(hit) : null;
-      }
-      requestDraw();
-    }
-    if (hit >= 0) {
-      showTooltip(NODES[hit], sx, sy);
-    } else {
-      hideTooltip();
-    }
-  });
-
-  window.addEventListener('mouseup', e => {
-    if (!dragging) return;
-    dragging = false;
-    canvas.classList.remove('dragging');
-    if (!moved) {
-      const rect = canvas.getBoundingClientRect();
-      const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
-      selectNode(hit, false);
-    }
-  });
-
-  canvas.addEventListener('dblclick', e => {
-    const rect = canvas.getBoundingClientRect();
-    const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
-    if (hit >= 0) {
-      selectNode(hit, true);
-    } else {
-      fitView(true);
-    }
-  });
-
-  canvas.addEventListener('wheel', e => {
+    tip.hidden = !n;
+    canvas.style.cursor = drag?.moved ? 'grabbing' : n ? 'pointer' : '';
+    if (!n) return;
+    tip.replaceChildren(
+      el('b', 'mono', n.id),
+      el('div', '', pair(n.blast) + ' upstream headers · ' + pair(n.degree) + ' direct')
+    );
+    tip.style.left = Math.max(3, Math.min(x + 12, width - tip.offsetWidth - 5)) + 'px';
+    tip.style.top =
+      (y + tip.offsetHeight + 16 < height ? y + 12 : Math.max(0, y - tip.offsetHeight - 12)) + 'px';
+  }
+  canvas.onwheel = (e) => {
     e.preventDefault();
-    state.targetCam = null;
-    const rect = canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    zoomAt(sx, sy, factor);
-  }, { passive: false });
-
-  function zoomAt(sx, sy, factor) {
-    const nk = Math.max(0.12, Math.min(8, state.cam.k * factor));
-    const ratio = nk / state.cam.k;
-    state.cam.x = sx - (sx - state.cam.x) * ratio;
-    state.cam.y = sy - (sy - state.cam.y) * ratio;
-    state.cam.k = nk;
-    requestDraw();
-  }
-
-  // =========================================================================
-  // Tooltip & Collapsible Inspector Panel
-  // =========================================================================
-
-  const tooltipEl = document.getElementById('tooltip');
-  const inspEl = document.getElementById('inspector');
-  const inspTitleEl = document.getElementById('inspTitle');
-  const inspBodyEl = document.getElementById('inspBody');
-
-  function showTooltip(n, sx, sy) {
-    const b = nodeBlast(n, state.mode);
-    const st = nodeDisplayStatus(n, state.mode);
-    let ppLine = '';
-    if (n.kind === 'public' || n.kind === 'internal') {
-      if (state.mode === 'diff' && IS_DIFF) {
-        const pct = fmtPct(n.bPp, n.aPp);
-        ppLine = `PP LOC: <b>${fmtNum(n.bPp)} \u2192 ${fmtNum(n.aPp)}</b>${pct ? ' (' + pct + ')' : ''}<br>`;
-      } else {
-        const pp = state.mode === 'after' ? n.aPp : n.bPp;
-        ppLine = `PP LOC: <b>${fmtNum(pp)}</b><br>`;
-      }
-    }
-    const blastLine = (state.mode === 'diff' && IS_DIFF)
-      ? `Blast: <b>${n.bBlast} \u2192 ${n.aBlast}</b> headers`
-      : `Blast: <b>${b}</b> headers`;
-    const sinks = nodeSinks(n, state.mode);
-    const sinkLine = sinks.length ? `<br>Banned: ${escHtml(sinks.slice(0, 4).join(', '))}${sinks.length > 4 ? ' +' + (sinks.length - 4) : ''}` : '';
-    tooltipEl.innerHTML =
-      `<div class="tt-id">${escHtml(n.id)}</div>` +
-      `<div class="tt-meta">${escHtml(n.kind)} \u00b7 ${escHtml(st)} \u00b7 ${escHtml(n.group)}<br>${ppLine}${blastLine}${sinkLine}</div>`;
-    tooltipEl.style.display = 'block';
-    const tx = Math.min(cw - 240, Math.max(8, sx + 14));
-    const ty = Math.min(ch - 95, Math.max(8, sy + 14));
-    tooltipEl.style.left = tx + 'px';
-    tooltipEl.style.top = ty + 'px';
-  }
-
-  function hideTooltip() {
-    tooltipEl.style.display = 'none';
-  }
-
-  function selectNode(idx, shouldPan) {
-    if (idx < 0) {
-      state.selected = -1;
-      state.focus = state.hovered >= 0 ? computeFocus(state.hovered) : null;
-      inspEl.classList.remove('open');
-      requestDraw();
+    zoom(
+      Math.exp(-Math.max(-180, Math.min(180, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.002),
+      e.offsetX,
+      e.offsetY
+    );
+  };
+  canvas.onpointerdown = (e) => {
+    if (drag || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: camera.x, oy: camera.y, moved: false };
+  };
+  canvas.onpointermove = (e) => {
+    if (!drag) {
+      tooltip(hit(e.offsetX, e.offsetY), e.offsetX, e.offsetY);
       return;
     }
-
-    // Ensure node is visible if jumped via search or inspector chip
-    if (!state.visibleNodes.has(idx)) {
-      if (!nodeActiveInMode(NODES[idx], state.mode)) {
-        setMode('diff');
-      }
-      if (!state.visibleNodes.has(idx)) {
-        state.filter = 'all';
-        state.minBlast = 0;
-        syncControlsUI();
-        recomputeVisible();
-        computeLayout(true);
-      }
+    if (drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    camera.x = drag.ox + dx;
+    camera.y = drag.oy + dy;
+    tooltip(null);
+    schedule();
+  };
+  canvas.onpointerup = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    const click = !drag.moved;
+    drag = null;
+    const n = hit(e.offsetX, e.offsetY);
+    if (click) {
+      if (n) inspect(n);
+      else if (selected) clear();
     }
+    canvas.style.cursor = n ? 'pointer' : '';
+  };
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    drag = null;
+    tooltip(null);
+  };
+  canvas.onpointerleave = () => tooltip(null);
 
-    state.selected = idx;
-    state.focus = computeFocus(idx);
-    renderInspector(NODES[idx]);
-    inspEl.classList.add('open');
-    if (shouldPan) {
-      panToNode(idx);
-    } else {
-      // Gently glide node out from behind right-hand Inspector drawer if overlapped
-      const [sx] = worldToScreen(NODES[idx].x, NODES[idx].y);
-      const inspW = cw >= 1100 ? 348 : 304;
-      if (sx > cw - inspW) {
-        const shift = (cw - inspW - 26) - sx;
-        state.targetCam = { x: state.cam.x + shift, y: state.cam.y, k: state.cam.k };
-      }
+  function refresh(reset = true) {
+    tooltip(null);
+    view = model.view(mode, filter, sink);
+    examples = model.examples(view, mode);
+    if (!view.visible.has(selected)) selected = null;
+    $('modes').hidden = !diff;
+    for (const b of $('modes').children) b.setAttribute('aria-pressed', +b.dataset.mode === mode);
+    for (const x of document.querySelectorAll('.diff')) x.hidden = mode !== 3;
+    for (const option of $('filter').options) {
+      option.disabled =
+        option.value === 'sink' ? !sink : mode !== 3 && ['wins', 'cuts'].includes(option.value);
     }
-    requestDraw();
+    $('filter').value = filter;
+    const scope = $('scope');
+    scope.replaceChildren();
+    if (view.target) {
+      const n = view.target;
+      const label = button(
+        '',
+        'flex',
+        () => (selected === n ? clear() : inspect(n)),
+        selected === n ? 'Close inspector' : 'Inspect all direct includes'
+      );
+      label.disabled = !(n.mask & mode);
+      label.append(el('strong', '', n.id), el('b', mode === 3 ? change(n.blast) : '', pair(n.blast)));
+      scope.append(label);
+    }
+    const counts = fmt(view.visible.size) + ' nodes · ' + fmt(view.links.length) + ' edges';
+    $('counts').textContent = counts;
+    if (!view.target) scope.append(el('span', 'muted clip', counts));
+    scope.append(el('span', 'refs', $('refs').textContent));
+    $('summary').textContent =
+      mode === 3
+        ? stats.shed_sink_headers + ' headers shed sinks · ' + stats.eliminated_headers + ' cured'
+        : pair([0, stats.before_poisoned, stats.after_poisoned]) + ' poisoned headers';
+    $('empty').hidden = !!view.visible.size;
+    $('empty').textContent = view.target
+      ? 'No includes reach ' + sink.id + ' in this snapshot.'
+      : 'No headers in this view.';
+    if (view.target && !view.visible.size && mode === 2 && sink.blast[1]) {
+      $('empty').replaceChildren(
+        el('strong', 'good', sink.id + ' cleared from ' + fmt(sink.blast[1]) + ' headers'),
+        button('View removed paths', 'action', () => setMode(3))
+      );
+    }
+    showPath(selected);
+    $('paths').parentElement.hidden = !selected && !['cuts', 'wins'].includes(filter);
+    if (selected) inspector(selected);
+    else table();
+    // Resolve breadcrumb wrapping before applying a navigation command.
+    if (!resize()) layout();
+    if (reset) fit();
+    else schedule();
   }
-
-  function statusBadgeHtml(st) {
-    if (st === 'eliminated') return '<span class="badge elim">ELIMINATED \u2713</span>';
-    if (st === 'remaining') return '<span class="badge rem">POISONED</span>';
-    if (st === 'added') return '<span class="badge add">ADDED</span>';
-    return '<span class="badge clean">CLEAN</span>';
-  }
-
-  function renderInspector(n) {
-    inspTitleEl.textContent = n.id;
-    const mode = state.mode;
-    const st = nodeDisplayStatus(n, mode);
-    const focus = state.focus;
-    const upCnt = focus ? Math.max(0, focus.upDist.size - 1) : 0;
-    const dnCnt = focus ? Math.max(0, focus.downDist.size - 1) : 0;
-
-    // Metric boxes
-    let ppHtml = 'n/a';
-    if (n.kind === 'public' || n.kind === 'internal') {
-      if (IS_DIFF && mode === 'diff') {
-        const cls = n.aPp < n.bPp ? 'good' : n.aPp > n.bPp ? 'bad' : '';
-        const pct = fmtPct(n.bPp, n.aPp);
-        ppHtml = `${fmtNum(n.bPp)} \u2192 <span class="${cls}">${fmtNum(n.aPp)}</span>${pct ? ` <span class="${cls}" style="font-size:10px">(${pct})</span>` : ''}`;
-      } else {
-        ppHtml = fmtNum(mode === 'after' ? n.aPp : n.bPp);
-      }
-    }
-
-    let blastHtml = '';
-    if (IS_DIFF && mode === 'diff') {
-      const cls = n.aBlast < n.bBlast ? 'good' : n.aBlast > n.bBlast ? 'bad' : '';
-      blastHtml = `${n.bBlast} \u2192 <span class="${cls}">${n.aBlast}</span>`;
-    } else {
-      blastHtml = String(nodeBlast(n, mode));
-    }
-
-    const inDeg = mode === 'after' ? n.aInDeg : (mode === 'before' ? n.bInDeg : Math.max(n.bInDeg, n.aInDeg));
-
-    // Reaches Banned Sinks (show cured vs remaining vs added in Diff)
-    const allSinks = Array.from(new Set([...n.bSinks, ...n.aSinks])).sort();
-    let sinksHtml = '';
-    if (allSinks.length) {
-      const pills = allSinks.map(s => {
-        const inB = n.bSinks.includes(s), inA = n.aSinks.includes(s);
-        let cls = 'rem', tag = '';
-        if (IS_DIFF && mode === 'diff') {
-          if (inB && !inA) { cls = 'elim'; tag = ' \u2713'; }
-          else if (!inB && inA) { cls = 'add'; tag = ' +'; }
-        } else if ((mode === 'before' && !inB) || (mode === 'after' && !inA)) {
-          return '';
-        }
-        const sidx = ID_TO_IDX.get(s);
-        return `<button class="nchip ${cls}" data-jump="${sidx ?? -1}">${escHtml(s)}${tag}</button>`;
-      }).filter(Boolean).join('');
-      if (pills) {
-        sinksHtml = `<div><div class="sec-lbl">Reaches Banned Sinks</div><div class="chiplist">${pills}</div></div>`;
-      }
-    }
-
-    // Shortest Poison Chain(s)
-    let chainHtml = '';
-    if (n.kind !== 'banned') {
-      const blocks = [];
-      if (IS_DIFF && mode === 'diff') {
-        const aChain = n.aSinks.length ? findShortestPoisonChain(n.idx, 'after') : [];
-        const bChain = n.bSinks.length ? findShortestPoisonChain(n.idx, 'before') : [];
-        if (bChain.length > 1 && (!aChain.length || bChain.join(',') !== aChain.join(','))) {
-          blocks.push({ lbl: aChain.length ? 'Before Poison Chain' : 'Eliminated Poison Chain \u2713', chain: bChain, cls: aChain.length ? '' : 'elim' });
-        }
-        if (aChain.length > 1) {
-          blocks.push({ lbl: 'Active Poison Chain', chain: aChain, cls: 'rem' });
-        }
-      } else {
-        const ch = findShortestPoisonChain(n.idx, mode);
-        if (ch.length > 1) blocks.push({ lbl: 'Shortest Poison Chain', chain: ch, cls: 'rem' });
-      }
-      for (const blk of blocks) {
-        const items = blk.chain.map((idx, i) => {
-          const nd = NODES[idx];
-          const c = nd.kind === 'banned' ? (blk.cls === 'elim' ? 'elim' : 'add') : blk.cls;
-          return (i > 0 ? '<span class="chain-arr">\u2192</span>' : '') +
-            `<button class="nchip ${c}" data-jump="${idx}">${escHtml(nd.short)}</button>`;
-        }).join('');
-        chainHtml += `<div><div class="sec-lbl">${escHtml(blk.lbl)}</div><div class="chain">${items}</div></div>`;
-      }
-    }
-
-    // Direct Included By (importers) & Direct Includes
-    const adj = ADJ[mode];
-    const importers = adj.inn[n.idx]
-      .map(e => ({ idx: e.u, e }))
-      .sort((a, b) => nodeBlast(NODES[b.idx], mode) - nodeBlast(NODES[a.idx], mode));
-    const includes = adj.out[n.idx]
-      .map(e => ({ idx: e.v, e }))
-      .sort((a, b) => {
-        const pa = NODES[a.idx].kind === 'banned' ? 2 : (nodeDisplayStatus(NODES[a.idx], mode) !== 'clean' ? 1 : 0);
-        const pb = NODES[b.idx].kind === 'banned' ? 2 : (nodeDisplayStatus(NODES[b.idx], mode) !== 'clean' ? 1 : 0);
-        if (pb !== pa) return pb - pa;
-        return nodeBlast(NODES[b.idx], mode) - nodeBlast(NODES[a.idx], mode);
-      });
-
-    const renderNeighborList = (label, list, isUp) => {
-      if (!list.length) return '';
-      const limit = 18;
-      const shown = list.slice(0, limit);
-      const chips = shown.map(({ idx, e }) => {
-        const nd = NODES[idx];
-        const est = edgeDisplayStatus(e, mode);
-        const cls = isUp ? 'up' : (est === 'eliminated' ? 'elim' : est === 'remaining' ? 'rem' : est === 'added' ? 'add' : '');
-        const cutTag = (mode === 'diff' && e.cut) ? ' \u2702' : '';
-        return `<button class="nchip ${cls}" data-jump="${idx}" title="${escHtml(nd.id)}">${escHtml(nd.short)}${cutTag}</button>`;
-      }).join('');
-      const more = list.length > limit
-        ? `<button class="more-btn" data-expand="${isUp ? 'up' : 'dn'}">+${list.length - limit} more</button>`
-        : '';
-      return `<div><div class="sec-lbl">${escHtml(label)} (${list.length})</div><div class="chiplist" data-list="${isUp ? 'up' : 'dn'}">${chips}${more}</div></div>`;
-    };
-
-    const shedBadge = (IS_DIFF && mode === 'diff' && n.status === 'remaining' && n.lostSinks.length > 0)
-      ? `<span class="badge elim">\u2212${n.lostSinks.length} sink${n.lostSinks.length > 1 ? 's' : ''} \u2713</span>`
-      : '';
-
-    inspBodyEl.innerHTML =
-      `<div class="badges">${statusBadgeHtml(st)}${shedBadge}<span class="badge">${escHtml(n.kind)}</span><span class="badge">${escHtml(n.group)}</span><span class="badge">depth ${n.depth}</span></div>` +
-      `<div class="mgrid">` +
-        `<div class="mbox"><div class="ml">PP LOC</div><div class="mv">${ppHtml}</div></div>` +
-        `<div class="mbox"><div class="ml">Blast Radius</div><div class="mv">${blastHtml}</div></div>` +
-        `<div class="mbox"><div class="ml">Direct Importers</div><div class="mv">${inDeg}</div></div>` +
-        `<div class="mbox"><div class="ml">Visible Graph</div><div class="mv">\u2191${upCnt} \u00b7 \u2193${dnCnt}</div></div>` +
-      `</div>` +
-      sinksHtml +
-      chainHtml +
-      renderNeighborList('Includes', includes, false) +
-      renderNeighborList('Included By', importers, true);
-
-    inspBodyEl.querySelectorAll('[data-jump]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const j = parseInt(btn.getAttribute('data-jump'), 10);
-        if (j >= 0) selectNode(j, true);
-      });
-    });
-
-    inspBodyEl.querySelectorAll('[data-expand]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const kind = btn.getAttribute('data-expand');
-        const fullList = kind === 'up' ? importers : includes;
-        const wrap = btn.parentElement;
-        wrap.innerHTML = fullList.map(({ idx, e }) => {
-          const nd = NODES[idx];
-          const est = edgeDisplayStatus(e, mode);
-          const cls = kind === 'up' ? 'up' : (est === 'eliminated' ? 'elim' : est === 'remaining' ? 'rem' : est === 'added' ? 'add' : '');
-          const cutTag = (mode === 'diff' && e.cut) ? ' \u2702' : '';
-          return `<button class="nchip ${cls}" data-jump="${idx}" title="${escHtml(nd.id)}">${escHtml(nd.short)}${cutTag}</button>`;
-        }).join('');
-        wrap.querySelectorAll('[data-jump]').forEach(b2 => {
-          b2.addEventListener('click', () => selectNode(parseInt(b2.getAttribute('data-jump'), 10), true));
-        });
-      });
-    });
-  }
-
-  // =========================================================================
-  // KPI Bar & Controls Wiring
-  // =========================================================================
-
-  function updateKPIs() {
-    const mode = state.mode;
-    const S = RAW.s || {};
-    let projShown = 0, projTotal = 0, poisonedShown = 0, fullWins = 0, shedWins = 0;
-    const pps = [];
-
-    for (const n of NODES) {
-      if (!nodeActiveInMode(n, mode)) continue;
-      if (n.kind === 'public' || n.kind === 'internal') {
-        projTotal++;
-        if (state.visibleNodes.has(n.idx)) {
-          projShown++;
-          if (nodeIsPoisonedInMode(n, mode)) poisonedShown++;
-          const pp = mode === 'after' ? n.aPp : n.bPp;
-          if (pp > 0) pps.push(pp);
-        }
-        if (n.status === 'eliminated') fullWins++;
-        if (n.lostSinks.length > 0) shedWins++;
-      }
-    }
-
-    let medStr = '-';
-    if (IS_DIFF && mode === 'diff') {
-      const bp = S.before_median_pp || 0, ap = S.after_median_pp || 0;
-      medStr = `${fmtNum(bp)} \u2192 ${fmtNum(ap)}`;
-    } else if (pps.length) {
-      pps.sort((a, b) => a - b);
-      medStr = fmtNum(pps[Math.floor(pps.length / 2)]);
-    }
-
-    const totalPoison = mode === 'before' ? (S.before_poisoned ?? poisonedShown)
-      : mode === 'after' ? (S.after_poisoned ?? poisonedShown)
-      : (S.after_poisoned ?? poisonedShown);
-
-    document.getElementById('kpiHeaders').textContent = `${projShown}/${projTotal}`;
-    document.getElementById('kpiEdges').textContent = fmtNum(state.visibleEdges.length);
-    document.getElementById('kpiPoison').textContent = (IS_DIFF && mode === 'diff')
-      ? `${S.before_poisoned ?? 0} \u2192 ${S.after_poisoned ?? 0}`
-      : String(totalPoison);
-    const winsEl = document.getElementById('kpiWins');
-    winsEl.textContent = shedWins > fullWins ? `${fullWins} cured \u00b7 ${shedWins} shed` : String(fullWins);
-    winsEl.parentElement.title = `${fullWins} fully cured headers, ${shedWins} headers shed >=1 banned sink, ${S.eliminated_sinks || 0} banned sink(s) eradicated, ${S.severed_poison_edges || 0} poison edges severed`;
-    document.getElementById('kpiMedian').textContent = medStr;
-  }
-
   function setMode(m) {
-    if (!IS_DIFF && m !== 'before') return;
-    state.mode = m;
-    syncControlsUI();
-    recomputeVisible();
-    if (state.selected >= 0) {
-      if (nodeActiveInMode(NODES[state.selected], m)) {
-        state.focus = computeFocus(state.selected);
-        renderInspector(NODES[state.selected]);
-      } else {
-        selectNode(-1, false);
+    mode = m;
+    if (mode !== 3 && ['wins', 'cuts'].includes(filter)) filter = 'all';
+    refresh();
+  }
+  for (const b of $('modes').children) b.onclick = () => setMode(+b.dataset.mode);
+  $('filter').onchange = (e) => {
+    filter = e.target.value;
+    selected = null;
+    refresh();
+  };
+  $('plus').onclick = () => zoom(1.4);
+  $('minus').onclick = () => zoom(1 / 1.4);
+  $('fit').onclick = fit;
+  function help(show) {
+    $('help').hidden = !show;
+    $('info').setAttribute('aria-expanded', show);
+  }
+  $('info').onclick = () => help($('help').hidden);
+  const search = $('search'),
+    matches = $('matches');
+  let index = 0;
+  function closeSearch() {
+    search.value = '';
+    search.blur();
+    matches.hidden = true;
+  }
+  function findHeaders(query) {
+    const q = query.trim().toLowerCase();
+    const score = (n) => (n.short.toLowerCase() === q ? 0 : n.short.toLowerCase().startsWith(q) ? 1 : 2);
+    return model.nodes
+      .filter((n) => n.id.toLowerCase().includes(q))
+      .sort((a, b) => score(a) - score(b) || b.blast[mode] - a.blast[mode]);
+  }
+  function results() {
+    const hits = findHeaders(search.value);
+    index = 0;
+    matches.replaceChildren();
+    for (const n of hits) {
+      const item = button(
+        '',
+        'searchItem',
+        () => {
+          closeSearch();
+          inspect(n, true);
+        },
+        n.id
+      );
+      item.append(el('span', 'clip', n.id), el('small', 'push', n.mask & mode ? pair(n.blast) : 'Diff'));
+      matches.append(item);
+    }
+    if (!hits.length) matches.append(el('div', 'empty', 'No matching headers'));
+    else matches.firstChild.classList.add('active');
+    matches.hidden = false;
+    matches.scrollTop = 0;
+  }
+  search.parentElement.onclick = (e) => {
+    if (!e.target.closest('#matches')) search.focus();
+  };
+  search.oninput = results;
+  search.onfocus = () => {
+    help(false);
+    results();
+  };
+  search.parentElement.onfocusout = (e) => {
+    if (!search.parentElement.contains(e.relatedTarget)) matches.hidden = true;
+  };
+  search.onkeydown = (e) => {
+    const items = matches.querySelectorAll('button');
+    if (!items.length) return;
+    if (e.key === 'Enter') items[index].click();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[index].classList.remove('active');
+      index = (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[index].classList.add('active');
+      items[index].scrollIntoView({ block: 'nearest' });
+    }
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.search')) closeSearch();
+    if (!e.target.closest('#info,#help')) help(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      if (!matches.hidden || e.target === search) closeSearch();
+      else if (!$('help').hidden) help(false);
+      else clear();
+    } else if (e.target !== search) {
+      if (e.key === '/') {
+        help(false);
+        e.preventDefault();
+        search.focus();
+      }
+      if (e.key.toLowerCase() === 'f') fit();
+      if (e.key === '+' || e.key === '=') zoom(1.4);
+      if (e.key === '-') zoom(1 / 1.4);
+    }
+  });
+  function viewport() {
+    const app = $('app');
+    const standalone = window.self === window.top && window.innerWidth > 800;
+    const h = standalone ? Math.max(660, window.innerHeight) : 762;
+    app.style.height = h + 'px';
+    const row = Math.min(35, Math.max(25, Math.floor(h * 0.033)));
+    app.style.setProperty('--row', row + 'px');
+    app.style.setProperty('--detail', Math.max(214, 33 + row * Math.min(11, model.sinks.length)) + 'px');
+  }
+  window.addEventListener('resize', viewport);
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+    schedule();
+  }
+  $('theme').onchange = () => setTheme($('theme').value);
+  viewport();
+  refresh();
+  resize();
+  new ResizeObserver(resize).observe($('field'));
+
+  // Semantic controls for browser agents. Project paths, never canvas positions
+  // or compact wire indices, identify nodes across filters and revisions.
+  const modes = ['', 'before', 'after', 'diff'];
+  const presence = (mask) => (diff ? ['', 'before', 'after', 'both'][mask] : 'single');
+  const snapshots = (v) => ({ before: v[1], ...(diff && { after: v[2] }) });
+  function observe() {
+    const focus = selected || view.target;
+    const bridgeSink = view.target || (selected?.kind === 3 ? selected : null);
+    const neighbors = (edges, end) => ({
+      count: edges.length,
+      items: edges.slice(0, 10).map((e) => ({
+        id: e[end].id,
+        presence: presence(e.mask),
+      })),
+    });
+    return {
+      version: 1,
+      view: 'graph',
+      theme: $('theme').value,
+      mode: modes[mode],
+      scope: filter,
+      sink: view.target?.id ?? null,
+      selected: selected?.id ?? null,
+      nodes: view.visible.size,
+      edges: view.links.length,
+      camera: { ...camera },
+      canvas: { width, height },
+      paths: trails.map((t) => ({ mode: t.mode, ids: [...t.ids] })),
+      ...(view.changes.length && { changes: structuredClone(view.changes.slice(0, 10)) }),
+      ...(focus && {
+        upstream: snapshots(focus.blast),
+        direct_project_importers: snapshots(focus.degree),
+        ...(focus.kind < 2 && { pp_loc: snapshots(focus.pp) }),
+        includedBy: neighbors(model.neighbors(focus, mode, true), 'from'),
+        includes: neighbors(model.neighbors(focus, mode, false), 'to'),
+      }),
+      ...(bridgeSink && {
+        bridges: model.leads(bridgeSink, mode).map((e) => {
+          const impact = model.impact.get(e);
+          return {
+            id: e.from.id,
+            presence: presence(e.mask),
+            reach: snapshots(impact.reach),
+            exclusive: snapshots(impact.exclusive),
+          };
+        }),
+      }),
+      ...(!selected && {
+        sinks: model.sinks.map((n) => ({
+          id: n.id,
+          before: n.blast[1],
+          ...(diff && { after: n.blast[2] }),
+        })),
+      }),
+    };
+  }
+  // Full view exports are opt-in. Coordinates use the screenshot's CSS pixel
+  // space, including the toolbar offset. Zoom never discards offscreen data.
+  function exportView() {
+    const { left, top } = canvas.getBoundingClientRect();
+    const metrics = (n, side) =>
+      n.mask & side
+        ? {
+            upstream: n.blast[side],
+            direct: n.degree[side],
+            direct_project_importers: n.degree[side],
+            pp_loc: n.pp[side],
+            sinks: n.sinks[side].map((k) => data.k[k]),
+          }
+        : null;
+    return {
+      schema_version: 1,
+      source: { before: data.bl, before_sha: data.bs, ...(diff && { after: data.al, after_sha: data.as }) },
+      state: observe(),
+      ...(view.changes.length && { changes: structuredClone(view.changes) }),
+      canvas: { left, top, width, height },
+      nodes: [...view.visible].map((n) => {
+        const { x, y } = point(n);
+        return {
+          id: n.id,
+          kind: ['public', 'internal', 'stdlib', 'banned'][n.kind],
+          bridge: view.bridges.has(n),
+          entry: view.entries.has(n),
+          before: metrics(n, 1),
+          ...(diff && { after: metrics(n, 2) }),
+          x: left + x,
+          y: top + y,
+          on_screen: inside(x, y),
+        };
+      }),
+      edges: view.links.map((e) => ({ src: e.from.id, dst: e.to.id, presence: presence(e.mask) })),
+    };
+  }
+  async function step(action = {}) {
+    if (!action || typeof action !== 'object' || Array.isArray(action))
+      throw Error('Expected an action object');
+    let restored;
+    if ('restore' in action) {
+      const saved = action.restore;
+      if (
+        Object.keys(action).length !== 1 ||
+        saved?.version !== 1 ||
+        !['grid', 'graph'].includes(saved.view) ||
+        typeof saved.theme !== 'string'
+      )
+        throw Error('Expected a standalone BSSan v1 restore action');
+      action = { theme: saved.theme };
+      if (saved.view === 'graph') {
+        const { camera: c, canvas: size } = saved;
+        if (
+          ![c?.x, c?.y, c?.k, size?.width, size?.height].every(Number.isFinite) ||
+          c.k < 0.5 ||
+          c.k > 32 ||
+          size.width < 1 ||
+          size.height < 1 ||
+          typeof saved.scope !== 'string' ||
+          typeof saved.mode !== 'string' ||
+          (saved.selected !== null && typeof saved.selected !== 'string') ||
+          (saved.scope === 'sink' ? typeof saved.sink !== 'string' : saved.sink !== null)
+        )
+          throw Error('Invalid graph state');
+        restored = saved;
+        action.mode = saved.mode;
+        action.scope = saved.scope;
+        action.select = saved.selected;
+        if (saved.sink !== null) action.sink = saved.sink;
+        if (saved.search !== undefined) action.search = saved.search;
       }
     }
-    computeLayout(true);
-    fitView(true);
-  }
-
-  function setLayout(l) {
-    state.layout = l;
-    syncControlsUI();
-    computeLayout(true);
-    fitView(true);
-  }
-
-  function setFilter(f) {
-    state.filter = f;
-    syncControlsUI();
-    recomputeVisible();
-    if (state.selected >= 0) state.focus = computeFocus(state.selected);
-    computeLayout(true);
-    fitView(true);
-  }
-
-  function syncControlsUI() {
-    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.getAttribute('data-mode') === state.mode));
-    document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('active', b.getAttribute('data-layout') === state.layout));
-    document.querySelectorAll('[data-filter]').forEach(b => b.classList.toggle('active', b.getAttribute('data-filter') === state.filter));
-    const sl = document.getElementById('blastSlider');
-    sl.value = String(state.minBlast);
-    document.getElementById('blastVal').textContent = String(state.minBlast);
-  }
-
-  // Bind segmented buttons & filter chips
-  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.getAttribute('data-mode'))));
-  document.querySelectorAll('[data-layout]').forEach(b => b.addEventListener('click', () => setLayout(b.getAttribute('data-layout'))));
-  document.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.getAttribute('data-filter'))));
-
-  if (!IS_DIFF) {
-    document.getElementById('modeSeg').style.display = 'none';
-    const winsBtn = document.querySelector('[data-filter="wins"]');
-    if (winsBtn) winsBtn.style.display = 'none';
-  }
-
-  // Blast slider
-  const maxBlastVal = Math.min(250, Math.max(20, ...NODES.filter(n => n.kind !== 'banned').map(n => Math.max(n.bBlast, n.aBlast))));
-  const blastSlider = document.getElementById('blastSlider');
-  blastSlider.max = String(maxBlastVal);
-  blastSlider.addEventListener('input', () => {
-    state.minBlast = parseInt(blastSlider.value, 10) || 0;
-    document.getElementById('blastVal').textContent = String(state.minBlast);
-    recomputeVisible();
-    if (state.selected >= 0) state.focus = computeFocus(state.selected);
-    computeLayout(false);
-    requestDraw();
-  });
-
-  // Search box & autocomplete dropdown
-  const searchInput = document.getElementById('searchInput');
-  const searchClear = document.getElementById('searchClear');
-  const searchDd = document.getElementById('searchDd');
-
-  function updateSearchDropdown() {
-    const q = searchInput.value.trim().toLowerCase();
-    state.search = q;
-    searchClear.classList.toggle('show', q.length > 0);
-    if (!q) {
-      searchDd.classList.remove('open');
-      searchDd.innerHTML = '';
-      requestDraw();
-      return;
+    const allowed = ['mode', 'scope', 'sink', 'select', 'zoom', 'pan', 'fit', 'search', 'theme'];
+    for (const key of Object.keys(action)) {
+      if (!allowed.includes(key)) throw Error('Unknown action field: ' + key);
     }
-    const matches = NODES
-      .filter(n => nodeActiveInMode(n, state.mode) && n.id.toLowerCase().includes(q))
-      .sort((a, b) => {
-        const ae = a.id.toLowerCase() === q ? 2 : a.short.toLowerCase().startsWith(q) ? 1 : 0;
-        const be = b.id.toLowerCase() === q ? 2 : b.short.toLowerCase().startsWith(q) ? 1 : 0;
-        if (be !== ae) return be - ae;
-        return nodeBlast(b, state.mode) - nodeBlast(a, state.mode);
-      })
-      .slice(0, 12);
-
-    if (!matches.length) {
-      searchDd.innerHTML = '<div class="search-item"><span class="sn" style="color:#8b949e">No matching headers</span></div>';
-    } else {
-      searchDd.innerHTML = matches.map(n => {
-        const col = nodeColor(n, state.mode);
-        const b = nodeBlast(n, state.mode);
-        return `<div class="search-item" data-pick="${n.idx}"><span class="dot" style="background:${col}"></span><span class="sn">${escHtml(n.id)}</span><span class="sb">${b}</span></div>`;
-      }).join('');
-      searchDd.querySelectorAll('[data-pick]').forEach(el => {
-        el.addEventListener('mousedown', e => {
-          e.preventDefault();
-          const idx = parseInt(el.getAttribute('data-pick'), 10);
-          searchDd.classList.remove('open');
-          selectNode(idx, true);
-        });
-      });
+    // Validate the entire step before changing the displayed graph.
+    if (action.theme !== undefined && ![...$('theme').options].some((o) => o.value === action.theme))
+      throw Error('Unknown theme: ' + action.theme);
+    const m = action.mode === undefined ? mode : modes.indexOf(action.mode);
+    if (m < 1 || (!diff && m !== 1)) throw Error('Unavailable mode: ' + action.mode);
+    const target = action.sink === undefined ? sink : byId.get(action.sink);
+    if (action.sink !== undefined && target?.kind !== 3) throw Error('Unknown sink: ' + action.sink);
+    const scope = action.scope === undefined ? (action.sink !== undefined ? 'sink' : filter) : action.scope;
+    if (
+      !['sink', 'all', 'poison', 'cuts', 'wins'].includes(scope) ||
+      (scope === 'sink' && !target) ||
+      (action.sink !== undefined && scope !== 'sink') ||
+      (m !== 3 && ['cuts', 'wins'].includes(scope))
+    )
+      throw Error('Unavailable scope: ' + scope);
+    const { zoom: factor = 1, pan = [0, 0], fit: reset = false } = action;
+    if (
+      !Number.isFinite(factor) ||
+      factor <= 0 ||
+      !Array.isArray(pan) ||
+      pan.length !== 2 ||
+      !pan.every((v) => Number.isFinite(v) && Math.abs(v) <= 1e6) ||
+      typeof reset !== 'boolean'
+    )
+      throw Error('Expected positive zoom, pan [dx,dy] and boolean fit');
+    if (action.search !== undefined && typeof action.search !== 'string') throw Error('Expected search text');
+    const changeView = m !== mode || scope !== filter || target !== sink;
+    const next = action.select === undefined ? (changeView ? null : selected) : byId.get(action.select);
+    if (action.select != null && !next) throw Error('Unknown header: ' + action.select);
+    if (next) {
+      const requested = changeView ? model.view(m, scope, target) : view;
+      if (!requested.visible.has(next)) throw Error('Header outside scope: ' + next.id);
     }
-    searchDd.classList.add('open');
-    requestDraw();
-  }
-
-  searchInput.addEventListener('input', updateSearchDropdown);
-  searchInput.addEventListener('focus', () => { if (searchInput.value.trim()) updateSearchDropdown(); });
-  searchInput.addEventListener('blur', () => setTimeout(() => searchDd.classList.remove('open'), 150));
-  searchInput.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      const first = searchDd.querySelector('[data-pick]');
-      if (first) {
-        const idx = parseInt(first.getAttribute('data-pick'), 10);
-        searchDd.classList.remove('open');
-        selectNode(idx, true);
-      }
-    } else if (e.key === 'Escape') {
-      searchInput.value = '';
-      updateSearchDropdown();
-      searchInput.blur();
+    closeSearch();
+    help(false);
+    tooltip(null);
+    if (action.theme) setTheme(action.theme);
+    mode = m;
+    filter = scope;
+    sink = target;
+    if (changeView || next !== selected) {
+      selected = next ?? null;
+      refresh(changeView);
     }
-  });
-  searchClear.addEventListener('click', () => {
-    searchInput.value = '';
-    updateSearchDropdown();
-    searchInput.focus();
-  });
-
-  // Zoom / Labels / Close Inspector buttons
-  document.getElementById('btnZoomIn').addEventListener('click', () => zoomAt(cw / 2, ch / 2, 1.25));
-  document.getElementById('btnZoomOut').addEventListener('click', () => zoomAt(cw / 2, ch / 2, 1 / 1.25));
-  document.getElementById('btnFit').addEventListener('click', () => fitView(true));
-  const btnLabels = document.getElementById('btnLabels');
-  btnLabels.addEventListener('click', () => {
-    state.showLabels = !state.showLabels;
-    btnLabels.classList.toggle('active', state.showLabels);
-    requestDraw();
-  });
-  document.getElementById('inspClose').addEventListener('click', () => selectNode(-1, false));
-
-  // Keyboard shortcuts
-  window.addEventListener('keydown', e => {
-    if (document.activeElement === searchInput) return;
-    if (e.key === 'Escape') selectNode(-1, false);
-    else if (e.key === 'f' || e.key === 'F') fitView(true);
-    else if (e.key === '/') { e.preventDefault(); searchInput.focus(); }
-    else if (e.key === '1') setLayout('columns');
-    else if (e.key === '2') setLayout('clusters');
-    else if (e.key === '3') setLayout('radial');
-  });
-
-  // Full-browser height expansion ONLY when opened directly (never inside iframes / html_render!)
-  const appEl = document.getElementById('app');
-  function adaptStandaloneViewport() {
-    try {
-      if (window.self === window.top && window.innerHeight > 720) {
-        appEl.classList.add('full');
-        appEl.style.height = Math.max(700, window.innerHeight) + 'px';
-      }
-    } catch (_e) { /* sandboxed iframe: keep fixed 700px */ }
+    if (reset) fit();
+    if (factor !== 1) zoom(factor);
+    if (action.select != null && !reset && !onScreen(next)) center(next);
+    camera.x += pan[0];
+    camera.y += pan[1];
+    if (restored) {
+      camera.k = restored.camera.k;
+      camera.x = restored.camera.x * (width / restored.canvas.width);
+      camera.y = restored.camera.y * (height / restored.canvas.height);
+    }
+    schedule();
+    // Inspector changes can resize the canvas after the first frame.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const state = observe();
+    if (action.search !== undefined) {
+      state.search = action.search;
+      state.matches = findHeaders(action.search).map((n) => n.id);
+    }
+    return state;
   }
-
-  const ro = typeof ResizeObserver !== 'undefined'
-    ? new ResizeObserver(() => resizeCanvas())
-    : null;
-  if (ro) ro.observe(canvas.parentElement);
-  window.addEventListener('resize', () => {
-    adaptStandaloneViewport();
-    resizeCanvas();
-  });
-
-  // Boot
-  adaptStandaloneViewport();
-  syncControlsUI();
-  recomputeVisible();
-  resizeCanvas();
-  computeLayout(false);
-  fitView(false);
+  window.bssanView = window.bssanGraph = Object.freeze({ version: 1, observe, step, exportView });
 })();
 """
 
@@ -3596,9 +2836,10 @@ def render_header_graph_html(
     payload: dict[str, Any],
     *,
     title: str | None = None,
+    report_path: Path | None = None,
 ) -> str:
     """
-    Render a self-contained, 60fps HTML5 `<canvas>` Interactive Header-Poison Graph Explorer.
+    Render a self-contained HTML5 `<canvas>` Interactive Header-Poison Graph Explorer.
     Zero external scripts, stylesheets, or CDN dependencies.
     """
     wire = encode_compact_wire_payload(payload)
@@ -3614,10 +2855,11 @@ def render_header_graph_html(
     wire_json = (
         json.dumps(wire, separators=(",", ":"), ensure_ascii=True)
         .replace("</", "<\\/")
-        .replace("<!--", "<\\!--")
+        .replace("<!--", "\\u003c!--")
     )
 
     esc_title = html.escape(resolved_title, quote=True)
+    esc_heading = html.escape(resolved_title.removesuffix(f" — {subtitle}"), quote=True)
     esc_sub = html.escape(subtitle, quote=True)
     esc_bl = html.escape(b_lbl, quote=True)
     esc_al = html.escape(a_lbl, quote=True)
@@ -3626,92 +2868,69 @@ def render_header_graph_html(
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc_title}</title>
 <style>
+{PALETTE_CSS}
 {_HTML_CSS}
+{REPLAY_CSS}
 </style>
 </head>
 <body>
-<div class="app" id="app">
-  <div class="topbar">
-    <div class="row">
-      <div class="brand">
-        <span class="logo">BSSan</span>
-        <span class="title">Header Poison Graph</span>
-        <span class="subtitle" title="{esc_sub}">{esc_sub}</span>
-      </div>
-      <div class="seg mode" id="modeSeg" role="group" aria-label="Diff Mode">
-        <button type="button" data-mode="diff" title="Before → After Diff">Diff</button>
-        <button type="button" data-mode="before" title="{esc_bl}">Before</button>
-        <button type="button" data-mode="after" title="{esc_al}">After</button>
-      </div>
-      <div class="seg" role="group" aria-label="Graph Layout">
-        <button type="button" data-layout="columns" title="Multi-hop topological depth columns (1)">Columns</button>
-        <button type="button" data-layout="clusters" title="Folder-clustered force galaxy (2)">Clusters</button>
-        <button type="button" data-layout="radial" title="Radial poison hop rings (3)">Radial</button>
-      </div>
+<div id="app">
+  <header>
+    <div id="scope" class="flex" aria-live="polite"></div>
+    <select id="filter" aria-label="Graph scope">
+      <option value="sink">Sink paths</option><option value="all">Full graph</option>
+      <option value="poison">All poisoned</option><option value="cuts">Poison cuts</option>
+      <option value="wins">Shed sinks</option>
+    </select>
+    <div class="group" id="modes" aria-label="Snapshot" role="group">
+      <button data-mode="1" title="{esc_bl}">Before</button>
+      <button data-mode="2" title="{esc_al}">After</button>
+      <button data-mode="3">Diff</button>
     </div>
-    <div class="row">
-      <div class="chips" role="group" aria-label="Filter Headers">
-        <button type="button" class="chip" data-filter="all">All</button>
-        <button type="button" class="chip" data-filter="poison" title="Poisoned + eliminated headers">Poison+Fix</button>
-        <button type="button" class="chip" data-filter="wins" title="Eliminated poison wins">Wins &#x2713;</button>
-        <button type="button" class="chip" data-filter="sinks" title="Banned stdlib sinks + direct culprits">Sinks</button>
-        <button type="button" class="chip" data-filter="core" title="Core umbrella headers (rfl.hpp / json.hpp)">Core</button>
-      </div>
-      <div class="search-wrap">
-        <input id="searchInput" type="text" placeholder="Search header / &lt;sink&gt;..." autocomplete="off" spellcheck="false">
-        <button type="button" class="search-clear" id="searchClear" aria-label="Clear search">&times;</button>
-        <div class="search-dd" id="searchDd"></div>
-      </div>
-      <label class="slider-wrap" title="Minimum transitive blast radius (project headers)">
-        <span>Blast &ge;</span>
-        <input id="blastSlider" type="range" min="0" max="150" value="0" step="1">
-        <span class="slider-val" id="blastVal">0</span>
-      </label>
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="search" type="search" aria-label="Search all headers" placeholder="Search" autocomplete="off" spellcheck="false" aria-controls="matches">
+      <kbd>/</kbd><span id="matches" hidden></span>
     </div>
+    <button id="info" aria-label="Graph options and guide" aria-controls="help" aria-expanded="false" title="Graph options and guide">⋯</button>
+    <div id="help" hidden>
+      <h1>{esc_heading}</h1>
+      <div class="refs" id="refs">{esc_sub}</div>
+      <div class="flex">
+        {THEME_SELECT}
+        <div class="group" id="zoom">
+          <button id="minus" aria-label="Zoom out" title="Zoom out (−)">−</button>
+          <button id="fit" title="Fit graph (F)">Fit</button>
+          <button id="plus" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        </div>
+      </div>
+      <div id="counts"></div><div id="summary"></div>
+      <div class="legend">
+        <span class="key entry">Public entry</span><span class="key">Header</span>
+        <span class="key bridge">Bridge</span><span class="key cut diff">Cut</span>
+        <span class="key cured diff">Cured</span><span class="key added diff">Added</span>
+      </div>
+      <p>Click a header to inspect its path and copy a CLI command. Drag to pan, scroll to zoom, press / to search, F to fit or Esc to clear.</p>
+      <p>Arrows point to included headers. Dashed edges were removed. The highlighted example follows real includes in one snapshot.</p>
+      <p>Bars count headers reaching each sink. The colored end shows the net change. Unchanged counts appear once.</p>
+      <p>Top bridges rank by exclusive headers (higher of Before and After in Diff), then reach. Click a bridge count to compare all routes.</p>
+    </div>
+  </header>
+  <div id="field">
+    <canvas id="graphCanvas" aria-label="Include paths. Use Find header to inspect a node by keyboard."></canvas>
+    <div id="empty" hidden></div><div id="tip" hidden></div>
   </div>
-  <div class="kpi-bar">
-    <div class="kpis">
-      <span class="kpi">Headers <b id="kpiHeaders">-</b></span>
-      <span class="kpi">Edges <b id="kpiEdges">-</b></span>
-      <span class="kpi warn">Poisoned <b id="kpiPoison">-</b></span>
-      <span class="kpi good">Wins <b id="kpiWins">-</b></span>
-      <span class="kpi">Median PP <b id="kpiMedian">-</b></span>
-    </div>
-    <span class="kpi-hint">Scroll zoom &middot; Drag pan &middot; Click node to inspect</span>
-  </div>
-  <div class="stage">
-    <canvas id="graphCanvas"></canvas>
-    <div class="zoom-box">
-      <button type="button" id="btnFit" title="Fit graph to view (F)">Fit</button>
-      <button type="button" id="btnZoomIn" title="Zoom in">+</button>
-      <button type="button" id="btnZoomOut" title="Zoom out">&minus;</button>
-      <button type="button" id="btnLabels" class="active" title="Toggle labels">Labels</button>
-    </div>
-    <div class="legend">
-      <span class="lg"><span class="lg-dot" style="background:#3fb950"></span>Cured</span>
-      <span class="lg"><span class="lg-dot" style="background:#d29922;box-shadow:0 0 0 1.5px #3fb950"></span>Shed Sink</span>
-      <span class="lg"><span class="lg-dash"></span>Cut Edge</span>
-      <span class="lg"><span class="lg-dot" style="background:#d29922"></span>Remaining</span>
-      <span class="lg"><span class="lg-dot" style="background:#f85149"></span>Added</span>
-      <span class="lg"><span class="lg-dot" style="background:#58a6ff"></span>Public</span>
-      <span class="lg"><span class="lg-dot" style="background:#6e7681"></span>Internal</span>
-      <span class="lg"><span class="lg-dia"></span>Banned Sink</span>
-    </div>
-    <div class="tooltip" id="tooltip"></div>
-    <aside class="inspector" id="inspector" aria-label="Node Inspector">
-      <div class="insp-head">
-        <div class="insp-title" id="inspTitle"></div>
-        <button type="button" class="insp-close" id="inspClose" aria-label="Close inspector">&times;</button>
-      </div>
-      <div class="insp-body" id="inspBody"></div>
-    </aside>
-  </div>
+  <div class="trail" hidden><div id="paths"></div></div>
+  <div id="detail"></div>
 </div>
+{replay_notice(report_path)}
 <script id="bssan-graph-data" type="application/json">{wire_json}</script>
 <script>
+{REPLAY_JS}
 {_HTML_JS}
 </script>
 </body>
@@ -3821,7 +3040,7 @@ def run_graph_cli(
         after_label=args.after_label,
         title=args.title,
     )
-    html_text = render_header_graph_html(payload, title=args.title)
+    html_text = render_header_graph_html(payload, title=args.title, report_path=args.out)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(html_text, encoding="utf-8")

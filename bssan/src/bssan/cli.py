@@ -9,6 +9,7 @@ Subcommands:
   matrix            Multi-variant x multi-compiler x multi-TU matrix (+ preflight, --merge/--only, --svg)
   diff              Multi-snapshot diff across 2..N saved JSONs (+ --fail-on-regressions, --svg)
   what-if-drop      In-memory #include removal simulator (exact before/after PP LOC & banned deltas)
+  explore           Inspect grid or graph reports with JSONL actions, WebP screenshots and exports
   guide             Concise command map & qualitative compile-time verification rules
 """
 
@@ -17,7 +18,9 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from .build import run_build_cli
@@ -43,6 +46,7 @@ BSSAN_SUBCOMMANDS: tuple[str, ...] = (
     "diff",
     "what-if-drop",
     "graph",
+    "explore",
     "guide",
 )
 
@@ -64,7 +68,11 @@ Commands:
   bssan diff a.json b.json [c.json...]  Multi-snapshot Pass 1/2/3 comparison + culprit scorecard,
                                         --fail-on-regressions / --max-regression-pct, and --svg
   bssan what-if-drop <dir> <hdr> --drop Simulate removing #include lines in-memory (no disk edits)
-  bssan graph --before-dir ... -o out.html Interactive 60fps HTML5 <canvas> multi-hop header-poison graph
+  bssan graph --before-dir ... -o out.html Interactive header graph. Add --json-out graph.json for data.
+                                        Agent API: await window.bssanGraph.step({scope:'all'})
+  bssan explore out.html frames         Grid or graph JSONL actions, WebP screenshots and JSON exports
+  bssan explore out.html --replay JSON  Replay a clicked selection once, saving WebP and JSON
+                                        (--viewport, --save-state, --restore)
   bssan guide                           Print this quick-reference map
 
 Qualitative Verification Rules:
@@ -94,6 +102,7 @@ Subcommands:
   diff a.json b.json [...]  Multi-snapshot Pass 1/2/3 diff (+ --fail-on-regressions, --svg)
   what-if-drop <dir> <hdr>  In-memory #include drop simulator (PP LOC & banned header impact)
   graph                     Interactive 60fps HTML5 <canvas> multi-hop header-poison graph explorer
+  explore REPORT OUTPUT_DIR Inspect a template grid or header graph, capture WebP and save state
   guide                     Concise command map & qualitative verification rules"""
 
 _MAIN_EPILOG = """\
@@ -218,6 +227,43 @@ def run_scan_cli(argv: list[str], *, prog: str = "bssan") -> int:
     return 1 if violations else 0
 
 
+def run_explore_cli(argv: list[str], *, prog: str = "bssan explore") -> int:
+    ap = argparse.ArgumentParser(
+        prog=prog,
+        description="Read JSON actions from stdin, one per line, and emit the resulting "
+        "state and WebP path. Requires Node.js 18+ and Chromium (BSSAN_CHROME).",
+        epilog='Send {} to capture the current view, or {"export":true} to also save JSON.',
+    )
+    ap.add_argument("report", type=Path, help="Trusted local grid or graph HTML report")
+    ap.add_argument("output_dir", type=Path, nargs="?",
+                    help="Parent directory for each run's files (optional for --replay)")
+    ap.add_argument("--viewport", default="1280x900", help="Screenshot size, e.g. 728x762")
+    start = ap.add_mutually_exclusive_group()
+    start.add_argument("--restore", type=Path, help="Load and capture a saved state or export first")
+    start.add_argument("--replay", metavar="JSON", help="Restore a clicked selection, save WebP and "
+                       "JSON, then exit. Defaults to a fresh temporary directory.")
+    ap.add_argument("--save-state", type=Path, help="Write the latest successful state to FILE")
+    args = ap.parse_args(argv)
+    if args.output_dir is None and args.replay is None:
+        ap.error("output_dir is required unless using --replay")
+    if not args.report.is_file():
+        ap.error(f"report not found: {args.report}")
+    node = shutil.which("node")
+    if not node:
+        ap.error("install Node.js 18+ to use explore")
+    cmd = [node, str(Path(__file__).with_name("explore.mjs")), str(args.report),
+           str(args.output_dir or tempfile.gettempdir()), "--viewport", args.viewport]
+    if args.replay is not None:
+        cmd.extend(["--replay", args.replay])
+    if args.restore:
+        cmd.extend(["--restore", str(args.restore)])
+    if args.save_state:
+        if args.save_state.resolve() == args.report.resolve():
+            ap.error("--save-state cannot overwrite the HTML report")
+        cmd.extend(["--save-state", str(args.save_state)])
+    return subprocess.run(cmd).returncode
+
+
 def run_guide_cli() -> int:
     sys.stdout.write(BSSAN_GUIDE_TEXT)
     return 0
@@ -241,6 +287,8 @@ def main(argv: list[str] | None = None) -> int:
             return run_whatif_cli(raw_argv[1:], prog="bssan what-if-drop")
         if head == "graph":
             return run_graph_cli(raw_argv[1:], prog="bssan graph")
+        if head == "explore":
+            return run_explore_cli(raw_argv[1:])
         if head == "guide":
             return run_guide_cli()
     return run_scan_cli(raw_argv, prog="bssan")

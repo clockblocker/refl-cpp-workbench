@@ -42,7 +42,29 @@ bssan build build-after/ --vs build-before/ --svg build-diff.svg --theme both
 bssan trace path/to/tu.cpp -p build/ --ladder
 bssan trace - -I include < snippet.cpp
 bssan trace after.json --vs before.json --svg trace-diff.svg --theme both
+bssan trace after.json --vs before.json --grid-html grid.html
 ```
+
+The standalone template grid opens in Tokyo Night. Use the sliders button below
+the grid for trace details, view, ordering and theme. By default **Compare** shows shared
+time in blue, decreases in green and increases in red. A tinted cell marks a family
+recorded on only one side. Its tint grows stronger with the square's size under
+**Area** or **Linear**. Trace limits can hide events, so the grid leaves missing times and deltas null.
+**Before** and **After** keep the same positions and scale. **Cost** ranks by the
+larger time. **Change** ranks by absolute difference and puts unmatched families last.
+Press `/` to find a family or click a square to pin its measurements.
+
+The stacked bars sum the visible families using the selected timing metric.
+Colors follow the grid legend. Muted segments show time reported on just one
+side. The difference above the bars is
+After minus Before. Inclusive times can overlap, so use the trace details for
+whole-file compile time. The larger total sets the bar scale. Both grid views
+use the largest family cost in either trace, even when it falls outside the grid.
+
+Hover a square to outline its slices in the bars. Hover a bar section to outline
+the families that contribute to it. Click either to pin the selection and dim
+unrelated items. Click it again or press Esc to clear. A slice smaller than one
+pixel appears as a thin line in the selection color.
 
 ### 4. Single-TU Compile-Time & Peak-RSS Matrix (`bssan matrix`)
 - Single-threaded (`-j1`) multi-variant × multi-compiler × multi-TU benchmark matrix with **fail-fast `-fsyntax-only` preflight** (`--no-preflight` escape hatch), **per-row atomic JSON checkpointing**, **`--merge EXISTING.json` + `--only v1,v2`**, and process-group `--timeout`.
@@ -69,7 +91,129 @@ bssan diff base.json cand.json --labels main,candidate --fail-on-regressions --s
 bssan what-if-drop /path/to/repo include/api.hpp --drop heavy.hpp --extra-flag=-mavx2
 ```
 
-### 7. Quick Reference (`bssan guide`)
+### 7. Header graph and agent navigation (`bssan graph`)
+
+```bash
+bssan graph --before-dir old/include --after-dir new/include -o graph.html --json-out graph.json
+```
+
+Use the JSON for exhaustive queries. The self-contained HTML also exposes
+`window.bssanGraph.observe()` for the current view and
+`await window.bssanGraph.step({sink: "<ostream>"})` to navigate and wait for redraw.
+Version 1 uses full header IDs, including angle brackets on system headers.
+
+Click a sink row to trace its paths. Click a header to reveal its clickable
+include chain, or press `/` to search. Press `F` to fit and `Esc` to clear.
+The **⋯** menu holds the legend, zoom controls, theme and report details.
+In the default theme, Diff shows reductions in green and increases in red. Unchanged
+counts appear once.
+
+Click the sink title or its **Bridges** count to compare routes. Reach counts project headers
+that reach the sink through each direct include. Exclusive counts those that
+would lose access if that edge alone disappeared. Shared headers have multiple
+routes into the sink through different direct includes. Each shared header
+counts once in the summary, even if it uses three or more direct includes.
+The top bridge ranks by exclusive count, then reach. Diff uses the larger
+count across the two snapshots for each measure.
+
+**Poison cuts** ranks removed edges by how many project headers would lose
+at least one sink in the Before graph after removing just that edge.
+**Shed sinks** lists the observed losses per header and the change in
+preprocessed lines. Several cuts can affect the same headers. These counts
+model the recorded include graph. Verify candidate edits with a fresh scan.
+
+#### Run a WebP capture loop
+
+Run the optional helper with Node.js 18+ and Chromium.
+Set `BSSAN_CHROME` to the browser executable if it isn't called `chromium`.
+Use a trusted local report generated with the agent API.
+
+```bash
+bssan explore graph.html frames --viewport 728x762 --save-state state.json <<'EOF'
+{}
+{"search":"Error.hpp","capture":false}
+{"scope":"all","fit":true}
+{"mode":"diff","sink":"<ostream>","select":"<ostream>","export":true}
+EOF
+bssan explore graph.html replay --viewport 728x762 --restore state.json </dev/null
+```
+
+For interactive use, keep stdin open. Write one JSON object per line, then read
+one response from stdout before choosing the next action. Each success includes
+`step`, `action`, `state` and, by default, an absolute `webp` path. Each run gets
+a new directory. Frames default to 1280 × 900 and include the inspector and
+breadcrumbs when a header is selected.
+Send `"capture":false` to skip the image. Close stdin to exit.
+An invalid action returns `step` and `error` so the agent can correct it.
+
+Set `"export":true` for a matching `json` file with the full filtered graph.
+The browser equivalent is `window.bssanGraph.exportView()` after awaiting a step.
+It includes the snapshot labels, camera, selected header, paths, all filtered nodes
+and edges, and each node's screen position in CSS pixels. Panning leaves offscreen
+nodes in the export with `on_screen: false`. Use `"capture":false,"export":true`
+for a data-only step.
+
+- Use `{}` to inspect the opening view. `search` returns matching IDs across both snapshots.
+- Set `mode` to `before`, `after` or `diff`. Single snapshots use `before`.
+- Set `sink` to a banned ID or set `scope` to `all`, `poison`, `cuts` or `wins`. The last two require Diff.
+- Pass `select` with an exact ID in the requested view, or `null` to clear it.
+  For example, send `{"scope":"all","select":"demo/Error.hpp"}` if search found that path.
+  Changing the view clears the previous selection unless you include it again.
+- Use relative `zoom`, `pan` as `[dx,dy]` in CSS pixels, or `"fit":true`.
+- Use `{"restore":state}` as a standalone action to replay a saved observation.
+  For exact screenshots, use the same report, browser, fonts and viewport.
+
+The state includes view counts, camera, snapshot-specific paths and up to ten
+direct neighbors in each direction for the selected header or focused sink.
+Neighbor counts cover the active snapshot, including edges outside the current filter.
+The `bridges` array lists direct edges with per-snapshot reach and exclusive
+counts. In cuts and wins views, `state.changes` contains the first ten rows
+and the full export contains the entire ranking under `changes`.
+The helper uses Chromium's private debugging pipe and requires no npm packages.
+
+### 8. Shared screenshots and sessions (`bssan explore`)
+
+Click a template, bar section, header or sink to copy a **`bssan explore --replay`
+command**. Paste it into chat with your question. The command includes the report
+path, selection, view settings and viewport. It needs access to the same trusted
+HTML file, Node.js 18+ and Chromium (set `BSSAN_CHROME` if needed). If the browser
+blocks copying, copy the selected text at the bottom of the report.
+
+Replay prints one JSON result with the selected data and paths to a WebP screenshot
+and full JSON export, then exits. By default these go in a fresh temporary
+directory. To keep them elsewhere, insert an output directory after the report path.
+Local files use their current path. Embedded reports use the original output path,
+so run relative paths from the directory where you generated the report.
+
+Use the [capture loop](#run-a-webp-capture-loop) with either a template grid or a header graph.
+Both expose `window.bssanView.observe()`, `step(action)` and `exportView()`.
+
+```bash
+bssan explore grid.html frames --save-state grid-state.json <<'EOF'
+{"search":"parse","capture":false}
+{"mode":"self","size":12,"rank":"change","display":"compare","export":true}
+EOF
+bssan explore grid.html replay --restore grid-state.json </dev/null
+```
+
+The grid accepts `mode` (`inclusive` or `self`), `scale` (`area` or `linear`),
+`size` (8, 12, 16 or `"all"`), `display` (`compare`, `before` or `after`) and
+`rank` (`cost` or `change`). Pass a full ID from `state.matches` to `select`.
+Selecting a family outside the current grid expands it to show all families.
+Use `{"segment":"increase","export":true}` to highlight the contributing families
+and export each one's `contribution_ms`. Other sections are `shared`, `decrease`,
+`before-only` and `after-only`. Selecting a family clears the pinned section.
+
+`--save-state` writes the latest successful observation after each step.
+`--restore` accepts that file or a full export and captures the restored view before
+processing stdin. Moving between report types carries over only the theme.
+Both selectors mark red–green colorblind-friendly themes with **◐**.
+Tokyo Night and Latte variants (`tokyo-night-cvd`, `latte-cvd`) use blue for decreases
+and gold or orange for increases. High Contrast (`high-contrast`) uses violet and yellow.
+The original themes are `tokyo-night`, `one-dark`, `mocha` and `latte`.
+To reproduce a screenshot, use the same report, browser, fonts and `--viewport`.
+
+### 9. Quick Reference (`bssan guide`)
 - Prints a concise command map and qualitative compile-time verification rules.
 
 ## JSON Schema Contract & Future Rust Port

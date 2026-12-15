@@ -635,10 +635,334 @@ def analyze_ninja_log(
     }
 
 
+def _is_valid_nonneg_num(v: Any) -> bool:
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    fv = float(v)
+    return math.isfinite(fv) and fv >= 0.0
+
+
 def _pct_delta(before: float | int, after: float | int) -> float | None:
-    if before == 0:
+    if not _is_valid_nonneg_num(before) or not _is_valid_nonneg_num(after):
+        return None
+    if float(before) == 0.0:
         return None
     return round(((float(after) - float(before)) / float(before)) * 100.0, 1)
+
+
+def _extract_compile_observations(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract normalized `kind == 'compile'` observations without overwriting duplicates."""
+    out: list[dict[str, Any]] = []
+    for idx, ev in enumerate(report.get("events") or []):
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("kind") != "compile":
+            continue
+
+        dur_raw = ev.get("dur_ms")
+        dur_val: int | float | None = None
+        if _is_valid_nonneg_num(dur_raw):
+            dur_val = int(dur_raw) if isinstance(dur_raw, int) else float(dur_raw)
+            if isinstance(dur_val, float) and dur_val.is_integer():
+                dur_val = int(dur_val)
+        else:
+            st_raw = ev.get("rel_start_ms")
+            en_raw = ev.get("rel_end_ms")
+            if (
+                _is_valid_nonneg_num(st_raw)
+                and _is_valid_nonneg_num(en_raw)
+                and float(en_raw) >= float(st_raw)
+            ):
+                diff = float(en_raw) - float(st_raw)
+                dur_val = int(diff) if diff.is_integer() else diff
+
+        raw_out = str(ev.get("output") or "").strip()
+        norm_out = re.sub(r"^(?:\./)+", "", raw_out.replace("\\", "/"))
+        raw_disp = str(ev.get("display_name") or "").strip().replace("\\", "/")
+        raw_tgt = str(ev.get("target") or "").strip().replace("\\", "/")
+        raw_src = str(ev.get("source_rel") or "").strip().replace("\\", "/")
+
+        if ": " in raw_disp:
+            d_tgt, d_src = raw_disp.split(": ", 1)
+            if not raw_tgt:
+                raw_tgt = d_tgt.strip()
+            if not raw_src:
+                raw_src = d_src.strip()
+
+        if norm_out and (not raw_src or not raw_tgt):
+            _, p_tgt, _, p_src = parse_ninja_output_display(norm_out)
+            if not raw_src:
+                raw_src = p_src
+            if not raw_tgt:
+                raw_tgt = "" if p_tgt == "(root)" else p_tgt
+
+        source_rel = re.sub(r"^(?:\./)+", "", raw_src)
+        norm_tgt = "" if raw_tgt in ("", "(root)") else raw_tgt
+        directory = str(ev.get("directory") or "").strip().replace("\\", "/")
+        if not directory:
+            directory = source_rel.rsplit("/", 1)[0] if "/" in source_rel else "."
+
+        display_name = raw_disp or (
+            f"{norm_tgt}: {source_rel}"
+            if (norm_tgt and source_rel)
+            else (source_rel or norm_out or f"tu#{idx}")
+        )
+
+        out.append(
+            {
+                "idx": idx,
+                "norm_out": norm_out,
+                "raw_out": raw_out,
+                "norm_tgt": norm_tgt,
+                "source_rel": source_rel,
+                "directory": directory,
+                "display_name": display_name,
+                "dur_ms": dur_val,
+                "exact_key": (norm_tgt, source_rel),
+            }
+        )
+    return out
+
+
+def match_compile_tus(
+    before: dict[str, Any],
+    after: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    One-to-one compile TU matcher shared by `compare_build_reports()` and `render_build_svg()`.
+
+    Rules:
+      1. Filter `kind == 'compile'` strictly; never fall back to non-compile jobs.
+      2. Match unambiguous exact `(target, source_rel)` identities first, consuming both sides.
+      3. Resolve duplicate exact identities only via unique matching normalized output path;
+         leave remaining ambiguous duplicates unmatched.
+      4. Allow source-only fallback only when exactly one unmatched non-ambiguous observation
+         exists on each side and target metadata is absent or compatible.
+      5. Retain all unmatched compile observations with the missing side set to `None`.
+    """
+    b_obs = _extract_compile_observations(before)
+    a_obs = _extract_compile_observations(after)
+
+    b_used: set[int] = set()
+    a_used: set[int] = set()
+    b_ambig: set[int] = set()
+    a_ambig: set[int] = set()
+    pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
+
+    b_by_exact: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    a_by_exact: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for o in b_obs:
+        if o["source_rel"]:
+            b_by_exact[o["exact_key"]].append(o)
+    for o in a_obs:
+        if o["source_rel"]:
+            a_by_exact[o["exact_key"]].append(o)
+
+    # Pass 1: exact (target, source_rel) matching
+    for ek in sorted(set(b_by_exact.keys()) & set(a_by_exact.keys())):
+        bl = b_by_exact[ek]
+        al = a_by_exact[ek]
+        if len(bl) == 1 and len(al) == 1:
+            pairs.append((bl[0], al[0]))
+            b_used.add(bl[0]["idx"])
+            a_used.add(al[0]["idx"])
+        else:
+            for o in bl:
+                b_ambig.add(o["idx"])
+            for o in al:
+                a_ambig.add(o["idx"])
+            b_by_out: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            a_by_out: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            for o in bl:
+                if o["norm_out"]:
+                    b_by_out[o["norm_out"]].append(o)
+            for o in al:
+                if o["norm_out"]:
+                    a_by_out[o["norm_out"]].append(o)
+            for nout in sorted(set(b_by_out.keys()) & set(a_by_out.keys())):
+                if len(b_by_out[nout]) == 1 and len(a_by_out[nout]) == 1:
+                    bo, ao = b_by_out[nout][0], a_by_out[nout][0]
+                    pairs.append((bo, ao))
+                    b_used.add(bo["idx"])
+                    a_used.add(ao["idx"])
+
+    # Also mark exact duplicates on a single side as ambiguous for fallback
+    for ek, bl in b_by_exact.items():
+        if len(bl) > 1:
+            for o in bl:
+                b_ambig.add(o["idx"])
+    for ek, al in a_by_exact.items():
+        if len(al) > 1:
+            for o in al:
+                a_ambig.add(o["idx"])
+
+    # Pass 2: strictly one-to-one source-only fallback with compatible/absent target
+    b_by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    a_by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for o in b_obs:
+        if o["idx"] not in b_used and o["idx"] not in b_ambig and o["source_rel"]:
+            b_by_src[o["source_rel"]].append(o)
+    for o in a_obs:
+        if o["idx"] not in a_used and o["idx"] not in a_ambig and o["source_rel"]:
+            a_by_src[o["source_rel"]].append(o)
+
+    for sr in sorted(set(b_by_src.keys()) & set(a_by_src.keys())):
+        bl = b_by_src[sr]
+        al = a_by_src[sr]
+        if len(bl) == 1 and len(al) == 1:
+            bo, ao = bl[0], al[0]
+            bt, at = bo["norm_tgt"], ao["norm_tgt"]
+            if bt == at or not bt or not at:
+                pairs.append((bo, ao))
+                b_used.add(bo["idx"])
+                a_used.add(ao["idx"])
+
+    matched: list[dict[str, Any]] = []
+    unmatched_before: list[dict[str, Any]] = []
+    unmatched_after: list[dict[str, Any]] = []
+
+    for m_i, (bo, ao) in enumerate(pairs):
+        bd = bo["dur_ms"]
+        ad = ao["dur_ms"]
+        if bd is None or ad is None:
+            if bd is not None:
+                unmatched_before.append(
+                    {
+                        "obs_key": f"b:{bo['idx']}:{bo['norm_tgt']}:{bo['source_rel']}:{bo['norm_out']}",
+                        "display_name": bo["display_name"],
+                        "before_display_name": bo["display_name"],
+                        "after_display_name": "",
+                        "target": bo["norm_tgt"],
+                        "before_target": bo["norm_tgt"],
+                        "after_target": "",
+                        "source_rel": bo["source_rel"],
+                        "before_source_rel": bo["source_rel"],
+                        "after_source_rel": "",
+                        "before_output": bo["norm_out"],
+                        "after_output": "",
+                        "directory": bo["directory"],
+                        "before_ms": bd,
+                        "after_ms": None,
+                        "delta_ms": None,
+                        "pct": None,
+                        "matched": False,
+                        "before_event_idx": bo["idx"],
+                        "after_event_idx": None,
+                    }
+                )
+            if ad is not None:
+                unmatched_after.append(
+                    {
+                        "obs_key": f"a:{ao['idx']}:{ao['norm_tgt']}:{ao['source_rel']}:{ao['norm_out']}",
+                        "display_name": ao["display_name"],
+                        "before_display_name": "",
+                        "after_display_name": ao["display_name"],
+                        "target": ao["norm_tgt"],
+                        "before_target": "",
+                        "after_target": ao["norm_tgt"],
+                        "source_rel": ao["source_rel"],
+                        "before_source_rel": "",
+                        "after_source_rel": ao["source_rel"],
+                        "before_output": "",
+                        "after_output": ao["norm_out"],
+                        "directory": ao["directory"],
+                        "before_ms": None,
+                        "after_ms": ad,
+                        "delta_ms": None,
+                        "pct": None,
+                        "matched": False,
+                        "before_event_idx": None,
+                        "after_event_idx": ao["idx"],
+                    }
+                )
+            continue
+        delta_ms = ad - bd
+        matched.append(
+            {
+                "obs_key": f"m:{m_i}:{ao['norm_tgt'] or bo['norm_tgt']}:{ao['source_rel']}:{ao['norm_out'] or bo['norm_out']}",
+                "display_name": ao["display_name"],
+                "before_display_name": bo["display_name"],
+                "after_display_name": ao["display_name"],
+                "target": ao["norm_tgt"] or bo["norm_tgt"],
+                "before_target": bo["norm_tgt"],
+                "after_target": ao["norm_tgt"],
+                "source_rel": ao["source_rel"] or bo["source_rel"],
+                "before_source_rel": bo["source_rel"],
+                "after_source_rel": ao["source_rel"],
+                "before_output": bo["norm_out"],
+                "after_output": ao["norm_out"],
+                "directory": ao["directory"],
+                "before_ms": bd,
+                "after_ms": ad,
+                "delta_ms": delta_ms,
+                "pct": _pct_delta(bd, ad),
+                "matched": True,
+                "before_event_idx": bo["idx"],
+                "after_event_idx": ao["idx"],
+            }
+        )
+
+    for ao in a_obs:
+        if ao["idx"] not in a_used and ao["dur_ms"] is not None:
+            unmatched_after.append(
+                {
+                    "obs_key": f"a:{ao['idx']}:{ao['norm_tgt']}:{ao['source_rel']}:{ao['norm_out']}",
+                    "display_name": ao["display_name"],
+                    "before_display_name": "",
+                    "after_display_name": ao["display_name"],
+                    "target": ao["norm_tgt"],
+                    "before_target": "",
+                    "after_target": ao["norm_tgt"],
+                    "source_rel": ao["source_rel"],
+                    "before_source_rel": "",
+                    "after_source_rel": ao["source_rel"],
+                    "before_output": "",
+                    "after_output": ao["norm_out"],
+                    "directory": ao["directory"],
+                    "before_ms": None,
+                    "after_ms": ao["dur_ms"],
+                    "delta_ms": None,
+                    "pct": None,
+                    "matched": False,
+                    "before_event_idx": None,
+                    "after_event_idx": ao["idx"],
+                }
+            )
+
+    for bo in b_obs:
+        if bo["idx"] not in b_used and bo["dur_ms"] is not None:
+            unmatched_before.append(
+                {
+                    "obs_key": f"b:{bo['idx']}:{bo['norm_tgt']}:{bo['source_rel']}:{bo['norm_out']}",
+                    "display_name": bo["display_name"],
+                    "before_display_name": bo["display_name"],
+                    "after_display_name": "",
+                    "target": bo["norm_tgt"],
+                    "before_target": bo["norm_tgt"],
+                    "after_target": "",
+                    "source_rel": bo["source_rel"],
+                    "before_source_rel": bo["source_rel"],
+                    "after_source_rel": "",
+                    "before_output": bo["norm_out"],
+                    "after_output": "",
+                    "directory": bo["directory"],
+                    "before_ms": bo["dur_ms"],
+                    "after_ms": None,
+                    "delta_ms": None,
+                    "pct": None,
+                    "matched": False,
+                    "before_event_idx": bo["idx"],
+                    "after_event_idx": None,
+                }
+            )
+
+    return {
+        "matched": matched,
+        "unmatched_before": unmatched_before,
+        "unmatched_after": unmatched_after,
+        "before_compile_count": len(b_obs),
+        "after_compile_count": len(a_obs),
+    }
 
 
 def compare_build_reports(
@@ -650,8 +974,10 @@ def compare_build_reports(
     """Compute whole-build & per-TU comparison between a baseline and candidate build."""
 
     def _metric_delta(key: str) -> dict[str, Any]:
-        bv = before.get(key, 0) or 0
-        av = after.get(key, 0) or 0
+        bv_raw = before.get(key)
+        av_raw = after.get(key)
+        bv = bv_raw if _is_valid_nonneg_num(bv_raw) else 0
+        av = av_raw if _is_valid_nonneg_num(av_raw) else 0
         d = round(av - bv, 2) if isinstance(bv, float) or isinstance(av, float) else (av - bv)
         return {
             "before": bv,
@@ -660,40 +986,20 @@ def compare_build_reports(
             "pct": _pct_delta(bv, av),
         }
 
-    # Match compile TUs by normalized display_name first, falling back to source_rel
-    b_comp = [e for e in (before.get("events") or []) if e.get("kind") == "compile"]
-    a_comp = [e for e in (after.get("events") or []) if e.get("kind") == "compile"]
-    if not b_comp and not a_comp:
-        b_comp = list(before.get("events") or [])
-        a_comp = list(after.get("events") or [])
-
-    b_by_disp: dict[str, dict[str, Any]] = {e["display_name"]: e for e in b_comp}
-    b_by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for e in b_comp:
-        b_by_src[e["source_rel"]].append(e)
-
-    matched: list[dict[str, Any]] = []
-    for ae in a_comp:
-        be = b_by_disp.get(ae["display_name"])
-        if be is None:
-            cands = b_by_src.get(ae["source_rel"]) or []
-            if len(cands) == 1:
-                be = cands[0]
-        if be is None:
-            continue
-        bd = int(be["dur_ms"])
-        ad = int(ae["dur_ms"])
-        matched.append(
-            {
-                "display_name": ae["display_name"],
-                "source_rel": ae["source_rel"],
-                "directory": ae["directory"],
-                "before_ms": bd,
-                "after_ms": ad,
-                "delta_ms": ad - bd,
-                "pct": _pct_delta(bd, ad),
-            }
-        )
+    match_res = match_compile_tus(before, after)
+    matched: list[dict[str, Any]] = [
+        {
+            "display_name": m["display_name"],
+            "source_rel": m["source_rel"],
+            "target": m["target"],
+            "directory": m["directory"],
+            "before_ms": m["before_ms"],
+            "after_ms": m["after_ms"],
+            "delta_ms": m["delta_ms"],
+            "pct": m["pct"],
+        }
+        for m in match_res["matched"]
+    ]
 
     speedups = sorted(
         (m for m in matched if m["delta_ms"] < 0),
@@ -708,6 +1014,9 @@ def compare_build_reports(
         key=lambda m: (-max(m["before_ms"], m["after_ms"]), m["display_name"]),
     )
 
+    b_tu = int(before.get("tu_count", 0)) if _is_valid_nonneg_num(before.get("tu_count", 0)) else 0
+    a_tu = int(after.get("tu_count", 0)) if _is_valid_nonneg_num(after.get("tu_count", 0)) else 0
+
     return {
         "before_label": before.get("label", "before"),
         "after_label": after.get("label", "after"),
@@ -715,9 +1024,9 @@ def compare_build_reports(
         "total_cpu_ms": _metric_delta("total_cpu_ms"),
         "compile_cpu_ms": _metric_delta("compile_cpu_ms"),
         "tu_count": {
-            "before": int(before.get("tu_count", 0)),
-            "after": int(after.get("tu_count", 0)),
-            "delta": int(after.get("tu_count", 0)) - int(before.get("tu_count", 0)),
+            "before": b_tu,
+            "after": a_tu,
+            "delta": a_tu - b_tu,
         },
         "effective_parallelism": _metric_delta("effective_parallelism"),
         "idle_tail_ms": _metric_delta("idle_tail_ms"),
@@ -1083,11 +1392,22 @@ def run_build_cli(argv: list[str], *, prog: str = "bssan build") -> int:
     if args.svg:
         from .svg import render_build_svg, write_svg_outputs
 
+        svg_comparison = comparison
+        if before_rep is not None:
+            full_top = max(
+                len(before_rep.get("events") or []),
+                len(report.get("events") or []),
+                1,
+            )
+            svg_comparison = compare_build_reports(
+                before_rep, report, top_n=full_top
+            )
+
         written = write_svg_outputs(
             args.svg,
             args.theme,
             lambda th: render_build_svg(
-                report, before=before_rep, comparison=comparison, theme=th
+                report, before=before_rep, comparison=svg_comparison, theme=th
             ),
         )
         for wp in written:

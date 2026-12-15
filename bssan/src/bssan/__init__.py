@@ -34,7 +34,7 @@ from .cache import (
     resolve_canon_roots,
     resolve_canonical_path,
 )
-from .cli import BSSAN_GUIDE_TEXT, BSSAN_SUBCOMMANDS, run_guide_cli
+from .cli import BSSAN_GUIDE_TEXT, BSSAN_SUBCOMMANDS, run_explore_cli, run_guide_cli
 from .core import (
     DEFAULT_BANNED_HEADERS,
     DEFAULT_TIDY_CHECKS,
@@ -276,6 +276,7 @@ __all__ = [
     "resolve_ref_or_path_readonly",
     "run_build_cli",
     "run_diff_cli",
+    "run_explore_cli",
     "run_graph_cli",
     "run_guide_cli",
     "run_matrix",

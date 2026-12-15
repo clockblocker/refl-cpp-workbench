@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -163,6 +164,42 @@ def _pct_delta(base: float | int | None, cur: float | int | None) -> float | Non
     return round(((float(cur) - float(base)) / float(base)) * 100.0, 1)
 
 
+def _norm_header_path(raw: Any) -> str:
+    if not isinstance(raw, str):
+        return ""
+    s = raw.strip().replace("\\", "/")
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
+def _is_valid_nonneg_int(v: Any) -> bool:
+    if isinstance(v, bool):
+        return False
+    if isinstance(v, int):
+        return v >= 0
+    if isinstance(v, float):
+        return math.isfinite(v) and v >= 0.0 and v.is_integer()
+    return False
+
+
+def _is_header_row_ok(row: Any) -> bool:
+    if not isinstance(row, dict):
+        return False
+    if row.get("timed_out"):
+        return False
+    if "ok" in row:
+        if row["ok"] is not True:
+            return False
+    else:
+        if str(row.get("error") or "").strip():
+            return False
+        st = str(row.get("status") or "").strip().upper()
+        if st in ("FAIL", "FAILED", "ERROR", "TIMEOUT", "TIMED_OUT"):
+            return False
+    return True
+
+
 def compute_multi_diff(
     snapshots: list[dict[str, Any]],
     labels: list[str],
@@ -191,10 +228,25 @@ def compute_multi_diff(
     ]
 
     # --- Pass 1 multi-snapshot diff ---
-    p1_maps = [
-        {h["header"]: h for h in (s.get("pass1") or {}).get("headers", [])}
-        for s in snapshots
-    ]
+    p1_maps: list[dict[str, dict[str, Any]]] = []
+    p1_dups: list[set[str]] = []
+    for s in snapshots:
+        smap: dict[str, dict[str, Any]] = {}
+        dups: set[str] = set()
+        for h in (s.get("pass1") or {}).get("headers", []):
+            if not isinstance(h, dict):
+                continue
+            hp = _norm_header_path(h.get("header"))
+            if not hp:
+                continue
+            if hp in smap or hp in dups:
+                dups.add(hp)
+                smap.pop(hp, None)
+            else:
+                smap[hp] = h
+        p1_maps.append(smap)
+        p1_dups.append(dups)
+
     all_headers = sorted(set().union(*(m.keys() for m in p1_maps)))
     p1_all_changed: list[dict[str, Any]] = []
     banned_changes: list[dict[str, Any]] = []
@@ -202,9 +254,18 @@ def compute_multi_diff(
     for hname in all_headers:
         if h_pats and not _matches_any(hname, h_pats):
             continue
-        pp_locs: list[int | None] = [
-            m[hname]["pp_loc"] if hname in m else None for m in p1_maps
-        ]
+        pp_locs: list[int | None] = []
+        valid_rows: list[dict[str, Any] | None] = []
+        for idx, m in enumerate(p1_maps):
+            row_h = m.get(hname)
+            if row_h is not None and hname not in p1_dups[idx] and _is_header_row_ok(row_h):
+                valid_rows.append(row_h)
+                raw_loc = row_h.get("pp_loc")
+                pp_locs.append(int(raw_loc) if _is_valid_nonneg_int(raw_loc) else None)
+            else:
+                valid_rows.append(None)
+                pp_locs.append(None)
+
         base_loc = pp_locs[0]
         deltas = [
             (v - base_loc) if (v is not None and base_loc is not None) else None
@@ -212,16 +273,26 @@ def compute_multi_diff(
         ]
         pcts = [_pct_delta(base_loc, v) for v in pp_locs]
 
+        base_row = valid_rows[0]
+        base_has_failed = (hname in p1_maps[0] and base_row is None) or (hname in p1_dups[0])
         base_banned = (
-            (p1_maps[0][hname].get("banned") or {}) if hname in p1_maps[0] else {}
+            base_row.get("banned")
+            if (base_row is not None and isinstance(base_row.get("banned"), dict))
+            else {}
         )
         per_snap_new: list[dict[str, list[str]]] = [{}]
         per_snap_removed: list[dict[str, list[str]]] = [{}]
         any_banned_change = False
         for idx in range(1, len(snapshots)):
+            cur_row = valid_rows[idx]
+            cur_has_failed = (hname in p1_maps[idx] and cur_row is None) or (hname in p1_dups[idx])
+            if base_has_failed or cur_has_failed:
+                per_snap_new.append({})
+                per_snap_removed.append({})
+                continue
             cur_banned = (
-                (p1_maps[idx][hname].get("banned") or {})
-                if hname in p1_maps[idx]
+                cur_row.get("banned")
+                if (cur_row is not None and isinstance(cur_row.get("banned"), dict))
                 else {}
             )
             new_b = {
@@ -830,9 +901,11 @@ def run_diff_cli(argv: list[str], *, prog: str = "bssan diff") -> int:
         diff_data["regressions"] = regressions
         diff_data["passed"] = len(regressions) == 0
 
-    # Strip internal _all_changed list before JSON serialization
+    # Strip internal _all_changed list before JSON serialization,
+    # keeping a local reference for SVG rendering.
+    p1_all_changed = None
     if isinstance(diff_data.get("pass1"), dict):
-        diff_data["pass1"].pop("_all_changed", None)
+        p1_all_changed = diff_data["pass1"].pop("_all_changed", None)
 
     if args.json_out:
         raw = json.dumps(diff_data, indent=2) + "\n"
@@ -846,10 +919,16 @@ def run_diff_cli(argv: list[str], *, prog: str = "bssan diff") -> int:
     if args.svg:
         from .svg import render_diff_svg, write_svg_outputs
 
+        svg_diff = diff_data
+        if p1_all_changed is not None and isinstance(diff_data.get("pass1"), dict):
+            svg_diff = dict(diff_data)
+            svg_diff["pass1"] = dict(diff_data["pass1"])
+            svg_diff["pass1"]["_all_changed"] = p1_all_changed
+
         written = write_svg_outputs(
             args.svg,
             args.theme,
-            lambda th: render_diff_svg(diff_data, snapshots=snapshots, theme=th),
+            lambda th: render_diff_svg(svg_diff, snapshots=snapshots, theme=th),
         )
         for wp in written:
             print(f"[bssan diff] wrote SVG: {wp}", file=sys.stderr)

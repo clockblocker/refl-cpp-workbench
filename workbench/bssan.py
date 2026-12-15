@@ -122,7 +122,7 @@ from bssan import (  # noqa: E402
     strip_template_args,
     write_svg_outputs,
 )
-from bssan.cli import BSSAN_GUIDE_TEXT, BSSAN_SUBCOMMANDS, main, run_guide_cli  # noqa: E402
+from bssan.cli import BSSAN_GUIDE_TEXT, BSSAN_SUBCOMMANDS, main, run_explore_cli, run_guide_cli  # noqa: E402
 from bssan.core import run_whatif_cli  # noqa: E402
 
 # Reflect-cpp-specific optional external-dependency format subdirs/shims excluded by default
@@ -275,6 +275,8 @@ def dispatch_workbench_bssan_subcommand(
             default_excludes=default_reflect_cpp_excludes("c++20"),
             default_extra_include_subdirs=["include/rfl/thirdparty"],
         )
+    if subcmd == "explore":
+        return run_explore_cli(argv, prog="refl-wb bssan explore")
     if subcmd == "guide":
         return run_guide_cli()
     raise ValueError(f"Unknown bssan subcommand: {subcmd!r}")

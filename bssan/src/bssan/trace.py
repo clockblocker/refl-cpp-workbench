@@ -628,6 +628,8 @@ def parse_time_trace(
     codegen_agg: dict[str, list[float]] = {}
     # Track which (kind, family) keys came from raw lambda/closure details
     lambda_fam_keys: set[tuple[str, str]] = set()
+    fe_spans: list[tuple[float, float]] = []
+    be_spans: list[tuple[float, float]] = []
 
     for ev in events:
         if not isinstance(ev, dict):
@@ -643,6 +645,14 @@ def parse_time_trace(
 
         if name in tracked_set:
             totals_us[name] += dur_f
+        if name == "Frontend" and dur_f > 0.0:
+            ts_p = ev.get("ts")
+            if isinstance(ts_p, (int, float)):
+                fe_spans.append((float(ts_p), float(ts_p) + dur_f))
+        elif name == "Backend" and dur_f > 0.0:
+            ts_p = ev.get("ts")
+            if isinstance(ts_p, (int, float)):
+                be_spans.append((float(ts_p), float(ts_p) + dur_f))
 
         ev_args = ev.get("args")
         detail = ev_args.get("detail") if isinstance(ev_args, dict) else None
@@ -765,6 +775,26 @@ def parse_time_trace(
     while ev_stack:
         _pop_frame()
 
+    # Detect overlapping Frontend/Backend (or nested duplicate phase) spans
+    fe_be_overlap = False
+    for fs, fe in fe_spans:
+        for bs, be in be_spans:
+            if min(fe, be) - max(fs, bs) > 1e-3:
+                fe_be_overlap = True
+                break
+        if fe_be_overlap:
+            break
+    if not fe_be_overlap:
+        for span_list in (fe_spans, be_spans):
+            if len(span_list) > 1:
+                ordered = sorted(span_list)
+                for (_, e1), (s2, _) in zip(ordered, ordered[1:]):
+                    if e1 - s2 > 1e-3:
+                        fe_be_overlap = True
+                        break
+            if fe_be_overlap:
+                break
+
     totals_ms = {k: round(v / 1000.0, 2) for k, v in totals_us.items()}
     exec_ms = totals_ms.get("ExecuteCompiler", 0.0)
     if exec_ms <= 0.0:
@@ -806,6 +836,7 @@ def parse_time_trace(
             {
                 "symbol": shorten(sym, 140),
                 "demangled": shorten(dname, 140),
+                "full_demangled": dname,
                 "count": int(cnt),
                 "total_ms": ms,
                 "max_ms": round(mx_us / 1000.0, 2),
@@ -823,6 +854,7 @@ def parse_time_trace(
     top_opt_function_families = [
         {
             "family": shorten(fam, 130),
+            "full_family": fam,
             "count": int(vals[0]),
             "total_ms": round(vals[1] / 1000.0, 2),
             "pct": _pct(vals[1] / 1000.0),
@@ -833,6 +865,7 @@ def parse_time_trace(
     top_run_passes = [
         {
             "name": shorten(pname, 110),
+            "full_name": pname,
             "count": int(vals[0]),
             "total_ms": round(vals[1] / 1000.0, 2),
             "max_ms": round(vals[2] / 1000.0, 2),
@@ -889,6 +922,7 @@ def parse_time_trace(
 
     return {
         "totals_ms": totals_ms,
+        "frontend_backend_overlap": fe_be_overlap,
         "phase_breakdown": phase_breakdown,
         "trace_instantiation_events": len(inst_intervals),
         "max_instantiation_depth": max_depth,
@@ -897,6 +931,7 @@ def parse_time_trace(
             {
                 "kind": k,
                 "name": shorten(d, 120),
+                "full_name": d,
                 "count": int(v[0]),
                 "total_ms": round(v[1] / 1000.0, 2),
                 "max_ms": round(v[2] / 1000.0, 2),
@@ -916,6 +951,7 @@ def parse_time_trace(
             {
                 "kind": k,
                 "family": shorten(f, 120),
+                "full_family": f,
                 "count": int(v[0]),
                 "self_ms": round(v[1] / 1000.0, 2),
                 "pct": _pct(v[1] / 1000.0),
@@ -926,6 +962,7 @@ def parse_time_trace(
             {
                 "kind": k,
                 "family": shorten(f, 120),
+                "full_family": f,
                 "outer_count": int(v[0]),
                 "total_count": int(self_by_fam[(k, f)][0]),
                 "inclusive_ms": round(v[1] / 1000.0, 2),
@@ -2402,7 +2439,7 @@ def run_trace_cli(
 
         args.grid_html.parent.mkdir(parents=True, exist_ok=True)
         args.grid_html.write_text(
-            render_template_grid_html(result, before_res), encoding="utf-8"
+            render_template_grid_html(result, before_res, report_path=args.grid_html), encoding="utf-8"
         )
         print(f"[bssan trace] wrote grid HTML: {args.grid_html}", file=sys.stderr)
 

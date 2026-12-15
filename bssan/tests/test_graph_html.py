@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -263,10 +264,154 @@ class TestPass1IngestionAndDiff(unittest.TestCase):
         self.assertEqual(payload["summary"]["shed_sink_headers"], 4)
         self.assertEqual(payload["summary"]["eliminated_headers"], 2)  # Error, Result (rfl.hpp still includes json.hpp -> iostream)
 
+    def _check_model(self, payload: dict, checks: str) -> None:
+        script = gh._GRAPH_MODEL_JS + r"""
+const assert = require('node:assert/strict');
+const model = graphModel(JSON.parse(require('node:fs').readFileSync(0, 'utf8')));
+const get = id => model.nodes.find(n => n.id === id);
+const ids = nodes => [...nodes].map(n => n.id);
+"""
+        result = subprocess.run(
+            ["node", "-e", script + checks],
+            input=json.dumps(gh.encode_compact_wire_payload(payload)),
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_exclusive_bridge_reach_and_cut_rankings(self) -> None:
+        # A is shared. B and C form a cycle and both depend on B's include.
+        # Only D itself needs its direct edge. E and F lose the sink if F → A goes.
+        before = gh.graph_from_pass1_report({"results": [
+            {"header": "A", "direct_project_includes": ["B", "D"]},
+            {"header": "B", "direct_project_includes": ["C"], "direct_system_includes": ["sstream"]},
+            {"header": "C", "direct_project_includes": ["B"]},
+            {"header": "D", "direct_system_includes": ["sstream"]},
+            {"header": "E", "direct_project_includes": ["F"]},
+            {"header": "F", "direct_project_includes": ["A"]},
+        ]})
+        after = gh.graph_from_pass1_report({"results": [{"header": h} for h in "ABCDEF"]})
+        self._check_model(gh.build_graph_payload(before, after), r"""
+const [b,d] = model.leads(get('<sstream>'),3);
+assert.deepEqual(ids([b.from,d.from]), ['B','D']);
+assert.deepEqual(model.impact.get(b).reach.slice(1,3), [5,0]);
+assert.deepEqual(model.impact.get(d).reach.slice(1,3), [4,0]);
+assert.equal(model.impact.get(b).exclusive[1], 2);
+assert.equal(model.impact.get(d).exclusive[1], 1);
+const cuts = model.view(3, 'cuts').changes;
+const impact = (id, dst) => cuts.find(c => c.id === id && c.include === dst).exclusive;
+assert.equal(impact('B','<sstream>'), 2);
+assert.equal(impact('A','B'), 0);
+assert.equal(impact('F','A'), 2);
+assert.equal(model.view(3,'wins').changes.length, 6);
+""")
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_sink_paths_never_stitch_snapshots_together(self) -> None:
+        # A -> B exists only before, B -> <sstream> only after. The
+        # union also contains a cycle and a real, eliminated iostream path.
+        def snapshot(after: bool) -> dict:
+            return gh.graph_from_pass1_report({
+                "results": [
+                    {"header": "A.hpp", "direct_project_includes": [] if after else ["B.hpp"]},
+                    {"header": "B.hpp", "direct_project_includes": ["C.hpp"],
+                     "direct_system_includes": ["sstream"] if after else ["iostream"]},
+                    {"header": "C.hpp", "direct_project_includes": ["B.hpp"]},
+                ]
+            })
+
+        payload = gh.build_graph_payload(snapshot(False), snapshot(True))
+        self._check_model(payload, r"""
+assert.equal(model.start.id, '<iostream>');
+const diff = model.view(3, 'sink', get('<sstream>'));
+assert.deepEqual(ids(diff.visible), ['<sstream>', 'B.hpp', 'C.hpp']);
+assert.equal(diff.links.length, 3);
+assert.deepEqual(ids(diff.bridges), ['B.hpp']);
+assert.deepEqual(model.chain(diff, get('A.hpp'), 2), []);
+assert.deepEqual(model.chain(diff, get('C.hpp'), 1), []);
+assert.deepEqual(ids(model.chain(diff, get('C.hpp'), 2)), ['C.hpp', 'B.hpp', '<sstream>']);
+assert.equal(model.view(2, 'sink', model.start).visible.size, 0);
+assert.equal(model.view(1, 'sink', model.start).visible.size, 4);
+assert.equal(model.view(3, 'all').links.length, model.edges.length);
+assert.deepEqual(ids(model.examples(model.view(3, 'sink', model.start), 3)[0]),
+                 ['A.hpp', 'B.hpp', '<iostream>']);
+""")
+
+    @unittest.skipUnless(
+        shutil.which("node") and os.environ.get("BSSAN_CHROME"),
+        "set BSSAN_CHROME and install Node to run the browser capture test",
+    )
+    def test_graph_agent_webp_loop(self) -> None:
+        payload = gh.build_graph_payload(*self._sample_before_after())
+        runner = _BSSAN_SRC.parent / "tools" / "graph-agent.mjs"
+        actions = [
+            {"sink": "<sstream>", "select": "rfl/internal/Error.hpp", "export": True},
+            {"mode": "after", "select": "missing.hpp"},
+            {"search": "Error.hpp", "capture": False, "export": True},
+            {"mode": "after"},
+            {"mode": "diff", "scope": "all", "zoom": 2, "pan": [10, 5]},
+            {"fit": True},
+            {"select": "rfl.hpp", "zoom": 0.5, "theme": "mocha", "export": True},
+            {"fit": True, "pan": [100, 100]},
+            {"select": "rfl/internal/Error.hpp", "fit": True, "pan": [100, 100]},
+            {"restore": {"version": 1, "view": "graph"}, "capture": False},
+            {"capture": False},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "graph.html"
+            report.write_text(gh.render_header_graph_html(payload), encoding="utf-8")
+            run = subprocess.run(
+                ["node", str(runner), str(report), tmp],
+                input="".join(json.dumps(a) + "\n" for a in actions),
+                text=True, capture_output=True, timeout=30, check=False,
+            )
+            self.assertEqual(run.returncode, 0, run.stderr)
+            rows = [json.loads(line) for line in run.stdout.splitlines()]
+            self.assertEqual(len(rows), len(actions))
+            view = json.loads(Path(rows[0]["json"]).read_text(encoding="utf-8"))
+            self.assertEqual(view["state"], rows[0]["state"])
+            self.assertEqual(len(view["nodes"]), view["state"]["nodes"])
+            self.assertEqual(len(view["edges"]), view["state"]["edges"])
+            self.assertIn(
+                {"src": "rfl/internal/Error.hpp", "dst": "<sstream>", "presence": "before"},
+                view["edges"],
+            )
+            self.assertNotIn("json", rows[1])
+            self.assertEqual(json.loads(Path(rows[2]["json"]).read_text())["state"], rows[2]["state"])
+            self.assertEqual(rows[0]["state"]["paths"][0]["ids"][-2:], ["rfl/internal/Error.hpp", "<sstream>"])
+            self.assertIn("Unknown header", rows[1]["error"])
+            self.assertEqual(rows[2]["state"]["mode"], "diff")
+            self.assertEqual(rows[2]["state"]["matches"], ["rfl/internal/Error.hpp"])
+            self.assertEqual(rows[3]["state"]["nodes"], 0)
+            self.assertEqual(rows[4]["state"]["edges"], len(payload["edges"]))
+            self.assertEqual(rows[4]["state"]["camera"]["k"], 2)
+            self.assertEqual(rows[5]["state"]["camera"], {"x": 0, "y": 0, "k": 1})
+            self.assertEqual(rows[6]["state"]["camera"]["k"], 0.5)
+            self.assertEqual(rows[7]["state"]["camera"], {"x": 100, "y": 100, "k": 1})
+            self.assertEqual(rows[8]["state"]["camera"], rows[7]["state"]["camera"])
+            self.assertIn("error", rows[9])
+            self.assertEqual(rows[8]["state"], rows[10]["state"])
+            replay = subprocess.run(
+                ["node", str(runner), str(report), tmp, "--restore", rows[6]["json"]],
+                input="", text=True, capture_output=True, timeout=30, check=False,
+            )
+            self.assertEqual(replay.returncode, 0, replay.stderr)
+            restored = json.loads(replay.stdout)
+            self.assertEqual(restored["state"], rows[6]["state"])
+            self.assertEqual(Path(restored["webp"]).read_bytes(), Path(rows[6]["webp"]).read_bytes())
+            for i, row in enumerate(rows):
+                if i in (1, 2, 9, 10):
+                    self.assertNotIn("webp", row)
+                else:
+                    frame = Path(row["webp"]).read_bytes()
+                    self.assertEqual(frame[:4], b"RIFF")
+                    self.assertEqual(frame[8:12], b"WEBP")
+
     def test_single_snapshot_and_html_rendering(self) -> None:
         bg, ag = self._sample_before_after()
         payload = gh.build_graph_payload(bg, ag)
-        html_doc = gh.render_header_graph_html(payload, title="Test </script> Escape")
+        title = "Test </script> <!-- Escape"
+        html_doc = gh.render_header_graph_html(payload, title=title)
 
         # Zero external script/css URLs
         self.assertNotRegex(html_doc, r'<script[^>]+src=')
@@ -290,6 +435,7 @@ class TestPass1IngestionAndDiff(unittest.TestCase):
         assert data_m is not None
         wire = json.loads(data_m.group(1).replace("<\\/", "</"))
         self.assertEqual(wire["v"], 1)
+        self.assertEqual(wire["t"], title)
         self.assertTrue(all(isinstance(e[0], int) and isinstance(e[1], int) for e in wire["e"]))
 
         # Verify zero JS syntax errors via `node --check` when available
