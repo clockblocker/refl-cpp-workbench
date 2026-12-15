@@ -5771,6 +5771,181 @@ class TestAuditCFeedbackFixes(unittest.TestCase):
                 )
             self.assertEqual(err_off.getvalue(), "")
 
+    def test_round7_followups_has_include_probes_llvm_nm_version_and_partial_footnote(self) -> None:
+        import contextlib
+        import io
+        import shutil
+        import subprocess
+        from bssan.core import print_report
+        from bssan.trace import Colors, find_companion_tool
+
+        with tempfile.TemporaryDirectory(prefix="bssan-r7-fu-") as td:
+            root = Path(td)
+            cdir = root / "cache"
+            inc_a = root / "wt_a" / "include"
+            inc_b = root / "wt_b" / "include"
+            inc_a.mkdir(parents=True)
+            inc_b.mkdir(parents=True)
+
+            # 1. Literal __has_include(<expected>) + __has_include("opt_hook.hpp") survives unrelated
+            #    headers added in wt_b (100% cache hit), while adding opt_hook.hpp invalidates cleanly,
+            #    and macro-computed __has_include(HDR_MACRO) conservatively falls back to include_tree_hash.
+            lit_src = (
+                "#pragma once\n"
+                "#if __has_include(<expected>)\n#endif\n"
+                '#if __has_include("opt_hook.hpp")\n#include "opt_hook.hpp"\n#endif\n'
+                "inline int lit_fn() { return 1; }\n"
+            )
+            mac_src = (
+                "#pragma once\n"
+                '#define MY_OPT "opt_hook.hpp"\n'
+                "#if __has_include(MY_OPT)\n#endif\n"
+                "inline int mac_fn() { return 2; }\n"
+            )
+            for inc in (inc_a, inc_b):
+                (inc / "lit.hpp").write_text(lit_src, encoding="utf-8")
+                (inc / "mac.hpp").write_text(mac_src, encoding="utf-8")
+            # wt_b adds unrelated headers elsewhere
+            (inc_b / "extra").mkdir()
+            for idx in range(4):
+                (inc_b / "extra" / f"unrel_{idx}.hpp").write_text("#pragma once\n", encoding="utf-8")
+
+            r_a = run_scan(
+                make_default_namespace(
+                    header_root=inc_a,
+                    headers=["lit.hpp", "mac.hpp"],
+                    includes=[str(inc_a)],
+                    passes="includes",
+                    cache_dir=cdir,
+                    jobs=1,
+                )
+            )
+            self.assertEqual(r_a["pass1"]["cache_hits"], 0)
+            r_b = run_scan(
+                make_default_namespace(
+                    header_root=inc_b,
+                    headers=["lit.hpp", "mac.hpp"],
+                    includes=[str(inc_b)],
+                    passes="includes",
+                    cache_dir=cdir,
+                    jobs=1,
+                )
+            )
+            # lit.hpp HITS across worktrees despite 4 unrelated files; mac.hpp conservatively MISSES
+            self.assertEqual(r_b["pass1"]["cache_hits"], 1)
+            self.assertEqual(r_b["pass1"]["cache_misses"], 1)
+
+            # Adding opt_hook.hpp in wt_b MUST invalidate lit.hpp's literal probe!
+            (inc_b / "opt_hook.hpp").write_text("#pragma once\n#include <sstream>\n", encoding="utf-8")
+            r_b2 = run_scan(
+                make_default_namespace(
+                    header_root=inc_b,
+                    headers=["lit.hpp"],
+                    includes=[str(inc_b)],
+                    passes="includes",
+                    cache_dir=cdir,
+                    jobs=1,
+                )
+            )
+            self.assertEqual(r_b2["pass1"]["cache_hits"], 0)
+            self.assertIn("sstream", r_b2["pass1"]["headers"][0]["banned"])
+
+            # 2. find_companion_tool prefers llvm-nm even under --cxx g++ when llvm-nm is on PATH
+            if shutil.which("llvm-nm") and shutil.which("g++"):
+                picked = find_companion_tool("g++", ("llvm-nm", "nm"))
+                self.assertIsNotNone(picked)
+                self.assertIn("llvm-nm", Path(str(picked)).name)
+                # Verify GCC C++20 generic lambda .o demangles cleanly with --cxx g++
+                src_b = root / "g_before.cpp"
+                src_a = root / "g_after.cpp"
+                src_b.write_text("int g_entry(int x) { return x + 1; }\n", encoding="utf-8")
+                src_a.write_text(
+                    "template <class F> __attribute__((noinline)) int run_lam(F f, int x) { return f(x); }\n"
+                    "int g_entry(int x) {\n"
+                    "  auto lam = []<int N>(auto v) __attribute__((noinline)) { volatile int t = v + N; return t * 3; };\n"
+                    "  return lam.template operator()<1>(x) + lam.template operator()<2>(x);\n"
+                    "}\n",
+                    encoding="utf-8",
+                )
+                ob, oa = root / "gb.o", root / "ga.o"
+                subprocess.run(["g++", "-std=c++20", "-O2", "-c", str(src_b), "-o", str(ob)], check=True)
+                subprocess.run(["g++", "-std=c++20", "-O2", "-c", str(src_a), "-o", str(oa)], check=True)
+                ej = root / "g_elf.json"
+                self.assertEqual(
+                    bssan_main(["elf-diff", str(ob), str(oa), "--cxx", "g++", "--json", str(ej)]),
+                    0,
+                )
+                erep = json.loads(ej.read_text(encoding="utf-8"))
+                self.assertFalse(
+                    any(r["family"].startswith("_ZZ") for r in erep["grown_families"]),
+                    f"Expected demangled GCC C++20 lambda families, got {erep['grown_families']}",
+                )
+
+            # 3. <version> + __cpp_lib_* suppression against clang-tidy (incl. no-angle-bracket message)
+            if shutil.which("clang-tidy"):
+                (inc_a / "ver_hdr.hpp").write_text(
+                    "#ifndef VER_HDR_HPP_\n"
+                    "#define VER_HDR_HPP_\n"
+                    "#include <version>\n"
+                    "#if defined(__cpp_lib_expected)\n"
+                    "inline constexpr int has_exp = 1;\n"
+                    "#else\n"
+                    "inline constexpr int has_exp = 0;\n"
+                    "#endif\n"
+                    "#endif\n",
+                    encoding="utf-8",
+                )
+                rv = run_scan(
+                    make_default_namespace(
+                        header_root=inc_a,
+                        headers=["ver_hdr.hpp"],
+                        includes=[str(inc_a)],
+                        passes="hygiene",
+                        no_tidy=False,
+                        no_cache=True,
+                        jobs=1,
+                    )
+                )
+                ver_unused = [
+                    f for f in rv["pass2"]["findings"]
+                    if f["check"] == "include-cleaner:unused" and "version" in f["message"]
+                ]
+                self.assertEqual(ver_unused, [], f"Expected <version> unused warning suppressed, got {ver_unused}")
+
+            # 4. Partial-scan dominator table displays ~ prefix and footnote
+            fake_rep = {
+                "pass1": {
+                    "headers_scanned": 3,
+                    "max_pp_loc": 30000,
+                    "median_pp_loc": 25000,
+                    "headers_with_banned": 0,
+                    "preprocess_failures": 0,
+                    "cache_hits": 0,
+                    "cache_misses": 3,
+                    "headers": [],
+                    "culprits": [],
+                    "top_fan_in": [],
+                    "top_cut_edges": [
+                        {
+                            "from_header": "TypeTraits.hpp",
+                            "to_header": "<memory>",
+                            "freed_includes": 96,
+                            "est_freed_pp_loc": 24061,
+                            "consumer_fan_in": 1,
+                            "leverage_score": 24061,
+                            "freed_banned": [],
+                            "partial_scan_siblings": 36,
+                        }
+                    ],
+                }
+            }
+            out_buf = io.StringIO()
+            with contextlib.redirect_stdout(out_buf):
+                print_report(fake_rep, None, [], make_default_namespace(), Colors(False))
+            out_txt = out_buf.getvalue()
+            self.assertIn("~24,061", out_txt)
+            self.assertIn("upper-bound estimate from a partial --headers scan (up to 36 unscanned sibling", out_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import threading
 from pathlib import Path
@@ -29,8 +30,14 @@ from typing import Any
 
 from .trace import run_subprocess_guarded
 
-CACHE_SCHEMA_VERSION = 2
+CACHE_SCHEMA_VERSION = 3
 MAX_LRU_SLOTS = 4
+
+_CACHE_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+_CACHE_LINE_COMMENT_RE = re.compile(r"//[^\n]*")
+_HAS_INCLUDE_CALL_RE = re.compile(r"\b__has_include\s*\(([^)\n]*)\)")
+_HAS_INCLUDE_NEXT_RE = re.compile(r"\b__has_include_next\b")
+_HAS_INCLUDE_LITERAL_RE = re.compile(r'^\s*(<([^>\n]+)>|"([^"\n]+)")\s*$')
 
 _SYSTEM_PREFIXES = ("/usr/", "/lib/", "/Library/Developer/")
 
@@ -309,7 +316,7 @@ class DepHashCache:
 
         self._lock = threading.Lock()
         self._sha_memo: dict[str, str | None] = {}
-        self._has_inc_memo: dict[str, bool] = {}
+        self._has_inc_memo: dict[str, tuple[list[tuple[str, str]], bool]] = {}
         self._stat_memo: dict[str, tuple[int, int] | None] = {}
         self._dot_tidy_memo: dict[str, str | None] = {}
 
@@ -412,20 +419,74 @@ class DepHashCache:
             except OSError:
                 pass
 
-    def file_uses_has_include(self, path: Path | str) -> bool:
+    def extract_has_include_probes(
+        self, path: Path | str
+    ) -> tuple[list[tuple[str, str]], bool]:
+        """
+        Parse `__has_include(...)` occurrences from a C++ header (ignoring comments).
+
+        Returns `(literal_probes, needs_full_tree_hash)` where each literal probe is
+        `("<" | '"', target)`. Macro-computed `__has_include(MACRO)` or
+        `__has_include_next(...)` sets `needs_full_tree_hash = True`.
+        """
         norm = os.path.normpath(str(Path(path).resolve()))
         with self._lock:
-            if norm in self._has_inc_memo:
-                return self._has_inc_memo[norm]
-        found = False
+            cached = self._has_inc_memo.get(norm)
+            if cached is not None:
+                return cached
+        probes: list[tuple[str, str]] = []
+        needs_tree = False
         try:
-            with open(norm, "rb") as fh:
-                found = b"__has_include" in fh.read()
+            raw_bytes = Path(norm).read_bytes()
         except OSError:
-            found = False
+            raw_bytes = b""
+        if b"__has_include" in raw_bytes:
+            text = raw_bytes.decode("utf-8", errors="replace")
+            cleaned = _CACHE_LINE_COMMENT_RE.sub(
+                "", _CACHE_BLOCK_COMMENT_RE.sub("", text)
+            )
+            if _HAS_INCLUDE_NEXT_RE.search(cleaned):
+                needs_tree = True
+            seen_p: set[tuple[str, str]] = set()
+            for m in _HAS_INCLUDE_CALL_RE.finditer(cleaned):
+                arg = m.group(1)
+                lm = _HAS_INCLUDE_LITERAL_RE.match(arg)
+                if lm:
+                    if lm.group(2) is not None:
+                        pair = ("<", lm.group(2).strip())
+                    else:
+                        pair = ('"', lm.group(3).strip())
+                    if pair[1] and pair not in seen_p:
+                        seen_p.add(pair)
+                        probes.append(pair)
+                else:
+                    needs_tree = True
+            # Handle multiline `__has_include(\n ...)` safely by falling back to tree hash
+            if not needs_tree and re.search(r"\b__has_include\s*\([^)\n]*$", cleaned, re.M):
+                needs_tree = True
+        probes.sort()
+        res = (probes, needs_tree)
         with self._lock:
-            self._has_inc_memo[norm] = found
-        return found
+            self._has_inc_memo[norm] = res
+        return res
+
+    def _probe_exists_in_user_dirs(
+        self,
+        kind: str,
+        target: str,
+        canon_prober_dir: str,
+        search_dirs: list[Path],
+    ) -> bool:
+        if kind == '"' and canon_prober_dir:
+            prober_dir = resolve_canonical_path(
+                canon_prober_dir, self.header_root, self.repo_root
+            )
+            if prober_dir is not None and (prober_dir / target).is_file():
+                return True
+        for sd in search_dirs:
+            if (sd / target).is_file():
+                return True
+        return False
 
     def lookup(
         self,
@@ -439,6 +500,7 @@ class DepHashCache:
         if mpath is None or not mpath.is_file():
             return None
 
+        resolved_sdirs = [d.resolve() for d in (search_dirs or ())]
         slots = self._read_slots(mpath)
         for idx, slot in enumerate(slots):
             proj_deps = slot.get("proj_deps")
@@ -456,9 +518,36 @@ class DepHashCache:
                 if include_tree_hash is None or slot_tree_hash != include_tree_hash:
                     continue
 
+            hi_probes = slot.get("has_include_probes")
+            if isinstance(hi_probes, list) and hi_probes:
+                if search_dirs is None:
+                    continue
+                probe_changed = False
+                for pr in hi_probes:
+                    if not isinstance(pr, list) or len(pr) != 4:
+                        probe_changed = True
+                        break
+                    p_kind, p_target, p_cdir, p_expected = pr
+                    if (
+                        not isinstance(p_kind, str)
+                        or not isinstance(p_target, str)
+                        or not isinstance(p_cdir, str)
+                        or not isinstance(p_expected, bool)
+                    ):
+                        probe_changed = True
+                        break
+                    live_exists = self._probe_exists_in_user_dirs(
+                        p_kind, p_target, p_cdir, resolved_sdirs
+                    )
+                    if live_exists != p_expected:
+                        probe_changed = True
+                        break
+                if probe_changed:
+                    continue
+
             shadow_checks = slot.get("shadow_checks")
             if isinstance(shadow_checks, list) and shadow_checks:
-                if not search_dirs:
+                if not resolved_sdirs:
                     continue
                 shadowed = False
                 for sc in shadow_checks:
@@ -469,8 +558,8 @@ class DepHashCache:
                     if not isinstance(dir_idx, int) or not isinstance(rel_in_dir, str):
                         shadowed = True
                         break
-                    for earlier_i in range(min(dir_idx, len(search_dirs))):
-                        if (search_dirs[earlier_i] / rel_in_dir).exists():
+                    for earlier_i in range(min(dir_idx, len(resolved_sdirs))):
+                        if (resolved_sdirs[earlier_i] / rel_in_dir).exists():
                             shadowed = True
                             break
                     if shadowed:
@@ -531,18 +620,34 @@ class DepHashCache:
 
         proj_deps: list[list[str]] = []
         seen_proj: set[str] = set()
-        uses_has_include = (
-            self.file_uses_has_include(header_path) if header_path is not None else False
-        )
+        needs_full_tree_hash = False
+        hi_probe_entries: set[tuple[str, str, str, bool]] = set()
         shadow_checks_set: set[tuple[int, str]] = set()
         resolved_search_dirs = [d.resolve() for d in (search_dirs or ())]
+
+        def _record_probes(src_path: Path | str) -> None:
+            nonlocal needs_full_tree_hash
+            probes, needs_tree = self.extract_has_include_probes(src_path)
+            if needs_tree:
+                needs_full_tree_hash = True
+            if probes and not needs_full_tree_hash:
+                rp = Path(src_path).resolve()
+                cdir = canonicalize_path(rp.parent, self.header_root, self.repo_root)
+                for p_kind, p_target in probes:
+                    p_cdir = cdir if p_kind == '"' else ""
+                    exists_now = self._probe_exists_in_user_dirs(
+                        p_kind, p_target, p_cdir, resolved_search_dirs
+                    )
+                    hi_probe_entries.add((p_kind, p_target, p_cdir, exists_now))
+
+        if header_path is not None:
+            _record_probes(header_path)
 
         for raw_p in sorted(proj_dep_paths):
             sha = self.sha256_file(raw_p)
             if sha is None:
                 return  # Never cache if any project dependency could not be hashed
-            if not uses_has_include and self.file_uses_has_include(raw_p):
-                uses_has_include = True
+            _record_probes(raw_p)
             if len(resolved_search_dirs) > 1:
                 rp = Path(raw_p).resolve()
                 for sd_idx, sd in enumerate(resolved_search_dirs):
@@ -569,12 +674,18 @@ class DepHashCache:
         sys_deps.sort(key=lambda x: x[0])
 
         shadow_checks = [[i, r] for i, r in sorted(shadow_checks_set)]
-        slot_tree_hash = include_tree_hash if uses_has_include else None
+        slot_tree_hash = include_tree_hash if needs_full_tree_hash else None
+        has_include_probes = (
+            []
+            if needs_full_tree_hash
+            else [[k, t, d, ex] for k, t, d, ex in sorted(hi_probe_entries)]
+        )
 
         new_slot = {
             "proj_deps": proj_deps,
             "sys_deps": sys_deps,
             "include_tree_hash": slot_tree_hash,
+            "has_include_probes": has_include_probes,
             "shadow_checks": shadow_checks,
             "result": result,
         }
@@ -586,6 +697,7 @@ class DepHashCache:
                 s.get("proj_deps") == proj_deps
                 and s.get("sys_deps") == sys_deps
                 and s.get("include_tree_hash") == slot_tree_hash
+                and (s.get("has_include_probes") or []) == has_include_probes
                 and (s.get("shadow_checks") or []) == shadow_checks
             )
         ]

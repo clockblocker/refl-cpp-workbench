@@ -2264,7 +2264,11 @@ def run_pass2_header(
                 if "is not used directly" in msg:
                     if is_umbrella:
                         continue
-                    if hdr_has_cpp_lib and "<version>" in msg:
+                    if hdr_has_cpp_lib and (
+                        "<version>" in msg
+                        or "included header version " in msg
+                        or "header 'version'" in msg
+                    ):
                         continue
                     subkind = "include-cleaner:unused"
                 elif "no header providing" in msg:
@@ -3687,15 +3691,32 @@ def print_report(
                 f"  {'#include Edge (A -> B)':<{ew}} {'FreedIncs':>9} {'EstFreedLOC':>11} {'FanIn':>6} {'Leverage':>12}  FreedBanned"
             )
             print(f"  {'-'*ew} {'-'*9} {'-'*11} {'-'*6} {'-'*12}  {'-'*18}")
+            max_partial_sibs = 0
             for e, es in zip(cut_edges[:10], edge_strs):
                 fb = (
                     c.green(", ".join(f"<{b}>" for b in e["freed_banned"]))
                     if e.get("freed_banned")
                     else c.dim("-")
                 )
+                p_sibs = int(e.get("partial_scan_siblings") or 0)
+                if p_sibs > max_partial_sibs:
+                    max_partial_sibs = p_sibs
+                loc_s = (
+                    f"~{e['est_freed_pp_loc']:,}"
+                    if p_sibs > 0
+                    else f"{e['est_freed_pp_loc']:,}"
+                )
                 print(
-                    f"  {es:<{ew}} {e['freed_includes']:>9,} {e['est_freed_pp_loc']:>11,} "
+                    f"  {es:<{ew}} {e['freed_includes']:>9,} {loc_s:>11} "
                     f"{e['consumer_fan_in']:>6,} {e['leverage_score']:>12,}  {fb}"
+                )
+            if max_partial_sibs > 0:
+                print(
+                    c.dim(
+                        f"  Note: ~ denotes upper-bound estimate from a partial --headers scan "
+                        f"(up to {max_partial_sibs} unscanned sibling header(s) may re-include shared deps; "
+                        f"verify with 'bssan what-if-drop' or run a full scan)."
+                    )
                 )
 
         if p1["top_fan_in"]:

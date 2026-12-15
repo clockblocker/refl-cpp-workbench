@@ -347,15 +347,18 @@ def strip_template_args(demangled: str) -> str:
 
 
 def find_companion_tool(clang: str, names: tuple[str, ...]) -> str | None:
-    """Prefer LLVM binutils co-located with clang++ (handles C++20 NTTP demangling)."""
+    """Prefer higher-priority LLVM binutils (e.g. llvm-nm/llvm-cxxfilt) over GNU fallbacks."""
+    clang_dir: Path | None = None
     clang_path = shutil.which(clang)
     if clang_path:
         clang_dir = Path(clang_path).resolve().parent
-        for name in names:
+    # Respect `names` priority first so `--cxx g++` still picks llvm-nm / llvm-cxxfilt
+    # when available (GNU nm fails to demangle GCC 13 C++20 generic lambda parameter lists).
+    for name in names:
+        if clang_dir is not None:
             cand = clang_dir / name
             if cand.is_file() and os.access(cand, os.X_OK):
                 return str(cand)
-    for name in names:
         found = shutil.which(name)
         if found:
             return found
