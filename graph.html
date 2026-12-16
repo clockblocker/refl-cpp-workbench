@@ -1,0 +1,1787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reflect-cpp · Header dependencies</title>
+<style>
+:root, [data-theme="tokyo-night"] {
+  color-scheme: dark;
+  --sheet: #1a1b26; --field: #16161e; --ink: #c0caf5; --soft: #9aa5ce;
+  --line: #343749; --blue: #7aa2f7; --green: #9ece6a; --amber: #ff9e64;
+  --red: #f7768e; --link: #6675a2; --tint: #25365a; --mint: #233732;
+  --peach: #402f2c; --purple: #bb9af7; --cyan: #7dcfff;
+}
+[data-theme="one-dark"] {
+  color-scheme: dark;
+  --sheet: #282c34; --field: #21252b; --ink: #d7dae0; --soft: #abb2bf;
+  --line: #414753; --blue: #61afef; --green: #98c379; --amber: #e5c07b;
+  --red: #ef7882; --link: #727d8f; --tint: #263d53; --mint: #273e33;
+  --peach: #43382c; --purple: #c678dd; --cyan: #56b6c2;
+}
+[data-theme="mocha"] {
+  color-scheme: dark;
+  --sheet: #1e1e2e; --field: #181825; --ink: #cdd6f4; --soft: #a6adc8;
+  --line: #39394f; --blue: #89b4fa; --green: #a6e3a1; --amber: #fab387;
+  --red: #f38ba8; --link: #7f849c; --tint: #2b3b59; --mint: #253c37;
+  --peach: #463335; --purple: #cba6f7; --cyan: #89dceb;
+}
+[data-theme="latte"] {
+  color-scheme: light;
+  --sheet: #eff1f5; --field: #f9faff; --ink: #4c4f69; --soft: #5c5f77;
+  --line: #ccd0da; --blue: #1e5bda; --green: #267426; --amber: #ab5106;
+  --red: #c62040; --link: #858aa2; --tint: #dce6fc; --mint: #dbefdc;
+  --peach: #ffeadb; --purple: #8839ef; --cyan: #046c8c;
+}
+[data-theme="tokyo-night-cvd"] {
+  color-scheme: dark;
+  --sheet: #1a1b26; --field: #16161e; --ink: #c0caf5; --soft: #9aa5ce;
+  --line: #343749; --blue: #b2b6bf; --green: #54adff; --amber: #ffffff;
+  --red: #ffd166; --link: #6675a2; --tint: #303441; --mint: #1a3454;
+  --peach: #44331b; --purple: #bb9af7; --cyan: #7dcfff;
+}
+[data-theme="latte-cvd"] {
+  color-scheme: light;
+  --sheet: #eff1f5; --field: #f9faff; --ink: #4c4f69; --soft: #5c5f77;
+  --line: #ccd0da; --blue: #535966; --green: #004eae; --amber: #131521;
+  --red: #a64b00; --link: #858aa2; --tint: #e0e3e9; --mint: #ddecff;
+  --peach: #ffead6; --purple: #8839ef; --cyan: #046c8c;
+}
+[data-theme="high-contrast"] {
+  color-scheme: dark;
+  --sheet: #0b0b0e; --field: #000000; --ink: #ffffff; --soft: #d2d2db;
+  --line: #44444d; --blue: #bcbcc2; --green: #a795ff; --amber: #ffffff;
+  --red: #ffdf42; --link: #84848e; --tint: #353539; --mint: #241b48;
+  --peach: #362a00; --purple: #ffaded; --cyan: #8ceaff;
+}
+
+:root {
+  --mono:var(--font-mono,"SFMono-Regular",Consolas,"Liberation Mono",monospace);
+  --sans:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif);
+}
+* {box-sizing:border-box}
+html,body {margin: 0; padding: 0; color:var(--ink); font:13px var(--sans); font-variant-numeric:tabular-nums}
+[hidden] {display:none!important}
+#app {background:var(--sheet); height:762px; display:grid; grid-template-rows:auto minmax(0,1fr) auto var(--detail,308px)}
+button,input,select {font:inherit; color:inherit; margin:0; border:0; background:transparent; min-width:0}
+button,select {cursor:pointer; padding:0}
+button:hover,select:hover {color:var(--blue); background:var(--tint)}
+button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid var(--blue); outline-offset:-2px}
+svg {width:16px; height:16px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none}
+.flex,header,.group,.legend,.trail,.row,.search,.heading,.stats {display:flex; align-items:center; gap:8px; min-width:0}
+header {position:relative; height:48px; gap:14px; padding:0 12px}
+h1,h2 {font-size:14px; margin:0}
+.refs,.mono,.name,.trail button,.row b,.searchItem {font:12px var(--mono)}
+.refs {font-size:11px; color:var(--soft)}
+.clip,.name,.refs {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+#scope {gap:12px; min-width:0; flex:1}
+#scope button {max-width:100%; gap:10px}
+#scope strong {font:600 16px var(--mono); overflow:hidden; text-overflow:ellipsis}
+#scope b {font-size:14px; white-space:nowrap}
+#scope .refs {margin-left:10px}
+.group,select,.search,#info {height:30px; color:var(--soft); font-size:12px}
+.group {gap:0}
+.group button {height:100%; padding:0 10px}
+.group button[aria-pressed=true] {box-shadow:inset 0 -2px var(--blue); color:var(--blue); font-weight:600}
+select {padding:0 3px; background:var(--sheet)}
+#filter {width:102px}
+#info {width:28px; font-size:19px; line-height:1}
+#theme {border:1px solid var(--line); width:54%}
+.search {padding:0 7px; width:clamp(125px,18vw,235px); color:var(--soft); gap:5px; background:var(--field)}
+input {width:100%; height:100%; color:var(--ink)}
+input::placeholder {color:var(--soft)}
+kbd {font:12px var(--mono)}
+#matches,#help,#tip {position:absolute; z-index:5; border:1px solid var(--line); background:var(--sheet);
+  box-shadow:0 8px 26px #14285220; color:var(--ink); font-size:12px}
+#matches {right:10px; top:44px; width:min(440px,92vw); max-height:330px; overflow:auto; padding:5px}
+.searchItem,.neighbor {display:flex; width:100%; align-items:center; text-align:left; padding:7px; gap:8px}
+.searchItem.active {background:var(--tint); color:var(--blue)}
+.good {color:var(--green)}
+.bad {color:var(--red)}
+.muted,small {color:var(--soft); font:11px var(--sans)}
+#zoom {gap:4px}
+#zoom button {min-width:32px; border:1px solid var(--line)}
+#help {top:44px; right:6px; width:min(360px,96%); line-height:1.55; padding:16px; max-height:650px; overflow:auto}
+#help .flex {justify-content:space-between; margin-bottom:9px}
+#help h1 {overflow-wrap:anywhere}
+#help .refs {white-space:normal; overflow-wrap:anywhere; margin-bottom:10px}
+#help p {margin:10px 0 0}
+#field {position:relative; overflow:hidden; min-height:0; background:var(--field)}
+canvas {position:absolute; width:100%; height:100%; touch-action:none; cursor:default}
+#tip {pointer-events:none; padding:8px 10px; max-width:min(420px,96%); overflow-wrap:anywhere; line-height:1.6}
+#empty {position:absolute; inset:0; display:grid; gap:12px; place-content:center; text-align:center; color:var(--soft); padding:16px}
+.legend {padding:8px 0; display:grid; grid-template-columns:repeat(3,auto); gap:6px; font-size:11px; color:var(--soft); flex-wrap:wrap}
+.legend span {display:flex; align-items:center; gap:5px}
+.key:before {content:""; width:9px; height:9px; background:var(--link)}
+.entry:before {background:var(--blue)}
+.bridge:before {background:var(--amber); transform:rotate(45deg)}
+.cured:before {background:var(--green)}
+.added:before {background:var(--red)}
+.cut:before {height:0; width:16px; border-top:2px dashed var(--green); background:none}
+.push {margin-left:auto}
+.trail {min-height:37px; gap:6px; border-top:1px solid var(--line); padding:5px 10px}
+#paths {overflow:auto; scrollbar-width:thin; max-height:64px; flex:1}
+.path {display:flex; gap:5px; align-items:center; flex-wrap:wrap; color:var(--soft); font-size:11px}
+.path button {font-size:11px; padding:3px 4px; color:var(--ink); max-width:100%; overflow-wrap:anywhere}
+.path button:hover,.path button.current {background:var(--tint); color:var(--blue)}
+.path button:last-child {color:var(--amber); font-weight:bold}
+.path button:last-child.good {color:var(--green)}
+#detail {grid-row:4; min-height:0; display:flex; flex-direction:column}
+.row,.heading {display:grid; grid-template-columns: minmax(110px,1fr) minmax(175px,2fr) minmax(150px,2fr) 50px; gap:20px; padding:0 12px}
+.heading {min-height:31px; font-size:11px; color:var(--soft)}
+.row {min-height:var(--row,25px); position:relative; cursor:pointer}
+.row:hover {background:var(--field)}
+.row.selected {background:var(--tint); box-shadow:inset 3px 0 var(--blue)}
+.row button {text-align:left; height:100%}
+.row button:hover,.neighbor:hover {text-decoration:underline}
+.heading :last-child,.row button.bridges {text-align:right}
+.row b {font-weight:600}
+.row.selected .name {font-weight:600; color:var(--blue)}
+.row .lead {font:12px var(--mono); color:var(--soft); display:flex; align-items:center; gap:6px}
+.tag {font:600 10px var(--sans); padding:2px 4px; background:var(--mint); color:var(--green)}
+.tag.bad {color:var(--red); background:var(--peach)}
+.metric {display:flex; align-items:center; gap:8px; font:12px var(--mono)}
+.bar {flex:1; height:5px; background:color-mix(in srgb,var(--link) 10%,transparent); display:flex; overflow:hidden}
+.bar i {background:var(--blue)}
+.bar i.good {background:var(--green)}
+.bar i.bad {background:var(--red)}
+.numbers {color:var(--soft); min-width:11ch; text-align:right; white-space:pre}
+.numbers.single {min-width:4ch}
+.numbers b:not(.good,.bad) {font-weight:400; color:var(--ink)}
+#rows,.scroll {min-height:0; overflow:auto; scrollbar-width:thin}
+#detail .empty {padding:18px 5px; color:var(--soft)}
+.inspect {padding:9px 12px; gap:10px}
+.inspect strong {font:600 13px var(--mono); overflow-wrap:anywhere}
+.action {padding:5px 8px; border:1px solid var(--line); font-size:12px; white-space:nowrap}
+.stats {padding:0 12px; flex-shrink:0; overflow:auto; max-height:72px; font-size:12px; flex-wrap:wrap; gap:5px 15px; padding-bottom:8px}
+.stats b {margin-left:4px}
+.lists {padding:0 12px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; min-height:0; flex:1}
+.lists section {display:flex; flex-direction:column; min-height:0}
+h2 {font-size:12px; letter-spacing:0; border-bottom:1px solid var(--line); padding-bottom:3px}
+.neighbor {font:12px var(--mono); padding:5px 3px}
+.breakdown {padding:0 6px; display:flex; flex-direction:column; min-height:0}
+.changeRow {display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 85px; width:100%; align-items:center; text-align:left; gap:14px; padding:0 6px; min-height:var(--row); font:12px var(--mono)}
+.changeRow > :last-child {text-align:right}
+.changeRow .exclusive {color:var(--amber)}
+.breakdown > .changeRow {font:600 12px var(--sans); color:var(--soft); border-bottom:1px solid var(--line)}
+.changeRow:is(:hover,:focus-visible) .clip {white-space:normal; overflow-wrap:anywhere}
+.breakdown > .muted {line-height:1.55}
+.split {display:flex; margin-top:5px; gap:14px; align-items:center; font-size:12px}
+.split i {flex:1; height:6px; background:var(--line); display:flex; overflow:hidden}
+.split i span {background:var(--blue)}
+.split i span:last-child {background:var(--purple)}
+.split strong {color:var(--purple)}
+.breakdown .bridgeRow {display:grid; grid-template-columns:minmax(0,1fr) repeat(2, minmax(78px,17%)); text-align:right; width:100%; align-items:center; gap:5px; padding:6px}
+.bridgeRow > :first-child {text-align:left}
+.bridgeRow b {color:var(--amber)}
+.breakdown > .bridgeRow {font-size:12px; font-weight:600; border-bottom:1px solid var(--line); margin-top:5px}
+.stats .neighbor {width:auto; padding:1px}
+@media(min-width:1000px) {
+  .row,.heading {grid-template-columns:1fr 2fr 2fr 66px; gap:36px; padding:0 16px}
+  .row .name,.row .lead,.metric,.path button {font-size:13px}
+  small,.muted,.heading {font-size:12px}
+}
+@media(min-width:801px) {
+  #app {padding-inline:clamp(12px,2vw,40px)}
+}
+@media(max-width:999px) {
+  #scope .refs {display:none}
+}
+@media(max-width:650px) {
+  header {gap:5px; padding:0 5px}
+  #scope button {gap:4px}
+  #scope strong {font-size:13px}
+  #scope b {font-size:12px}
+  .group button {padding:0 6px}
+  .search {width:30px; background:transparent; flex:none}
+  .search:not(:focus-within) :is(input,kbd) {position:absolute; width:1px; opacity:0}
+  .search:focus-within {position:absolute; inset:9px 6px auto; width:auto; background:var(--sheet); z-index:2}
+  #matches {width:100%; right:0; top:35px}
+  .row,.heading {grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 44px; gap:7px; padding:0 7px}
+  .row .lead,.heading .lead {display:none}
+  .row .name,.row b,.metric {font-size:11px}
+  .metric {gap:3px}
+  .inspect {flex-wrap:wrap}
+  .inspect strong {width:100%}
+  .neighbor {font-size:11px}
+}
+@media(max-width:510px) {
+  header {height:auto; min-height:48px; flex-wrap:wrap; padding:6px; justify-content:space-between}
+  #scope:not(:empty) {flex-basis:100%; padding-left:4px}
+  .search:focus-within {height:auto; bottom:6px}
+  #matches {top:100%}
+}
+
+
+#replayNotice {
+  position: fixed; z-index: 100; bottom: 12px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 24px); padding: 6px 10px; font: 12px/1.5 system-ui, sans-serif;
+  color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 5px;
+  pointer-events: none;
+}
+#replayNotice input {
+  display: block; width: min(480px, 80vw); margin-top: 4px; padding: 4px;
+  background: var(--sheet); color: var(--blue); font: 12px monospace; pointer-events: auto;
+}
+#replayNotice[hidden], #replayNotice input[hidden] { display: none; }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="scope" class="flex" aria-live="polite"></div>
+    <select id="filter" aria-label="Graph scope">
+      <option value="sink">Sink paths</option><option value="all">Full graph</option>
+      <option value="poison">All poisoned</option><option value="cuts">Poison cuts</option>
+      <option value="wins">Shed sinks</option>
+    </select>
+    <div class="group" id="modes" aria-label="Snapshot" role="group">
+      <button data-mode="1" title="main aaa991b5">Before</button>
+      <button data-mode="2" title="tip 1b9edbd3">After</button>
+      <button data-mode="3">Diff</button>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="search" type="search" aria-label="Search all headers" placeholder="Search" autocomplete="off" spellcheck="false" aria-controls="matches">
+      <kbd>/</kbd><span id="matches" hidden></span>
+    </div>
+    <button id="info" aria-label="Graph options and guide" aria-controls="help" aria-expanded="false" title="Graph options and guide">⋯</button>
+    <div id="help" hidden>
+      <h1>reflect-cpp · Header dependencies</h1>
+      <div class="refs" id="refs">main aaa991b5 → tip 1b9edbd3</div>
+      <div class="flex">
+        <select id="theme" aria-label="Color theme" title="◐ Colorblind friendly (red–green)">
+  <option value="tokyo-night">Tokyo Night</option>
+  <option value="one-dark">One Dark</option>
+  <option value="mocha">Catppuccin Mocha</option>
+  <option value="latte">Latte (light)</option>
+  <optgroup label="Colorblind friendly">
+    <option value="tokyo-night-cvd" aria-label="Tokyo Night, colorblind friendly">◐ Tokyo Night</option>
+    <option value="latte-cvd" aria-label="Latte, colorblind friendly, light">◐ Latte (light)</option>
+    <option value="high-contrast" aria-label="High Contrast, colorblind friendly">◐ High Contrast</option>
+  </optgroup>
+</select>
+        <div class="group" id="zoom">
+          <button id="minus" aria-label="Zoom out" title="Zoom out (−)">−</button>
+          <button id="fit" title="Fit graph (F)">Fit</button>
+          <button id="plus" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        </div>
+      </div>
+      <div id="counts"></div><div id="summary"></div>
+      <div class="legend">
+        <span class="key entry">Public entry</span><span class="key">Header</span>
+        <span class="key bridge">Bridge</span><span class="key cut diff">Cut</span>
+        <span class="key cured diff">Cured</span><span class="key added diff">Added</span>
+      </div>
+      <p>Click a header to inspect its path and copy a CLI command. Drag to pan, scroll to zoom, press / to search, F to fit or Esc to clear.</p>
+      <p>Arrows point to included headers. Dashed edges were removed. The highlighted example follows real includes in one snapshot.</p>
+      <p>Bars count headers reaching each sink. The colored end shows the net change. Unchanged counts appear once.</p>
+      <p>Top bridges rank by exclusive headers (higher of Before and After in Diff), then reach. Click a bridge count to compare all routes.</p>
+    </div>
+  </header>
+  <div id="field">
+    <canvas id="graphCanvas" aria-label="Include paths. Use Find header to inspect a node by keyboard."></canvas>
+    <div id="empty" hidden></div><div id="tip" hidden></div>
+  </div>
+  <div class="trail" hidden><div id="paths"></div></div>
+  <div id="detail"></div>
+</div>
+<div id="replayNotice" role="status" data-report="" hidden>
+  <span></span><input aria-label="BSSan CLI command" readonly hidden>
+</div>
+<script id="bssan-graph-data" type="application/json">{"v":1,"m":"diff","t":"reflect-cpp \u00b7 Header dependencies","bl":"main aaa991b5","al":"tip 1b9edbd3","bs":"aaa991b54d","as":"1b9edbd33d","s":{"before_headers":388,"after_headers":421,"before_edges":1694,"after_edges":2084,"union_nodes":492,"union_edges":2219,"before_poisoned":253,"after_poisoned":117,"eliminated_headers":150,"shed_sink_headers":205,"eliminated_sinks":1,"remaining_poisoned":103,"added_poisoned":14,"severed_poison_edges":54,"before_median_pp":57264,"after_median_pp":45613,"max_proj_depth":9},"g":["stdlib","rfl","rfl/atomic","rfl/cli","rfl/env","rfl/generic","rfl/internal","rfl/io","rfl/json","rfl/parsing","rfl/thirdparty"],"k":["<format>","<iomanip>","<istream>","<locale>","<ostream>","<sstream>","<codecvt>","<emmintrin.h>","<xmmintrin.h>","<filesystem>","<fstream>","<iostream>","<ranges>"],"n":[["<algorithm>",2,0,10,0,3,218,121,0,0,0,14,1,[],[]],["<array>",2,0,10,0,3,307,316,0,0,0,26,36,[],[]],["<atomic>",2,0,10,0,3,34,265,0,0,0,3,6,[],[]],["<bit>",2,0,10,0,2,0,268,0,0,0,0,3,[],[]],["<bitset>",2,0,10,0,3,28,28,0,0,0,4,4,[],[]],["<cassert>",2,0,10,0,3,109,55,0,0,0,3,2,[],[]],["<cctype>",2,0,10,0,3,3,28,0,0,0,1,2,[],[]],["<charconv>",2,0,10,0,3,18,51,0,0,0,3,6,[],[]],["<chrono>",2,0,10,2,3,27,27,0,0,0,2,2,[0,1,2,3,4,5],[0,1,2,3,4,5]],["<climits>",2,0,10,0,3,46,55,0,0,0,1,1,[],[]],["<clocale>",2,0,10,0,3,12,12,0,0,0,2,2,[],[]],["<codecvt>",3,0,11,2,3,29,29,0,0,0,0,0,[6],[6]],["<compare>",2,0,10,0,3,164,172,0,0,0,1,1,[],[]],["<concepts>",2,0,10,0,3,135,209,0,0,0,22,23,[],[]],["<cstddef>",2,0,10,0,3,306,333,0,0,0,27,78,[],[]],["<cstdint>",2,0,10,0,3,225,233,0,0,0,9,30,[],[]],["<cstdio>",2,0,10,0,2,0,5,0,0,0,0,1,[],[]],["<cstdlib>",2,0,10,0,3,13,13,0,0,0,3,3,[],[]],["<cstring>",2,0,10,0,3,30,270,0,0,0,5,17,[],[]],["<ctime>",2,0,10,0,3,27,27,0,0,0,2,2,[],[]],["<deque>",2,0,10,0,3,37,51,0,0,0,1,3,[],[]],["<emmintrin.h>",3,0,11,3,2,0,13,0,0,0,0,1,[],[7,8]],["<exception>",2,0,10,0,3,50,61,0,0,0,10,12,[],[]],["<expected>",2,0,10,0,1,26,0,0,0,0,1,0,[],[]],["<filesystem>",3,0,11,2,3,29,29,0,0,0,2,2,[6,9,1,2,3,4,5],[6,9,1,2,3,4,5]],["<float.h>",2,0,10,0,1,10,0,0,0,0,1,0,[],[]],["<format>",3,0,11,2,3,27,27,0,0,0,0,0,[0],[0]],["<forward_list>",2,0,10,0,3,39,50,0,0,0,2,2,[],[]],["<fstream>",3,0,11,2,3,8,8,0,0,0,3,3,[10,2,4],[10,2,4]],["<functional>",2,0,10,0,3,248,173,0,0,0,7,2,[],[]],["<initializer_list>",2,0,10,0,3,3,3,0,0,0,2,2,[],[]],["<iomanip>",3,0,11,2,3,32,31,0,0,0,1,0,[1,2,3,4,5],[1,2,3,4,5]],["<ios>",2,0,10,0,1,5,0,0,0,0,1,0,[],[]],["<iosfwd>",2,0,10,0,2,0,18,0,0,0,0,7,[],[]],["<iostream>",3,0,11,1,1,68,0,0,0,0,2,0,[11,2,4],[]],["<istream>",3,0,11,2,3,105,33,0,0,0,1,0,[2,4],[2,4]],["<iterator>",2,0,10,0,3,31,31,0,0,0,4,4,[],[]],["<limits.h>",2,0,10,0,1,10,0,0,0,0,1,0,[],[]],["<limits>",2,0,10,0,3,210,226,0,0,0,5,15,[],[]],["<list>",2,0,10,0,3,37,48,0,0,0,1,2,[],[]],["<locale.h>",2,0,10,0,3,5,5,0,0,0,1,1,[],[]],["<locale>",3,0,11,2,3,32,31,0,0,0,0,0,[3],[3]],["<map>",2,0,10,0,3,85,94,0,0,0,54,53,[],[]],["<memory>",2,0,10,2,3,249,110,0,0,0,13,16,[4],[4]],["<optional>",2,0,10,0,3,151,165,0,0,0,31,42,[],[]],["<ostream>",3,0,11,2,3,252,115,0,0,0,1,0,[4],[4]],["<ranges>",3,0,11,2,3,14,3,0,0,0,2,1,[12],[12]],["<set>",2,0,10,0,3,41,51,0,0,0,3,3,[],[]],["<source_location>",2,0,10,0,3,127,133,0,0,0,3,2,[],[]],["<span>",2,0,10,0,3,26,37,0,0,0,1,2,[],[]],["<sstream>",3,0,11,2,3,69,31,0,0,0,17,0,[2,4,5],[2,4,5]],["<stddef.h>",2,0,10,0,1,10,0,0,0,0,1,0,[],[]],["<stdexcept>",2,0,10,0,3,249,266,0,0,0,4,5,[],[]],["<stdint.h>",2,0,10,0,1,10,0,0,0,0,1,0,[],[]],["<stdio.h>",2,0,10,0,1,10,0,0,0,0,1,0,[],[]],["<stdlib.h>",2,0,10,0,1,10,0,0,0,0,1,0,[],[]],["<streambuf>",2,0,10,0,3,1,2,0,0,0,1,2,[],[]],["<string.h>",2,0,10,0,1,10,0,0,0,0,1,0,[],[]],["<string>",2,0,10,0,3,257,299,0,0,0,44,74,[],[]],["<string_view>",2,0,10,0,3,198,236,0,0,0,16,24,[],[]],["<system_error>",2,0,10,0,2,0,28,0,0,0,0,1,[],[]],["<tuple>",2,0,10,0,3,210,204,0,0,0,12,8,[],[]],["<type_traits>",2,0,10,0,3,249,267,0,0,0,84,96,[],[]],["<unordered_map>",2,0,10,0,3,43,54,0,0,0,5,6,[],[]],["<unordered_set>",2,0,10,0,3,40,51,0,0,0,2,3,[],[]],["<utility>",2,0,10,0,3,314,348,0,0,0,83,121,[],[]],["<variant>",2,0,10,0,3,251,268,0,0,0,8,13,[],[]],["<vector>",2,0,10,0,3,253,271,0,0,0,24,31,[],[]],["<version>",2,0,10,0,2,0,52,0,0,0,0,3,[],[]],["<xmmintrin.h>",3,0,11,3,2,0,13,0,0,0,0,0,[],[7,8]],["rfl.hpp",0,1,1,2,3,3,3,108419,107355,108,3,3,[6,9,0,1,11,2,3,4,12,5],[6,9,0,1,2,3,4,5]],["rfl/AddStructName.hpp",0,1,2,1,3,4,4,58420,51147,58,1,1,[4],[]],["rfl/AddTagsToVariants.hpp",0,1,2,0,3,28,29,16,4596,46,2,2,[],[]],["rfl/AllOf.hpp",0,1,2,2,3,30,43,54715,46054,57,2,2,[4],[4]],["rfl/AllowRawPtrs.hpp",0,1,2,0,3,29,29,9,4588,31,2,2,[],[]],["rfl/AnyOf.hpp",0,1,2,2,3,4,4,56825,46059,67,1,1,[2,4,5],[4]],["rfl/Attribute.hpp",0,1,2,1,3,30,30,57247,45602,214,2,2,[4],[]],["rfl/Binary.hpp",0,1,2,1,3,4,4,39647,22860,203,1,1,[2,4,5],[]],["rfl/Box.hpp",0,1,2,2,3,26,37,52124,43391,229,2,3,[4],[4]],["rfl/Bytestring.hpp",0,1,2,0,3,30,41,19150,19150,17,6,10,[],[]],["rfl/CamelCaseToSnakeCase.hpp",0,1,2,1,3,4,4,62439,45784,45,1,1,[4,12],[]],["rfl/CodePoints.hpp",0,1,2,2,3,4,4,57703,46064,62,1,1,[4],[4]],["rfl/Commented.hpp",0,1,2,0,3,26,37,23380,23380,247,2,3,[],[]],["rfl/DefaultIfMissing.hpp",0,1,2,0,3,35,45,9,4588,31,2,2,[],[]],["rfl/DefaultVal.hpp",0,1,2,0,3,40,50,4659,4663,214,6,7,[],[]],["rfl/Deprecated.hpp",0,1,2,1,3,26,37,57254,45614,229,2,3,[4],[]],["rfl/Description.hpp",0,1,2,1,3,27,37,57251,45612,233,3,4,[4],[]],["rfl/DurationsAsCount.hpp",0,1,2,0,3,27,27,9,4588,23,2,2,[],[]],["rfl/EnumNamesOnly.hpp",0,1,2,0,3,32,34,9,4588,35,2,2,[],[]],["rfl/ExtraFields.hpp",0,1,3,1,3,116,124,55707,33730,19,2,2,[4],[]],["rfl/FailFast.hpp",0,1,2,0,3,36,42,4586,4587,22,2,2,[],[]],["rfl/Field.hpp",0,1,3,1,3,131,140,57319,45674,211,21,20,[4],[]],["rfl/Flatten.hpp",0,1,1,0,3,98,109,24649,15402,187,6,7,[],[]],["rfl/Generic.hpp",0,1,2,1,3,80,95,56766,34812,324,10,20,[4],[]],["rfl/Hex.hpp",0,1,2,1,3,4,4,38666,23007,323,1,1,[2,4,5],[]],["rfl/IntegerBounds.hpp",0,1,2,0,2,0,27,0,4587,23,0,2,[],[]],["rfl/Literal.hpp",0,1,1,1,3,163,171,57168,45523,454,22,22,[4],[]],["rfl/MetaField.hpp",0,1,4,0,3,6,6,21721,21721,40,1,1,[],[]],["rfl/NamedTuple.hpp",0,1,2,1,3,113,120,58347,51070,926,17,16,[4],[]],["rfl/NoExtraFields.hpp",0,1,2,0,3,33,35,9,4588,48,2,2,[],[]],["rfl/NoFieldNames.hpp",0,1,2,0,3,28,28,9,4588,31,2,2,[],[]],["rfl/NoOptionals.hpp",0,1,2,0,3,32,42,9,4588,30,2,2,[],[]],["rfl/Object.hpp",0,1,3,1,3,151,166,55703,33726,707,2,3,[4],[]],["rfl/Oct.hpp",0,1,2,1,3,4,4,38666,22994,248,1,1,[2,4,5],[]],["rfl/OneOf.hpp",0,1,2,2,3,4,4,56835,46063,73,1,1,[2,4,5],[4]],["rfl/Pattern.hpp",0,1,2,2,3,5,5,65457,61659,18,2,2,[2,4,5],[4]],["rfl/PatternValidator.hpp",0,1,3,2,3,6,6,65314,61506,54,1,1,[2,4,5],[4]],["rfl/Positional.hpp",0,1,2,0,3,38,49,4653,4658,205,5,6,[],[]],["rfl/Processors.hpp",0,1,2,0,3,92,106,13901,4632,78,22,29,[],[]],["rfl/Ref.hpp",0,1,2,2,3,90,102,52119,43386,218,12,13,[4],[4]],["rfl/Rename.hpp",0,1,1,1,3,140,63,57247,45607,221,9,10,[4],[]],["rfl/Result.hpp",0,1,1,1,3,246,262,52037,33262,98,74,77,[4],[]],["rfl/Settings.hpp",0,1,2,1,3,4,4,62077,53606,39,1,1,[11,2,4],[]],["rfl/Short.hpp",0,1,2,0,3,38,49,30765,22269,214,5,6,[],[]],["rfl/Size.hpp",0,1,3,2,3,5,5,57678,46039,44,1,1,[4],[4]],["rfl/Skip.hpp",0,1,2,0,3,4,4,6828,6828,30,1,1,[],[]],["rfl/SnakeCaseToCamelCase.hpp",0,1,2,1,3,4,4,62440,45785,46,1,1,[4,12],[]],["rfl/SnakeCaseToKebabCase.hpp",0,1,2,1,3,5,5,62439,45784,47,2,2,[4,12],[]],["rfl/SnakeCaseToPascalCase.hpp",0,1,2,1,3,4,4,62441,45786,47,1,1,[4,12],[]],["rfl/StringLiteral.hpp",0,1,3,0,2,0,192,0,22087,98,0,1,[],[]],["rfl/StringifyMapKeys.hpp",0,1,2,0,3,31,31,8,4587,21,2,2,[],[]],["rfl/TaggedUnion.hpp",0,1,2,1,3,36,46,63449,55071,187,9,11,[11,2,4],[]],["rfl/Timestamp.hpp",0,1,2,1,3,4,4,63299,45608,193,1,1,[1,2,3,4,5],[]],["rfl/ToAllCaps.hpp",0,1,2,1,3,6,6,62438,45783,44,3,3,[4,12],[]],["rfl/Tuple.hpp",0,1,2,0,3,207,201,13882,13911,424,34,34,[],[]],["rfl/UnderlyingEnums.hpp",0,1,2,0,3,32,37,9,4588,22,2,2,[],[]],["rfl/Validator.hpp",0,1,3,2,3,29,42,54825,46168,259,2,2,[4],[4]],["rfl/Variant.hpp",0,1,1,0,3,99,111,25352,25418,878,12,12,[],[]],["rfl/VariantsAsOneOf.hpp",0,1,2,0,2,0,29,0,4588,35,0,2,[],[]],["rfl/Vectorstring.hpp",0,1,2,0,3,27,38,19150,19150,13,3,4,[],[]],["rfl/always_false.hpp",0,1,1,0,3,130,145,4,4,16,33,35,[],[]],["rfl/apply.hpp",0,1,3,0,3,114,121,13916,13945,43,3,2,[],[]],["rfl/as.hpp",0,1,2,1,3,4,4,62070,53599,35,1,1,[11,2,4],[]],["rfl/atomic/is_atomic.hpp",0,2,2,1,3,31,33,63004,53527,241,7,9,[11,2,4],[]],["rfl/atomic/remove_atomic_t.hpp",0,2,2,1,3,29,29,63009,53532,16,5,5,[11,2,4],[]],["rfl/atomic/set_atomic.hpp",0,2,2,1,3,29,29,63015,53538,24,5,5,[11,2,4],[]],["rfl/cli.hpp",0,1,0,2,3,0,0,109251,111716,12,0,0,[6,9,0,1,11,2,3,4,12,5],[6,9,0,1,2,3,4,12,5]],["rfl/cli/Parser.hpp",0,3,1,2,3,5,5,100027,101663,15,3,3,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/cli/Reader.hpp",0,3,2,1,3,6,6,57456,38359,372,1,1,[4],[]],["rfl/cli/options.hpp",0,3,1,2,3,4,4,100249,101885,362,4,4,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/cli/parse_argv.hpp",0,3,1,2,3,2,2,104095,105731,426,2,2,[6,9,0,1,11,2,3,4,12,5],[6,9,0,1,2,3,4,12,5]],["rfl/cli/read.hpp",0,3,1,2,3,1,1,104230,105879,122,1,1,[6,9,0,1,11,2,3,4,12,5],[6,9,0,1,2,3,4,12,5]],["rfl/cli/resolve_args.hpp",0,3,2,2,3,3,3,100339,101975,152,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/common.hpp",0,1,3,0,3,89,122,0,0,19,5,14,[],[]],["rfl/comparisons.hpp",0,1,2,2,3,4,4,56925,46179,275,1,1,[2,4,5],[4]],["rfl/concepts.hpp",0,1,2,0,3,4,4,25266,25266,67,1,1,[],[]],["rfl/config.hpp",0,1,4,0,3,38,47,13076,13076,42,2,2,[],[]],["rfl/default.hpp",0,1,2,0,3,167,172,4,4,16,10,10,[],[]],["rfl/define_literal.hpp",0,1,3,1,3,37,47,57188,45543,20,1,1,[4],[]],["rfl/define_named_tuple.hpp",0,1,2,1,3,6,6,58378,51101,20,2,2,[4],[]],["rfl/define_tagged_union.hpp",0,1,2,1,3,4,4,63493,55115,25,1,1,[11,2,4],[]],["rfl/define_variant.hpp",0,1,2,0,3,4,4,7634,7634,20,1,1,[],[]],["rfl/enums.hpp",0,1,2,1,3,32,41,62158,53395,180,4,7,[2,4,5],[]],["rfl/env.hpp",0,1,0,2,3,0,0,108720,107664,11,0,0,[6,9,0,1,11,2,3,4,12,5],[6,9,0,1,2,3,4,5]],["rfl/env/Parser.hpp",0,4,1,2,3,3,3,76688,76943,48,3,3,[11,2,4,5],[4]],["rfl/env/Reader.hpp",0,4,2,1,3,4,4,53676,34993,347,1,1,[4],[]],["rfl/env/Writer.hpp",0,4,2,2,3,4,4,57708,49332,178,1,1,[4],[4]],["rfl/env/read.hpp",0,4,1,2,3,1,1,80767,77045,27,1,1,[11,2,4,12,5],[4]],["rfl/env/write.hpp",0,4,1,2,3,1,1,80769,77047,29,1,1,[11,2,4,12,5],[4]],["rfl/extract_discriminators.hpp",0,1,2,1,3,4,4,63503,55125,20,1,1,[11,2,4],[]],["rfl/field_names_t.hpp",0,1,3,1,3,80,88,57912,47226,20,4,4,[4],[]],["rfl/field_type.hpp",0,1,3,1,3,6,6,63487,55109,18,2,2,[11,2,4],[]],["rfl/fields.hpp",0,1,2,1,3,4,4,61849,53376,17,1,1,[11,2,4],[]],["rfl/from_generic.hpp",0,1,2,2,3,4,4,99908,101820,17,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/from_named_tuple.hpp",0,1,3,1,3,29,7,62049,53578,68,3,2,[11,2,4],[]],["rfl/generic/FastWriter.hpp",0,5,4,0,2,0,8,0,35024,179,0,2,[],[]],["rfl/generic/Parser.hpp",0,5,4,2,3,8,8,99893,101510,17,2,2,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/generic/PtrReader.hpp",0,5,4,0,2,0,8,0,35089,193,0,2,[],[]],["rfl/generic/Reader.hpp",0,5,5,1,3,9,10,56851,34897,146,1,2,[4],[]],["rfl/generic/Writer.hpp",0,5,2,1,3,14,15,56841,34887,158,2,3,[4],[]],["rfl/generic/read.hpp",0,5,3,2,3,5,5,99902,101814,32,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/generic/write.hpp",0,5,3,2,3,5,5,99905,101817,36,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/get.hpp",0,1,3,0,3,118,125,31080,22609,48,2,2,[],[]],["rfl/internal/Array.hpp",1,6,3,0,3,176,184,9982,10079,30,6,6,[],[]],["rfl/internal/DirectFieldNames.hpp",1,6,4,0,2,0,15,0,36244,479,0,4,[],[]],["rfl/internal/Error.hpp",1,6,3,1,3,248,264,41063,32212,473,1,2,[4],[]],["rfl/internal/Field.hpp",1,6,0,1,3,0,0,60226,52995,18,0,0,[4],[]],["rfl/internal/Fields.hpp",1,6,0,0,3,0,0,27189,27189,23,0,0,[],[]],["rfl/internal/Getter.hpp",1,6,3,0,3,119,126,31053,22582,84,2,2,[],[]],["rfl/internal/HasFromReflectionMethod.hpp",1,6,3,0,3,25,27,4584,4584,17,1,3,[],[]],["rfl/internal/HasValidation.hpp",1,6,4,1,3,30,43,52045,33270,17,1,1,[4],[]],["rfl/internal/MemoryInputBuffer.hpp",1,6,0,0,3,0,0,33478,24950,40,0,0,[],[]],["rfl/internal/Skip.hpp",1,6,3,0,3,34,45,6820,6820,159,3,3,[],[]],["rfl/internal/StringLiteral.hpp",1,6,2,0,3,178,191,30590,22090,12,13,14,[],[]],["rfl/internal/VectorOutputStreamBuf.hpp",1,6,0,0,2,0,0,0,29783,110,0,0,[],[]],["rfl/internal/VisitTree.hpp",1,6,5,0,3,29,30,18,19,27,1,1,[],[]],["rfl/internal/VisitorWrapper.hpp",1,6,5,1,3,29,30,63461,45535,26,1,1,[11,2,4],[]],["rfl/internal/add_tags_to_variants_v.hpp",1,6,4,0,3,27,28,13955,4688,60,2,3,[],[]],["rfl/internal/all_fields.hpp",1,6,4,1,3,27,38,57334,45689,13,2,3,[4],[]],["rfl/internal/allow_raw_ptrs_v.hpp",1,6,4,0,3,28,28,13926,4658,32,3,3,[],[]],["rfl/internal/always_inline.hpp",1,6,2,0,3,248,267,0,0,12,2,6,[],[]],["rfl/internal/base64.hpp",1,6,3,1,3,9,13,52104,33329,83,2,2,[4],[]],["rfl/internal/bind_to_tuple.hpp",1,6,3,0,3,87,97,15073,15165,61,3,8,[],[]],["rfl/internal/bitset.hpp",1,6,3,1,3,25,25,53081,34306,77,1,1,[4],[]],["rfl/internal/cold.hpp",1,6,4,0,3,249,268,0,0,15,1,4,[],[]],["rfl/internal/concat_literals.hpp",1,6,0,1,3,83,0,57194,45549,45,1,0,[4],[]],["rfl/internal/copy_flattened_tuple_to_named_tuple.hpp",1,6,5,1,3,66,74,58377,51100,33,1,1,[4],[]],["rfl/internal/copy_from_named_tuple.hpp",1,6,4,1,3,30,8,61857,53386,20,1,1,[11,2,4],[]],["rfl/internal/copy_from_tuple.hpp",1,6,4,1,3,30,8,61730,53225,20,1,1,[11,2,4],[]],["rfl/internal/copy_to_field_tuple.hpp",1,6,1,1,3,69,72,60219,52989,16,3,3,[4],[]],["rfl/internal/cpp20/FieldNameCache.hpp",1,6,5,0,2,0,92,0,24148,528,0,2,[],[]],["rfl/internal/cpp20/Result.hpp",1,6,2,1,3,247,263,52016,33241,691,1,1,[4],[]],["rfl/internal/cpp20/bind_to_tuple.hpp",1,6,1,0,3,88,103,15060,15136,4415,1,3,[],[]],["rfl/internal/cpp20/get_fake_object.hpp",1,6,1,0,3,84,94,15,15,47,1,2,[],[]],["rfl/internal/cpp20/get_field_names.hpp",1,6,5,1,3,82,90,57901,47215,60,1,1,[4],[]],["rfl/internal/cpp20/get_ith_field_from_fake_object.hpp",1,6,0,0,3,83,0,5141,15226,124,1,0,[],[]],["rfl/internal/cpp20/get_member_ptr_name.hpp",1,6,5,1,3,117,124,57501,45783,81,1,1,[4],[]],["rfl/internal/cpp20/get_type_name.hpp",1,6,4,0,3,48,59,30745,22145,61,1,1,[],[]],["rfl/internal/cpp20/num_fields.hpp",1,6,2,0,3,94,110,4808,4846,262,3,3,[],[]],["rfl/internal/default_if_missing_v.hpp",1,6,2,0,3,34,44,13926,4658,32,7,10,[],[]],["rfl/internal/define_literal.hpp",1,6,4,1,3,38,48,57183,45538,29,1,1,[4],[]],["rfl/internal/define_named_tuple.hpp",1,6,3,1,3,7,7,58373,51096,46,1,1,[4],[]],["rfl/internal/define_tagged_union.hpp",1,6,3,1,3,5,5,63487,55109,57,1,1,[11,2,4],[]],["rfl/internal/define_variant.hpp",1,6,3,0,3,5,5,7630,7630,42,1,1,[],[]],["rfl/internal/deprecated_with.hpp",1,6,0,0,3,0,0,0,0,12,0,0,[],[]],["rfl/internal/direct/KeyHash.hpp",1,6,4,3,2,0,12,0,78776,346,0,4,[],[4]],["rfl/internal/direct/StructMeta.hpp",1,6,5,3,2,0,14,0,78492,877,0,4,[],[4]],["rfl/internal/direct/TypeTraits.hpp",1,6,6,3,2,0,15,0,75768,832,0,1,[],[4]],["rfl/internal/durations_as_count_v.hpp",1,6,4,0,3,26,26,13926,4658,32,1,1,[],[]],["rfl/internal/element_index.hpp",1,6,1,0,3,102,114,4602,4602,40,3,3,[],[]],["rfl/internal/enum_names_only_v.hpp",1,6,4,0,3,31,33,13926,4658,32,2,4,[],[]],["rfl/internal/enums/Names.hpp",1,6,5,1,3,37,46,58399,51122,65,1,1,[4],[]],["rfl/internal/enums/cpp20/enchantum.hpp",1,6,5,0,3,41,50,16601,16601,39,3,3,[],[]],["rfl/internal/enums/cpp20/from_string.hpp",1,6,4,0,3,34,43,25092,16607,20,1,1,[],[]],["rfl/internal/enums/cpp20/get_enum_names.hpp",1,6,4,1,3,36,45,59903,52626,107,2,2,[4],[]],["rfl/internal/enums/cpp20/get_enum_range.hpp",1,6,4,1,3,34,43,59910,52633,23,1,1,[4],[]],["rfl/internal/enums/cpp20/range_defined.hpp",1,6,5,0,3,37,46,13083,13083,20,1,1,[],[]],["rfl/internal/enums/cpp20/to_string.hpp",1,6,4,0,3,34,43,25095,25095,24,1,1,[],[]],["rfl/internal/enums/cpp26/from_string.hpp",1,6,0,0,3,0,0,0,0,27,0,0,[],[]],["rfl/internal/enums/cpp26/get_enum_names.hpp",1,6,0,0,3,0,0,0,0,32,0,0,[],[]],["rfl/internal/enums/cpp26/get_enum_range.hpp",1,6,0,0,3,0,0,0,0,23,0,0,[],[]],["rfl/internal/enums/cpp26/to_string.hpp",1,6,0,0,3,0,0,0,0,27,0,0,[],[]],["rfl/internal/enums/from_string.hpp",1,6,3,0,3,33,42,25098,16613,25,1,1,[],[]],["rfl/internal/enums/get_enum_names.hpp",1,6,3,1,3,33,42,59909,52632,23,1,1,[4],[]],["rfl/internal/enums/get_enum_range.hpp",1,6,3,1,3,33,42,59916,52639,23,1,1,[4],[]],["rfl/internal/enums/is_flag_enum.hpp",1,6,5,0,3,37,46,2519,2621,21,1,1,[],[]],["rfl/internal/enums/is_scoped_enum.hpp",1,6,4,0,3,26,36,2518,2622,24,1,2,[],[]],["rfl/internal/enums/to_string.hpp",1,6,3,0,3,33,42,25101,25101,23,1,1,[],[]],["rfl/internal/extract_discriminators.hpp",1,6,3,1,3,5,5,63498,55120,25,1,1,[11,2,4],[]],["rfl/internal/fail_fast_v.hpp",1,6,3,0,3,35,41,13920,4652,26,1,4,[],[]],["rfl/internal/field_tuple_t.hpp",1,6,0,1,3,0,0,60224,52993,16,0,0,[4],[]],["rfl/internal/field_type.hpp",1,6,4,1,3,7,7,63483,55105,64,1,1,[11,2,4],[]],["rfl/internal/find_index.hpp",1,6,2,0,3,170,178,30999,22528,66,2,2,[],[]],["rfl/internal/flattened_ptr_tuple_t.hpp",1,6,1,0,3,81,89,26638,17483,19,2,2,[],[]],["rfl/internal/flattened_tuple_t.hpp",1,6,0,1,3,0,0,61590,53085,18,0,0,[11,2,4],[]],["rfl/internal/get_field_names.hpp",1,6,4,1,3,81,89,57907,47221,23,1,1,[4],[]],["rfl/internal/get_member_ptr_name.hpp",1,6,4,1,3,116,123,57507,45789,17,1,1,[4],[]],["rfl/internal/get_meta_fields.hpp",1,6,3,1,3,5,5,57269,45621,33,1,1,[4],[]],["rfl/internal/get_type_name.hpp",1,6,3,0,3,47,58,30755,22155,32,4,5,[],[]],["rfl/internal/has_arrays.hpp",1,6,6,0,3,32,10,13964,13993,28,1,1,[],[]],["rfl/internal/has_custom_parser.hpp",1,6,0,2,3,0,0,99746,101363,23,0,0,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/internal/has_default_val_v.hpp",1,6,3,1,3,35,44,61909,47260,84,7,7,[11,2,4],[]],["rfl/internal/has_fields.hpp",1,6,3,1,3,80,88,59705,52491,80,3,3,[4],[]],["rfl/internal/has_flatten_fields.hpp",1,6,3,0,3,83,91,25354,16136,28,4,4,[],[]],["rfl/internal/has_reflection_method_v.hpp",1,6,3,0,3,32,32,2518,2518,15,4,4,[],[]],["rfl/internal/has_reflection_type_v.hpp",1,6,2,0,3,54,70,2522,2522,20,8,8,[],[]],["rfl/internal/has_reflector.hpp",1,6,2,0,3,32,49,15,15,24,5,8,[],[]],["rfl/internal/has_tag_v.hpp",1,6,5,0,3,40,51,2522,2522,21,2,2,[],[]],["rfl/internal/has_to_class_method_v.hpp",1,6,3,0,3,5,5,2518,2518,15,1,1,[],[]],["rfl/internal/integer_bounds_v.hpp",1,6,4,0,2,0,26,0,4654,28,0,1,[],[]],["rfl/internal/is_array.hpp",1,6,2,0,3,53,52,9993,10090,25,8,8,[],[]],["rfl/internal/is_attribute.hpp",1,6,3,1,3,29,29,57349,45709,25,1,1,[4],[]],["rfl/internal/is_basic_type.hpp",1,6,3,0,3,90,36,21716,21716,18,4,3,[],[]],["rfl/internal/is_bitset.hpp",1,6,0,0,3,0,0,22702,22702,21,0,0,[],[]],["rfl/internal/is_default_val_v.hpp",1,6,4,1,3,36,46,57350,45714,49,1,2,[4],[]],["rfl/internal/is_deprecated.hpp",1,6,3,1,3,25,35,57268,45628,29,1,2,[4],[]],["rfl/internal/is_description.hpp",1,6,3,1,3,26,35,57264,45625,28,2,2,[4],[]],["rfl/internal/is_empty.hpp",1,6,3,1,3,80,88,59577,52363,25,3,3,[4],[]],["rfl/internal/is_extra_fields.hpp",1,6,2,1,3,114,122,55718,33741,25,2,3,[4],[]],["rfl/internal/is_field.hpp",1,6,4,1,3,119,127,57330,45685,26,3,4,[4],[]],["rfl/internal/is_flatten_field.hpp",1,6,3,0,3,88,99,24662,15415,27,4,6,[],[]],["rfl/internal/is_literal.hpp",1,6,3,1,3,26,35,57181,45536,28,2,2,[4],[]],["rfl/internal/is_named_tuple.hpp",1,6,2,1,3,82,90,58360,51083,27,3,3,[4],[]],["rfl/internal/is_positional.hpp",1,6,2,0,3,36,47,4664,4669,25,3,4,[],[]],["rfl/internal/is_rename.hpp",1,6,3,1,3,129,138,57260,22105,31,9,9,[4],[]],["rfl/internal/is_short.hpp",1,6,2,0,3,36,47,30778,22282,28,3,4,[],[]],["rfl/internal/is_skip.hpp",1,6,3,0,3,30,41,6832,6832,26,2,3,[],[]],["rfl/internal/is_validator.hpp",1,6,3,2,3,26,39,54836,46179,25,2,4,[4],[4]],["rfl/internal/lit_name.hpp",1,6,6,1,3,118,125,57180,45535,23,1,1,[4],[]],["rfl/internal/make_tag.hpp",1,6,4,1,3,38,48,61870,53395,34,1,1,[11,2,4],[]],["rfl/internal/move_and_flatten_field_tuple.hpp",1,6,4,1,3,68,71,60233,53003,35,1,1,[4],[]],["rfl/internal/move_field_tuple_to_named_tuple.hpp",1,6,3,1,3,67,70,60250,53020,32,1,1,[4],[]],["rfl/internal/move_from_named_tuple.hpp",1,6,5,1,3,31,9,61848,53377,93,1,1,[11,2,4],[]],["rfl/internal/move_from_tuple.hpp",1,6,5,1,3,31,9,61721,53216,202,1,1,[11,2,4],[]],["rfl/internal/move_to_field_tuple.hpp",1,6,2,1,3,72,75,60212,52982,43,2,2,[4],[]],["rfl/internal/no_duplicate_field_names.hpp",1,6,2,0,3,164,172,16047,13547,86,1,1,[],[]],["rfl/internal/no_extra_fields_v.hpp",1,6,2,0,3,32,34,13926,4658,32,3,5,[],[]],["rfl/internal/no_field_names_v.hpp",1,6,3,0,3,27,27,13926,4658,32,2,2,[],[]],["rfl/internal/no_optionals_v.hpp",1,6,2,0,3,31,41,13926,4658,32,4,5,[],[]],["rfl/internal/noinline.hpp",1,6,4,0,2,0,10,0,0,12,0,4,[],[]],["rfl/internal/nt_to_ptr_named_tuple.hpp",1,6,4,1,3,68,76,58391,51114,54,1,1,[4],[]],["rfl/internal/nth_element.hpp",1,6,0,0,3,245,0,4608,4608,43,2,0,[],[]],["rfl/internal/nth_element_t.hpp",1,6,2,0,3,243,242,4612,140,74,4,4,[],[]],["rfl/internal/numconv.hpp",1,6,5,0,2,0,13,0,5146,835,0,1,[],[]],["rfl/internal/processed_t.hpp",1,6,2,1,3,26,25,60410,53215,29,3,2,[4],[]],["rfl/internal/ptr_cast.hpp",1,6,2,0,3,241,240,10,10,22,3,3,[],[]],["rfl/internal/ptr_field_tuple_t.hpp",1,6,6,1,3,32,10,60276,53046,13,1,1,[4],[]],["rfl/internal/ptr_named_tuple_t.hpp",1,6,3,1,3,63,66,60361,53131,17,2,2,[4],[]],["rfl/internal/ptr_tuple_t.hpp",1,6,4,0,3,82,90,15087,15179,13,4,4,[],[]],["rfl/internal/remove_fields.hpp",1,6,3,1,3,5,5,58424,51147,82,1,1,[4],[]],["rfl/internal/remove_namespaces.hpp",1,6,3,0,3,41,52,30704,22105,27,3,3,[],[]],["rfl/internal/remove_ptrs_nt.hpp",1,6,3,1,3,62,65,58364,51087,34,2,2,[4],[]],["rfl/internal/remove_ptrs_tup.hpp",1,6,1,1,3,34,12,61583,53078,25,2,2,[11,2,4],[]],["rfl/internal/remove_rename.hpp",1,6,4,1,3,30,30,57264,45624,32,1,1,[4],[]],["rfl/internal/stringify_map_keys_v.hpp",1,6,6,0,3,30,30,13925,4657,32,1,1,[],[]],["rfl/internal/strings/strings.hpp",1,6,3,0,3,42,42,25379,25379,31,3,1,[],[]],["rfl/internal/strings/utf8_conversions.hpp",1,6,2,0,3,26,26,23323,23324,171,2,2,[],[]],["rfl/internal/tag_t.hpp",1,6,3,1,3,37,47,61874,53399,17,1,1,[11,2,4],[]],["rfl/internal/to_flattened_ptr_tuple.hpp",1,6,2,0,3,82,90,26631,17476,41,2,2,[],[]],["rfl/internal/to_ptr_field.hpp",1,6,4,1,3,69,77,57414,45769,39,3,3,[4],[]],["rfl/internal/to_ptr_field_tuple.hpp",1,6,3,1,3,67,75,60272,53042,41,3,3,[4],[]],["rfl/internal/to_ptr_named_tuple.hpp",1,6,4,1,3,65,73,60356,53126,102,2,2,[4],[]],["rfl/internal/to_ptr_tuple.hpp",1,6,3,0,3,86,94,15083,15175,21,2,2,[],[]],["rfl/internal/to_std_array.hpp",1,6,4,0,3,177,185,9967,9967,57,1,1,[],[]],["rfl/internal/transform_case.hpp",1,6,3,1,3,12,12,39158,22161,98,5,5,[12],[]],["rfl/internal/tup_to_ptr_tuple.hpp",1,6,6,1,3,32,10,58366,51089,21,1,1,[4],[]],["rfl/internal/tuple/accumulate_sizes.hpp",1,6,0,0,3,0,0,9851,9851,38,0,0,[],[]],["rfl/internal/tuple/apply.hpp",1,6,4,0,3,115,122,13899,13928,30,1,1,[],[]],["rfl/internal/tuple/calculate_positions.hpp",1,6,3,0,3,208,202,9851,9947,32,1,1,[],[]],["rfl/internal/tuple/concat.hpp",1,6,4,0,3,118,125,13921,13950,56,1,1,[],[]],["rfl/internal/tuple/make_from_tuple.hpp",1,6,4,0,3,115,122,13894,13923,24,1,1,[],[]],["rfl/internal/tuple_t.hpp",1,6,6,1,3,32,10,61589,53084,17,1,1,[11,2,4],[]],["rfl/internal/underlying_enums_v.hpp",1,6,4,0,3,31,36,13926,4658,32,2,7,[],[]],["rfl/internal/variant/find_max_size.hpp",1,6,2,0,3,100,112,20,20,29,1,1,[],[]],["rfl/internal/variant/is_alternative_type.hpp",1,6,2,0,3,100,112,4613,4613,23,1,1,[],[]],["rfl/internal/variant/is_convertible_to.hpp",1,6,0,0,3,0,0,4608,4608,17,0,0,[],[]],["rfl/internal/variant/result_t.hpp",1,6,2,0,3,100,112,4618,4692,18,1,1,[],[]],["rfl/internal/variants_as_one_of_v.hpp",1,6,3,0,2,0,28,0,4682,62,0,4,[],[]],["rfl/internal/wrap_in_fields.hpp",1,6,3,1,3,80,88,58931,47276,45,2,2,[4],[]],["rfl/internal/wrap_in_rfl_array_t.hpp",1,6,3,0,3,173,181,9997,10094,28,4,3,[],[]],["rfl/io/load_bytes.hpp",0,7,0,2,3,0,0,63330,52554,20,0,0,[6,9,10,1,2,3,4,5],[6,9,10,1,2,3,4,5]],["rfl/io/load_file.hpp",0,7,1,2,3,4,4,63323,52547,66,2,2,[6,9,10,1,2,3,4,5],[6,9,10,1,2,3,4,5]],["rfl/io/load_string.hpp",0,7,2,2,3,2,2,63330,52554,19,1,1,[6,9,10,1,2,3,4,5],[6,9,10,1,2,3,4,5]],["rfl/io/save_bytes.hpp",0,7,0,2,3,0,0,55140,41425,34,0,0,[10,2,4],[10,2,4]],["rfl/io/save_string.hpp",0,7,2,2,3,2,2,55141,41426,35,1,1,[10,2,4],[10,2,4]],["rfl/json.hpp",0,1,0,2,3,0,0,113855,118845,15,0,0,[6,9,0,10,1,11,2,3,4,12,5],[6,7,9,0,10,1,2,3,4,5,8]],["rfl/json/Flags.hpp",0,8,1,0,2,0,21,0,169,51,0,13,[],[]],["rfl/json/Parser.hpp",0,8,1,2,3,5,5,103498,101783,15,3,3,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/json/Reader.hpp",0,8,2,1,3,7,11,57856,37825,212,2,6,[4],[]],["rfl/json/Writer.hpp",0,8,2,2,3,7,8,55833,45783,140,2,3,[4],[4]],["rfl/json/internal/DirectGeneric.hpp",1,8,3,0,2,0,8,0,34848,60,0,4,[],[]],["rfl/json/internal/DirectJsonBuf.hpp",1,8,4,3,2,0,5,0,26157,253,0,2,[],[7,8]],["rfl/json/internal/DirectJsonDiag.hpp",1,8,3,3,2,0,3,0,85666,703,0,1,[],[7,4,8]],["rfl/json/internal/DirectJsonFastError.hpp",1,8,5,3,2,0,5,0,82221,383,0,1,[],[7,4,8]],["rfl/json/internal/DirectJsonFastWriters.hpp",1,8,4,3,2,0,4,0,82703,739,0,1,[],[7,4,8]],["rfl/json/internal/DirectJsonKeyHash.hpp",1,8,5,3,2,0,11,0,78875,130,0,3,[],[4]],["rfl/json/internal/DirectJsonPrimitives.hpp",1,8,4,3,2,0,12,0,25979,512,0,4,[],[7,8]],["rfl/json/internal/DirectJsonReader.hpp",1,8,4,3,2,0,4,0,84997,1714,0,1,[],[7,4,8]],["rfl/json/internal/DirectJsonReaderVariants.hpp",1,8,5,3,2,0,5,0,82625,387,0,1,[],[7,4,8]],["rfl/json/internal/DirectJsonTraits.hpp",1,8,4,3,2,0,9,0,78538,75,0,2,[],[4]],["rfl/json/internal/DirectJsonWriter.hpp",1,8,3,3,2,0,3,0,84361,615,0,1,[],[7,4,8]],["rfl/json/internal/JsonDom.hpp",1,8,3,0,2,0,13,0,29697,142,0,2,[],[]],["rfl/json/internal/stream_io.hpp",1,8,3,0,2,0,6,0,21789,28,0,2,[],[]],["rfl/json/internal/to_schema_impl.hpp",1,8,2,3,2,0,2,0,50016,20,0,1,[],[4]],["rfl/json/load.hpp",0,8,1,2,3,1,1,104929,111293,34,1,1,[6,9,0,10,1,11,2,3,4,5],[6,7,9,0,10,1,2,3,4,5,8]],["rfl/json/read.hpp",0,8,2,2,3,2,2,103531,109897,154,1,1,[6,9,0,1,11,2,3,4,5],[6,7,9,0,1,2,3,4,5,8]],["rfl/json/save.hpp",0,8,1,2,3,1,1,104903,109833,49,1,1,[6,9,0,10,1,11,2,3,4,5],[6,7,9,0,10,1,2,3,4,5,8]],["rfl/json/schema/JSONSchema.hpp",0,8,0,2,3,2,0,62229,60871,39,1,0,[4],[4]],["rfl/json/schema/Type.hpp",0,8,1,2,3,3,1,59247,57881,173,1,1,[4],[4]],["rfl/json/to_schema.hpp",0,8,1,2,3,1,1,103659,101809,28,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/json/write.hpp",0,8,2,2,3,2,2,103538,108458,182,1,1,[6,9,0,1,11,2,3,4,5],[6,7,9,0,1,2,3,4,5,8]],["rfl/make_field.hpp",0,1,3,1,3,115,122,57524,45806,33,2,2,[4],[]],["rfl/make_from_tuple.hpp",0,1,3,0,3,114,121,13906,13935,31,1,1,[],[]],["rfl/make_named_tuple.hpp",0,1,3,1,3,96,103,58359,51082,41,9,8,[4],[]],["rfl/name_t.hpp",0,1,2,0,3,4,4,2268,2268,14,1,1,[],[]],["rfl/named_tuple_t.hpp",0,1,3,1,3,60,63,61781,53311,21,5,4,[11,2,4],[]],["rfl/num_fields.hpp",0,1,3,0,3,29,40,4812,4850,24,1,3,[],[]],["rfl/parsing/AreReaderAndWriter.hpp",1,9,2,1,3,87,89,53226,34458,23,10,9,[4],[]],["rfl/parsing/ArrayReader.hpp",1,9,4,1,3,26,26,53336,34544,114,1,1,[4],[]],["rfl/parsing/CustomParser.hpp",1,9,2,2,3,4,4,99780,101397,78,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/parsing/FieldErrors.hpp",1,9,2,1,3,34,38,53322,34403,97,5,7,[4],[]],["rfl/parsing/FieldVariantParser.hpp",1,9,4,2,3,27,27,65598,65800,116,2,2,[2,4,5],[4]],["rfl/parsing/FieldVariantReader.hpp",1,9,5,1,3,28,28,56972,36251,107,1,1,[2,4,5],[]],["rfl/parsing/IsReader.hpp",1,9,3,1,3,88,90,53181,34408,121,1,1,[4],[]],["rfl/parsing/IsWriter.hpp",1,9,3,1,3,88,90,52076,21752,118,1,1,[4],[]],["rfl/parsing/MapParser.hpp",1,9,3,2,3,26,26,66986,67943,280,2,2,[2,4,5],[4]],["rfl/parsing/MapReader.hpp",1,9,4,2,3,27,27,62611,64135,255,1,1,[2,4,5],[4]],["rfl/parsing/NamedTupleParser.hpp",1,9,2,2,3,28,28,75881,76127,626,2,2,[11,2,4,5],[4]],["rfl/parsing/Parent.hpp",1,9,2,1,3,57,59,53306,34531,359,28,30,[4],[]],["rfl/parsing/Parser.hpp",1,9,1,2,3,23,23,99735,101352,9,6,6,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/parsing/ParserArray.hpp",1,9,3,2,3,25,25,62665,51216,117,1,1,[4],[4]],["rfl/parsing/ParserAtomic.hpp",1,9,3,2,3,25,25,63274,50649,61,1,1,[4],[4]],["rfl/parsing/ParserAtomicFlag.hpp",1,9,3,2,3,25,25,63272,50647,58,1,1,[4],[4]],["rfl/parsing/ParserBasicType.hpp",1,9,3,2,3,25,25,69434,50486,119,1,1,[11,2,4,5],[4]],["rfl/parsing/ParserBitset.hpp",1,9,2,2,3,24,24,62824,51316,66,1,1,[4],[4]],["rfl/parsing/ParserBox.hpp",1,9,3,2,3,25,25,68215,68243,98,1,1,[11,2,4],[4]],["rfl/parsing/ParserBytestring.hpp",1,9,3,2,3,25,25,62075,50567,68,1,1,[4],[4]],["rfl/parsing/ParserCArray.hpp",1,9,3,2,3,25,25,62088,50580,86,1,1,[4],[4]],["rfl/parsing/ParserCommented.hpp",1,9,3,2,3,25,25,62177,50669,82,1,1,[4],[4]],["rfl/parsing/ParserDefaultVal.hpp",1,9,3,2,3,25,25,62163,50661,76,1,1,[4],[4]],["rfl/parsing/ParserDuration.hpp",1,9,3,2,3,25,25,78233,76943,189,1,1,[0,1,2,3,4,5],[0,1,2,3,4,5]],["rfl/parsing/ParserEnum.hpp",1,9,3,2,3,25,25,66803,67643,155,1,1,[2,4,5],[4]],["rfl/parsing/ParserExpected.hpp",1,9,3,1,3,25,25,63262,2272,118,1,1,[4],[]],["rfl/parsing/ParserFilepath.hpp",1,9,3,2,3,25,25,70672,59164,82,1,1,[6,9,1,2,3,4,5],[6,9,1,2,3,4,5]],["rfl/parsing/ParserGeneric.hpp",1,9,3,0,2,0,25,0,48609,111,0,1,[],[]],["rfl/parsing/ParserOptional.hpp",1,9,3,2,3,25,25,62122,50614,110,1,1,[4],[4]],["rfl/parsing/ParserPair.hpp",1,9,3,2,3,25,25,61775,50267,77,1,1,[4],[4]],["rfl/parsing/ParserPositional.hpp",1,9,3,2,3,25,25,61846,50343,74,1,1,[4],[4]],["rfl/parsing/ParserPtr.hpp",1,9,3,2,3,25,25,62355,50664,86,1,1,[4],[4]],["rfl/parsing/ParserRef.hpp",1,9,3,2,3,25,25,68126,68154,97,1,1,[11,2,4],[4]],["rfl/parsing/ParserReferenceWrapper.hpp",1,9,3,2,3,25,25,61777,60333,75,1,1,[4],[4]],["rfl/parsing/ParserRename.hpp",1,9,3,2,3,25,25,62416,61095,78,1,1,[4],[4]],["rfl/parsing/ParserResult.hpp",1,9,3,2,3,25,25,63301,65417,95,1,1,[4],[4]],["rfl/parsing/ParserRflArray.hpp",1,9,3,2,3,25,25,62079,50571,72,1,1,[4],[4]],["rfl/parsing/ParserRflTuple.hpp",1,9,3,2,3,25,25,72700,72902,32,1,1,[2,4,5],[4]],["rfl/parsing/ParserRflVariant.hpp",1,9,3,2,3,25,25,68576,68795,300,1,1,[11,2,4,5],[4]],["rfl/parsing/ParserSharedPtr.hpp",1,9,3,2,3,25,25,68473,68501,132,1,1,[11,2,4],[4]],["rfl/parsing/ParserShort.hpp",1,9,3,2,3,25,25,61892,50416,81,1,1,[4],[4]],["rfl/parsing/ParserSkip.hpp",1,9,3,2,3,25,25,62187,50679,98,1,1,[4],[4]],["rfl/parsing/ParserSpan.hpp",1,9,3,2,3,25,25,62927,51029,107,1,1,[4],[4]],["rfl/parsing/ParserStringView.hpp",1,9,3,2,3,25,25,62258,50360,90,1,1,[4],[4]],["rfl/parsing/ParserTaggedUnion.hpp",1,9,3,2,3,25,25,68169,68385,289,1,1,[11,2,4,5],[4]],["rfl/parsing/ParserTimePoint.hpp",1,9,3,2,3,25,25,77854,70396,231,1,1,[0,1,2,3,4,5],[0,1,2,3,4,5]],["rfl/parsing/ParserTuple.hpp",1,9,3,2,3,25,25,72700,72902,33,1,1,[2,4,5],[4]],["rfl/parsing/ParserUniquePtr.hpp",1,9,3,2,3,25,25,68473,68501,132,1,1,[11,2,4],[4]],["rfl/parsing/ParserVariant.hpp",1,9,3,2,3,25,25,68598,68817,342,1,1,[11,2,4,5],[4]],["rfl/parsing/ParserVectorstring.hpp",1,9,3,2,3,25,25,62076,50568,67,1,1,[4],[4]],["rfl/parsing/ParserWString.hpp",1,9,3,2,3,25,25,62220,50713,93,1,1,[4],[4]],["rfl/parsing/Parser_base.hpp",1,9,2,1,3,86,88,53231,34463,22,49,51,[4],[]],["rfl/parsing/Parser_default.hpp",1,9,2,2,3,24,24,97571,99102,887,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/parsing/Parser_named_tuple.hpp",1,9,2,2,3,24,24,75941,76189,26,1,1,[11,2,4,5],[4]],["rfl/parsing/StringMapKey.hpp",1,9,5,1,3,29,29,62320,53595,74,2,2,[2,4,5],[]],["rfl/parsing/SupportsTaggedUnions.hpp",1,9,4,1,3,89,91,52130,33276,35,1,1,[4],[]],["rfl/parsing/SupportsTypedMapReader.hpp",1,9,5,1,3,90,93,53011,34236,28,1,1,[4],[]],["rfl/parsing/SupportsTypedMapWriter.hpp",1,9,4,0,3,27,27,21792,21792,47,1,1,[],[]],["rfl/parsing/TaggedUnionWrapper.hpp",1,9,4,1,3,31,32,57485,46021,55,3,4,[4],[]],["rfl/parsing/TupleParser.hpp",1,9,4,2,3,27,27,72642,72808,188,2,2,[2,4,5],[4]],["rfl/parsing/TupleReader.hpp",1,9,5,2,3,28,28,70530,67049,193,1,1,[2,4,5],[4]],["rfl/parsing/TypedMapReader.hpp",1,9,4,1,3,27,27,62516,53806,64,1,1,[2,4,5],[]],["rfl/parsing/VariantAlternativeWrapper.hpp",1,9,4,1,3,27,28,57442,45792,58,2,3,[4],[]],["rfl/parsing/VectorParser.hpp",1,9,3,2,3,25,25,70107,71074,159,1,1,[2,4,5],[4]],["rfl/parsing/VectorReader.hpp",1,9,4,1,3,26,26,58022,44154,124,1,1,[4],[]],["rfl/parsing/ViewReader.hpp",1,9,1,1,3,30,30,55879,35178,243,2,2,[2,4,5],[]],["rfl/parsing/ViewReaderWithDefault.hpp",1,9,3,2,3,29,29,55930,45295,228,1,1,[2,4,5],[4]],["rfl/parsing/ViewReaderWithDefaultAndStrippedFieldNames.hpp",1,9,3,2,3,29,29,55796,45136,170,1,1,[2,4,5],[4]],["rfl/parsing/ViewReaderWithStrippedFieldNames.hpp",1,9,3,1,3,29,29,55798,35093,166,1,1,[2,4,5],[]],["rfl/parsing/call_destructors_on_array_where_necessary.hpp",1,9,4,0,3,26,26,31135,22664,35,1,1,[],[]],["rfl/parsing/call_destructors_on_tuple_where_necessary.hpp",1,9,5,0,3,28,28,31149,22678,58,1,1,[],[]],["rfl/parsing/call_destructors_where_necessary.hpp",1,9,3,0,3,38,37,31120,22649,78,5,4,[],[]],["rfl/parsing/cold_errors.hpp",1,9,2,0,2,0,48,0,33296,68,0,9,[],[]],["rfl/parsing/is_empty.hpp",1,9,3,1,3,29,30,67882,49491,56,1,2,[4],[]],["rfl/parsing/is_forward_list.hpp",1,9,4,0,3,26,26,16352,16352,27,1,1,[],[]],["rfl/parsing/is_inplace_vector.hpp",1,9,5,0,3,39,50,2375,2275,38,2,2,[],[]],["rfl/parsing/is_map_like.hpp",1,9,4,0,3,38,48,23445,23445,45,3,3,[],[]],["rfl/parsing/is_map_like_not_multimap.hpp",1,9,4,0,3,26,26,23437,23437,34,1,1,[],[]],["rfl/parsing/is_required.hpp",1,9,3,2,3,34,44,68043,66594,76,2,3,[4],[4]],["rfl/parsing/is_set_like.hpp",1,9,5,0,3,27,27,23041,23041,45,1,1,[],[]],["rfl/parsing/is_string_map.hpp",1,9,2,1,3,25,36,58696,41598,37,2,3,[4],[]],["rfl/parsing/is_tagged_union_wrapper.hpp",1,9,4,1,3,29,29,57506,46042,42,3,2,[4],[]],["rfl/parsing/is_vector_like.hpp",1,9,4,0,3,36,47,33620,33620,82,2,3,[],[]],["rfl/parsing/is_view_reader.hpp",1,9,0,1,3,0,0,55891,35190,29,0,0,[2,4,5],[]],["rfl/parsing/make_type_name.hpp",1,9,4,1,3,27,27,57595,46128,43,2,2,[4],[]],["rfl/parsing/read_array_elements.hpp",1,9,0,1,3,0,0,53015,34240,33,0,0,[4],[]],["rfl/parsing/schema/Definition.hpp",1,9,3,2,3,3,4,61511,49996,21,1,2,[4],[4]],["rfl/parsing/schema/Type.hpp",1,9,1,2,3,73,73,58533,46727,225,39,38,[4],[4]],["rfl/parsing/schema/ValidationType.hpp",1,9,2,2,3,85,97,54686,46019,67,7,7,[4],[4]],["rfl/parsing/schema/make.hpp",1,9,2,2,3,2,2,99749,101367,32,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/parsing/schemaful/IsSchemafulReader.hpp",1,9,4,1,3,89,92,53048,34273,89,1,2,[4],[]],["rfl/parsing/schemaful/IsSchemafulWriter.hpp",1,9,3,0,3,60,62,21758,21758,134,3,3,[],[]],["rfl/parsing/schemaful/OptionalReader.hpp",1,9,4,1,3,26,26,53244,34476,34,1,1,[4],[]],["rfl/parsing/schemaful/SharedPtrReader.hpp",1,9,4,2,3,26,26,53245,44519,35,1,1,[4],[4]],["rfl/parsing/schemaful/UniquePtrReader.hpp",1,9,4,2,3,26,26,53245,44519,35,1,1,[4],[4]],["rfl/parsing/schemaful/VariantReader.hpp",1,9,4,1,3,27,27,53295,34535,64,2,2,[4],[]],["rfl/parsing/schemaful/tuple_to_named_tuple.hpp",1,9,5,1,3,29,29,58389,51112,76,2,2,[4],[]],["rfl/parsing/schemaful/tuple_to_named_tuple_t.hpp",1,9,5,1,3,28,28,58413,51136,47,1,1,[4],[]],["rfl/parsing/schemaful/tuple_to_object.hpp",1,9,0,2,3,0,0,58536,46730,19,0,0,[4],[4]],["rfl/parsing/supports_attributes.hpp",1,9,3,1,3,58,60,52052,33277,33,1,1,[4],[]],["rfl/parsing/supports_comments.hpp",1,9,3,1,3,58,60,53006,34231,29,1,1,[4],[]],["rfl/parsing/tagged_union_wrapper_no_ptr.hpp",1,9,4,1,3,26,26,57510,46046,41,1,1,[4],[]],["rfl/parsing/to_single_error_message.hpp",1,9,3,1,3,34,41,55150,34229,39,4,3,[2,4,5],[]],["rfl/parsing/variant_probe_state.hpp",1,9,3,0,2,0,55,0,33298,66,0,7,[],[]],["rfl/parsing/wrap_error.hpp",1,9,2,1,3,46,50,52071,33272,59,9,10,[4],[]],["rfl/patterns.hpp",0,1,2,2,3,4,4,65475,61677,38,1,1,[2,4,5],[4]],["rfl/remove_fields.hpp",0,1,2,1,3,4,4,58430,51153,25,1,1,[4],[]],["rfl/replace.hpp",0,1,3,1,3,5,5,62077,53606,44,1,1,[11,2,4],[]],["rfl/thirdparty/ctre.hpp",1,10,4,0,3,7,7,0,0,5989,1,1,[],[]],["rfl/thirdparty/enchantum/common.hpp",1,10,7,0,3,43,52,0,0,97,1,1,[],[]],["rfl/thirdparty/enchantum/details/enchantum_clang.hpp",1,10,8,0,3,44,53,0,0,258,1,1,[],[]],["rfl/thirdparty/enchantum/details/generate_arrays.hpp",1,10,9,0,3,45,54,0,0,63,1,1,[],[]],["rfl/thirdparty/enchantum/details/optional.hpp",1,10,7,0,3,43,52,0,0,19,1,1,[],[]],["rfl/thirdparty/enchantum/details/string_view.hpp",1,10,7,0,3,43,52,0,0,20,1,1,[],[]],["rfl/thirdparty/enchantum/enchantum.hpp",1,10,6,0,3,42,51,0,0,198,1,1,[],[]],["rfl/thirdparty/enchantum/entries.hpp",1,10,7,0,3,43,52,0,0,59,1,1,[],[]],["rfl/thirdparty/yyjson.h",1,10,2,0,1,9,0,0,0,7982,6,0,[],[]],["rfl/to_generic.hpp",0,1,2,2,3,4,4,99911,101823,17,1,1,[6,9,0,1,11,2,3,4,5],[6,9,0,1,2,3,4,5]],["rfl/to_named_tuple.hpp",0,1,2,1,3,66,69,61572,53067,61,2,2,[11,2,4],[]],["rfl/to_view.hpp",0,1,3,1,3,52,61,61637,53132,18,5,4,[11,2,4],[]],["rfl/tuple_cat.hpp",0,1,3,0,3,117,124,13933,13962,34,4,4,[],[]],["rfl/type_name.hpp",0,1,2,0,2,0,4,0,22164,27,0,1,[],[]],["rfl/type_name_t.hpp",0,1,4,1,3,30,30,57240,45592,17,2,2,[4],[]],["rfl/view_t.hpp",0,1,4,1,3,61,64,60386,53191,20,1,1,[4],[]],["rfl/visit.hpp",0,1,4,1,3,28,29,63510,55133,67,3,4,[11,2,4],[]]],"e":[[8,26,2,3,0],[8,31,2,3,0],[8,50,2,3,0],[21,69,3,2,0],[24,11,2,3,0],[24,31,2,3,0],[24,41,2,3,0],[28,35,2,3,0],[31,41,2,3,0],[31,50,2,3,0],[34,35,1,1,1],[34,45,1,1,1],[35,45,2,3,0],[43,45,2,3,0],[50,35,2,3,0],[69,21,3,2,0],[70,71,1,3,0],[70,72,0,3,0],[70,73,2,3,0],[70,74,0,3,0],[70,75,2,3,0],[70,76,1,3,0],[70,77,1,3,0],[70,78,2,3,0],[70,79,0,3,0],[70,80,1,3,0],[70,81,2,3,0],[70,82,0,3,0],[70,83,0,3,0],[70,84,0,3,0],[70,86,1,3,0],[70,87,0,3,0],[70,88,0,3,0],[70,90,0,3,0],[70,92,0,3,0],[70,93,1,3,0],[70,94,1,3,0],[70,95,0,2,0],[70,99,0,3,0],[70,100,0,3,0],[70,101,0,3,0],[70,103,1,3,0],[70,104,2,3,0],[70,105,2,3,0],[70,107,0,3,0],[70,108,0,3,0],[70,110,0,2,0],[70,112,1,3,0],[70,113,0,3,0],[70,115,0,3,0],[70,116,1,3,0],[70,117,1,3,0],[70,118,1,3,0],[70,120,0,3,0],[70,121,1,3,0],[70,122,1,3,0],[70,123,1,3,0],[70,125,0,3,0],[70,128,0,2,0],[70,129,0,3,0],[70,132,1,3,0],[70,133,1,3,0],[70,134,1,3,0],[70,135,1,3,0],[70,144,2,3,0],[70,145,0,3,0],[70,149,1,3,0],[70,150,1,3,0],[70,151,0,3,0],[70,152,1,3,0],[70,159,1,3,0],[70,162,1,3,0],[70,163,2,3,0],[70,364,0,3,0],[70,369,2,3,0],[70,472,2,3,0],[70,473,1,3,0],[70,484,2,3,0],[70,488,0,2,0],[71,61,0,1,1],[71,62,0,2,0],[71,65,0,2,0],[71,91,1,3,0],[71,98,0,2,0],[71,131,0,1,1],[71,248,0,3,0],[71,300,0,3,0],[71,363,1,1,1],[72,65,0,2,0],[73,22,0,2,0],[73,65,0,3,0],[73,67,0,3,0],[73,111,1,3,0],[73,455,2,3,0],[74,65,0,2,0],[75,14,0,2,0],[75,50,1,1,1],[75,58,0,2,0],[75,65,0,3,0],[75,67,0,3,0],[75,111,1,3,0],[75,455,2,3,0],[76,0,0,1,1],[76,59,0,3,0],[76,61,0,3,0],[76,65,0,3,0],[76,96,1,3,0],[76,147,0,3,0],[77,0,0,1,1],[77,4,0,3,0],[77,50,1,1,1],[77,65,0,2,0],[78,43,2,3,0],[78,111,1,3,0],[79,14,0,3,0],[79,67,0,3,0],[80,91,1,3,0],[80,274,1,3,0],[80,314,1,3,0],[81,14,0,3,0],[81,59,0,3,0],[81,65,0,3,0],[81,111,1,3,0],[81,114,2,3,0],[82,44,0,3,0],[82,58,0,3,0],[82,65,0,3,0],[82,147,0,3,0],[83,65,0,2,0],[84,62,0,3,0],[84,65,0,3,0],[84,147,0,3,0],[85,0,0,1,1],[85,59,0,1,1],[85,61,0,1,1],[85,62,0,2,0],[85,65,0,3,0],[85,96,1,3,0],[85,147,0,3,0],[86,0,0,1,1],[86,59,0,1,1],[86,61,0,1,1],[86,62,0,2,0],[86,65,0,3,0],[86,96,1,3,0],[86,147,0,3,0],[87,65,0,2,0],[88,65,0,2,0],[89,102,1,3,0],[90,65,0,3,0],[91,59,0,3,0],[91,65,0,3,0],[91,96,1,3,0],[91,147,0,3,0],[91,329,0,3,0],[92,0,0,1,1],[92,59,0,3,0],[92,61,0,3,0],[92,65,0,3,0],[93,15,0,3,0],[93,44,0,3,0],[93,58,0,3,0],[93,65,0,2,0],[93,66,0,3,0],[93,67,0,3,0],[93,102,1,3,0],[93,143,0,3,0],[94,0,0,1,1],[94,14,0,2,0],[94,38,0,2,0],[94,50,1,1,1],[94,58,0,2,0],[94,65,0,2,0],[95,65,0,2,0],[96,12,0,3,0],[96,15,0,3,0],[96,29,0,3,0],[96,38,0,3,0],[96,58,0,3,0],[96,65,0,3,0],[96,111,1,3,0],[96,124,0,3,0],[96,183,0,3,0],[96,242,0,3,0],[96,285,0,3,0],[97,58,0,3,0],[98,0,0,3,0],[98,59,0,3,0],[98,65,0,3,0],[98,91,1,3,0],[98,131,0,3,0],[98,172,0,3,0],[98,268,1,3,0],[98,361,1,3,0],[98,362,0,3,0],[98,487,0,3,0],[99,65,0,2,0],[100,65,0,2,0],[101,65,0,2,0],[102,0,0,1,1],[102,2,0,2,0],[102,13,0,2,0],[102,14,0,2,0],[102,18,0,2,0],[102,52,0,3,0],[102,65,0,3,0],[102,67,0,3,0],[102,111,1,3,0],[103,0,0,1,1],[103,14,0,2,0],[103,32,0,1,1],[103,38,0,2,0],[103,50,1,1,1],[103,58,0,2,0],[103,65,0,2,0],[104,14,0,2,0],[104,50,1,1,1],[104,58,0,2,0],[104,65,0,3,0],[104,67,0,3,0],[104,111,1,3,0],[104,455,2,3,0],[105,106,2,3,0],[105,126,2,3,0],[106,50,1,1,1],[106,58,0,2,0],[106,65,0,3,0],[106,96,1,3,0],[106,455,2,3,0],[106,475,0,3,0],[107,62,0,3,0],[107,65,0,3,0],[107,147,0,3,0],[108,62,0,3,0],[108,65,0,3,0],[108,124,0,1,1],[109,43,2,3,0],[109,111,1,3,0],[110,0,0,1,1],[110,59,0,1,1],[110,61,0,1,1],[110,62,0,2,0],[110,65,0,3,0],[110,96,1,3,0],[110,147,0,3,0],[111,201,1,3,0],[112,14,0,3,0],[112,62,0,3,0],[112,65,0,3,0],[112,91,1,3,0],[112,474,1,3,0],[113,62,0,3,0],[113,65,0,3,0],[113,147,0,3,0],[113,183,0,3,0],[114,14,0,2,0],[114,42,0,1,1],[114,65,0,3,0],[114,109,2,3,0],[114,455,2,3,0],[115,182,0,3,0],[116,91,1,3,0],[116,274,1,3,0],[116,314,1,3,0],[117,91,1,3,0],[117,274,1,3,0],[117,314,1,3,0],[118,91,1,3,0],[118,274,1,3,0],[118,314,1,3,0],[119,1,0,2,0],[119,14,0,2,0],[119,58,0,2,0],[120,65,0,2,0],[121,127,0,3,0],[121,148,1,3,0],[121,178,0,3,0],[121,307,1,3,0],[122,18,0,3,0],[122,19,0,3,0],[122,31,1,1,1],[122,52,0,2,0],[122,96,1,3,0],[123,91,1,3,0],[123,274,1,3,0],[123,314,1,3,0],[124,1,0,3,0],[124,14,0,3,0],[124,61,0,3,0],[124,65,0,3,0],[124,292,0,3,0],[124,295,0,3,0],[124,318,0,3,0],[125,65,0,2,0],[126,14,0,3,0],[126,22,0,3,0],[126,29,0,1,1],[126,59,0,2,0],[126,65,0,3,0],[126,73,2,3,0],[126,180,1,3,0],[127,1,0,3,0],[127,15,0,3,0],[127,38,0,3,0],[127,44,0,3,0],[127,52,0,3,0],[127,65,0,3,0],[127,219,0,3,0],[127,292,0,3,0],[127,295,0,3,0],[127,323,0,3,0],[127,324,0,3,0],[127,326,0,3,0],[128,65,0,2,0],[129,14,0,3,0],[129,67,0,3,0],[131,65,0,3,0],[131,124,0,3,0],[131,317,0,3,0],[132,164,1,3,0],[133,1,0,3,0],[133,2,0,3,0],[133,14,0,2,0],[133,65,0,2,0],[133,98,1,3,0],[133,192,0,2,0],[133,255,0,2,0],[133,256,0,2,0],[133,270,0,2,0],[133,365,1,3,0],[133,486,1,3,0],[134,62,0,3,0],[134,133,1,3,0],[135,62,0,3,0],[135,111,1,3,0],[135,133,1,3,0],[136,70,2,3,0],[136,137,2,3,0],[136,139,2,3,0],[136,140,2,3,0],[136,141,2,3,0],[137,138,1,3,0],[137,169,1,3,0],[137,379,2,3,0],[138,7,0,3,0],[138,10,0,3,0],[138,13,0,3,0],[138,17,0,3,0],[138,42,0,3,0],[138,44,0,3,0],[138,47,0,1,1],[138,58,0,3,0],[138,67,0,3,0],[138,111,1,3,0],[138,130,0,3,0],[139,14,0,3,0],[139,42,0,3,0],[139,44,0,3,0],[139,58,0,3,0],[139,65,0,3,0],[139,67,0,3,0],[139,84,0,3,0],[139,85,1,3,0],[139,86,1,3,0],[139,107,0,3,0],[139,110,1,3,0],[139,113,0,3,0],[139,137,2,3,0],[139,255,0,3,0],[139,256,0,3,0],[139,268,1,3,0],[139,272,1,3,0],[139,273,0,3,0],[139,275,0,3,0],[139,294,1,3,0],[139,447,1,3,0],[140,6,0,3,0],[140,13,0,3,0],[140,30,0,3,0],[140,42,0,3,0],[140,46,2,3,0],[140,65,0,3,0],[140,67,0,3,0],[140,111,1,3,0],[140,139,2,3,0],[140,142,2,3,0],[140,306,0,3,0],[141,30,0,3,0],[141,59,0,3,0],[141,65,0,3,0],[141,108,0,3,0],[141,117,1,3,0],[141,137,2,3,0],[141,139,2,3,0],[141,140,2,3,0],[142,36,0,3,0],[142,42,0,3,0],[142,65,0,3,0],[142,67,0,3,0],[142,111,1,3,0],[142,139,2,3,0],[144,14,0,2,0],[144,16,0,2,0],[144,50,1,1,1],[144,58,0,2,0],[144,111,1,3,0],[144,455,2,3,0],[145,13,0,3,0],[145,14,0,3,0],[145,15,0,3,0],[145,36,0,3,0],[146,59,0,3,0],[148,96,1,3,0],[148,210,1,3,0],[149,98,1,3,0],[149,211,1,3,0],[150,121,1,3,0],[150,212,1,3,0],[151,66,0,3,0],[151,213,0,3,0],[152,7,0,2,0],[152,50,1,1,1],[152,58,0,2,0],[152,65,0,2,0],[152,67,0,2,0],[152,111,1,3,0],[152,232,0,3,0],[152,233,1,3,0],[152,234,1,3,0],[152,237,0,3,0],[152,305,0,3,0],[153,70,2,3,0],[153,154,2,3,0],[153,157,2,3,0],[153,158,2,3,0],[154,98,1,3,0],[154,155,1,3,0],[154,156,2,3,0],[154,288,0,3,0],[154,367,1,3,0],[154,377,2,3,0],[155,7,0,3,0],[155,10,0,3,0],[155,13,0,3,0],[155,14,0,2,0],[155,17,0,3,0],[155,40,0,3,0],[155,44,0,3,0],[155,58,0,3,0],[155,111,1,3,0],[156,17,0,3,0],[156,42,0,3,0],[156,58,0,3,0],[156,67,0,3,0],[156,109,2,3,0],[156,127,0,3,0],[156,130,0,3,0],[156,143,0,3,0],[157,108,0,3,0],[157,123,1,3,0],[157,154,2,3,0],[158,108,0,3,0],[158,123,1,3,0],[158,154,2,3,0],[158,378,1,3,0],[159,62,0,3,0],[159,121,1,3,0],[159,161,1,3,0],[159,238,1,3,0],[160,29,0,1,1],[160,62,0,2,0],[160,245,1,3,0],[161,61,0,3,0],[161,66,0,3,0],[161,183,0,3,0],[161,241,1,3,0],[162,247,1,3,0],[162,365,1,3,0],[163,93,1,3,0],[163,170,2,3,0],[164,62,0,3,0],[164,197,1,3,0],[164,198,1,3,0],[165,14,0,2,0],[165,15,0,2,0],[165,58,0,2,0],[165,65,0,2,0],[165,93,0,2,0],[165,130,0,2,0],[165,169,0,2,0],[166,168,1,3,0],[166,169,1,3,0],[166,379,2,3,0],[167,14,0,2,0],[167,15,0,2,0],[167,44,0,2,0],[167,58,0,2,0],[167,65,0,2,0],[167,66,0,2,0],[167,93,0,2,0],[167,130,0,2,0],[167,168,0,2,0],[167,470,0,2,0],[168,14,0,3,0],[168,58,0,3,0],[168,93,1,3,0],[168,130,0,3,0],[169,14,0,3,0],[169,58,0,3,0],[169,67,0,3,0],[169,93,1,3,0],[169,130,0,3,0],[170,93,1,3,0],[170,108,0,3,0],[170,165,0,2,0],[170,166,2,3,0],[170,167,0,2,0],[171,65,0,2,0],[171,93,1,3,0],[171,108,0,2,0],[171,165,0,2,0],[171,166,2,3,0],[171,167,0,2,0],[171,378,1,3,0],[172,178,0,3,0],[173,14,0,1,1],[173,62,0,3,0],[173,65,0,2,0],[173,313,0,3,0],[174,1,0,2,0],[174,14,0,2,0],[174,15,0,2,0],[174,59,0,2,0],[174,108,0,2,0],[174,192,0,2,0],[174,200,0,2,0],[174,268,0,2,0],[174,366,0,2,0],[175,2,0,2,0],[175,3,0,2,0],[175,14,0,3,0],[175,18,0,2,0],[175,43,1,1,1],[175,58,0,2,0],[175,65,0,3,0],[175,66,0,3,0],[175,67,0,3,0],[175,194,0,3,0],[176,62,0,3,0],[176,65,0,2,0],[176,199,1,3,0],[177,1,0,3,0],[177,15,0,3,0],[177,58,0,3,0],[177,63,0,3,0],[178,124,0,3,0],[178,183,0,3,0],[178,242,0,3,0],[179,13,0,3,0],[179,65,0,3,0],[180,111,1,3,0],[181,0,0,1,1],[181,14,0,3,0],[181,18,0,3,0],[181,56,0,3,0],[182,44,0,3,0],[182,147,0,3,0],[183,0,0,1,1],[183,1,0,1,1],[183,58,0,1,1],[183,119,0,2,0],[184,14,0,2,0],[184,18,0,2,0],[184,38,0,2,0],[184,52,0,2,0],[184,56,0,2,0],[184,65,0,2,0],[184,67,0,2,0],[186,96,1,3,0],[186,121,1,1,1],[187,62,0,3,0],[187,72,0,3,0],[187,108,0,3,0],[188,269,1,3,0],[189,62,0,3,0],[189,74,0,3,0],[189,108,0,3,0],[191,14,0,3,0],[191,58,0,3,0],[191,79,0,3,0],[191,111,1,3,0],[192,62,0,2,0],[192,65,0,2,0],[192,202,0,3,0],[193,4,0,3,0],[193,65,0,3,0],[193,111,1,3,0],[195,96,1,3,0],[196,62,0,3,0],[196,65,0,3,0],[196,91,1,3,0],[196,363,1,3,0],[197,282,1,3,0],[198,283,1,3,0],[199,284,1,3,0],[200,1,0,2,0],[200,14,0,2,0],[200,59,0,2,0],[200,65,0,2,0],[200,202,0,2,0],[200,203,0,2,0],[200,270,0,2,0],[200,274,0,2,0],[201,1,0,3,0],[201,29,0,1,1],[201,52,0,3,0],[201,65,0,3,0],[201,175,1,3,0],[201,190,0,3,0],[202,5,0,1,1],[202,14,0,3,0],[202,62,0,2,0],[202,65,0,3,0],[202,124,0,3,0],[202,130,0,3,0],[202,208,0,3,0],[204,14,0,2,0],[204,48,0,1,1],[204,62,0,3,0],[204,65,0,3,0],[204,96,1,3,0],[204,195,1,1,1],[204,200,0,2,0],[204,205,0,1,1],[204,270,0,1,1],[204,274,1,1,1],[205,14,0,3,0],[205,62,0,3,0],[205,65,0,2,0],[205,130,0,3,0],[205,202,0,2,0],[205,203,0,3,0],[205,208,0,1,1],[205,291,0,1,1],[206,48,0,3,0],[206,62,0,3,0],[206,65,0,3,0],[206,183,0,3,0],[206,269,1,3,0],[206,274,1,3,0],[206,278,1,3,0],[207,48,0,3,0],[207,59,0,2,0],[207,65,0,1,1],[207,183,0,3,0],[208,14,0,3,0],[208,62,0,3,0],[208,65,0,3,0],[209,62,0,3,0],[209,83,0,3,0],[209,108,0,3,0],[210,96,1,3,0],[211,98,1,3,0],[212,121,1,3,0],[213,66,0,3,0],[215,1,0,2,0],[215,14,0,2,0],[215,15,0,2,0],[215,18,0,2,0],[215,59,0,2,0],[215,121,0,2,0],[215,174,0,2,0],[215,216,3,2,0],[216,1,0,2,0],[216,14,0,2,0],[216,15,0,2,0],[216,43,3,2,0],[216,44,0,2,0],[216,65,0,2,0],[216,92,0,2,0],[216,93,0,2,0],[216,108,0,2,0],[216,152,0,2,0],[216,174,0,2,0],[216,209,0,2,0],[216,217,3,2,0],[216,236,0,2,0],[216,251,0,2,0],[216,256,0,2,0],[216,262,0,2,0],[216,265,0,2,0],[216,266,0,2,0],[216,271,0,2,0],[216,277,3,2,0],[216,288,0,2,0],[216,366,0,2,0],[216,445,3,2,0],[217,1,0,2,0],[217,2,0,2,0],[217,14,0,2,0],[217,20,0,2,0],[217,39,0,2,0],[217,42,0,2,0],[217,43,3,2,0],[217,44,0,2,0],[217,47,0,2,0],[217,49,0,2,0],[217,63,0,2,0],[217,64,0,2,0],[217,65,0,2,0],[217,66,0,2,0],[217,67,0,2,0],[217,68,0,2,0],[217,78,3,2,0],[217,79,0,2,0],[217,82,0,2,0],[217,84,0,2,0],[217,85,0,2,0],[217,86,0,2,0],[217,102,0,2,0],[217,107,0,2,0],[217,108,0,2,0],[217,109,3,2,0],[217,110,0,2,0],[217,113,0,2,0],[217,121,0,2,0],[217,129,0,2,0],[217,188,0,2,0],[217,256,0,2,0],[217,262,0,2,0],[217,264,0,2,0],[217,273,0,2,0],[217,275,0,2,0],[217,276,0,2,0],[217,277,3,2,0],[217,447,0,2,0],[217,449,0,2,0],[218,62,0,3,0],[218,87,0,3,0],[218,108,0,3,0],[219,62,0,3,0],[219,65,0,3,0],[220,62,0,3,0],[220,88,0,3,0],[220,108,0,3,0],[221,1,0,3,0],[221,59,0,3,0],[221,65,0,3,0],[221,96,1,3,0],[221,363,1,3,0],[222,481,0,3,0],[223,58,0,1,1],[223,59,0,2,0],[223,222,0,3,0],[224,13,0,3,0],[224,14,0,2,0],[224,65,0,3,0],[224,96,1,3,0],[224,221,1,3,0],[224,222,0,3,0],[224,226,0,3,0],[224,235,0,3,0],[225,65,0,3,0],[225,224,1,3,0],[226,146,0,3,0],[227,58,0,3,0],[227,222,0,3,0],[232,59,0,2,0],[232,223,0,3,0],[233,224,1,3,0],[234,225,1,3,0],[235,13,0,3,0],[235,14,0,2,0],[236,13,0,3,0],[236,14,0,2,0],[237,227,0,3,0],[238,62,0,3,0],[238,121,1,3,0],[238,161,1,3,0],[239,62,0,3,0],[239,90,0,3,0],[239,108,0,3,0],[240,62,0,3,0],[240,65,0,2,0],[240,199,1,3,0],[241,62,0,3,0],[241,66,0,3,0],[241,121,1,3,0],[242,124,0,3,0],[242,183,0,3,0],[243,62,0,3,0],[243,65,0,2,0],[243,308,0,3,0],[244,243,0,3,0],[244,302,1,3,0],[245,204,1,3,0],[246,206,1,3,0],[247,1,0,3,0],[247,65,0,3,0],[247,97,0,3,0],[247,124,0,3,0],[247,489,1,3,0],[248,207,0,3,0],[249,62,0,3,0],[249,65,0,3,0],[249,124,0,3,0],[249,260,0,3,0],[250,62,0,3,0],[250,379,2,3,0],[251,1,0,3,0],[251,14,0,2,0],[251,65,0,2,0],[251,98,1,1,1],[251,192,0,2,0],[251,264,1,3,0],[251,269,0,2,0],[251,270,0,2,0],[251,365,1,1,1],[252,62,0,3,0],[252,65,0,3,0],[252,124,0,3,0],[252,269,1,3,0],[252,270,0,3,0],[252,272,1,3,0],[252,298,0,3,0],[253,62,0,3,0],[253,65,0,3,0],[253,124,0,3,0],[253,270,0,3,0],[254,13,0,3,0],[255,13,0,3,0],[257,13,0,3,0],[258,13,0,3,0],[259,62,0,2,0],[259,95,0,2,0],[259,108,0,2,0],[260,62,0,3,0],[260,173,0,3,0],[261,62,0,3,0],[261,76,1,3,0],[261,303,1,3,0],[262,58,0,3,0],[263,4,0,3,0],[264,62,0,3,0],[264,65,0,3,0],[264,84,0,3,0],[264,110,1,3,0],[265,62,0,3,0],[265,85,1,3,0],[266,62,0,3,0],[266,86,1,3,0],[267,62,0,3,0],[267,124,0,3,0],[267,272,1,3,0],[267,298,0,3,0],[268,62,0,3,0],[268,89,1,3,0],[269,62,0,3,0],[269,91,1,3,0],[270,62,0,3,0],[270,92,0,3,0],[271,62,0,3,0],[271,96,1,3,0],[272,62,0,3,0],[272,98,1,3,0],[273,62,0,3,0],[273,107,0,3,0],[274,62,0,3,0],[274,110,1,1,1],[274,183,0,2,0],[275,62,0,3,0],[275,113,0,3,0],[276,62,0,3,0],[276,182,0,3,0],[277,62,0,3,0],[277,126,2,3,0],[278,96,1,3,0],[279,96,1,3,0],[279,160,1,3,0],[279,248,0,3,0],[279,255,0,3,0],[279,257,0,3,0],[279,300,0,3,0],[279,365,1,3,0],[279,486,1,3,0],[280,124,0,3,0],[280,270,0,3,0],[280,284,1,3,0],[280,487,0,3,0],[281,62,0,3,0],[281,91,1,3,0],[281,253,0,3,0],[281,280,1,3,0],[282,62,0,3,0],[282,65,0,2,0],[282,124,0,3,0],[282,296,1,3,0],[282,365,1,3,0],[283,1,0,3,0],[283,124,0,3,0],[283,173,0,3,0],[283,249,0,3,0],[283,253,0,3,0],[283,298,0,3,0],[283,315,1,3,0],[283,321,1,3,0],[283,487,0,3,0],[284,62,0,3,0],[284,124,0,3,0],[284,160,1,3,0],[284,173,0,3,0],[284,192,0,3,0],[284,252,1,3,0],[284,267,1,3,0],[284,328,1,3,0],[285,1,0,3,0],[285,14,0,3,0],[285,59,0,3,0],[285,65,0,1,1],[285,124,0,1,1],[286,62,0,3,0],[286,99,0,3,0],[286,108,0,3,0],[287,62,0,3,0],[287,100,0,3,0],[287,108,0,3,0],[288,62,0,3,0],[288,101,0,3,0],[288,108,0,3,0],[290,91,1,3,0],[290,363,1,3,0],[291,65,0,3,0],[292,14,0,2,0],[292,65,0,1,1],[292,291,0,1,1],[293,3,0,2,0],[293,14,0,2,0],[293,15,0,2,0],[293,18,0,2,0],[293,38,0,2,0],[293,143,0,2,0],[293,190,0,2,0],[293,194,0,2,0],[294,62,0,3,0],[294,65,0,3,0],[294,108,0,3,0],[294,297,1,3,0],[294,301,1,3,0],[296,310,1,3,0],[297,62,0,3,0],[297,65,0,3,0],[297,311,1,3,0],[298,312,0,3,0],[299,62,0,3,0],[299,98,1,3,0],[299,149,1,3,0],[300,14,0,2,0],[300,59,0,3,0],[300,65,0,1,1],[300,183,0,3,0],[301,62,0,3,0],[301,91,1,3,0],[301,98,1,3,0],[302,62,0,3,0],[302,124,0,3,0],[302,485,1,3,0],[303,62,0,3,0],[303,110,1,3,0],[304,62,0,3,0],[304,108,0,3,0],[304,120,0,3,0],[305,58,0,3,0],[305,67,0,3,0],[305,143,0,3,0],[306,44,0,3,0],[306,58,0,3,0],[307,62,0,3,0],[307,65,0,3,0],[307,183,0,3,0],[307,279,1,3,0],[308,124,0,3,0],[308,253,0,3,0],[308,312,0,3,0],[308,487,0,3,0],[309,62,0,3,0],[309,91,1,3,0],[309,92,0,3,0],[309,130,0,3,0],[310,62,0,3,0],[310,160,1,3,0],[310,192,0,3,0],[310,252,1,3,0],[310,267,1,3,0],[310,290,1,3,0],[310,309,1,3,0],[310,328,1,3,0],[311,124,0,3,0],[311,130,0,3,0],[311,160,1,3,0],[311,196,1,3,0],[311,252,1,3,0],[311,253,0,3,0],[311,267,1,3,0],[311,308,0,3,0],[311,310,1,3,0],[311,363,1,3,0],[312,62,0,3,0],[312,192,0,3,0],[313,1,0,3,0],[313,14,0,3,0],[314,0,0,1,1],[314,1,0,2,0],[314,14,0,2,0],[314,46,1,1,1],[314,183,0,3,0],[315,91,1,3,0],[315,131,0,3,0],[315,363,1,3,0],[316,1,0,3,0],[317,65,0,3,0],[317,124,0,3,0],[318,1,0,3,0],[318,14,0,2,0],[319,65,0,3,0],[319,124,0,3,0],[320,65,0,3,0],[320,124,0,3,0],[321,298,0,3,0],[321,302,1,3,0],[322,62,0,3,0],[322,108,0,3,0],[322,125,0,3,0],[324,62,0,3,0],[324,219,0,3,0],[325,62,0,3,0],[325,219,0,3,0],[326,62,0,3,0],[326,65,0,3,0],[326,292,0,3,0],[327,62,0,2,0],[327,108,0,2,0],[327,128,0,2,0],[328,62,0,3,0],[328,124,0,3,0],[328,243,0,3,0],[328,361,1,3,0],[329,62,0,3,0],[329,173,0,3,0],[330,58,0,3,0],[330,67,0,3,0],[330,111,1,3,0],[330,331,2,3,0],[331,1,0,3,0],[331,15,0,3,0],[331,22,0,3,0],[331,24,2,3,0],[331,28,2,3,0],[331,111,1,3,0],[332,58,0,3,0],[332,111,1,3,0],[332,331,2,3,0],[333,28,2,3,0],[333,111,1,3,0],[334,28,2,3,0],[334,111,1,3,0],[335,70,2,3,0],[335,336,0,2,0],[335,337,2,3,0],[335,354,2,3,0],[335,356,2,3,0],[335,359,2,3,0],[336,15,0,2,0],[337,338,1,3,0],[337,339,2,3,0],[337,379,2,3,0],[338,14,0,2,0],[338,15,0,3,0],[338,22,0,3,0],[338,38,0,3,0],[338,44,0,3,0],[338,58,0,3,0],[338,79,0,3,0],[338,111,1,3,0],[338,130,0,3,0],[338,191,1,3,0],[338,351,0,2,0],[338,470,0,2,0],[338,483,0,1,1],[339,14,0,2,0],[339,15,0,2,0],[339,43,2,3,0],[339,79,0,3,0],[339,130,0,3,0],[339,143,0,3,0],[339,191,1,3,0],[339,351,0,2,0],[339,483,0,1,1],[340,33,0,2,0],[340,58,0,2,0],[340,93,0,2,0],[340,336,0,2,0],[341,14,0,2,0],[341,15,0,2,0],[341,18,0,2,0],[341,33,0,2,0],[341,38,0,2,0],[341,58,0,2,0],[341,143,0,2,0],[341,190,0,2,0],[341,194,0,2,0],[341,336,0,2,0],[341,346,3,2,0],[342,14,0,2,0],[342,15,0,2,0],[342,38,0,2,0],[342,44,0,2,0],[342,58,0,2,0],[342,79,0,2,0],[342,93,0,2,0],[342,111,0,2,0],[342,133,0,2,0],[342,143,0,2,0],[342,152,0,2,0],[342,179,0,2,0],[342,209,0,2,0],[342,215,3,2,0],[342,220,0,2,0],[342,239,0,2,0],[342,286,0,2,0],[342,322,0,2,0],[342,336,0,2,0],[342,338,0,2,0],[342,346,3,2,0],[342,347,3,2,0],[342,418,0,2,0],[342,451,0,2,0],[343,1,0,2,0],[343,14,0,2,0],[343,15,0,2,0],[343,18,0,2,0],[343,58,0,2,0],[343,65,0,2,0],[343,67,0,2,0],[343,175,0,2,0],[343,190,0,2,0],[343,192,0,2,0],[343,256,0,2,0],[343,345,3,2,0],[343,346,3,2,0],[343,439,0,2,0],[344,1,0,2,0],[344,14,0,2,0],[344,15,0,2,0],[344,18,0,2,0],[344,38,0,2,0],[344,58,0,2,0],[344,65,0,2,0],[344,124,0,2,0],[344,174,0,2,0],[344,216,3,2,0],[344,289,0,2,0],[344,322,0,2,0],[344,341,3,2,0],[344,345,3,2,0],[345,1,0,2,0],[345,14,0,2,0],[345,15,0,2,0],[345,59,0,2,0],[345,215,3,2,0],[346,3,0,2,0],[346,14,0,2,0],[346,15,0,2,0],[346,18,0,2,0],[346,21,3,2,0],[346,58,0,2,0],[346,143,0,2,0],[346,190,0,2,0],[346,194,0,2,0],[346,293,0,2,0],[346,336,0,2,0],[347,1,0,2,0],[347,14,0,2,0],[347,15,0,2,0],[347,18,0,2,0],[347,43,3,2,0],[347,44,0,2,0],[347,65,0,2,0],[347,67,0,2,0],[347,79,0,2,0],[347,111,0,2,0],[347,124,0,2,0],[347,133,0,2,0],[347,152,0,2,0],[347,179,0,2,0],[347,209,0,2,0],[347,216,3,2,0],[347,220,0,2,0],[347,239,0,2,0],[347,286,0,2,0],[347,289,0,2,0],[347,322,0,2,0],[347,338,0,2,0],[347,340,0,2,0],[347,343,3,2,0],[347,348,3,2,0],[347,418,0,2,0],[348,14,0,2,0],[348,15,0,2,0],[348,18,0,2,0],[348,44,0,2,0],[348,58,0,2,0],[348,65,0,2,0],[348,93,0,2,0],[348,192,0,2,0],[348,215,3,2,0],[348,289,0,2,0],[348,322,0,2,0],[348,338,0,2,0],[348,345,3,2,0],[348,346,3,2,0],[348,349,3,2,0],[349,62,0,2,0],[349,93,0,2,0],[349,216,3,2,0],[350,14,0,2,0],[350,15,0,2,0],[350,18,0,2,0],[350,33,0,2,0],[350,38,0,2,0],[350,43,3,2,0],[350,65,0,2,0],[350,66,0,2,0],[350,79,0,2,0],[350,121,0,2,0],[350,152,0,2,0],[350,174,0,2,0],[350,215,3,2,0],[350,254,0,2,0],[350,289,0,2,0],[350,322,0,2,0],[350,338,0,2,0],[350,339,3,2,0],[350,340,0,2,0],[350,341,3,2,0],[350,344,3,2,0],[350,349,3,2,0],[350,352,0,2,0],[350,378,0,2,0],[350,418,0,2,0],[350,425,0,2,0],[350,440,0,2,0],[350,491,0,2,0],[351,14,0,2,0],[351,15,0,2,0],[351,20,0,2,0],[351,33,0,2,0],[351,58,0,2,0],[351,65,0,2,0],[351,66,0,2,0],[351,67,0,2,0],[351,143,0,2,0],[351,336,0,2,0],[352,33,0,2,0],[352,58,0,2,0],[352,143,0,2,0],[352,336,0,2,0],[353,58,0,2,0],[353,143,0,2,0],[353,336,0,2,0],[353,453,3,2,0],[354,58,0,2,0],[354,111,1,3,0],[354,332,2,3,0],[354,336,0,2,0],[354,355,2,3,0],[355,33,0,2,0],[355,35,1,1,1],[355,44,0,2,0],[355,58,0,2,0],[355,65,0,2,0],[355,108,0,3,0],[355,111,0,2,0],[355,329,0,3,0],[355,336,0,2,0],[355,337,2,3,0],[355,340,0,2,0],[355,342,3,2,0],[355,352,0,2,0],[355,483,0,1,1],[356,58,0,3,0],[356,111,1,3,0],[356,334,2,3,0],[356,336,0,2,0],[356,360,2,3,0],[356,483,0,1,1],[357,42,0,3,0],[357,44,0,2,0],[357,58,0,3,0],[357,92,0,3,0],[357,96,1,3,0],[357,110,1,3,0],[357,127,0,2,0],[357,358,2,3,0],[358,15,0,2,0],[358,43,2,3,0],[358,44,0,3,0],[358,92,0,3,0],[358,93,1,3,0],[358,96,1,3,0],[358,109,2,3,0],[358,110,1,3,0],[358,127,0,3,0],[359,58,0,3,0],[359,108,0,3,0],[359,127,0,1,1],[359,143,0,1,1],[359,209,0,3,0],[359,336,0,2,0],[359,338,1,3,0],[359,339,2,3,0],[359,353,3,2,0],[359,357,1,1,1],[359,456,2,3,0],[359,483,0,1,1],[360,33,0,2,0],[360,45,1,1,1],[360,52,0,1,1],[360,58,0,2,0],[360,108,0,3,0],[360,336,0,2,0],[360,337,2,3,0],[360,340,0,2,0],[360,350,3,2,0],[360,378,1,3,0],[360,483,0,1,1],[361,62,0,3,0],[361,65,0,3,0],[361,91,1,3,0],[361,246,1,3,0],[362,65,0,3,0],[362,124,0,3,0],[362,320,0,3,0],[363,62,0,3,0],[363,98,1,3,0],[364,62,0,3,0],[365,29,0,1,1],[365,98,1,3,0],[365,108,0,3,0],[365,301,1,3,0],[365,485,1,3,0],[365,490,1,3,0],[366,208,0,3,0],[367,373,1,3,0],[367,374,1,3,0],[368,1,0,3,0],[368,44,0,3,0],[368,58,0,3,0],[368,111,1,3,0],[368,260,0,3,0],[368,418,1,3,0],[368,471,1,3,0],[369,22,0,3,0],[369,124,0,3,0],[369,258,0,3,0],[369,310,1,3,0],[369,379,2,3,0],[370,14,0,3,0],[370,44,0,3,0],[370,65,0,3,0],[370,67,0,3,0],[370,111,1,3,0],[370,239,0,3,0],[370,469,0,2,0],[370,470,0,2,0],[371,42,0,3,0],[371,58,0,3,0],[371,98,1,3,0],[371,127,0,3,0],[371,309,1,3,0],[371,327,0,2,0],[371,363,1,3,0],[371,372,1,3,0],[371,454,2,3,0],[372,44,0,3,0],[372,50,1,1,1],[372,59,0,2,0],[372,65,0,3,0],[372,111,1,3,0],[372,127,0,3,0],[372,260,0,3,0],[372,418,1,3,0],[372,439,0,2,0],[372,470,0,2,0],[372,471,0,2,0],[373,13,0,3,0],[373,15,0,1,1],[373,29,0,1,1],[373,44,0,3,0],[373,58,0,1,1],[373,59,0,2,0],[373,111,1,3,0],[373,262,0,1,1],[373,329,0,3,0],[373,422,1,3,0],[373,457,1,3,0],[374,13,0,3,0],[374,14,0,2,0],[374,58,0,3,0],[374,111,1,1,1],[375,7,0,2,0],[375,14,0,2,0],[375,42,0,3,0],[375,58,0,3,0],[375,65,0,2,0],[375,109,2,3,0],[375,130,0,3,0],[375,239,0,2,0],[375,370,0,2,0],[375,376,2,3,0],[375,378,1,3,0],[375,424,0,3,0],[375,428,1,3,0],[375,454,2,3,0],[375,469,1,1,1],[376,7,0,2,0],[376,22,0,2,0],[376,38,0,2,0],[376,58,0,3,0],[376,60,0,2,0],[376,65,0,3,0],[376,67,0,3,0],[376,111,1,3,0],[376,130,0,3,0],[376,255,0,3,0],[376,277,3,2,0],[376,370,0,2,0],[376,418,1,3,0],[376,421,1,3,0],[376,471,1,3,0],[377,1,0,3,0],[377,14,0,2,0],[377,22,0,3,0],[377,42,0,3,0],[377,44,0,2,0],[377,50,1,1,1],[377,58,0,2,0],[377,65,0,3,0],[377,98,1,3,0],[377,209,0,3,0],[377,251,1,3,0],[377,254,0,3,0],[377,255,0,3,0],[377,261,1,3,0],[377,276,0,3,0],[377,286,0,3,0],[377,366,0,3,0],[377,367,1,3,0],[377,370,1,3,0],[377,378,1,3,0],[377,418,1,3,0],[377,432,1,3,0],[377,433,2,3,0],[377,434,2,3,0],[377,435,1,3,0],[377,438,0,3,0],[377,440,1,3,0],[377,445,2,3,0],[377,454,2,3,0],[377,469,1,1,1],[377,486,1,3,0],[378,59,0,3,0],[378,130,0,3,0],[378,458,0,3,0],[378,466,1,3,0],[378,467,1,3,0],[379,384,2,3,0],[379,419,2,3,0],[379,420,2,3,0],[380,1,0,3,0],[380,42,0,3,0],[380,44,0,3,0],[380,109,2,3,0],[380,130,0,3,0],[380,295,0,3,0],[380,368,1,3,0],[380,378,1,3,0],[380,436,0,3,0],[380,454,2,3,0],[381,2,0,3,0],[381,42,0,3,0],[381,84,0,3,0],[381,367,1,3,0],[381,378,1,3,0],[381,418,1,3,0],[381,454,2,3,0],[382,2,0,3,0],[382,42,0,3,0],[382,84,0,3,0],[382,367,1,3,0],[382,378,1,3,0],[382,418,1,3,0],[382,454,2,3,0],[383,15,0,2,0],[383,38,0,2,0],[383,42,0,3,0],[383,58,0,2,0],[383,111,1,3,0],[383,130,0,3,0],[383,152,1,1,1],[383,164,1,1,1],[383,251,1,1,1],[383,254,0,1,1],[383,255,0,1,1],[383,256,0,1,1],[383,259,0,2,0],[383,262,0,1,1],[383,266,1,1,1],[383,271,1,1,1],[383,277,1,1,1],[383,294,1,1,1],[383,367,1,1,1],[383,378,1,3,0],[383,418,1,1,1],[383,438,0,1,1],[383,448,1,1,1],[383,451,1,1,1],[383,454,2,3,0],[383,457,0,2,0],[383,486,1,1,1],[384,4,0,3,0],[384,42,0,3,0],[384,111,1,3,0],[384,193,1,3,0],[384,418,1,3,0],[384,454,2,3,0],[385,42,0,3,0],[385,78,2,3,0],[385,133,1,3,0],[385,134,1,3,0],[385,135,1,3,0],[385,209,0,3,0],[385,251,1,3,0],[385,418,1,3,0],[385,454,2,3,0],[386,42,0,3,0],[386,79,0,3,0],[386,111,1,3,0],[386,367,1,3,0],[386,378,1,3,0],[386,418,1,3,0],[386,454,2,3,0],[387,42,0,3,0],[387,111,1,3,0],[387,130,0,3,0],[387,173,0,3,0],[387,378,1,3,0],[387,418,1,3,0],[387,454,2,3,0],[388,42,0,3,0],[388,82,0,3,0],[388,111,1,3,0],[388,378,1,3,0],[388,418,1,3,0],[388,454,2,3,0],[389,42,0,3,0],[389,84,0,3,0],[389,378,1,3,0],[389,418,1,3,0],[389,454,2,3,0],[390,8,2,3,0],[390,42,0,3,0],[390,96,1,3,0],[390,127,0,3,0],[390,130,0,3,0],[390,218,0,3,0],[390,378,1,3,0],[390,418,1,3,0],[390,454,2,3,0],[391,42,0,3,0],[391,111,1,3,0],[391,146,0,3,0],[391,152,1,3,0],[391,220,0,3,0],[391,236,0,3,0],[391,256,0,3,0],[391,322,0,3,0],[391,367,1,3,0],[391,378,1,3,0],[391,418,1,3,0],[391,438,0,3,0],[391,451,1,3,0],[391,454,2,3,0],[392,23,0,1,1],[392,42,0,1,1],[392,62,0,2,0],[392,68,0,2,0],[392,91,1,1,1],[392,98,1,1,1],[392,127,0,1,1],[392,418,1,1,1],[392,454,1,1,1],[393,24,2,3,0],[393,42,0,3,0],[393,111,1,3,0],[393,418,1,3,0],[393,454,2,3,0],[394,14,0,2,0],[394,15,0,2,0],[394,44,0,2,0],[394,58,0,2,0],[394,66,0,2,0],[394,93,0,2,0],[394,127,0,2,0],[394,187,0,2,0],[394,378,0,2,0],[394,418,0,2,0],[394,429,0,2,0],[395,42,0,3,0],[395,44,0,3,0],[395,109,2,3,0],[395,130,0,3,0],[395,378,1,3,0],[395,418,1,3,0],[395,454,2,3,0],[395,459,1,3,0],[396,42,0,3,0],[396,65,0,3,0],[396,111,1,3,0],[396,418,1,3,0],[396,454,2,3,0],[397,42,0,3,0],[397,107,0,3,0],[397,111,1,3,0],[397,418,1,3,0],[397,454,2,3,0],[398,42,0,3,0],[398,111,1,3,0],[398,130,0,3,0],[398,189,0,3,0],[398,378,1,3,0],[398,418,1,3,0],[398,454,2,3,0],[399,42,0,3,0],[399,109,2,3,0],[399,130,0,3,0],[399,133,1,3,0],[399,134,1,3,0],[399,135,1,3,0],[399,209,0,3,0],[399,251,1,3,0],[399,418,1,3,0],[399,454,2,3,0],[400,29,0,3,0],[400,42,0,3,0],[400,111,1,3,0],[400,130,0,3,0],[400,418,1,3,0],[400,454,2,3,0],[401,42,0,3,0],[401,110,1,3,0],[401,130,0,3,0],[401,418,1,3,0],[401,454,2,3,0],[402,42,0,3,0],[402,91,1,3,0],[402,98,1,3,0],[402,418,1,3,0],[402,454,2,3,0],[403,42,0,3,0],[403,111,1,3,0],[403,173,0,3,0],[403,378,1,3,0],[403,418,1,3,0],[403,454,2,3,0],[404,124,0,3,0],[404,288,0,3,0],[404,418,1,3,0],[404,426,2,3,0],[405,42,0,3,0],[405,111,1,3,0],[405,127,0,3,0],[405,187,0,3,0],[405,188,1,3,0],[405,327,0,2,0],[405,371,2,3,0],[405,378,1,3,0],[405,429,1,3,0],[405,462,1,3,0],[405,469,1,3,0],[405,491,1,3,0],[406,42,0,3,0],[406,43,2,3,0],[406,109,2,3,0],[406,130,0,3,0],[406,133,1,3,0],[406,134,1,3,0],[406,135,1,3,0],[406,209,0,3,0],[406,251,1,3,0],[406,378,1,3,0],[406,418,1,3,0],[406,454,2,3,0],[406,460,2,3,0],[407,42,0,3,0],[407,111,1,3,0],[407,113,0,3,0],[407,418,1,3,0],[407,454,2,3,0],[408,22,0,3,0],[408,42,0,3,0],[408,111,1,3,0],[408,130,0,3,0],[408,182,0,3,0],[408,378,1,3,0],[408,418,1,3,0],[408,454,2,3,0],[409,18,0,3,0],[409,42,0,3,0],[409,49,0,3,0],[409,58,0,3,0],[409,67,0,3,0],[409,111,1,3,0],[409,130,0,3,0],[409,189,0,3,0],[409,378,1,3,0],[409,418,1,3,0],[409,454,2,3,0],[410,18,0,3,0],[410,42,0,3,0],[410,58,0,3,0],[410,111,1,3,0],[410,130,0,3,0],[410,189,0,3,0],[410,418,1,3,0],[410,454,2,3,0],[411,42,0,3,0],[411,50,1,1,1],[411,58,0,2,0],[411,65,0,3,0],[411,67,0,2,0],[411,111,1,3,0],[411,121,1,3,0],[411,287,0,3,0],[411,305,0,1,1],[411,418,1,3,0],[411,425,1,3,0],[411,439,0,2,0],[411,448,1,3,0],[411,454,2,3,0],[411,458,0,3,0],[411,468,1,3,0],[411,470,0,2,0],[411,471,1,3,0],[411,491,1,3,0],[412,8,2,3,0],[412,18,0,3,0],[412,19,0,3,0],[412,42,0,3,0],[412,111,1,3,0],[412,378,1,3,0],[412,418,1,3,0],[412,454,2,3,0],[413,61,0,3,0],[413,288,0,3,0],[413,418,1,3,0],[413,426,2,3,0],[414,42,0,3,0],[414,43,2,3,0],[414,109,2,3,0],[414,130,0,3,0],[414,133,1,3,0],[414,134,1,3,0],[414,135,1,3,0],[414,209,0,3,0],[414,251,1,3,0],[414,378,1,3,0],[414,418,1,3,0],[414,454,2,3,0],[414,461,2,3,0],[415,42,0,3,0],[415,44,0,3,0],[415,66,0,3,0],[415,98,1,3,0],[415,127,0,3,0],[415,187,0,3,0],[415,188,1,3,0],[415,309,1,3,0],[415,327,0,2,0],[415,371,2,3,0],[415,378,1,3,0],[415,429,1,3,0],[415,462,1,3,0],[415,469,1,3,0],[415,491,1,3,0],[416,42,0,3,0],[416,111,1,3,0],[416,129,0,3,0],[416,378,1,3,0],[416,418,1,3,0],[416,454,2,3,0],[417,42,0,3,0],[417,111,1,3,0],[417,130,0,3,0],[417,306,0,3,0],[417,378,1,3,0],[417,418,1,3,0],[417,454,2,3,0],[418,367,1,3,0],[419,42,0,3,0],[419,58,0,3,0],[419,93,0,2,0],[419,108,0,2,0],[419,111,1,1,1],[419,130,0,3,0],[419,179,0,3,0],[419,209,0,3,0],[419,251,1,3,0],[419,254,0,3,0],[419,255,0,3,0],[419,256,0,3,0],[419,262,0,3,0],[419,265,1,3,0],[419,266,1,3,0],[419,271,1,3,0],[419,277,2,3,0],[419,294,1,3,0],[419,327,0,2,0],[419,367,1,3,0],[419,375,2,3,0],[419,380,2,3,0],[419,381,2,3,0],[419,382,2,3,0],[419,383,2,3,0],[419,385,2,3,0],[419,386,2,3,0],[419,387,2,3,0],[419,388,2,3,0],[419,389,2,3,0],[419,390,2,3,0],[419,391,2,3,0],[419,392,1,3,0],[419,393,2,3,0],[419,394,0,2,0],[419,395,2,3,0],[419,396,2,3,0],[419,397,2,3,0],[419,398,2,3,0],[419,399,2,3,0],[419,400,2,3,0],[419,401,2,3,0],[419,402,2,3,0],[419,403,2,3,0],[419,404,2,3,0],[419,405,2,3,0],[419,406,2,3,0],[419,407,2,3,0],[419,408,2,3,0],[419,409,2,3,0],[419,410,2,3,0],[419,411,2,3,0],[419,412,2,3,0],[419,413,2,3,0],[419,414,2,3,0],[419,415,2,3,0],[419,416,2,3,0],[419,417,2,3,0],[419,430,2,3,0],[419,447,1,3,0],[419,486,1,3,0],[420,98,1,3,0],[420,287,0,3,0],[420,288,0,3,0],[420,377,2,3,0],[421,22,0,3,0],[421,58,0,3,0],[421,111,1,3,0],[421,130,0,3,0],[421,152,1,3,0],[421,220,0,3,0],[421,256,0,3,0],[421,304,0,3,0],[421,322,0,3,0],[422,13,0,3,0],[422,14,0,2,0],[422,58,0,3,0],[422,111,1,3,0],[422,262,0,1,1],[422,329,0,1,1],[423,13,0,3,0],[423,44,0,3,0],[423,111,1,3,0],[424,13,0,3,0],[424,14,0,3,0],[424,458,0,3,0],[425,62,0,3,0],[425,91,1,3,0],[425,92,0,3,0],[425,110,1,3,0],[425,208,0,2,0],[426,14,0,3,0],[426,42,0,3,0],[426,65,0,3,0],[426,111,1,3,0],[426,124,0,3,0],[426,130,0,3,0],[426,378,1,3,0],[426,427,2,3,0],[426,437,0,3,0],[426,454,2,3,0],[426,463,1,3,0],[426,464,1,3,0],[427,14,0,2,0],[427,22,0,3,0],[427,44,0,2,0],[427,50,1,1,1],[427,58,0,2,0],[427,111,1,3,0],[427,124,0,3,0],[427,260,0,3,0],[427,367,1,3,0],[427,418,1,3,0],[427,439,0,2,0],[427,445,2,3,0],[427,470,0,2,0],[427,471,1,3,0],[428,22,0,3,0],[428,44,0,3,0],[428,58,0,3,0],[428,65,0,3,0],[428,111,1,3,0],[428,418,1,3,0],[428,421,1,3,0],[429,62,0,3,0],[429,65,0,3,0],[429,91,1,3,0],[429,248,0,3,0],[429,257,0,3,0],[429,300,0,3,0],[430,36,0,3,0],[430,42,0,3,0],[430,79,0,3,0],[430,111,1,3,0],[430,129,0,3,0],[430,130,0,3,0],[430,375,2,3,0],[430,431,1,3,0],[430,441,0,3,0],[430,444,0,3,0],[431,14,0,3,0],[431,22,0,3,0],[431,44,0,3,0],[431,58,0,3,0],[431,111,1,3,0],[431,418,1,3,0],[431,442,0,3,0],[431,443,0,3,0],[431,446,0,3,0],[431,470,0,2,0],[431,471,1,3,0],[432,1,0,3,0],[432,14,0,2,0],[432,50,1,1,1],[432,58,0,2,0],[432,65,0,3,0],[432,124,0,3,0],[432,190,0,3,0],[432,260,0,3,0],[432,286,0,3,0],[432,370,1,3,0],[432,418,1,3,0],[432,439,0,2,0],[432,471,1,3,0],[433,1,0,3,0],[433,14,0,2,0],[433,43,2,3,0],[433,50,1,1,1],[433,65,0,3,0],[433,109,2,3,0],[433,124,0,3,0],[433,260,0,3,0],[433,286,0,3,0],[433,370,1,3,0],[433,418,1,3,0],[433,439,0,2,0],[433,471,1,3,0],[434,1,0,3,0],[434,14,0,2,0],[434,43,2,3,0],[434,44,0,3,0],[434,50,1,1,1],[434,65,0,3,0],[434,111,1,3,0],[434,124,0,3,0],[434,260,0,3,0],[434,370,1,3,0],[434,418,1,3,0],[434,439,0,2,0],[434,471,1,3,0],[435,1,0,3,0],[435,14,0,2,0],[435,44,0,3,0],[435,50,1,1,1],[435,65,0,3,0],[435,111,1,3,0],[435,124,0,3,0],[435,260,0,3,0],[435,370,1,3,0],[435,418,1,3,0],[435,439,0,2,0],[435,471,1,3,0],[436,1,0,3,0],[436,438,0,3,0],[437,62,0,3,0],[437,124,0,3,0],[437,438,0,3,0],[438,1,0,3,0],[438,172,0,3,0],[439,14,0,2,0],[439,58,0,2,0],[439,67,0,2,0],[439,111,0,2,0],[439,143,0,2,0],[440,62,0,3,0],[440,93,0,2,0],[440,254,0,3,0],[440,255,0,3,0],[440,273,0,3,0],[440,274,1,3,0],[440,275,0,3,0],[440,276,0,3,0],[440,443,0,3,0],[440,449,0,3,0],[441,27,0,3,0],[442,14,0,1,1],[442,62,0,3,0],[442,68,0,2,0],[443,42,0,3,0],[443,63,0,3,0],[444,42,0,3,0],[444,63,0,3,0],[445,43,2,3,0],[445,44,0,3,0],[445,93,1,3,0],[445,107,0,3,0],[445,110,1,3,0],[445,113,0,3,0],[445,255,0,3,0],[445,273,0,3,0],[445,274,1,3,0],[445,275,0,3,0],[445,443,0,3,0],[445,449,0,3,0],[446,47,0,3,0],[446,64,0,3,0],[447,42,0,3,0],[447,58,0,3,0],[447,63,0,3,0],[447,89,1,3,0],[448,62,0,3,0],[448,183,0,3,0],[448,425,1,3,0],[449,20,0,3,0],[449,27,0,3,0],[449,39,0,3,0],[449,42,0,3,0],[449,47,0,3,0],[449,63,0,3,0],[449,64,0,3,0],[449,67,0,3,0],[449,442,0,3,0],[450,432,1,3,0],[451,6,0,2,0],[451,58,0,2,0],[451,448,1,3,0],[451,489,1,3,0],[452,14,0,3,0],[452,44,0,3,0],[452,111,1,3,0],[453,42,0,3,0],[453,58,0,3,0],[453,454,2,3,0],[454,14,0,3,0],[454,15,0,2,0],[454,43,2,3,0],[454,44,0,3,0],[454,67,0,3,0],[454,93,1,3,0],[454,109,2,3,0],[454,127,0,3,0],[454,455,2,3,0],[455,58,0,3,0],[455,67,0,3,0],[455,109,2,3,0],[455,127,0,3,0],[456,42,0,3,0],[456,65,0,2,0],[456,379,2,3,0],[456,453,2,3,0],[457,13,0,3,0],[457,44,0,3,0],[457,58,0,3,0],[457,66,0,3,0],[457,111,1,3,0],[457,423,1,3,0],[458,13,0,3,0],[458,58,0,3,0],[459,44,0,3,0],[459,111,1,3,0],[459,418,1,3,0],[460,43,2,3,0],[460,111,1,3,0],[460,418,1,3,0],[461,43,2,3,0],[461,111,1,3,0],[461,418,1,3,0],[462,14,0,2,0],[462,62,0,3,0],[462,65,0,3,0],[462,111,1,3,0],[462,292,0,3,0],[462,418,1,3,0],[462,439,0,2,0],[463,61,0,3,0],[463,65,0,3,0],[463,91,1,3,0],[463,363,1,3,0],[464,61,0,3,0],[464,65,0,3,0],[464,98,1,3,0],[464,463,1,3,0],[465,454,2,3,0],[466,13,0,3,0],[466,59,0,3,0],[466,111,1,3,0],[467,13,0,3,0],[467,44,0,3,0],[467,58,0,3,0],[467,111,1,3,0],[468,62,0,3,0],[468,183,0,3,0],[468,425,1,3,0],[469,14,0,2,0],[469,44,0,3,0],[469,50,1,1,1],[469,58,0,2,0],[469,65,0,1,1],[469,67,0,3,0],[469,111,1,3,0],[469,143,0,2,0],[469,305,0,1,1],[470,111,0,2,0],[471,58,0,3,0],[471,65,0,1,1],[471,67,0,1,1],[471,111,1,3,0],[471,143,0,2,0],[472,105,2,3,0],[473,0,0,1,1],[473,61,0,3,0],[473,183,0,3,0],[473,299,1,3,0],[474,62,0,3,0],[474,164,1,3,0],[475,1,0,3,0],[475,7,0,3,0],[475,15,0,3,0],[475,36,0,3,0],[475,38,0,3,0],[475,44,0,3,0],[476,5,0,3,0],[476,13,0,3,0],[476,38,0,3,0],[477,5,0,3,0],[477,65,0,3,0],[477,478,0,3,0],[478,1,0,3,0],[478,9,0,3,0],[478,14,0,3,0],[479,44,0,3,0],[480,59,0,3,0],[481,476,0,3,0],[481,479,0,3,0],[481,480,0,3,0],[481,482,0,3,0],[482,477,0,3,0],[483,25,0,1,1],[483,37,0,1,1],[483,51,0,1,1],[483,53,0,1,1],[483,54,0,1,1],[483,55,0,1,1],[483,57,0,1,1],[484,93,1,3,0],[484,171,2,3,0],[485,34,1,1,1],[485,62,0,2,0],[485,65,0,2,0],[485,130,0,3,0],[485,199,1,3,0],[485,281,1,3,0],[485,363,1,3,0],[486,34,1,1,1],[486,311,1,3,0],[487,124,0,3,0],[487,319,0,3,0],[488,59,0,2,0],[488,248,0,2,0],[489,62,0,3,0],[489,96,1,3,0],[489,248,0,3,0],[490,62,0,3,0],[490,65,0,3,0],[490,108,0,3,0],[490,297,1,3,0],[491,65,0,3,0],[491,96,1,3,0],[491,121,1,3,0],[491,185,0,3,0],[491,186,1,3,0]]}</script>
+<script>
+
+const copySelection = (() => {
+  const notice = document.getElementById('replayNotice');
+  const message = notice.querySelector('span');
+  const field = notice.querySelector('input');
+  let timer, pending = false, revision = 0;
+
+  function reportPath(view) {
+    // Prefer the file actually open, even if it has been renamed or moved.
+    if (location.protocol === 'file:') {
+      const path = decodeURIComponent(location.pathname);
+      return location.hostname ? '//' + location.hostname + path : path.replace(/^\/([A-Za-z]:\/)/, '$1');
+    }
+    const name = /^https?:$/.test(location.protocol) && location.pathname.split('/').pop();
+    return notice.dataset.report || (name && decodeURIComponent(name)) || view + '.html';
+  }
+
+  function command() {
+    // Keep only restore inputs. Counts, paths and other computed data stay in the report.
+    const state = window.bssanView.observe();
+    const keys = ['version', 'view', 'theme', 'mode', 'selected', 'selectedIds', 'segment', 'selectedSegments', 'size',
+                  'scale', 'display', 'rank', 'scope', 'sink', 'camera', 'canvas'];
+    // Keep quotes in C++ IDs inside the JSON string, even when pasted into a shell.
+    const json = JSON.stringify(state, keys.concat('x', 'y', 'k', 'width', 'height'))
+      .replace(/['\u2018-\u201b]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+    let path = reportPath(state.view);
+    if (path.startsWith('-')) path = './' + path;
+    const quoted = navigator.platform.startsWith('Win')
+      ? path.replace(/['\u2018-\u201b]/g, "''") : path.replaceAll("'", "'\\''");
+    const w = Math.max(320, Math.min(4096, innerWidth));
+    const h = Math.max(660, Math.min(4096, innerHeight));
+    return "bssan explore '" + quoted + "' --replay '" + json + "' --viewport " + w + 'x' + h;
+  }
+
+  field.onclick = () => field.select();
+  field.onblur = () => { notice.hidden = true; };
+  field.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') field.blur();
+  };
+
+  async function copy() {
+    pending = false;
+    const id = ++revision;
+    const text = command();
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      if (id !== revision) return;
+      // Local files and embedded viewers can restrict clipboard writes.
+      const previous = document.activeElement;
+      message.textContent = 'Copy this command';
+      field.value = text;
+      notice.hidden = field.hidden = false;
+      field.focus({preventScroll: true});
+      field.select();
+      try {
+        if (!document.execCommand('copy')) return;
+      } catch {
+        return;
+      }
+      previous?.focus({preventScroll: true});
+    }
+    if (id !== revision) return;
+    field.hidden = true;
+    message.textContent = 'CLI command copied';
+    notice.hidden = false;
+    timer = setTimeout(() => { notice.hidden = true; }, 1400);
+  }
+
+  // A single graph click can choose a sink and then a header. Copy the final selection once.
+  return () => {
+    if (!pending) queueMicrotask(copy);
+    pending = true;
+  };
+})();
+
+
+(() => {
+  'use strict';
+
+
+  // Bit 1 is Before, bit 2 is After. Preserve these bits throughout traversal:
+  // a union of includes can contain paths that never existed in either revision.
+  function graphModel(data) {
+    const nodes = data.n.map(([id, kind, , depth, status, mask, b, a, bp, ap, , bi, ai, bs, as]) => ({
+      id,
+      kind,
+      depth,
+      status,
+      mask,
+      blast: [0, b, a, Math.max(b, a)],
+      pp: [0, bp, ap],
+      degree: [0, bi, ai],
+      sinks: [[], bs, as],
+      shed: bs.some((k) => !as.includes(k)),
+      incoming: [],
+      outgoing: [],
+      short: id.split('/').pop(),
+    }));
+    const edges = data.e.map(([i, j, status, mask]) => {
+      const e = { from: nodes[i], to: nodes[j], status, mask };
+      e.from.outgoing.push(e);
+      e.to.incoming.push(e);
+      return e;
+    });
+    const sinks = nodes.filter((n) => n.kind === 3).sort((a, b) => b.blast[3] - a.blast[3]);
+    const start = sinks.find((n) => n.blast[1] && !n.blast[2]) || sinks[0];
+    const sides = (mode) => (mode === 3 ? [2, 1] : [mode]);
+    const entry = (n, mode) => n.kind === 0 && sides(mode).some((s) => n.mask & s && !n.degree[s]);
+    // A header may reach several direct includes of the same sink. Only
+    // headers with exactly one such route lose the sink when that edge goes.
+    // Count each project header once per edge, even through include cycles.
+    const impact = new Map();
+    function analyzeSink(sink) {
+      for (const e of sink.incoming) impact.set(e, { reach: [0, 0, 0, 0], exclusive: [0, 0, 0, 0] });
+      for (const side of [1, 2]) {
+        const owner = new Map();
+        for (const e of sink.incoming) {
+          if (!(e.mask & side)) continue;
+          const { dist } = walk(e.from, side, true, new Set([sink]));
+          for (const n of dist.keys()) {
+            if (n.kind >= 2) continue;
+            impact.get(e).reach[side]++;
+            owner.set(n, owner.has(n) ? null : e);
+          }
+        }
+        for (const edge of owner.values()) if (edge) impact.get(edge).exclusive[side]++;
+      }
+      for (const e of sink.incoming) {
+        for (const values of Object.values(impact.get(e))) values[3] = Math.max(values[1], values[2]);
+      }
+    }
+    for (const sink of sinks) analyzeSink(sink);
+    const rank = (e, mode) => impact.get(e)?.exclusive[mode] ?? 0;
+    const reach = (e, mode) => impact.get(e)?.reach[mode] ?? e.from.blast[e.mask & mode];
+    const leads = (n, mode) =>
+      n.incoming
+        .filter((e) => e.mask & mode)
+        .sort((a, b) => rank(b, mode) - rank(a, mode) || reach(b, mode) - reach(a, mode));
+    const neighbors = (n, mode, incoming) =>
+      incoming ? leads(n, mode) : n.outgoing.filter((e) => e.mask & mode);
+
+    // Shortest distances and one deterministic next step, including cycles.
+    function walk(root, side, reverse, skip = new Set(), omit = null) {
+      const dist = new Map(),
+        prev = new Map();
+      if (root && root.mask & side) {
+        dist.set(root, 0);
+        for (const [n, d] of dist) {
+          for (const e of reverse ? n.incoming : n.outgoing) {
+            const next = reverse ? e.from : e.to;
+            if (e === omit || !(e.mask & side) || dist.has(next) || skip.has(next)) continue;
+            dist.set(next, d + 1);
+            prev.set(next, n);
+          }
+        }
+      }
+      return { dist, prev };
+    }
+
+    // For an interior cut, several paths can reach the same sink after
+    // diverging upstream. Test the edge in isolation in the Before graph.
+    // Count each affected project header only once across all lost sinks.
+    const cutCache = new Map();
+    function cutImpact(edge) {
+      if (cutCache.has(edge)) return cutCache.get(edge);
+      const affected = new Set(),
+        lost = [];
+      for (const k of edge.to.sinks[1]) {
+        const sink = sinks.find((n) => n.id === data.k[k]);
+        if (!sink) continue;
+        const remaining = walk(sink, 1, true, new Set(), edge).dist;
+        if (remaining.has(edge.from)) continue;
+        lost.push(sink.id);
+        for (const n of nodes) {
+          if (n.kind < 2 && n.sinks[1].includes(k) && !remaining.has(n)) affected.add(n);
+        }
+      }
+      const row = { id: edge.from.id, include: edge.to.id, exclusive: affected.size, sinks: lost };
+      cutCache.set(edge, row);
+      return row;
+    }
+
+    function changes(filter, visible, links) {
+      if (filter === 'cuts') return links.map(cutImpact).sort((a, b) => b.exclusive - a.exclusive);
+      if (filter === 'wins') {
+        return [...visible]
+          .map((n) => ({
+            id: n.id,
+            shed: n.sinks[1].filter((k) => !n.sinks[2].includes(k)).map((k) => data.k[k]),
+            remaining: n.sinks[2].map((k) => data.k[k]),
+            pp_delta: n.pp[1] && n.pp[2] ? n.pp[2] - n.pp[1] : null,
+          }))
+          .sort((a, b) => b.shed.length - a.shed.length || (a.pp_delta ?? 0) - (b.pp_delta ?? 0));
+      }
+      return [];
+    }
+
+    function view(mode, filter, sink) {
+      const target = filter === 'sink' ? sink : null;
+      const upstream = new Map(),
+        dist = new Map(),
+        routes = new Map();
+      for (const side of sides(mode)) {
+        const w = walk(target, side, true);
+        routes.set(side, w);
+        for (const [n, d] of w.dist) {
+          upstream.set(n, (upstream.get(n) || 0) | side);
+          dist.set(n, Math.min(dist.get(n) ?? Infinity, d));
+        }
+      }
+      const cut = (e) => e.mask === 1 && e.status === 1;
+      const keep = (n) => {
+        if (!(n.mask & mode)) return false;
+        switch (filter) {
+          case 'sink':
+            return upstream.has(n);
+          case 'cuts':
+            return n.incoming.some(cut) || n.outgoing.some(cut);
+          case 'wins':
+            return n.kind < 2 && n.shed;
+          case 'poison':
+            return sides(mode).some((s) => n.sinks[s].length);
+          default:
+            return true;
+        }
+      };
+      const visible = new Set(nodes.filter(keep));
+      const links = edges.filter(
+        (e) =>
+          e.mask & mode &&
+          visible.has(e.from) &&
+          visible.has(e.to) &&
+          (!target || e.mask & upstream.get(e.to)) &&
+          (filter !== 'cuts' || cut(e))
+      );
+      const bridges = new Set(
+        links.filter((e) => (target ? e.to === target : e.to.kind === 3)).map((e) => e.from)
+      );
+      const entries = new Set([...visible].filter((n) => entry(n, target ? upstream.get(n) : mode)));
+      return {
+        visible,
+        links,
+        bridges,
+        entries,
+        target,
+        dist,
+        routes,
+        changes: changes(filter, visible, links),
+      };
+    }
+
+    function chain(view, node, side, avoid = []) {
+      if (!node || !(node.mask & side)) return [];
+      const path = [node];
+      if (view.target) {
+        const w = view.routes.get(side);
+        if (!w.dist.has(node)) return [];
+        while (w.prev.has(path.at(-1))) path.push(w.prev.get(path.at(-1)));
+      } else if (node.kind !== 3) {
+        const w = walk(node, side, false);
+        const end = [...w.dist.keys()].find(
+          (n) => n.kind === 3 && !(side === 1 && node.shed && node.sinks[2].includes(data.k.indexOf(n.id)))
+        );
+        if (!end) return [];
+        for (let n = end; n !== node; n = w.prev.get(n)) path.splice(1, 0, n);
+      }
+      // When the direct include is another system header, show the project
+      // bridge with the widest reach instead of an incidental nearby import.
+      if (node.kind >= 2) {
+        const bridge = leads(node, side).find(
+          (e) => e.from.kind < 2 && !avoid.includes(e.from) && !path.includes(e.from)
+        );
+        if (bridge) path.unshift(bridge.from);
+      }
+      // Include a public example above a bridge or sink, when one exists.
+      const up = walk(path[0], side, true, new Set([...path, ...avoid]));
+      const origin =
+        [...up.dist.keys()].find((n) => entry(n, side)) ||
+        [...up.dist.keys()].find((n) => n.kind < 2 && n !== node);
+      const prefix = [];
+      for (let n = origin; n && n !== path[0]; n = up.prev.get(n)) prefix.push(n);
+      return prefix.concat(path);
+    }
+    function examples(view, mode) {
+      if (!view.target) return [];
+      const result = [];
+      for (const edge of leads(view.target, mode).slice(0, 2)) {
+        const side = sides(mode).find((m) => m & edge.mask);
+        const route = chain(view, edge.from, side, result.flat());
+        result.push(route);
+      }
+      return result;
+    }
+    return { nodes, edges, sinks, start, sides, leads, neighbors, impact, view, chain, examples };
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const data = JSON.parse($('bssan-graph-data').textContent);
+  const model = graphModel(data),
+    diff = data.m === 'diff',
+    stats = data.s;
+  const byId = new Map(model.nodes.map((n) => [n.id, n]));
+  let mode = diff ? 3 : 1,
+    sink = model.start,
+    filter = sink ? 'sink' : 'all',
+    selected = null,
+    hover = null;
+  let view,
+    path = [],
+    trails = [],
+    examples = [],
+    anchors = new Set(),
+    labels = [],
+    pending = false,
+    drag = null;
+  const canvas = $('graphCanvas'),
+    ctx = canvas.getContext('2d');
+  const camera = { x: 0, y: 0, k: 1 };
+  let width = 0,
+    height = 0,
+    ratio = 1;
+  const fmt = (n) => (n ?? 0).toLocaleString('en-US');
+  const pair = (values, m = mode) => (m === 3 ? fmt(values[1]) + ' → ' + fmt(values[2]) : fmt(values[m]));
+  const change = (v) => (v[2] < v[1] ? 'good' : v[2] > v[1] ? 'bad' : '');
+  const compact = (n) => n.id.split('/').slice(-2).join('/');
+  function el(tag, cls = '', text = '') {
+    const x = document.createElement(tag);
+    x.className = cls;
+    x.textContent = text;
+    return x;
+  }
+  function button(label, cls, action, title = '') {
+    const b = el('button', cls, label);
+    b.title = title;
+    b.onclick = (e) => {
+      e.stopPropagation();
+      action();
+    };
+    return b;
+  }
+  function edgeTag(e) {
+    return e.mask === 1 ? el('span', 'tag', 'Cut') : el('span', 'tag bad', 'New');
+  }
+  function pickSink(n) {
+    sink = n;
+    filter = 'sink';
+    selected = null;
+    refresh();
+    copySelection();
+  }
+  function inspect(n, reveal = false) {
+    if (!(n.mask & mode)) mode = 3;
+    if (reveal && n.kind === 3) {
+      pickSink(n);
+      return;
+    }
+    if (!view.visible.has(n)) filter = 'all';
+    selected = n;
+    refresh(false);
+    if (reveal && n.spacing * camera.k < 14) camera.k = Math.max(camera.k, Math.min(4, 20 / n.spacing));
+    if ((reveal && camera.k > 1) || !onScreen(n)) center(n);
+    copySelection();
+  }
+  function clear() {
+    if (selected) {
+      selected = null;
+      refresh(false);
+    } else {
+      filter = 'all';
+      refresh();
+    }
+  }
+
+  function changeTable() {
+    const cuts = filter === 'cuts';
+    const table = el('div', 'breakdown');
+    const head = el('div', 'changeRow');
+    const titles = cuts
+      ? ['Removed from', 'Included header', 'Exclusive']
+      : ['Header', 'Sinks shed', 'Δ PP lines'];
+    for (const title of titles) head.append(el('span', '', title));
+    const rows = el('div', 'scroll');
+    for (const item of view.changes) {
+      const name = cuts ? item.include : item.shed.join(' ');
+      const number = cuts ? item.exclusive : item.pp_delta;
+      const value = number == null ? '—' : (!cuts && number > 0 ? '+' : '') + fmt(number);
+      const source = byId.get(item.id);
+      const row = button('', 'changeRow', () => inspect(source), item.id + ' → ' + name);
+      row.onmouseenter = () => {
+        hover = source;
+        schedule();
+      };
+      row.onmouseleave = () => {
+        hover = null;
+        schedule();
+      };
+      row.append(
+        el('span', 'clip', item.id),
+        el('span', 'clip', name),
+        el('b', cuts ? 'exclusive' : number < 0 ? 'good' : number > 0 ? 'bad' : '', value)
+      );
+      rows.append(row);
+    }
+    if (!view.changes.length) rows.append(el('div', 'empty', 'No matching changes.'));
+    table.append(head, rows);
+    $('detail').replaceChildren(table);
+  }
+
+  function table() {
+    if (filter === 'cuts' || filter === 'wins') return changeTable();
+    const host = $('detail');
+    const head = el('div', 'heading');
+    head.append(
+      el('span', '', 'Sink'),
+      el('span', '', 'Headers'),
+      el('span', 'lead', 'Top bridge'),
+      el('span', '', 'Bridges')
+    );
+    const rows = el('div');
+    rows.id = 'rows';
+    host.replaceChildren(head, rows);
+    const max = Math.max(1, ...model.sinks.map((n) => n.blast[mode]));
+    for (const n of model.sinks) {
+      const chosen = view.target === n;
+      const row = el('div', 'row' + (chosen ? ' selected' : ''));
+      row.onclick = () => pickSink(n);
+      const name = button(n.id, 'name', row.onclick, 'Trace all paths into ' + n.id);
+      name.setAttribute('aria-pressed', chosen);
+      const metric = el('div', 'metric');
+      const bar = el('span', 'bar');
+      const v = n.blast,
+        delta = v[2] - v[1];
+      const segment = (value, cls) => {
+        const part = el('i', cls);
+        part.style.width = (value / max) * 100 + '%';
+        bar.append(part);
+      };
+      segment(mode === 3 ? Math.min(v[1], v[2]) : v[mode], '');
+      if (mode === 3) segment(Math.abs(delta), change(v));
+      const nums = el('span', 'numbers' + (mode === 3 ? '' : ' single'));
+      if (mode === 3 && delta) nums.append(el('span', '', String(v[1]).padStart(3) + ' → '));
+      nums.append(el('b', mode === 3 ? change(v) : '', String(v[mode === 3 ? 2 : mode]).padStart(3)));
+      metric.append(bar, nums);
+      metric.title =
+        'Affected headers: ' +
+        pair(v) +
+        (mode === 3 && delta ? ' (' + (delta > 0 ? '+' : '') + delta + ')' : '');
+      const incoming = model.leads(n, mode),
+        first = incoming[0];
+      const lead = first
+        ? button(
+            '',
+            'lead',
+            () => {
+              pickSink(n);
+              inspect(first.from);
+            },
+            first.from.id + ' → ' + n.id
+          )
+        : el('span', 'lead muted', '—');
+      if (first) {
+        const name = first.from.id;
+        lead.append(
+          el('span', 'clip', name.length > 27 && window.innerWidth < 900 ? first.from.short : name)
+        );
+        const edge = mode === 3 && first.mask !== 3 ? (first.mask === 1 ? ' · Cut' : ' · New') : '';
+        lead.title +=
+          edge +
+          ' · ' +
+          fmt(model.impact.get(first).exclusive[mode]) +
+          ' exclusive headers' +
+          (mode === 3 ? ' (higher of Before and After)' : '');
+      }
+      const all = button(
+        incoming.length + ' ›',
+        'bridges muted',
+        () => {
+          pickSink(n);
+          inspect(n);
+        },
+        'Inspect all direct includes of ' + n.id
+      );
+      all.disabled = !(n.mask & mode);
+      row.append(name, metric, lead, all);
+      rows.append(row);
+      if (chosen)
+        rows.scrollTop = Math.max(0, row.offsetTop - rows.offsetTop + row.offsetHeight - rows.clientHeight);
+    }
+    if (!model.sinks.length)
+      rows.append(el('div', 'empty', 'No banned headers found. Select a header to inspect its includes.'));
+  }
+
+  function bridgeTable(n) {
+    const panel = el('div', 'breakdown');
+    const head = el('div', 'bridgeRow');
+    head.append(
+      el('span', '', 'Direct include of ' + n.id),
+      el('span', '', 'Reach'),
+      el('span', '', 'Exclusive')
+    );
+    const rows = el('div', 'scroll');
+    for (const e of model.leads(n, mode)) {
+      const { reach, exclusive } = model.impact.get(e);
+      const b = button('', 'bridgeRow neighbor', () => inspect(e.from), e.from.id + ' → ' + n.id);
+      const name = el('span', 'flex');
+      name.append(el('span', 'clip', e.from.id));
+      if (mode === 3 && e.mask !== 3) name.append(edgeTag(e));
+      b.append(name, el('span', '', pair(reach)), el('b', '', pair(exclusive)));
+      rows.append(b);
+    }
+    panel.append(
+      el(
+        'span',
+        'muted',
+        'Reach counts project headers using each edge. Exclusive counts those with no alternate route.'
+      )
+    );
+    for (const side of mode === 3 ? [1, 2] : [mode]) {
+      const total = n.blast[side];
+      if (!total) continue;
+      const unique = n.incoming.reduce((sum, e) => sum + model.impact.get(e).exclusive[side], 0);
+      const row = el('div', 'split');
+      const bar = el('i');
+      for (const value of [unique, total - unique]) {
+        const segment = el('span');
+        segment.style.width = (100 * value) / total + '%';
+        bar.append(segment);
+      }
+      if (mode === 3) row.append(el('span', 'muted', side === 1 ? 'Before' : 'After'));
+      row.append(
+        el('span', '', fmt(unique) + ' exclusive'),
+        bar,
+        el('strong', '', fmt(total - unique) + ' shared')
+      );
+      panel.append(row);
+    }
+    panel.append(head, rows);
+    return panel;
+  }
+
+  function inspector(n) {
+    const head = el('div', 'inspect flex');
+    head.append(
+      el('strong', '', n.id),
+      el('span', 'muted', ['Public', 'Internal', 'Standard library', 'Banned sink'][n.kind]),
+      button(view.changes.length ? 'Changes ×' : 'All sinks ×', 'action push', clear, 'Close inspector (Esc)')
+    );
+    const metrics = el('div', 'stats');
+    function metric(label, v) {
+      const item = el('span', '', label);
+      item.append(el('b', '', pair(v)));
+      metrics.append(item);
+    }
+    metric('Upstream headers', n.blast);
+    metric('Direct project importers', n.degree);
+    if (n.kind < 2) metric('Preprocessed lines', n.pp);
+    if (mode === 3) {
+      const state =
+        n.mask === 1
+          ? 'Removed'
+          : n.mask === 2
+            ? 'New file'
+            : n.status === 1
+              ? 'Cured'
+              : n.status === 3
+                ? 'Newly exposed'
+                : n.shed
+                  ? 'Shed sinks'
+                  : '';
+      if (state) metrics.append(el('b', n.status === 1 ? 'good' : n.status === 3 ? 'bad' : '', state));
+    }
+    if (n.kind < 3) {
+      for (const s of model.sinks) {
+        const k = data.k.indexOf(s.id);
+        if (!model.sides(mode).some((m) => n.sinks[m].includes(k))) continue;
+        const lost = mode === 3 && !n.sinks[2].includes(k),
+          gained = mode === 3 && !n.sinks[1].includes(k);
+        metrics.append(
+          button(
+            (lost ? '− ' : gained ? '+ ' : '') + s.id,
+            'mono ' + (lost ? 'good' : gained ? 'bad' : ''),
+            () => {
+              pickSink(s);
+              inspect(n);
+            },
+            'Trace ' + n.id + ' → ' + s.id
+          )
+        );
+      }
+    }
+    if (n.kind === 3) {
+      for (const e of model.neighbors(n, mode, false)) {
+        const b = button('→ ' + e.to.id, 'neighbor', () => inspect(e.to, true), 'Includes ' + e.to.id);
+        if (mode === 3 && e.mask !== 3) b.append(edgeTag(e));
+        metrics.append(b);
+      }
+      $('detail').replaceChildren(head, metrics, bridgeTable(n));
+      return;
+    }
+    const lists = el('div', 'lists');
+    for (const incoming of [true, false]) {
+      const section = el('section'),
+        list = el('div', 'scroll');
+      const edges = model.neighbors(n, mode, incoming);
+      section.append(el('h2', '', (incoming ? 'Included by' : 'Includes') + ' · ' + edges.length), list);
+      for (const e of edges) {
+        const other = incoming ? e.from : e.to;
+        const b = button('', 'neighbor', () => inspect(other, true), other.id);
+        b.append(el('span', 'clip', other.id));
+        if (mode === 3 && e.mask !== 3) b.append(edgeTag(e));
+        b.append(el('small', 'push', pair(other.blast)));
+        list.append(b);
+      }
+      if (!edges.length) list.append(el('div', 'empty', 'None in this snapshot'));
+      lists.append(section);
+    }
+    $('detail').replaceChildren(head, metrics, lists);
+  }
+
+  function showPath(node) {
+    const host = $('paths');
+    host.replaceChildren();
+    path = [];
+    trails = [];
+    const first = view.target && model.leads(view.target, mode)[0];
+    if (!node && first) node = first.from;
+    if (node) {
+      for (const side of model.sides(mode)) {
+        if (!selected && first && !(first.mask & side)) continue;
+        const route = model.chain(view, node, side);
+        if (!route.length) continue;
+        trails.push({ mode: side === 1 ? 'before' : 'after', ids: route.map((n) => n.id) });
+        if (route.length === path.length && route.every((n, i) => n === path[i])) {
+          host.firstChild.firstChild.textContent = 'Both';
+          continue;
+        }
+        if (!path.length) path = route;
+        const line = el('div', 'path');
+        line.append(el('span', 'muted', mode === 3 ? (side === 1 ? 'Before' : 'After') : 'Path'));
+        route.forEach((n, i) => {
+          if (i) {
+            const edge = route[i - 1].outgoing.find((e) => e.to === n);
+            const cut = mode === 3 && edge.mask === 1;
+            line.append(el('span', cut ? 'good' : '', cut ? '⇢' : '→'));
+          }
+          const duplicate = route.some((m) => m !== n && m.short === n.short);
+          const bridge = n.kind === 1 && route[i + 1]?.kind >= 2;
+          const label = i === 0 || duplicate || bridge ? compact(n) : n.short;
+          line.append(
+            button(
+              label,
+              (n === selected ? 'current ' : '') + (mode === 3 && n.status === 1 ? 'good' : ''),
+              () => inspect(n),
+              n.id
+            )
+          );
+        });
+        host.append(line);
+        if (!selected) break;
+      }
+    }
+    if (!node && filter === 'cuts') {
+      host.append(
+        el(
+          'span',
+          'muted',
+          'Exclusive counts project headers that lose at least one sink if only this edge is removed from Before.'
+        )
+      );
+    } else if (!node && filter === 'wins') {
+      host.append(
+        el(
+          'span',
+          'muted',
+          'Headers ranked by number of sinks shed, then by reduction in preprocessed lines.'
+        )
+      );
+    } else if (view.target && !first) {
+      host.append(el('span', 'muted', 'Choose another sink below to follow its includes.'));
+    } else if (!path.length)
+      host.append(
+        el(
+          'span',
+          'muted',
+          node
+            ? 'No path to a banned sink in this view.'
+            : 'Select a sink below or find a header to trace its includes.'
+        )
+      );
+  }
+
+  // Reverse distance to the chosen sink keeps direct bridges in their own lane.
+  // In the full graph use the recorded project depths and two system lanes.
+  function layout() {
+    const lanes = new Map(),
+      target = view.target;
+    // Reserve an uninterrupted lane for the selected path. Keep the endpoint
+    // in the sink column so the other routes still converge on it.
+    anchors = new Set();
+    const tracing = selected && selected !== target && path.length && path.every((n) => view.visible.has(n));
+    function anchor(route, y) {
+      if (!route || route.length < 3 || route.length >= view.visible.size || width < 580 || height < 200)
+        return 0;
+      ctx.font = '600 ' + fontSize() + 'px ' + color('mono');
+      const nodes = target ? route.slice(0, -1) : route;
+      const widths = nodes.map((n) => ctx.measureText(nodeLabel(n, route)).width + 14);
+      const end = target ? width - Math.min(width * 0.13, 202) - 61 : width - 10 - widths.at(-1) / 2;
+      const gap = (end + widths.at(-1) / 2 - widths.reduce((a, b) => a + b, 0) - 10) / (nodes.length - 1);
+      if (gap < 6 || nodes.some((n) => anchors.has(n))) return 0;
+      let x = 10;
+      nodes.forEach((n, i) => {
+        n.labelWidth = widths[i];
+        n.x = x + widths[i] / 2;
+        n.y = y;
+        n.spacing = 36;
+        n.neighbors = [];
+        anchors.add(n);
+        x += widths[i] + gap;
+      });
+      return 42;
+    }
+    const top = anchor(tracing ? path : examples[0], 26);
+    const bottom = top && !tracing && view.bridges.size === 2 ? anchor(examples[1], height - 26) : 0;
+    const maxDepth = Math.max(0, ...view.dist.values());
+    for (const n of view.visible) {
+      if (anchors.has(n)) continue;
+      const d = view.dist.get(n);
+      const lane = target ? (d > 1 && view.entries.has(n) ? -maxDepth - 1 : -d) : n.depth;
+      if (!lanes.has(lane)) lanes.set(lane, []);
+      lanes.get(lane).push(n);
+    }
+    const cols = [...lanes].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const roomy = target && width >= 580 && cols.length > 2;
+    const left = roomy ? 61 : Math.min(width * 0.16, 53),
+      right = width - left;
+    const last = cols.length - 1;
+    cols.forEach((col, i) => {
+      let x = last ? left + ((right - left) * i) / last : width / 2;
+      if (roomy && i < last) x = left + ((right - left - Math.min(width * 0.21, 202)) * i) / (last - 1);
+      col.forEach((n, j) => {
+        n.x = x;
+        n.y = (j + 0.5) / col.length;
+        n.neighbors = [];
+      });
+    });
+    for (const { from, to } of view.links) {
+      from.neighbors.push(to);
+      to.neighbors.push(from);
+    }
+    // Alternate sorting sweeps reduce crossings without a force simulation.
+    for (let pass = 0; pass < 5; pass++) {
+      for (const col of pass % 2 ? cols : cols.slice().reverse()) {
+        for (const n of col) {
+          const near = n.neighbors.filter((m) => !anchors.has(m) && (pass % 2 ? m.x < n.x : m.x > n.x));
+          n.sortKey = near.length ? near.reduce((sum, m) => sum + m.y, 0) / near.length : n.y;
+        }
+        col.sort((a, b) => a.sortKey - b.sortKey);
+        col.forEach((n, j) => (n.y = (j + 0.5) / col.length));
+      }
+    }
+    for (const col of cols) {
+      const span = Math.max(1, height - 30 - top - bottom) * Math.min(1, 0.43 + col.length * 0.09);
+      for (const n of col) {
+        n.y = (height + top - bottom) / 2 + (n.y - 0.5) * span;
+        n.spacing = span / col.length;
+      }
+    }
+  }
+
+  const fontSize = () => (width >= 1050 ? 13 : 11.5);
+  function nodeLabel(n, route = []) {
+    const text =
+      view.entries.has(n) || route.some((m) => m !== n && m.short === n.short) ? compact(n) : n.short;
+    const cap = width < 900 ? 22 : 36;
+    return text.length > cap ? text.slice(0, cap - 10) + '…' + text.slice(-9) : text;
+  }
+  const styles = getComputedStyle(document.documentElement);
+  const color = (key) => styles.getPropertyValue('--' + key).trim();
+  const point = (n) => ({ x: n.x * camera.k + camera.x, y: n.y * camera.k + camera.y });
+  const inside = (x, y, pad = 0) => x >= pad && x <= width - pad && y >= pad && y <= height - pad;
+  const onScreen = (n) => {
+    const p = point(n);
+    return inside(p.x, p.y, 12);
+  };
+  function schedule() {
+    if (!pending) {
+      pending = true;
+      requestAnimationFrame(draw);
+    }
+  }
+  function draw() {
+    pending = false;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    labels = [];
+    if (!view.visible.size || width < 1 || height < 1) return;
+    const blue = color('blue'),
+      green = color('green'),
+      amber = color('amber'),
+      red = color('red');
+    const ink = color('ink'),
+      link = color('link'),
+      field = color('field'),
+      sheet = color('sheet');
+    const active = hover || selected;
+    const focus = new Set(selected ? path : [...path, ...anchors]);
+    if (!active && view.changes.length) {
+      for (const change of view.changes.slice(0, 4)) focus.add(byId.get(change.id));
+    }
+    const related = new Set(active ? [active, ...active.neighbors] : []);
+    const pathNext = new Map(path.slice(1).map((n, i) => [path[i], n]));
+    if (!selected) {
+      for (const route of examples) {
+        for (let i = 1; i < route.length; i++)
+          if (anchors.has(route[i - 1])) pathNext.set(route[i - 1], route[i]);
+      }
+    }
+    const points = new Map();
+    for (const n of view.visible) points.set(n, point(n));
+    const crowded = view.links.length > 300;
+    function stroke(e, emphasis) {
+      const a = points.get(e.from),
+        b = points.get(e.to);
+      const cut = mode === 3 && e.mask === 1 && (emphasis || e.status === 1);
+      const added = mode === 3 && e.mask === 2 && (emphasis || e.status === 3);
+      const dx = b.x - a.x,
+        offset = dx === 0 ? Math.min(36, Math.abs(b.y - a.y) * 0.5) : dx * 0.48;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      const x1 = a.x + offset,
+        x2 = dx === 0 ? b.x + offset : b.x - offset;
+      ctx.bezierCurveTo(x1, a.y, x2, b.y, b.x, b.y);
+      ctx.strokeStyle = cut ? green : added ? red : emphasis ? blue : link;
+      ctx.lineWidth = emphasis ? 2.3 : cut || added ? 1.5 : 1;
+      ctx.setLineDash(cut ? [5, 4] : []);
+      const density = Math.min(1, Math.sqrt(100 / view.links.length));
+      ctx.globalAlpha = emphasis ? 0.95 : (active ? 0.24 : cut || added ? 0.69 : 0.43) * density;
+      ctx.stroke();
+      // Tangent at t=1/2, including same-column curves and back edges.
+      if (emphasis && (highlights.length <= 12 || pathNext.get(e.from) === e.to)) {
+        ctx.save();
+        // On the horizontal example paths, center the arrow in the visible gap.
+        const betweenLabels = anchors.has(e.from) && anchors.has(e.to) && a.y === b.y;
+        const arrowX = betweenLabels
+          ? (a.x + b.x) / 2 + (Math.sign(dx) * (e.from.labelWidth - e.to.labelWidth)) / 4
+          : (a.x + 3 * x1 + 3 * x2 + b.x) / 8;
+        ctx.translate(arrowX, (a.y + b.y) / 2);
+        ctx.rotate(Math.atan2(2 * (b.y - a.y), dx + x2 - x1));
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath();
+        ctx.moveTo(5, 0);
+        ctx.lineTo(-4, -4.5);
+        ctx.lineTo(-4, 4.5);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    const highlights = [];
+    for (const e of view.links) {
+      if (
+        (active && (e.from === active || e.to === active)) ||
+        (!hover &&
+          (pathNext.get(e.from) === e.to ||
+            (!selected && e.to === view.target) ||
+            (!selected && filter === 'cuts' && focus.has(e.from))))
+      )
+        highlights.push(e);
+      else stroke(e, false);
+    }
+    for (const e of highlights) stroke(e, true);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    const candidates = [];
+    function box(x, y, w, h, r, fill, border) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (border) {
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    for (const [n, { x, y }] of points) {
+      if (!inside(x, y, -4)) continue;
+      const entry = view.entries.has(n),
+        bridge = view.bridges.has(n),
+        banned = n.kind === 3;
+      const resolved = mode === 3 && n.status === 1,
+        added = mode === 3 && n.status === 3;
+      const hot = focus.has(n) || related.has(n);
+      const c = resolved ? green : added ? red : bridge || banned ? amber : entry || hot ? blue : link;
+      const radius = Math.min(
+        6,
+        Math.max(
+          0.85,
+          Math.min(n.spacing * camera.k * 0.36, (hot ? 4 : 2.5) + Math.log2(1 + n.blast[mode]) * 0.26)
+        )
+      );
+      ctx.globalAlpha = active && !hot && n !== view.target ? 0.42 : 1;
+      if (bridge || banned) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        box(-radius, -radius, 2 * radius, 2 * radius, 1, c, field);
+        ctx.restore();
+      } else box(x - radius, y - radius, 2 * radius, 2 * radius, radius * 0.45, c, field);
+      const score =
+        n === hover
+          ? 10000
+          : n === selected
+            ? 9000
+            : n === view.target
+              ? 8000
+              : focus.has(n)
+                ? 1600
+                : related.has(n)
+                  ? 1300
+                  : bridge && view.target
+                    ? 1200
+                    : anchors.has(n)
+                      ? 1000
+                      : banned
+                        ? 750
+                        : entry
+                          ? 500
+                          : 0;
+      candidates.push({
+        n,
+        x,
+        y,
+        c,
+        score: score + Math.log2(n.blast[mode] + 1),
+        entry,
+        bridge,
+        banned,
+        resolved,
+        hot,
+      });
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const budget = Math.floor((width * height) / (crowded ? 24500 : 21500));
+    const intersects = (a, b) =>
+      a.left < b.right + 4 && a.right + 4 > b.left && a.top < b.bottom + 3 && a.bottom + 3 > b.top;
+    for (const item of candidates.sort((a, b) => b.score - a.score)) {
+      const { n, x, y, c, entry, bridge, banned, resolved, hot, score } = item;
+      if (camera.k < 1.6 && !hot && !banned && !bridge && !entry && (view.target || labels.length >= budget))
+        continue;
+      if (n.spacing * camera.k < 12 && score < 900 && labels.length >= 3) continue;
+      const key = n === view.target || n === active || n === selected || (bridge && view.target);
+      const emphasis = key || hot || banned;
+      const text = nodeLabel(n, hot ? path : []);
+      ctx.font = (emphasis ? '600 ' : '') + fontSize() + 'px ' + color('mono');
+      const w = ctx.measureText(text).width + 14,
+        h = key ? 25 : 20;
+      if (w > width - 4) continue;
+      const cx = Math.max(w / 2 + 3, Math.min(width - w / 2 - 3, x));
+      const cy = Math.max(h / 2 + 3, Math.min(height - h / 2 - 3, y));
+      const rect = { n, left: cx - w / 2, top: cy - h / 2, right: cx + w / 2, bottom: cy + h / 2 };
+      if (labels.some((b) => intersects(rect, b))) continue;
+      // At low magnification keep large nameplates off adjacent rows.
+      if (
+        !key &&
+        !focus.has(n) &&
+        !anchors.has(n) &&
+        candidates.some((o) => o !== item && Math.abs(o.x - cx) < w / 2 + 3 && Math.abs(o.y - cy) < h / 2 + 1)
+      )
+        continue;
+      const solid = n === view.target || n === selected || n === hover;
+      const tint = resolved
+        ? color('mint')
+        : bridge || banned
+          ? color('peach')
+          : entry || hot
+            ? color('tint')
+            : sheet;
+      box(rect.left, rect.top, w, h, 4, solid ? c : emphasis || entry ? tint : field, null);
+      ctx.fillStyle = solid ? sheet : emphasis || entry ? c : ink;
+      ctx.fillText(text, cx, cy + 0.5);
+      labels.push(rect);
+    }
+  }
+  function resize() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    const r = Math.min(window.devicePixelRatio || 1, 3);
+    if (!w || !h || (width === w && height === h && ratio === r)) return false;
+    if (width && height) {
+      camera.x *= w / width;
+      camera.y *= h / height;
+    }
+    width = w;
+    height = h;
+    ratio = r;
+    canvas.width = Math.round(width * r);
+    canvas.height = Math.round(height * r);
+    layout();
+    schedule();
+    return true;
+  }
+  function fit() {
+    Object.assign(camera, { x: 0, y: 0, k: 1 });
+    schedule();
+  }
+  function center(n) {
+    camera.x = width / 2 - n.x * camera.k;
+    camera.y = height / 2 - n.y * camera.k;
+    schedule();
+  }
+  function zoom(factor, x, y) {
+    // Buttons, keys and agent steps zoom around the inspection target.
+    // The mouse wheel always uses its pointer as the anchor.
+    if (x === undefined) {
+      if (selected && onScreen(selected)) {
+        const anchor = point(selected);
+        x = anchor.x;
+        y = anchor.y;
+      } else {
+        if (selected) center(selected);
+        x = width / 2;
+        y = height / 2;
+      }
+    }
+    const k = Math.max(0.5, Math.min(32, camera.k * factor));
+    camera.x = x - ((x - camera.x) * k) / camera.k;
+    camera.y = y - ((y - camera.y) * k) / camera.k;
+    camera.k = k;
+    tooltip(null);
+    schedule();
+  }
+  function hit(x, y) {
+    const label = labels.find((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+    if (label) return label.n;
+    let best = null,
+      nearest = 10;
+    for (const n of view.visible) {
+      const p = point(n),
+        d = Math.hypot(x - p.x, y - p.y);
+      if (d < nearest) {
+        nearest = d;
+        best = n;
+      }
+    }
+    return best;
+  }
+  function tooltip(n, x, y) {
+    const tip = $('tip');
+    if (hover !== n) {
+      hover = n;
+      schedule();
+    }
+    tip.hidden = !n;
+    canvas.style.cursor = drag?.moved ? 'grabbing' : n ? 'pointer' : '';
+    if (!n) return;
+    tip.replaceChildren(
+      el('b', 'mono', n.id),
+      el('div', '', pair(n.blast) + ' upstream headers · ' + pair(n.degree) + ' direct')
+    );
+    tip.style.left = Math.max(3, Math.min(x + 12, width - tip.offsetWidth - 5)) + 'px';
+    tip.style.top =
+      (y + tip.offsetHeight + 16 < height ? y + 12 : Math.max(0, y - tip.offsetHeight - 12)) + 'px';
+  }
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    zoom(
+      Math.exp(-Math.max(-180, Math.min(180, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.002),
+      e.offsetX,
+      e.offsetY
+    );
+  };
+  canvas.onpointerdown = (e) => {
+    if (drag || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: camera.x, oy: camera.y, moved: false };
+  };
+  canvas.onpointermove = (e) => {
+    if (!drag) {
+      tooltip(hit(e.offsetX, e.offsetY), e.offsetX, e.offsetY);
+      return;
+    }
+    if (drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    camera.x = drag.ox + dx;
+    camera.y = drag.oy + dy;
+    tooltip(null);
+    schedule();
+  };
+  canvas.onpointerup = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    const click = !drag.moved;
+    drag = null;
+    const n = hit(e.offsetX, e.offsetY);
+    if (click) {
+      if (n) inspect(n);
+      else if (selected) clear();
+    }
+    canvas.style.cursor = n ? 'pointer' : '';
+  };
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (drag?.id !== e.pointerId) return;
+    drag = null;
+    tooltip(null);
+  };
+  canvas.onpointerleave = () => tooltip(null);
+
+  function refresh(reset = true) {
+    tooltip(null);
+    view = model.view(mode, filter, sink);
+    examples = model.examples(view, mode);
+    if (!view.visible.has(selected)) selected = null;
+    $('modes').hidden = !diff;
+    for (const b of $('modes').children) b.setAttribute('aria-pressed', +b.dataset.mode === mode);
+    for (const x of document.querySelectorAll('.diff')) x.hidden = mode !== 3;
+    for (const option of $('filter').options) {
+      option.disabled =
+        option.value === 'sink' ? !sink : mode !== 3 && ['wins', 'cuts'].includes(option.value);
+    }
+    $('filter').value = filter;
+    const scope = $('scope');
+    scope.replaceChildren();
+    if (view.target) {
+      const n = view.target;
+      const label = button(
+        '',
+        'flex',
+        () => (selected === n ? clear() : inspect(n)),
+        selected === n ? 'Close inspector' : 'Inspect all direct includes'
+      );
+      label.disabled = !(n.mask & mode);
+      label.append(el('strong', '', n.id), el('b', mode === 3 ? change(n.blast) : '', pair(n.blast)));
+      scope.append(label);
+    }
+    const counts = fmt(view.visible.size) + ' nodes · ' + fmt(view.links.length) + ' edges';
+    $('counts').textContent = counts;
+    if (!view.target) scope.append(el('span', 'muted clip', counts));
+    scope.append(el('span', 'refs', $('refs').textContent));
+    $('summary').textContent =
+      mode === 3
+        ? stats.shed_sink_headers + ' headers shed sinks · ' + stats.eliminated_headers + ' cured'
+        : pair([0, stats.before_poisoned, stats.after_poisoned]) + ' poisoned headers';
+    $('empty').hidden = !!view.visible.size;
+    $('empty').textContent = view.target
+      ? 'No includes reach ' + sink.id + ' in this snapshot.'
+      : 'No headers in this view.';
+    if (view.target && !view.visible.size && mode === 2 && sink.blast[1]) {
+      $('empty').replaceChildren(
+        el('strong', 'good', sink.id + ' cleared from ' + fmt(sink.blast[1]) + ' headers'),
+        button('View removed paths', 'action', () => setMode(3))
+      );
+    }
+    showPath(selected);
+    $('paths').parentElement.hidden = !selected && !['cuts', 'wins'].includes(filter);
+    if (selected) inspector(selected);
+    else table();
+    // Resolve breadcrumb wrapping before applying a navigation command.
+    if (!resize()) layout();
+    if (reset) fit();
+    else schedule();
+  }
+  function setMode(m) {
+    mode = m;
+    if (mode !== 3 && ['wins', 'cuts'].includes(filter)) filter = 'all';
+    refresh();
+  }
+  for (const b of $('modes').children) b.onclick = () => setMode(+b.dataset.mode);
+  $('filter').onchange = (e) => {
+    filter = e.target.value;
+    selected = null;
+    refresh();
+  };
+  $('plus').onclick = () => zoom(1.4);
+  $('minus').onclick = () => zoom(1 / 1.4);
+  $('fit').onclick = fit;
+  function help(show) {
+    $('help').hidden = !show;
+    $('info').setAttribute('aria-expanded', show);
+  }
+  $('info').onclick = () => help($('help').hidden);
+  const search = $('search'),
+    matches = $('matches');
+  let index = 0;
+  function closeSearch() {
+    search.value = '';
+    search.blur();
+    matches.hidden = true;
+  }
+  function findHeaders(query) {
+    const q = query.trim().toLowerCase();
+    const score = (n) => (n.short.toLowerCase() === q ? 0 : n.short.toLowerCase().startsWith(q) ? 1 : 2);
+    return model.nodes
+      .filter((n) => n.id.toLowerCase().includes(q))
+      .sort((a, b) => score(a) - score(b) || b.blast[mode] - a.blast[mode]);
+  }
+  function results() {
+    const hits = findHeaders(search.value);
+    index = 0;
+    matches.replaceChildren();
+    for (const n of hits) {
+      const item = button(
+        '',
+        'searchItem',
+        () => {
+          closeSearch();
+          inspect(n, true);
+        },
+        n.id
+      );
+      item.append(el('span', 'clip', n.id), el('small', 'push', n.mask & mode ? pair(n.blast) : 'Diff'));
+      matches.append(item);
+    }
+    if (!hits.length) matches.append(el('div', 'empty', 'No matching headers'));
+    else matches.firstChild.classList.add('active');
+    matches.hidden = false;
+    matches.scrollTop = 0;
+  }
+  search.parentElement.onclick = (e) => {
+    if (!e.target.closest('#matches')) search.focus();
+  };
+  search.oninput = results;
+  search.onfocus = () => {
+    help(false);
+    results();
+  };
+  search.parentElement.onfocusout = (e) => {
+    if (!search.parentElement.contains(e.relatedTarget)) matches.hidden = true;
+  };
+  search.onkeydown = (e) => {
+    const items = matches.querySelectorAll('button');
+    if (!items.length) return;
+    if (e.key === 'Enter') items[index].click();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[index].classList.remove('active');
+      index = (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[index].classList.add('active');
+      items[index].scrollIntoView({ block: 'nearest' });
+    }
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.search')) closeSearch();
+    if (!e.target.closest('#info,#help')) help(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      if (!matches.hidden || e.target === search) closeSearch();
+      else if (!$('help').hidden) help(false);
+      else clear();
+    } else if (e.target !== search) {
+      if (e.key === '/') {
+        help(false);
+        e.preventDefault();
+        search.focus();
+      }
+      if (e.key.toLowerCase() === 'f') fit();
+      if (e.key === '+' || e.key === '=') zoom(1.4);
+      if (e.key === '-') zoom(1 / 1.4);
+    }
+  });
+  function viewport() {
+    const app = $('app');
+    const standalone = window.self === window.top && window.innerWidth > 800;
+    const h = standalone ? Math.max(660, window.innerHeight) : 762;
+    app.style.height = h + 'px';
+    const row = Math.min(35, Math.max(25, Math.floor(h * 0.033)));
+    app.style.setProperty('--row', row + 'px');
+    app.style.setProperty('--detail', Math.max(214, 33 + row * Math.min(11, model.sinks.length)) + 'px');
+  }
+  window.addEventListener('resize', viewport);
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+    schedule();
+  }
+  $('theme').onchange = () => setTheme($('theme').value);
+  viewport();
+  refresh();
+  resize();
+  new ResizeObserver(resize).observe($('field'));
+
+  // Semantic controls for browser agents. Project paths, never canvas positions
+  // or compact wire indices, identify nodes across filters and revisions.
+  const modes = ['', 'before', 'after', 'diff'];
+  const presence = (mask) => (diff ? ['', 'before', 'after', 'both'][mask] : 'single');
+  const snapshots = (v) => ({ before: v[1], ...(diff && { after: v[2] }) });
+  function observe() {
+    const focus = selected || view.target;
+    const bridgeSink = view.target || (selected?.kind === 3 ? selected : null);
+    const neighbors = (edges, end) => ({
+      count: edges.length,
+      items: edges.slice(0, 10).map((e) => ({
+        id: e[end].id,
+        presence: presence(e.mask),
+      })),
+    });
+    return {
+      version: 1,
+      view: 'graph',
+      theme: $('theme').value,
+      mode: modes[mode],
+      scope: filter,
+      sink: view.target?.id ?? null,
+      selected: selected?.id ?? null,
+      nodes: view.visible.size,
+      edges: view.links.length,
+      camera: { ...camera },
+      canvas: { width, height },
+      paths: trails.map((t) => ({ mode: t.mode, ids: [...t.ids] })),
+      ...(view.changes.length && { changes: structuredClone(view.changes.slice(0, 10)) }),
+      ...(focus && {
+        upstream: snapshots(focus.blast),
+        direct_project_importers: snapshots(focus.degree),
+        ...(focus.kind < 2 && { pp_loc: snapshots(focus.pp) }),
+        includedBy: neighbors(model.neighbors(focus, mode, true), 'from'),
+        includes: neighbors(model.neighbors(focus, mode, false), 'to'),
+      }),
+      ...(bridgeSink && {
+        bridges: model.leads(bridgeSink, mode).map((e) => {
+          const impact = model.impact.get(e);
+          return {
+            id: e.from.id,
+            presence: presence(e.mask),
+            reach: snapshots(impact.reach),
+            exclusive: snapshots(impact.exclusive),
+          };
+        }),
+      }),
+      ...(!selected && {
+        sinks: model.sinks.map((n) => ({
+          id: n.id,
+          before: n.blast[1],
+          ...(diff && { after: n.blast[2] }),
+        })),
+      }),
+    };
+  }
+  // Full view exports are opt-in. Coordinates use the screenshot's CSS pixel
+  // space, including the toolbar offset. Zoom never discards offscreen data.
+  function exportView() {
+    const { left, top } = canvas.getBoundingClientRect();
+    const metrics = (n, side) =>
+      n.mask & side
+        ? {
+            upstream: n.blast[side],
+            direct: n.degree[side],
+            direct_project_importers: n.degree[side],
+            pp_loc: n.pp[side],
+            sinks: n.sinks[side].map((k) => data.k[k]),
+          }
+        : null;
+    return {
+      schema_version: 1,
+      source: { before: data.bl, before_sha: data.bs, ...(diff && { after: data.al, after_sha: data.as }) },
+      state: observe(),
+      ...(view.changes.length && { changes: structuredClone(view.changes) }),
+      canvas: { left, top, width, height },
+      nodes: [...view.visible].map((n) => {
+        const { x, y } = point(n);
+        return {
+          id: n.id,
+          kind: ['public', 'internal', 'stdlib', 'banned'][n.kind],
+          bridge: view.bridges.has(n),
+          entry: view.entries.has(n),
+          before: metrics(n, 1),
+          ...(diff && { after: metrics(n, 2) }),
+          x: left + x,
+          y: top + y,
+          on_screen: inside(x, y),
+        };
+      }),
+      edges: view.links.map((e) => ({ src: e.from.id, dst: e.to.id, presence: presence(e.mask) })),
+    };
+  }
+  async function step(action = {}) {
+    if (!action || typeof action !== 'object' || Array.isArray(action))
+      throw Error('Expected an action object');
+    let restored;
+    if ('restore' in action) {
+      const saved = action.restore;
+      if (
+        Object.keys(action).length !== 1 ||
+        saved?.version !== 1 ||
+        !['grid', 'graph'].includes(saved.view) ||
+        typeof saved.theme !== 'string'
+      )
+        throw Error('Expected a standalone BSSan v1 restore action');
+      action = { theme: saved.theme };
+      if (saved.view === 'graph') {
+        const { camera: c, canvas: size } = saved;
+        if (
+          ![c?.x, c?.y, c?.k, size?.width, size?.height].every(Number.isFinite) ||
+          c.k < 0.5 ||
+          c.k > 32 ||
+          size.width < 1 ||
+          size.height < 1 ||
+          typeof saved.scope !== 'string' ||
+          typeof saved.mode !== 'string' ||
+          (saved.selected !== null && typeof saved.selected !== 'string') ||
+          (saved.scope === 'sink' ? typeof saved.sink !== 'string' : saved.sink !== null)
+        )
+          throw Error('Invalid graph state');
+        restored = saved;
+        action.mode = saved.mode;
+        action.scope = saved.scope;
+        action.select = saved.selected;
+        if (saved.sink !== null) action.sink = saved.sink;
+        if (saved.search !== undefined) action.search = saved.search;
+      }
+    }
+    const allowed = ['mode', 'scope', 'sink', 'select', 'zoom', 'pan', 'fit', 'search', 'theme'];
+    for (const key of Object.keys(action)) {
+      if (!allowed.includes(key)) throw Error('Unknown action field: ' + key);
+    }
+    // Validate the entire step before changing the displayed graph.
+    if (action.theme !== undefined && ![...$('theme').options].some((o) => o.value === action.theme))
+      throw Error('Unknown theme: ' + action.theme);
+    const m = action.mode === undefined ? mode : modes.indexOf(action.mode);
+    if (m < 1 || (!diff && m !== 1)) throw Error('Unavailable mode: ' + action.mode);
+    const target = action.sink === undefined ? sink : byId.get(action.sink);
+    if (action.sink !== undefined && target?.kind !== 3) throw Error('Unknown sink: ' + action.sink);
+    const scope = action.scope === undefined ? (action.sink !== undefined ? 'sink' : filter) : action.scope;
+    if (
+      !['sink', 'all', 'poison', 'cuts', 'wins'].includes(scope) ||
+      (scope === 'sink' && !target) ||
+      (action.sink !== undefined && scope !== 'sink') ||
+      (m !== 3 && ['cuts', 'wins'].includes(scope))
+    )
+      throw Error('Unavailable scope: ' + scope);
+    const { zoom: factor = 1, pan = [0, 0], fit: reset = false } = action;
+    if (
+      !Number.isFinite(factor) ||
+      factor <= 0 ||
+      !Array.isArray(pan) ||
+      pan.length !== 2 ||
+      !pan.every((v) => Number.isFinite(v) && Math.abs(v) <= 1e6) ||
+      typeof reset !== 'boolean'
+    )
+      throw Error('Expected positive zoom, pan [dx,dy] and boolean fit');
+    if (action.search !== undefined && typeof action.search !== 'string') throw Error('Expected search text');
+    const changeView = m !== mode || scope !== filter || target !== sink;
+    const next = action.select === undefined ? (changeView ? null : selected) : byId.get(action.select);
+    if (action.select != null && !next) throw Error('Unknown header: ' + action.select);
+    if (next) {
+      const requested = changeView ? model.view(m, scope, target) : view;
+      if (!requested.visible.has(next)) throw Error('Header outside scope: ' + next.id);
+    }
+    closeSearch();
+    help(false);
+    tooltip(null);
+    if (action.theme) setTheme(action.theme);
+    mode = m;
+    filter = scope;
+    sink = target;
+    if (changeView || next !== selected) {
+      selected = next ?? null;
+      refresh(changeView);
+    }
+    if (reset) fit();
+    if (factor !== 1) zoom(factor);
+    if (action.select != null && !reset && !onScreen(next)) center(next);
+    camera.x += pan[0];
+    camera.y += pan[1];
+    if (restored) {
+      camera.k = restored.camera.k;
+      camera.x = restored.camera.x * (width / restored.canvas.width);
+      camera.y = restored.camera.y * (height / restored.canvas.height);
+    }
+    schedule();
+    // Inspector changes can resize the canvas after the first frame.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const state = observe();
+    if (action.search !== undefined) {
+      state.search = action.search;
+      state.matches = findHeaders(action.search).map((n) => n.id);
+    }
+    return state;
+  }
+  window.bssanView = window.bssanGraph = Object.freeze({ version: 1, observe, step, exportView });
+})();
+
+</script>
+</body>
+</html>
