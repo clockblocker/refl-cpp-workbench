@@ -123,7 +123,7 @@ from bssan import (  # noqa: E402
     write_svg_outputs,
 )
 from bssan.cli import BSSAN_GUIDE_TEXT, BSSAN_SUBCOMMANDS, main, run_explore_cli, run_guide_cli  # noqa: E402
-from bssan.core import run_whatif_cli  # noqa: E402
+from bssan.core import run_elf_diff_cli, run_whatif_cli  # noqa: E402
 
 # Reflect-cpp-specific optional external-dependency format subdirs/shims excluded by default
 REFLECT_CPP_EXTERNAL_FORMATS: tuple[str, ...] = (
@@ -261,6 +261,8 @@ def dispatch_workbench_bssan_subcommand(
         )
     if subcmd == "diff":
         return run_diff_cli(argv, prog="refl-wb bssan diff")
+    if subcmd == "elf-diff":
+        return run_elf_diff_cli(argv, prog="refl-wb bssan elf-diff")
     if subcmd == "what-if-drop":
         return run_whatif_cli(
             argv,

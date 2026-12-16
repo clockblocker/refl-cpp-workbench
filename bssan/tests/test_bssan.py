@@ -5946,6 +5946,333 @@ class TestAuditCFeedbackFixes(unittest.TestCase):
             self.assertIn("~24,061", out_txt)
             self.assertIn("upper-bound estimate from a partial --headers scan (up to 36 unscanned sibling", out_txt)
 
+    def test_clang23_source_async_be_header_parse_profiling(self) -> None:
+        """Clang 23 emits Source header spans as async ph='b'/'e' pairs (child flushed before parent)."""
+        import shutil
+
+        from bssan.trace import Colors, compile_and_trace_tu, format_trace_report, parse_time_trace
+
+        # 1. Synthetic Clang 23 async b/e trace (identical id=0, child emitted before parent)
+        with tempfile.TemporaryDirectory(prefix="bssan-src-be-") as td:
+            root = Path(td)
+            tf_be = root / "clang23.json"
+            tf_be.write_text(
+                json.dumps(
+                    {
+                        "traceEvents": [
+                            {"pid": 1, "tid": 1, "ts": 1000, "dur": 10000, "ph": "X", "name": "Frontend"},
+                            {"pid": 1, "tid": 1, "ts": 1000, "dur": 10000, "ph": "X", "name": "ExecuteCompiler"},
+                            {"pid": 1, "tid": 1, "ts": 2000, "cat": "Source", "ph": "b", "id": 0, "name": "Source", "args": {"detail": "/proj/include/b.hpp"}},
+                            {"pid": 1, "tid": 1, "ts": 4000, "cat": "Source", "ph": "e", "id": 0, "name": "Source"},
+                            {"pid": 1, "tid": 1, "ts": 1500, "cat": "Source", "ph": "b", "id": 0, "name": "Source", "args": {"detail": "/proj/include/a.hpp"}},
+                            {"pid": 1, "tid": 1, "ts": 6500, "cat": "Source", "ph": "e", "id": 0, "name": "Source"},
+                            {"pid": 1, "tid": 1, "ts": 7000, "cat": "Source", "ph": "b", "id": 0, "name": "Source", "args": {"detail": "/proj/include/c.hpp"}},
+                            {"pid": 1, "tid": 1, "ts": 8000, "cat": "Source", "ph": "e", "id": 0, "name": "Source"},
+                            {"pid": 1, "tid": 1, "ts": 0, "dur": 6000, "ph": "X", "name": "Total Source", "args": {"count": 3}},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            parsed = parse_time_trace(tf_be)
+            top_inc = parsed["top_parsed_headers"]
+            top_self = parsed["top_parsed_headers_by_self_time"]
+            self.assertEqual(len(top_inc), 3)
+            self.assertEqual(top_inc[0]["file"], "/proj/include/a.hpp")
+            self.assertAlmostEqual(top_inc[0]["total_ms"], 5.0, places=2)
+            self.assertAlmostEqual(top_inc[0]["self_ms"], 3.0, places=2)
+            self.assertEqual(top_inc[1]["file"], "/proj/include/b.hpp")
+            self.assertAlmostEqual(top_inc[1]["total_ms"], 2.0, places=2)
+            self.assertAlmostEqual(top_inc[1]["self_ms"], 2.0, places=2)
+            self.assertEqual(top_inc[2]["file"], "/proj/include/c.hpp")
+            self.assertAlmostEqual(top_inc[2]["total_ms"], 1.0, places=2)
+            self.assertEqual([r["file"] for r in top_self], [
+                "/proj/include/a.hpp",
+                "/proj/include/b.hpp",
+                "/proj/include/c.hpp",
+            ])
+
+            # Legacy ph="X" Source events continue to work too
+            tf_x = root / "legacy.json"
+            tf_x.write_text(
+                json.dumps(
+                    {
+                        "traceEvents": [
+                            {"pid": 1, "tid": 1, "ts": 1000, "dur": 4000, "ph": "X", "name": "Source", "args": {"detail": "/proj/outer.hpp"}},
+                            {"pid": 1, "tid": 1, "ts": 2000, "dur": 1500, "ph": "X", "name": "Source", "args": {"detail": "/proj/inner.hpp"}},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            parsed_x = parse_time_trace(tf_x)
+            self.assertEqual(parsed_x["top_parsed_headers"][0]["file"], "/proj/outer.hpp")
+            self.assertAlmostEqual(parsed_x["top_parsed_headers"][0]["total_ms"], 4.0, places=2)
+            self.assertAlmostEqual(parsed_x["top_parsed_headers"][0]["self_ms"], 2.5, places=2)
+
+            # Verify terminal and markdown report rendering show both inclusive & self tables
+            rep = {
+                "schema_version": 1,
+                "ok": True,
+                "label": "clang23.json",
+                "mode": "trace-json",
+                "trace": parsed,
+                "smells": [],
+                "wall_ms": 10.0,
+            }
+            txt = format_trace_report(rep, markdown=False, colors=Colors(False))
+            self.assertIn("Parsed Headers (Source, inclusive):", txt)
+            self.assertIn("Parsed Headers (SELF / exclusive parse time):", txt)
+            self.assertIn("/proj/include/a.hpp", txt)
+            md = format_trace_report(rep, markdown=True, colors=Colors(False))
+            self.assertIn("### Top Parsed Headers (Source)", md)
+            self.assertIn("### Top Parsed Headers (SELF / Exclusive Parse Time)", md)
+
+            # 2. Live host Clang test verifying real -ftime-trace populates top_parsed_headers
+            if shutil.which("clang++"):
+                inc = root / "inc"
+                inc.mkdir()
+                (inc / "leaf.hpp").write_text("#pragma once\n#include <vector>\nstruct Leaf { std::vector<int> v; };\n", encoding="utf-8")
+                (inc / "mid.hpp").write_text('#pragma once\n#include "leaf.hpp"\nstruct Mid { Leaf l; };\n', encoding="utf-8")
+                tu = root / "main.cpp"
+                tu.write_text('#include "mid.hpp"\nint use_mid(const Mid& m) { return static_cast<int>(m.l.v.size()); }\n', encoding="utf-8")
+                live_rep = compile_and_trace_tu(
+                    tu,
+                    clang="clang++",
+                    std="c++20",
+                    include_dirs=[inc],
+                    granularity=1,
+                )
+                self.assertTrue(live_rep["ok"], live_rep.get("error"))
+                self.assertTrue(
+                    live_rep["trace"]["top_parsed_headers"],
+                    "Expected non-empty top_parsed_headers on live host Clang",
+                )
+                self.assertTrue(
+                    live_rep["trace"]["top_parsed_headers_by_self_time"],
+                    "Expected non-empty top_parsed_headers_by_self_time on live host Clang",
+                )
+
+    def test_gcc_pass2_hygiene_strips_clang_only_flags(self) -> None:
+        """Pass 2 self-containment & guard checks succeed under g++ without Clang-only -Wheader-hygiene."""
+        import shutil
+
+        if not shutil.which("g++"):
+            self.skipTest("g++ not installed")
+
+        with tempfile.TemporaryDirectory(prefix="bssan-gcc-p2-") as td:
+            inc = Path(td) / "include"
+            inc.mkdir()
+            (inc / "ok.hpp").write_text(
+                "#ifndef DEMO_OK_HPP_\n#define DEMO_OK_HPP_\n"
+                "struct DemoOk { int value = 7; };\n"
+                "#endif\n",
+                encoding="utf-8",
+            )
+            (inc / "unguarded.hpp").write_text(
+                "struct UnguardedDup { int x; };\n",
+                encoding="utf-8",
+            )
+            rep = run_scan(
+                make_default_namespace(
+                    header_root=inc,
+                    includes=[str(inc)],
+                    clang="g++",
+                    passes="includes,hygiene",
+                    no_tidy=True,
+                    no_cache=True,
+                    jobs=1,
+                )
+            )
+            p2_by = {h["header"]: h for h in rep["pass2"]["headers"]}
+            self.assertTrue(p2_by["ok.hpp"]["self_contained"], p2_by["ok.hpp"].get("compile_error"))
+            self.assertTrue(p2_by["ok.hpp"]["guard_ok"])
+            self.assertEqual(p2_by["ok.hpp"]["compile_error"], "")
+            self.assertTrue(p2_by["unguarded.hpp"]["self_contained"])
+            self.assertFalse(p2_by["unguarded.hpp"]["guard_ok"])
+
+            # what-if-drop under g++ also succeeds without Clang-only flag warnings
+            w_res = run_what_if_drop(
+                inc / "ok.hpp",
+                ["nonexistent.hpp"],
+                clang="g++",
+                header_root=inc,
+                include_dirs=[inc],
+            )
+            self.assertTrue(w_res["before_ok"], w_res.get("before_error"))
+            self.assertTrue(w_res["after_ok"], w_res.get("after_error"))
+
+    def test_build_vs_surfaces_removed_and_added_tus(self) -> None:
+        """`bssan build --vs` exposes removed_tus/added_tus and surfaces [removed]/[added] rows."""
+        from bssan.build import analyze_ninja_log, compare_build_reports, format_build_report
+        from bssan.trace import Colors
+
+        with tempfile.TemporaryDirectory(prefix="bssan-build-rem-") as td:
+            root = Path(td)
+            b_dir = root / "before"
+            a_dir = root / "after"
+            b_dir.mkdir()
+            a_dir.mkdir()
+
+            (b_dir / ".ninja_log").write_text(
+                "# ninja log v5\n"
+                "0\t1500\t1000\tCMakeFiles/lib.dir/src/kept.cpp.o\th2\n"
+                "0\t2580\t1000\tCMakeFiles/lib.dir/src/yyjson.c.o\th1\n",
+                encoding="utf-8",
+            )
+            (a_dir / ".ninja_log").write_text(
+                "# ninja log v5\n"
+                "0\t900\t2000\tCMakeFiles/lib.dir/src/new_parser.cpp.o\th3\n"
+                "0\t1200\t2000\tCMakeFiles/lib.dir/src/kept.cpp.o\th2b\n",
+                encoding="utf-8",
+            )
+
+            rep_b = analyze_ninja_log(b_dir, label="before")
+            rep_a = analyze_ninja_log(a_dir, label="after")
+            cmp_res = compare_build_reports(rep_b, rep_a, top_n=10)
+
+            self.assertEqual(cmp_res["removed_tu_count"], 1)
+            self.assertEqual(cmp_res["added_tu_count"], 1)
+            self.assertEqual(len(cmp_res["removed_tus"]), 1)
+            self.assertEqual(cmp_res["removed_tus"][0]["status"], "removed")
+            self.assertIn("yyjson.c", cmp_res["removed_tus"][0]["display_name"])
+            self.assertEqual(cmp_res["removed_tus"][0]["before_ms"], 2580)
+            self.assertIsNone(cmp_res["removed_tus"][0]["after_ms"])
+            self.assertEqual(cmp_res["removed_tus"][0]["delta_ms"], -2580)
+
+            self.assertEqual(len(cmp_res["added_tus"]), 1)
+            self.assertEqual(cmp_res["added_tus"][0]["status"], "added")
+            self.assertIn("new_parser.cpp", cmp_res["added_tus"][0]["display_name"])
+            self.assertIsNone(cmp_res["added_tus"][0]["before_ms"])
+            self.assertEqual(cmp_res["added_tus"][0]["after_ms"], 900)
+            self.assertEqual(cmp_res["added_tus"][0]["delta_ms"], 900)
+
+            # Matched lists stay clean & backwards-compatible
+            self.assertEqual(len(cmp_res["top_speedups"]), 1)
+            self.assertIn("kept.cpp", cmp_res["top_speedups"][0]["display_name"])
+            self.assertEqual(cmp_res["top_regressions"], [])
+
+            term = format_build_report(rep_a, before=rep_b, comparison=cmp_res, markdown=False, colors=Colors(False))
+            self.assertIn("1 removed, 1 added", term)
+            self.assertIn("[removed]", term)
+            self.assertIn("yyjson.c", term)
+            self.assertIn("[added]", term)
+            self.assertIn("new_parser.cpp", term)
+            # Removed 2.58s TU ranks ahead of matched -0.30s speedup
+            self.assertLess(term.index("yyjson.c"), term.index("kept.cpp"))
+
+            md = format_build_report(rep_a, before=rep_b, comparison=cmp_res, markdown=True, colors=Colors(False))
+            self.assertIn("1 removed, 1 added", md)
+            self.assertIn("`[removed]`", md)
+            self.assertIn("`[added]`", md)
+            self.assertIn("yyjson.c", md)
+            self.assertIn("new_parser.cpp", md)
+
+    def test_what_if_drop_transitive_project_and_system_shadow(self) -> None:
+        """`what-if-drop --transitive`/`--shadow` drops transitive project (incl. relative) & system headers."""
+        import contextlib
+        import io
+        import shutil
+
+        from bssan.core import format_what_if_drop_report
+
+        if not shutil.which("clang++"):
+            self.skipTest("clang++ not installed")
+
+        with tempfile.TemporaryDirectory(prefix="bssan-whatif-trans-") as td:
+            repo = Path(td)
+            inc = repo / "include"
+            (inc / "lib" / "sub").mkdir(parents=True)
+
+            heavy_orig = (
+                "#pragma once\n"
+                "#include <regex>\n"
+                + "".join(f"inline int heavy_fn_{i}() {{ return {i}; }}\n" for i in range(40))
+            )
+            heavy_path = inc / "lib" / "heavy.hpp"
+            heavy_path.write_text(heavy_orig, encoding="utf-8")
+            # Three distinct include styles reaching heavy.hpp: sibling quote, root-relative, parent ../
+            (inc / "lib" / "a.hpp").write_text('#pragma once\n#include "heavy.hpp"\ninline int fa() { return 1; }\n', encoding="utf-8")
+            (inc / "lib" / "b.hpp").write_text('#pragma once\n#include "lib/heavy.hpp"\ninline int fb() { return 2; }\n', encoding="utf-8")
+            (inc / "lib" / "sub" / "c.hpp").write_text('#pragma once\n#include "../heavy.hpp"\ninline int fc() { return 3; }\n', encoding="utf-8")
+            (inc / "lib" / "chrono_user.hpp").write_text("#pragma once\n#include <chrono>\ninline int fch() { return 4; }\n", encoding="utf-8")
+            (inc / "umbrella.hpp").write_text(
+                '#pragma once\n'
+                '#include "lib/a.hpp"\n'
+                '#include "lib/b.hpp"\n'
+                '#include "lib/sub/c.hpp"\n'
+                '#include "lib/chrono_user.hpp"\n',
+                encoding="utf-8",
+            )
+
+            # 1. Default (non-transitive): 0 direct matches, hints --transitive
+            res_direct = run_what_if_drop(
+                inc / "umbrella.hpp",
+                ["heavy.hpp"],
+                header_root=inc,
+                include_dirs=[inc],
+                transitive=False,
+            )
+            self.assertFalse(res_direct["transitive"])
+            self.assertEqual(res_direct["dropped_includes"], [])
+            self.assertEqual(res_direct["pp_loc"]["delta"], 0)
+            self.assertIn("lib/heavy.hpp", res_direct["transitive_hint_matches"])
+            rep_direct = format_what_if_drop_report(res_direct)
+            self.assertIn("--transitive", rep_direct)
+
+            # 2. CLI --transitive on project header: drops across sibling, root-relative & ../ edges
+            buf_proj = io.StringIO()
+            with contextlib.redirect_stdout(buf_proj):
+                rc = bssan_main(
+                    [
+                        "what-if-drop",
+                        str(repo),
+                        "umbrella.hpp",
+                        "--drop",
+                        "heavy.hpp",
+                        "--transitive",
+                        "--json",
+                        "-",
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            res_proj = json.loads(buf_proj.getvalue())
+            self.assertTrue(res_proj["transitive"])
+            self.assertTrue(res_proj["before_ok"])
+            self.assertTrue(res_proj["after_ok"])
+            self.assertIn("lib/heavy.hpp", res_proj["shadowed_headers"])
+            self.assertIn("lib/heavy.hpp", res_proj["eliminated_project_includes"])
+            self.assertIn("regex", res_proj["default_banned"]["eliminated"])
+            self.assertEqual(res_proj["project_includes"]["delta"], -1)
+            self.assertLess(res_proj["pp_loc"]["delta"], -1000)
+            # Disk untouched
+            self.assertEqual(heavy_path.read_text(encoding="utf-8"), heavy_orig)
+
+            # 3. CLI --shadow alias on system header <chrono>
+            buf_sys = io.StringIO()
+            with contextlib.redirect_stdout(buf_sys):
+                rc2 = bssan_main(
+                    [
+                        "what-if-drop",
+                        str(repo),
+                        "umbrella.hpp",
+                        "--drop",
+                        "<chrono>",
+                        "--shadow",
+                        "--json",
+                        "-",
+                    ]
+                )
+            self.assertEqual(rc2, 0)
+            res_sys = json.loads(buf_sys.getvalue())
+            self.assertTrue(res_sys["transitive"])
+            self.assertTrue(res_sys["before_ok"])
+            self.assertTrue(res_sys["after_ok"])
+            self.assertIn("<chrono>", res_sys["shadowed_headers"])
+            self.assertIn("chrono", res_sys["strict_banned"]["eliminated"])
+            self.assertLess(res_sys["system_includes"]["delta"], 0)
+            self.assertLess(res_sys["pp_loc"]["delta"], -500)
+
 
 if __name__ == "__main__":
     unittest.main()

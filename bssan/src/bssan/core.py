@@ -567,6 +567,20 @@ def build_common_flags(
 # =============================================================================
 
 
+def _is_gcc_compiler(compiler_bin: str) -> bool:
+    """Return True when `compiler_bin` resolves to GCC (`g++` / `gcc`), not Clang."""
+    sig = get_tool_signature(compiler_bin)
+    ver = str(sig.get("version") or "").lower()
+    if "clang" in ver:
+        return False
+    if "free software foundation" in ver:
+        return True
+    base = os.path.basename(str(sig.get("realpath") or compiler_bin)).lower()
+    if "clang" in base:
+        return False
+    return base.startswith(("g++", "gcc")) or "-g++" in base or "-gcc" in base
+
+
 def _analyze_preprocessed_source(
     stdin_src: str,
     rel_label: str,
@@ -579,6 +593,7 @@ def _analyze_preprocessed_source(
     banned_set: set[str],
     extra_clang_flags: list[str] | None = None,
     timeout_s: float | None = DEFAULT_TIMEOUT_S,
+    ignore_include_paths: set[str] | None = None,
 ) -> dict[str, Any]:
     cmd = [
         clang,
@@ -612,11 +627,15 @@ def _analyze_preprocessed_source(
             continue
         depth = len(m.group(1))
         inc_path = os.path.normpath(m.group(2).strip())
-        if depth > max_depth:
-            max_depth = depth
         while len(stack) >= depth:
             stack.pop()
         stack.append(inc_path)
+        if ignore_include_paths and inc_path in ignore_include_paths:
+            if depth <= direct_depth:
+                active_direct_sys = None
+            continue
+        if depth > max_depth:
+            max_depth = depth
 
         is_sys = is_system_path(inc_path, user_root_strs)
         if depth <= direct_depth:
@@ -1389,6 +1408,180 @@ def strip_matching_includes(
     return "".join(out_lines), dropped
 
 
+_SYS_INC_SUBPATH_RE = re.compile(
+    r"/(?:include/c\+\+/[^/]+|include/c\+\+/v\d+|include/[^/]+-linux-gnu/c\+\+/[^/]+|include/[^/]+-linux-gnu|include)/(.+)$"
+)
+
+
+def _extract_sys_header_candidates(norm_path: str) -> list[str]:
+    """Return canonical include names (stdlib name, include subpath, basename) for a system header."""
+    cands: list[str] = []
+    m_std = STDLIB_HEADER_RE.search(norm_path)
+    if m_std:
+        cands.append(m_std.group(1))
+    m_sub = _SYS_INC_SUBPATH_RE.search(norm_path)
+    if m_sub:
+        sub = m_sub.group(1).strip("/")
+        if sub and sub not in cands:
+            cands.append(sub)
+    base = os.path.basename(norm_path)
+    if base and base not in cands:
+        cands.append(base)
+    return cands
+
+
+def _find_matching_transitive_targets(
+    before_raw: dict[str, Any],
+    drop_patterns: list[str],
+    *,
+    hdr: Path,
+    display_roots: list[Path],
+) -> tuple[list[tuple[Path, str]], list[str]]:
+    """
+    Find project header paths and system include names from `before_raw` matching `drop_patterns`.
+
+    Returns `(matched_project_pairs, matched_system_stub_names)` where each project pair is
+    `(resolved_path, display_label)` and each system stub name is a clean relative path like
+    `"chrono"` or `"sys/stat.h"`.
+    """
+    proj_matches: dict[Path, str] = {}
+    for p_str in sorted(before_raw.get("_project_include_paths") or ()):
+        p_abs = Path(p_str).resolve()
+        if p_abs == hdr:
+            continue
+        p_rel = rel_display(p_abs, display_roots)
+        for pat in drop_patterns:
+            if _match_drop_pattern(p_rel, p_rel, pat) or _match_drop_pattern(
+                p_abs.name, p_rel, pat
+            ):
+                proj_matches[p_abs] = p_rel
+                break
+
+    sys_stubs: set[str] = set()
+    for sys_path in sorted(before_raw.get("_system_include_set") or ()):
+        cands = _extract_sys_header_candidates(sys_path)
+        for pat in drop_patterns:
+            matched_cand = None
+            for cand in cands:
+                if _match_drop_pattern(cand, cand, pat):
+                    matched_cand = cand
+                    break
+            if matched_cand is not None:
+                parts = Path(matched_cand).parts
+                if (
+                    matched_cand
+                    and not matched_cand.startswith("/")
+                    and ".." not in parts
+                ):
+                    sys_stubs.add(matched_cand)
+                break
+
+    return (
+        sorted(proj_matches.items(), key=lambda kv: (kv[1], str(kv[0]))),
+        sorted(sys_stubs),
+    )
+
+
+def _remap_path_with_mirrors(
+    path: Path, root_map: list[tuple[Path, Path]]
+) -> Path:
+    rp = path.resolve()
+    for orig_root, mirror_root in root_map:
+        try:
+            rel = rp.relative_to(orig_root)
+            return mirror_root / rel
+        except ValueError:
+            continue
+    return path
+
+
+def _remap_flags_with_mirrors(
+    flags: list[str], root_map: list[tuple[Path, Path]]
+) -> list[str]:
+    if not root_map:
+        return list(flags)
+    out: list[str] = []
+    i = 0
+    n = len(flags)
+    while i < n:
+        tok = flags[i]
+        if tok in ("-I", "-isystem", "-iquote") and i + 1 < n:
+            out.append(tok)
+            out.append(str(_remap_path_with_mirrors(Path(flags[i + 1]), root_map)))
+            i += 2
+            continue
+        remapped = False
+        for pref in ("-I", "-isystem", "-iquote"):
+            if tok.startswith(pref) and len(tok) > len(pref):
+                out.append(
+                    pref + str(_remap_path_with_mirrors(Path(tok[len(pref) :]), root_map))
+                )
+                remapped = True
+                break
+        if not remapped:
+            out.append(tok)
+        i += 1
+    return out
+
+
+def _build_sparse_shadow_mirror(
+    orig_root: Path,
+    mirror_root: Path,
+    *,
+    shadowed_files: set[Path],
+    active_files: set[Path],
+    ignore_paths: set[str],
+) -> None:
+    """
+    Create a lightweight symlink mirror of `orig_root` at `mirror_root`:
+    - Expand only directories along paths to `active_files` / `shadowed_files` as real dirs
+      so relative `#include "sibling.hpp"` and `#include "../other/foo.hpp"` stay inside the mirror.
+    - Replace each file in `shadowed_files` with an empty `#pragma once` stub and record its
+      normalized path in `ignore_paths`.
+    - Symlink all other files and unexpanded sibling directories directly to `orig_root`.
+    """
+    expanded_dirs: set[Path] = {Path(".")}
+    for fp in active_files | shadowed_files:
+        try:
+            rel = fp.relative_to(orig_root)
+        except ValueError:
+            continue
+        cur = rel.parent
+        while cur != Path("."):
+            expanded_dirs.add(cur)
+            cur = cur.parent
+
+    def _populate(rel_dir: Path) -> None:
+        src_dir = orig_root / rel_dir if rel_dir != Path(".") else orig_root
+        dst_dir = mirror_root / rel_dir if rel_dir != Path(".") else mirror_root
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            entries = sorted(src_dir.iterdir(), key=lambda p: p.name)
+        except OSError:
+            return
+        for entry in entries:
+            child_rel = (rel_dir / entry.name) if rel_dir != Path(".") else Path(entry.name)
+            dst_entry = dst_dir / entry.name
+            if child_rel in expanded_dirs and entry.is_dir():
+                _populate(child_rel)
+                continue
+            try:
+                entry_resolved = entry.resolve()
+            except OSError:
+                entry_resolved = entry
+            if entry_resolved in shadowed_files and entry.is_file():
+                dst_entry.write_text(
+                    "#pragma once\n/* [bssan what-if-drop --transitive] shadowed */\n",
+                    encoding="utf-8",
+                )
+                ignore_paths.add(os.path.normpath(str(dst_entry)))
+                ignore_paths.add(os.path.normpath(str(dst_entry.resolve())))
+                continue
+            os.symlink(str(entry), str(dst_entry))
+
+    _populate(Path("."))
+
+
 def run_what_if_drop(
     header_path: Path,
     drop_patterns: list[str],
@@ -1400,8 +1593,13 @@ def run_what_if_drop(
     defines: list[str] | None = None,
     extra_flags: list[str] | None = None,
     timeout_s: float | None = DEFAULT_TIMEOUT_S,
+    transitive: bool = False,
 ) -> dict[str, Any]:
-    """Simulate dropping matching #include lines in-memory and report exact PP deltas."""
+    """Simulate dropping matching #include lines in-memory and report exact PP deltas.
+
+    When `transitive=True`, also shadows matching transitively included project and system
+    headers via a temporary symlink/stub overlay (zero disk modifications to the repo).
+    """
     hdr = header_path.resolve()
     raw_src = hdr.read_text(encoding="utf-8", errors="replace")
     raw_loc = raw_src.count("\n") + (1 if raw_src and not raw_src.endswith("\n") else 0)
@@ -1427,7 +1625,7 @@ def run_what_if_drop(
     user_root_strs = [os.path.normpath(str(p.resolve())) for p in inc_list]
 
     common_flags = build_common_flags(std, inc_list, defines or [], extra_flags or [])
-    extra_pp = ["-Wno-pragma-once-outside-header"]
+    extra_pp = [] if _is_gcc_compiler(clang) else ["-Wno-pragma-once-outside-header"]
 
     default_banned_set = set(DEFAULT_BANNED_HEADERS)
     strict_banned_set = default_banned_set | set(STRICT_EXTRA_BANNED)
@@ -1449,19 +1647,148 @@ def run_what_if_drop(
         extra_clang_flags=extra_pp,
         timeout_s=timeout_s,
     )
-    after_raw = _analyze_preprocessed_source(
-        stdin_src=modified_src,
-        rel_label=rel,
-        header_norm=None,
-        raw_loc=raw_loc,
-        clang=clang,
-        common_flags=common_flags,
-        display_roots=display_roots,
-        user_root_strs=user_root_strs,
-        banned_set=strict_banned_set,
-        extra_clang_flags=extra_pp,
-        timeout_s=timeout_s,
+
+    shadowed_labels: list[str] = []
+    transitive_hint_matches: list[str] = []
+    matched_proj_pairs, matched_sys_stubs = _find_matching_transitive_targets(
+        before_raw, drop_patterns, hdr=hdr, display_roots=display_roots
     )
+    if not transitive:
+        if not dropped and (matched_proj_pairs or matched_sys_stubs):
+            transitive_hint_matches = [lbl for _, lbl in matched_proj_pairs] + [
+                f"<{s}>" for s in matched_sys_stubs
+            ]
+        after_raw = _analyze_preprocessed_source(
+            stdin_src=modified_src,
+            rel_label=rel,
+            header_norm=None,
+            raw_loc=raw_loc,
+            clang=clang,
+            common_flags=common_flags,
+            display_roots=display_roots,
+            user_root_strs=user_root_strs,
+            banned_set=strict_banned_set,
+            extra_clang_flags=extra_pp,
+            timeout_s=timeout_s,
+        )
+    else:
+        shadowed_labels = [lbl for _, lbl in matched_proj_pairs] + [
+            f"<{s}>" for s in matched_sys_stubs
+        ]
+        if not matched_proj_pairs and not matched_sys_stubs:
+            after_raw = _analyze_preprocessed_source(
+                stdin_src=modified_src,
+                rel_label=rel,
+                header_norm=None,
+                raw_loc=raw_loc,
+                clang=clang,
+                common_flags=common_flags,
+                display_roots=display_roots,
+                user_root_strs=user_root_strs,
+                banned_set=strict_banned_set,
+                extra_clang_flags=extra_pp,
+                timeout_s=timeout_s,
+            )
+        else:
+            with tempfile.TemporaryDirectory(prefix="bssan-shadow-") as shadow_tmp:
+                shadow_base = Path(shadow_tmp).resolve()
+                ignore_paths: set[str] = set()
+                root_map: list[tuple[Path, Path]] = []
+
+                shadowed_proj_set = {p for p, _ in matched_proj_pairs}
+                if shadowed_proj_set:
+                    # Choose maximal (non-nested) include roots covering shadowed project files.
+                    cand_roots = sorted(
+                        {d.resolve() for d in inc_list if d.is_dir()},
+                        key=lambda p: (len(p.parts), str(p)),
+                    )
+                    maximal_roots: list[Path] = []
+                    for r in cand_roots:
+                        if any(r == m or m in r.parents for m in maximal_roots):
+                            continue
+                        maximal_roots.append(r)
+
+                    active_proj_files = {
+                        Path(p).resolve()
+                        for p in (before_raw.get("_project_include_paths") or ())
+                    }
+                    active_proj_files.add(hdr)
+
+                    for m_idx, orig_root in enumerate(maximal_roots):
+                        in_root_shadowed = {
+                            p
+                            for p in shadowed_proj_set
+                            if orig_root == p or orig_root in p.parents
+                        }
+                        if not in_root_shadowed:
+                            continue
+                        mirror_root = shadow_base / f"m{m_idx}"
+                        _build_sparse_shadow_mirror(
+                            orig_root,
+                            mirror_root,
+                            shadowed_files=in_root_shadowed,
+                            active_files=active_proj_files,
+                            ignore_paths=ignore_paths,
+                        )
+                        root_map.append((orig_root, mirror_root))
+
+                after_inc_list: list[Path] = []
+                if matched_sys_stubs:
+                    sys_stub_dir = shadow_base / "sys_stubs"
+                    sys_stub_dir.mkdir(parents=True, exist_ok=True)
+                    for stub_rel in matched_sys_stubs:
+                        stub_file = sys_stub_dir / stub_rel
+                        stub_file.parent.mkdir(parents=True, exist_ok=True)
+                        stub_file.write_text(
+                            "#pragma once\n/* [bssan what-if-drop --transitive] shadowed */\n",
+                            encoding="utf-8",
+                        )
+                        ignore_paths.add(os.path.normpath(str(stub_file)))
+                        ignore_paths.add(os.path.normpath(str(stub_file.resolve())))
+                    after_inc_list.append(sys_stub_dir)
+
+                for d in inc_list:
+                    mapped = _remap_path_with_mirrors(d, root_map)
+                    if mapped not in after_inc_list:
+                        after_inc_list.append(mapped)
+
+                after_extra_flags = _remap_flags_with_mirrors(
+                    list(extra_flags or []), root_map
+                )
+                after_common_flags = build_common_flags(
+                    std, after_inc_list, defines or [], after_extra_flags
+                )
+                after_display_roots: list[Path] = []
+                for dr in display_roots:
+                    mapped_dr = _remap_path_with_mirrors(dr, root_map)
+                    if mapped_dr not in after_display_roots:
+                        after_display_roots.append(mapped_dr)
+                for dr in display_roots:
+                    if dr not in after_display_roots:
+                        after_display_roots.append(dr)
+
+                after_user_root_strs = list(
+                    dict.fromkeys(
+                        [os.path.normpath(str(p.resolve())) for p in after_inc_list]
+                        + [os.path.normpath(str(mr.resolve())) for _, mr in root_map]
+                        + user_root_strs
+                    )
+                )
+
+                after_raw = _analyze_preprocessed_source(
+                    stdin_src=modified_src,
+                    rel_label=rel,
+                    header_norm=None,
+                    raw_loc=raw_loc,
+                    clang=clang,
+                    common_flags=after_common_flags,
+                    display_roots=after_display_roots,
+                    user_root_strs=after_user_root_strs,
+                    banned_set=strict_banned_set,
+                    extra_clang_flags=extra_pp,
+                    timeout_s=timeout_s,
+                    ignore_include_paths=ignore_paths,
+                )
 
     def _split_banned(
         all_b: dict[str, list[str]]
@@ -1485,7 +1812,10 @@ def run_what_if_drop(
         "header": rel,
         "abs_path": str(hdr),
         "drop_patterns": list(drop_patterns),
+        "transitive": bool(transitive),
         "dropped_includes": dropped,
+        "shadowed_headers": shadowed_labels,
+        "transitive_hint_matches": transitive_hint_matches,
         "before_ok": before_raw["ok"],
         "after_ok": after_raw["ok"],
         "timed_out": bool(before_raw.get("timed_out") or after_raw.get("timed_out")),
@@ -1533,9 +1863,13 @@ def format_what_if_drop_report(
     lines: list[str] = []
     hdr = res["header"]
     dropped = res["dropped_includes"]
+    is_transitive = bool(res.get("transitive"))
+    shadowed = list(res.get("shadowed_headers") or [])
+    hint_matches = list(res.get("transitive_hint_matches") or [])
+    mode_suffix = " (transitive shadow)" if is_transitive else ""
 
     if markdown:
-        lines.append(f"## BSSan What-If-Drop: `{hdr}`")
+        lines.append(f"## BSSan What-If-Drop{mode_suffix}: `{hdr}`")
         lines.append("")
         if dropped:
             lines.append("**Dropped `#include` lines (in-memory only):**")
@@ -1543,10 +1877,21 @@ def format_what_if_drop_report(
                 lines.append(
                     f"- line {d['line']}: `{d['raw_line']}` (matched `{d['matched_pattern']}`)"
                 )
-        else:
+        if shadowed:
+            lines.append(
+                "**Shadowed transitive headers (temp overlay; files on disk untouched):**"
+            )
+            for sh in shadowed:
+                lines.append(f"- `{sh}`")
+        if not dropped and not shadowed:
             lines.append(
                 f"> Warning: no `#include` lines in `{hdr}` matched `{res['drop_patterns']}`."
             )
+            if hint_matches:
+                sample_h = ", ".join(f"`{h}`" for h in hint_matches[:6])
+                lines.append(
+                    f"> Tip: transitive include(s) matched ({sample_h}); re-run with `--transitive` (`--shadow`)."
+                )
         lines.append("")
         lines.append("| Metric | Before | After | Delta | % |")
         lines.append("| --- | ---: | ---: | ---: | ---: |")
@@ -1594,17 +1939,30 @@ def format_what_if_drop_report(
         lines.append("")
         return "\n".join(lines) + "\n"
 
-    lines.append(c.bold(f"=== BSSan What-If-Drop: {hdr} ==="))
+    lines.append(c.bold(f"=== BSSan What-If-Drop{mode_suffix}: {hdr} ==="))
     if dropped:
         lines.append("  Dropped #include lines (in-memory; files on disk untouched):")
         for d in dropped:
             lines.append(
                 f"    L{d['line']}: {c.yellow(d['raw_line'])}  (matched '{d['matched_pattern']}')"
             )
-    else:
+    if shadowed:
+        lines.append(
+            "  Shadowed transitive headers (temp overlay; files on disk untouched):"
+        )
+        for sh in shadowed:
+            lines.append(f"    shadow: {c.yellow(sh)}")
+    if not dropped and not shadowed:
         lines.append(
             c.yellow(f"  WARNING: no #include lines matched {res['drop_patterns']}")
         )
+        if hint_matches:
+            sample_h = ", ".join(hint_matches[:6])
+            lines.append(
+                c.cyan(
+                    f"  Tip: transitive include(s) matched ({sample_h}); re-run with --transitive (or --shadow)."
+                )
+            )
     if not res["before_ok"]:
         lines.append(c.red(f"  Before preprocess error: {res['before_error']}"))
     if not res["after_ok"]:
@@ -1686,6 +2044,16 @@ def build_whatif_parser(prog: str = "bssan what-if-drop") -> argparse.ArgumentPa
         action="append",
         required=True,
         help="Include target, canonical relative path, or glob to drop (repeatable)",
+    )
+    ap.add_argument(
+        "--transitive",
+        "--shadow",
+        dest="transitive",
+        action="store_true",
+        help=(
+            "Shadow matching transitively included project/system headers via an "
+            "ephemeral temp overlay (files on disk remain untouched)"
+        ),
     )
     ap.add_argument(
         "--repo",
@@ -1816,6 +2184,7 @@ def run_whatif_cli(
             defines=[*cdb_def, *args.defines],
             extra_flags=[*cdb_extra, *args.extra_flags],
             timeout_s=args.timeout,
+            transitive=bool(args.transitive),
         )
         res["target"] = {"spec": args.target, "rev": rev}
 
@@ -2149,14 +2518,20 @@ def run_pass2_header(
         header, rel
     )
 
+    is_gcc = _is_gcc_compiler(clang)
     warn_flags = [
         "-Wall",
         "-Wextra",
         "-Wextra-semi",
-        "-Wheader-hygiene",
-        "-Wheader-guard",
-        "-Wno-pragma-once-outside-header",
     ]
+    if not is_gcc:
+        warn_flags.extend(
+            [
+                "-Wheader-hygiene",
+                "-Wheader-guard",
+                "-Wno-pragma-once-outside-header",
+            ]
+        )
     if strict_warnings:
         warn_flags.extend(["-Wsign-conversion", "-Wshadow"])
 
@@ -2220,12 +2595,13 @@ def run_pass2_header(
                 continue
             fpath, lno, col, sev, msg, flag = m.groups()
             if sev == "warning" and os.path.normpath(fpath) == header_norm:
+                warn_prefix = "gcc" if is_gcc else "clang"
                 clang_warnings.append(
                     {
                         "file": rel,
                         "line": int(lno),
                         "col": int(col),
-                        "check": f"clang:{flag or 'warning'}",
+                        "check": f"{warn_prefix}:{flag or 'warning'}",
                         "message": msg,
                     }
                 )
@@ -3873,7 +4249,7 @@ def print_report(
                     "misc-definitions-in-headers",
                     "misc-anonymous-namespace-in-header",
                     "google-global-names-in-headers",
-                ) or chk.startswith("clang:"):
+                ) or chk.startswith(("clang:", "gcc:")):
                     return (1, f["file"], f["line"])
                 if chk == "include-cleaner:unused":
                     return (2, f["file"], f["line"])

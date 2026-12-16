@@ -1192,6 +1192,40 @@ def compare_build_reports(
         key=lambda m: (-max(m["before_ms"], m["after_ms"]), m["display_name"]),
     )
 
+    removed_tus: list[dict[str, Any]] = [
+        {
+            "display_name": u["display_name"],
+            "source_rel": u["source_rel"],
+            "target": u["target"],
+            "directory": u["directory"],
+            "before_ms": u["before_ms"],
+            "after_ms": None,
+            "delta_ms": -u["before_ms"],
+            "pct": -100.0 if u["before_ms"] > 0 else 0.0,
+            "status": "removed",
+        }
+        for u in match_res["unmatched_before"]
+        if u["before_ms"] is not None
+    ]
+    removed_tus.sort(key=lambda m: (-m["before_ms"], m["display_name"]))
+
+    added_tus: list[dict[str, Any]] = [
+        {
+            "display_name": u["display_name"],
+            "source_rel": u["source_rel"],
+            "target": u["target"],
+            "directory": u["directory"],
+            "before_ms": None,
+            "after_ms": u["after_ms"],
+            "delta_ms": u["after_ms"],
+            "pct": None,
+            "status": "added",
+        }
+        for u in match_res["unmatched_after"]
+        if u["after_ms"] is not None
+    ]
+    added_tus.sort(key=lambda m: (-m["after_ms"], m["display_name"]))
+
     b_tu = int(before.get("tu_count", 0)) if _is_valid_nonneg_num(before.get("tu_count", 0)) else 0
     a_tu = int(after.get("tu_count", 0)) if _is_valid_nonneg_num(after.get("tu_count", 0)) else 0
 
@@ -1209,8 +1243,12 @@ def compare_build_reports(
         "effective_parallelism": _metric_delta("effective_parallelism"),
         "idle_tail_ms": _metric_delta("idle_tail_ms"),
         "matched_tu_count": len(matched),
+        "removed_tu_count": len(removed_tus),
+        "added_tu_count": len(added_tus),
         "top_speedups": speedups,
         "top_regressions": regressions,
+        "removed_tus": removed_tus[: max(top_n, 50)],
+        "added_tus": added_tus[: max(top_n, 50)],
         "matched_tus": matched_by_max[: max(top_n, 20)],
     }
 
@@ -1270,31 +1308,73 @@ def format_build_report(
             lines.append(
                 f"| Compile CPU | {_fmt_sec(cc['before'])} | {_fmt_sec(cc['after'])} | {_fmt_pct_tag(cc['pct'])} |"
             )
+            rem_cnt = int(comparison.get("removed_tu_count") or 0)
+            add_cnt = int(comparison.get("added_tu_count") or 0)
+            tu_parts: list[str] = []
+            if rem_cnt:
+                tu_parts.append(f"{rem_cnt} removed")
+            if add_cnt:
+                tu_parts.append(f"{add_cnt} added")
+            tu_delta_md = (
+                f"{tu['delta']:+,} ({', '.join(tu_parts)})"
+                if tu_parts
+                else f"{tu['delta']:+,}"
+            )
             lines.append(
-                f"| Compile TUs | {tu['before']:,} | {tu['after']:,} | {tu['delta']:+,} |"
+                f"| Compile TUs | {tu['before']:,} | {tu['after']:,} | {tu_delta_md} |"
             )
             lines.append(
                 f"| Idle Tail (≤2 workers) | {_fmt_sec(it['before'])} | {_fmt_sec(it['after'])} | {_fmt_pct_tag(it['pct'])} |"
             )
             lines.append("")
-            if comparison["top_speedups"]:
+            speedup_rows = sorted(
+                [
+                    *(comparison.get("top_speedups") or []),
+                    *(comparison.get("removed_tus") or []),
+                ],
+                key=lambda r: (
+                    float(r.get("delta_ms") if r.get("delta_ms") is not None else 0.0),
+                    str(r.get("display_name") or ""),
+                ),
+            )[:top_n]
+            if speedup_rows:
                 lines.append("### Biggest Per-TU Speedups")
                 lines.append("| TU | Before | After | Delta |")
                 lines.append("| --- | ---: | ---: | ---: |")
-                for row in comparison["top_speedups"][:top_n]:
+                for row in speedup_rows:
+                    delta_cell = (
+                        "`[removed]`"
+                        if row.get("status") == "removed"
+                        else _fmt_pct_tag(row.get("pct"))
+                    )
                     lines.append(
                         f"| `{row['display_name']}` | {_fmt_sec(row['before_ms'])} | "
-                        f"{_fmt_sec(row['after_ms'])} | {_fmt_pct_tag(row['pct'])} |"
+                        f"{_fmt_sec(row['after_ms'])} | {delta_cell} |"
                     )
                 lines.append("")
-            if comparison["top_regressions"]:
+            regression_rows = sorted(
+                [
+                    *(comparison.get("top_regressions") or []),
+                    *(comparison.get("added_tus") or []),
+                ],
+                key=lambda r: (
+                    -float(r.get("delta_ms") if r.get("delta_ms") is not None else 0.0),
+                    str(r.get("display_name") or ""),
+                ),
+            )[:top_n]
+            if regression_rows:
                 lines.append("### Biggest Per-TU Regressions")
                 lines.append("| TU | Before | After | Delta |")
                 lines.append("| --- | ---: | ---: | ---: |")
-                for row in comparison["top_regressions"][:top_n]:
+                for row in regression_rows:
+                    delta_cell = (
+                        "`[added]`"
+                        if row.get("status") == "added"
+                        else _fmt_pct_tag(row.get("pct"))
+                    )
                     lines.append(
                         f"| `{row['display_name']}` | {_fmt_sec(row['before_ms'])} | "
-                        f"{_fmt_sec(row['after_ms'])} | {_fmt_pct_tag(row['pct'])} |"
+                        f"{_fmt_sec(row['after_ms'])} | {delta_cell} |"
                     )
                 lines.append("")
         else:
@@ -1368,8 +1448,20 @@ def format_build_report(
             f"  Compile CPU  : {_fmt_sec(cc['before']):>8} -> {c.bold(_fmt_sec(cc['after'])):>8}  ({_col_pct(cc['pct'])})"
         )
         tu_after_str = f"{tu['after']:,}"
+        rem_cnt = int(comparison.get("removed_tu_count") or 0)
+        add_cnt = int(comparison.get("added_tu_count") or 0)
+        tu_parts_term: list[str] = []
+        if rem_cnt:
+            tu_parts_term.append(f"{rem_cnt} removed")
+        if add_cnt:
+            tu_parts_term.append(f"{add_cnt} added")
+        tu_delta_term = (
+            f"{tu['delta']:+,}; {', '.join(tu_parts_term)}"
+            if tu_parts_term
+            else f"{tu['delta']:+,}"
+        )
         lines.append(
-            f"  Compile TUs  : {tu['before']:>8,} -> {c.bold(tu_after_str):>8}  ({tu['delta']:+,})"
+            f"  Compile TUs  : {tu['before']:>8,} -> {c.bold(tu_after_str):>8}  ({tu_delta_term})"
         )
         lines.append(
             f"  Idle Tail    : {_fmt_sec(it['before']):>8} -> {c.bold(_fmt_sec(it['after'])):>8}  ({_col_pct(it['pct'])})"
@@ -1379,19 +1471,49 @@ def format_build_report(
             f"(peak {before['peak_concurrency']} -> {report['peak_concurrency']} workers)"
         )
 
-        if comparison["top_speedups"]:
+        speedup_rows_term = sorted(
+            [
+                *(comparison.get("top_speedups") or []),
+                *(comparison.get("removed_tus") or []),
+            ],
+            key=lambda r: (
+                float(r.get("delta_ms") if r.get("delta_ms") is not None else 0.0),
+                str(r.get("display_name") or ""),
+            ),
+        )[:top_n]
+        if speedup_rows_term:
             lines.append(c.bold(c.green("\nBiggest Per-TU Speedups:")))
-            for row in comparison["top_speedups"][:top_n]:
+            for row in speedup_rows_term:
+                tag = (
+                    "[removed]"
+                    if row.get("status") == "removed"
+                    else _fmt_pct_tag(row.get("pct"))
+                )
                 lines.append(
-                    f"  {c.green(_fmt_pct_tag(row['pct'])):>8}  "
+                    f"  {c.green(f'{tag:>9}')}  "
                     f"{_fmt_sec(row['before_ms']):>7} -> {_fmt_sec(row['after_ms']):>7}  "
                     f"{shorten(row['display_name'], 74)}"
                 )
-        if comparison["top_regressions"]:
+        regression_rows_term = sorted(
+            [
+                *(comparison.get("top_regressions") or []),
+                *(comparison.get("added_tus") or []),
+            ],
+            key=lambda r: (
+                -float(r.get("delta_ms") if r.get("delta_ms") is not None else 0.0),
+                str(r.get("display_name") or ""),
+            ),
+        )[:top_n]
+        if regression_rows_term:
             lines.append(c.bold(c.red("\nBiggest Per-TU Regressions:")))
-            for row in comparison["top_regressions"][:top_n]:
+            for row in regression_rows_term:
+                tag = (
+                    "[added]"
+                    if row.get("status") == "added"
+                    else _fmt_pct_tag(row.get("pct"))
+                )
                 lines.append(
-                    f"  {c.red(_fmt_pct_tag(row['pct'])):>8}  "
+                    f"  {c.red(f'{tag:>9}')}  "
                     f"{_fmt_sec(row['before_ms']):>7} -> {_fmt_sec(row['after_ms']):>7}  "
                     f"{shorten(row['display_name'], 74)}"
                 )

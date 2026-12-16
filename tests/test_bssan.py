@@ -35,6 +35,7 @@ TestWave2Features = _standalone_mod.TestWave2Features
 TestV1FootgunFixes = _standalone_mod.TestV1FootgunFixes
 TestDepHashCache = _standalone_mod.TestDepHashCache
 TestNinjaBuildAnalyzer = _standalone_mod.TestNinjaBuildAnalyzer
+TestAuditCFeedbackFixes = _standalone_mod.TestAuditCFeedbackFixes
 
 
 class TestWorkbenchBssanCompatibility(unittest.TestCase):
@@ -140,6 +141,14 @@ class TestWorkbenchBssanCompatibility(unittest.TestCase):
             self.assertEqual(b_payload["schema_version"], 1)
             self.assertEqual(b_payload["subcommand"], "build")
             self.assertEqual(b_payload["tu_count"], 1)
+
+            # Route `refl-wb bssan elf-diff` via workbench.bssan dispatcher
+            self.assertIn("elf-diff", wb_bssan.BSSAN_SUBCOMMANDS)
+            with self.assertRaises(SystemExit) as cm:
+                wb_bssan.dispatch_workbench_bssan_subcommand(
+                    "elf-diff", ["--help"], work_dir=Path(td)
+                )
+            self.assertEqual(cm.exception.code, 0)
 
     def test_bssan_package_has_zero_workbench_imports(self) -> None:
         import ast

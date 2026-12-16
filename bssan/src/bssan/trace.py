@@ -668,7 +668,9 @@ def parse_time_trace(
     stack_events: list[tuple[float, float, str, str]] = []
     inst_intervals: list[tuple[float, float, str]] = []
 
-    src_agg: dict[str, list[float]] = {}
+    src_spans: list[tuple[float, float, str]] = []
+    open_src: dict[tuple[Any, Any, Any], list[tuple[float, str]]] = defaultdict(list)
+    src_no_ts: dict[str, list[float]] = {}
     optfn_agg: dict[str, list[float]] = {}
     runpass_agg: dict[str, list[float]] = {}
     codegen_agg: dict[str, list[float]] = {}
@@ -677,16 +679,44 @@ def parse_time_trace(
     fe_spans: list[tuple[float, float]] = []
     be_spans: list[tuple[float, float]] = []
 
+    def _norm_src_disp(raw_detail: str) -> str:
+        return (
+            rel_display(Path(raw_detail), roots)
+            if os.path.isabs(raw_detail)
+            else raw_detail
+        )
+
     for ev in events:
         if not isinstance(ev, dict):
             continue
         ph = ev.get("ph")
-        if ph is not None and ph != "X":
-            continue
         name = ev.get("name")
-        dur = ev.get("dur")
         if not isinstance(name, str):
             continue
+
+        # Clang 16+/23 emits `Source` header parse spans as async begin/end pairs
+        # ("ph": "b" / "ph": "e", and occasionally "B"/"E") instead of "ph": "X".
+        if name == "Source" and ph in ("b", "B", "e", "E"):
+            ts_f_s = _valid_ts_num(ev.get("ts"))
+            if ts_f_s is None:
+                continue
+            src_key = (ev.get("pid", 0), ev.get("tid", 0), ev.get("id", 0))
+            if ph in ("b", "B"):
+                ev_args_s = ev.get("args")
+                det_s = ev_args_s.get("detail") if isinstance(ev_args_s, dict) else None
+                if isinstance(det_s, str) and det_s:
+                    open_src[src_key].append((ts_f_s, _norm_src_disp(det_s)))
+            else:
+                stk = open_src.get(src_key)
+                if stk:
+                    st_f_s, disp_s = stk.pop()
+                    if ts_f_s >= st_f_s:
+                        src_spans.append((st_f_s, ts_f_s, disp_s))
+            continue
+
+        if ph is not None and ph != "X":
+            continue
+        dur = ev.get("dur")
         if isinstance(dur, bool) or not isinstance(dur, (int, float)):
             continue
         try:
@@ -739,17 +769,18 @@ def parse_time_trace(
                         if dur_f > ent[2]:
                             ent[2] = dur_f
         elif name == "Source" and detail_str:
-            disp = (
-                rel_display(Path(detail_str), roots)
-                if os.path.isabs(detail_str)
-                else detail_str
-            )
-            ent = src_agg.get(disp)
-            if ent is None:
-                src_agg[disp] = [1.0, dur_f]
+            disp = _norm_src_disp(detail_str)
+            ts_f_x = _valid_ts_num(ev.get("ts"))
+            if ts_f_x is not None:
+                src_spans.append((ts_f_x, ts_f_x + dur_f, disp))
             else:
-                ent[0] += 1.0
-                ent[1] += dur_f
+                ent = src_no_ts.get(disp)
+                if ent is None:
+                    src_no_ts[disp] = [1.0, dur_f, dur_f]
+                else:
+                    ent[0] += 1.0
+                    ent[1] += dur_f
+                    ent[2] += dur_f
         elif name == "OptFunction" and detail_str:
             ent = optfn_agg.get(detail_str)
             if ent is None:
@@ -827,6 +858,49 @@ def parse_time_trace(
     while ev_stack:
         _pop_frame()
 
+    # 2b. Interval-stack inclusive + exclusive (self) time for parsed headers (`Source`)
+    src_spans.sort(key=lambda x: (x[0], -x[1]))
+    src_self: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])  # [count, self_us]
+    src_incl: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])  # [outer_cnt, incl_us]
+    active_srcs: dict[str, int] = defaultdict(int)
+    src_stack: list[list[Any]] = []
+
+    def _pop_src_frame() -> None:
+        pst, pen, pfile, pcd = src_stack.pop()
+        pdur = max(0.0, pen - pst)
+        self_us = max(0.0, pdur - pcd)
+        s_ent = src_self[pfile]
+        s_ent[0] += 1.0
+        s_ent[1] += self_us
+        active_srcs[pfile] -= 1
+        if src_stack:
+            parent_span = max(0.0, src_stack[-1][1] - src_stack[-1][0])
+            src_stack[-1][3] = min(parent_span, src_stack[-1][3] + pdur)
+
+    for st_s, en_s, fdisp in src_spans:
+        while src_stack and src_stack[-1][1] <= st_s:
+            _pop_src_frame()
+        if active_srcs[fdisp] == 0:
+            i_ent = src_incl[fdisp]
+            i_ent[0] += 1.0
+            i_ent[1] += max(0.0, en_s - st_s)
+        active_srcs[fdisp] += 1
+        src_stack.append([st_s, en_s, fdisp, 0.0])
+
+    while src_stack:
+        _pop_src_frame()
+
+    for fdisp, (cnt_nt, incl_nt, self_nt) in src_no_ts.items():
+        src_self[fdisp][0] += cnt_nt
+        src_self[fdisp][1] += self_nt
+        src_incl[fdisp][0] += cnt_nt
+        src_incl[fdisp][1] += incl_nt
+
+    src_agg: dict[str, tuple[int, float, float]] = {
+        fdisp: (int(src_self[fdisp][0]), src_incl[fdisp][1], src_self[fdisp][1])
+        for fdisp in src_self
+    }
+
     # Detect overlapping Frontend/Backend (or nested duplicate phase) spans
     fe_be_overlap = False
     for fs, fe in fe_spans:
@@ -874,7 +948,8 @@ def parse_time_trace(
 
     top_by_time = sorted(tpl_agg.items(), key=lambda kv: kv[1][1], reverse=True)[:top_n]
     top_by_count = sorted(tpl_agg.items(), key=lambda kv: (-kv[1][0], -kv[1][1]))[:top_n]
-    top_sources = sorted(src_agg.items(), key=lambda kv: kv[1][1], reverse=True)[:top_n]
+    top_sources = sorted(src_agg.items(), key=lambda kv: (-kv[1][1], -kv[1][2], kv[0]))[:top_n]
+    top_sources_self = sorted(src_agg.items(), key=lambda kv: (-kv[1][2], -kv[1][1], kv[0]))[:top_n]
 
     # For comparisons and grids, rank after matching both traces. A top-N
     # cutoff on either side would turn a rank change into a missing measurement.
@@ -1051,10 +1126,21 @@ def parse_time_trace(
             {
                 "file": f,
                 "count": int(v[0]),
-                "total_ms": round(v[1] / 1000.0, 2),
+                "total_ms": _us_to_ms(v[1]),
+                "self_ms": _us_to_ms(v[2]),
                 "pct": _pct(v[1] / 1000.0),
             }
             for f, v in top_sources
+        ],
+        "top_parsed_headers_by_self_time": [
+            {
+                "file": f,
+                "count": int(v[0]),
+                "self_ms": _us_to_ms(v[2]),
+                "total_ms": _us_to_ms(v[1]),
+                "pct": _pct(v[2] / 1000.0),
+            }
+            for f, v in top_sources_self
         ],
         "smell_evidence": {
             "fast_path": fast_ev[:20],
@@ -2006,10 +2092,28 @@ def format_trace_report(
         )
         _md_table(
             "Top Parsed Headers (Source)",
-            ["Header", "Count", "Total (ms)"],
+            ["Header", "Count", "Incl (ms)", "Self (ms)"],
             [
-                [f"`{r['file']}`", fmt_int(r["count"]), f"{r['total_ms']:.1f}"]
+                [
+                    f"`{r['file']}`",
+                    fmt_int(r["count"]),
+                    f"{r['total_ms']:.1f}",
+                    f"{r['self_ms']:.1f}" if r.get("self_ms") is not None else "-",
+                ]
                 for r in (tr.get("top_parsed_headers") or [])
+            ],
+        )
+        _md_table(
+            "Top Parsed Headers (SELF / Exclusive Parse Time)",
+            ["Header", "Count", "Self (ms)", "Incl (ms)"],
+            [
+                [
+                    f"`{r['file']}`",
+                    fmt_int(r["count"]),
+                    f"{r['self_ms']:.1f}",
+                    f"{r['total_ms']:.1f}",
+                ]
+                for r in (tr.get("top_parsed_headers_by_self_time") or [])
             ],
         )
         if before:
@@ -2241,9 +2345,18 @@ def format_trace_report(
 
     srcs = tr.get("top_parsed_headers") or []
     if srcs:
-        lines.append(c.bold(f"\nTop {min(top_n, len(srcs))} Parsed Headers (Source):"))
+        lines.append(c.bold(f"\nTop {min(top_n, len(srcs))} Parsed Headers (Source, inclusive):"))
         for r in srcs[:top_n]:
-            lines.append(f"  {r['total_ms']:8.1f} ms ({r['count']:3d}x)  {r['file']}")
+            self_bit = f"  self={r['self_ms']:7.1f} ms" if r.get("self_ms") is not None else ""
+            lines.append(f"  {r['total_ms']:8.1f} ms{self_bit}  ({r['count']:3d}x)  {r['file']}")
+
+    srcs_self = tr.get("top_parsed_headers_by_self_time") or []
+    if srcs_self:
+        lines.append(c.bold(f"\nTop {min(top_n, len(srcs_self))} Parsed Headers (SELF / exclusive parse time):"))
+        for r in srcs_self[:top_n]:
+            lines.append(
+                f"  {r['self_ms']:8.1f} ms self  incl={r['total_ms']:7.1f} ms  ({r['count']:3d}x)  {r['file']}"
+            )
 
     if before:
         for heading, rows, col_fn in (

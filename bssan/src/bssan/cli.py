@@ -77,7 +77,8 @@ Commands:
                                         --fail-on-regressions / --max-regression-pct, and --svg
   bssan elf-diff before.o after.o       Compare two ELF .o files (Clang or GCC) for section, symbol,
                                         and duplicated template-family code-size bloat
-  bssan what-if-drop <dir> <hdr> --drop Simulate removing #include lines in-memory (no disk edits)
+  bssan what-if-drop <dir> <hdr> --drop Simulate removing #include lines in-memory (no disk edits;
+                                        add --transitive/--shadow for transitive project/system drops)
   bssan graph --before-dir ... -o out.html Interactive header graph. Add --json-out graph.json for data.
                                         Agent API: await window.bssanGraph.step({scope:'all'})
   bssan explore out.html frames         Grid or graph JSONL actions, WebP screenshots and JSON exports
