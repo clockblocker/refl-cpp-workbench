@@ -446,8 +446,8 @@ main[data-layout="split"] {
       </footer>
       <aside id="hint" hidden>
         <div>Each square is one family. Area or side length tracks its cost.</div>
-        <div class="paired">In Compare, the center shows shared cost and the frame shows the difference.
-          A tinted cell means only one trace reported the family.</div>
+        <div class="paired">Compare shows shared cost in the center and the difference in the frame.
+          A tinted cell means only one trace reported the family. Side by side, each grid shows its own costs.</div>
         <div class="paired">Bars sum the visible families. Inclusive times can overlap.
           Click a section to highlight its families, or a square to see its share of each bar.</div>
         <div>Tab between sections · Enter to explore · Esc to leave or clear</div>
@@ -592,9 +592,9 @@ function updateLayout() {
   if (DATA.has_before) $("afterPane").hidden = !split;
   const main = document.querySelector("main");
   main.dataset.layout = split ? "split" : "combined";
-  main.dataset.display = split ? "compare" : display;
-  $("costLabel").textContent = main.dataset.display === "compare" ? "Shared"
-    : !DATA.has_before ? "Cost" : display === "before" ? "Before" : "After";
+  main.dataset.display = split ? "split" : display;
+  $("costLabel").textContent = split || !DATA.has_before ? "Cost"
+    : display === "compare" ? "Shared" : display === "before" ? "Before" : "After";
   const label = metricNames[metric] + " by family";
   canvas.setAttribute("aria-label", split ? "Before · " + label : label);
   if (split) $("gridAfter").setAttribute("aria-label", "After · " + label);
@@ -623,6 +623,7 @@ function drawGrid() {
 }
 
 function drawPane(canvas, side, maxCost) {
+  const compare = side === "compare";
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = canvas.getBoundingClientRect().width;
   canvas.width = canvas.height = Math.round(width * dpr);
@@ -653,7 +654,7 @@ function drawPane(canvas, side, maxCost) {
     ctx.fillRect(0, edge(j), edge(gridN), rule);
   }
   ctx.globalAlpha = 1;
-  const beforeOnly = color("before-only"), afterOnly = color("after-only");
+  const segmentTints = compare ? {decrease: color("before-only"), increase: color("after-only")} : {};
   const tint = color("tint");
   for (let i = 0; i < visibleCount(); i++) {
     const col = i % gridN, row = Math.floor(i / gridN);
@@ -664,11 +665,10 @@ function drawPane(canvas, side, maxCost) {
     ctx.globalAlpha = opacity;
     const value = side === "before" ? b : side === "after" ? a : Math.max(b, a);
     if (value === null) continue;
-    const compare = split || side === "compare";
     const oneSided = compare && (a === null || b === null);
     if (matched || oneSided) {
       const left = edge(col) + (col ? rule : 0), top = edge(row) + (row ? rule : 0);
-      ctx.fillStyle = matched === "decrease" ? beforeOnly : matched === "increase" ? afterOnly : tint;
+      ctx.fillStyle = segmentTints[matched] ?? tint;
       if (oneSided) {
         // Follow the square's scale, keeping recorded zeroes and pinned groups visible.
         const fraction = scaleFrac(a ?? b, maxCost);
