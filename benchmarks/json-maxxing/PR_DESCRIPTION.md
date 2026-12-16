@@ -122,6 +122,18 @@ Measured side-by-side (30 cyclic rounds, core 0, `results/core335_vs_stack3_40w_
 | `inrepo_discord` Clang `-O3` | 4.73 s / 469 M / 595.6 K | 5.16 s / 438 M / 751.9 K | **5.37 s / 442 M / 768.0 K** | 5.24 s / 499 M / 697.8 K | **`-27 M` RSS below `V1_uq`, `-57 M` RSS below Glaze** |
 | `inrepo_discord` GCC `-O2` | 7.67 s / 578 M / 556.3 K | 9.72 s / 641 M / 743.4 K | **10.44 s / 645 M / 765.6 K** | 9.93 s / 674 M / 908.3 K | **`-143 KB` `.o` & `-29 M` RSS below Glaze** (`-360 ms` & `-36 KB` vs pre-S1) |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/46b6ef47ceb6f4a744e22c8decc3427645d0c4bc/benchmarks/json-maxxing/charts/compile_matrix_wide-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/46b6ef47ceb6f4a744e22c8decc3427645d0c4bc/benchmarks/json-maxxing/charts/compile_matrix_wide-light.svg">
+  <img alt="BSSan Compile Matrix — Medium / Wide64 / Wide128 (V0_main → Stack3 vs Glaze_strict)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/46b6ef47ceb6f4a744e22c8decc3427645d0c4bc/benchmarks/json-maxxing/charts/compile_matrix_wide-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/46b6ef47ceb6f4a744e22c8decc3427645d0c4bc/benchmarks/json-maxxing/charts/compile_matrix_inrepo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/46b6ef47ceb6f4a744e22c8decc3427645d0c4bc/benchmarks/json-maxxing/charts/compile_matrix_inrepo-light.svg">
+  <img alt="BSSan Compile Matrix — In-Repo Consumers (V1_uq → Stack3 vs Glaze_strict)" src="https://raw.githubusercontent.com/clockblocker/refl-cpp-workbench/46b6ef47ceb6f4a744e22c8decc3427645d0c4bc/benchmarks/json-maxxing/charts/compile_matrix_inrepo-light.svg">
+</picture>
+
 ### Real-world OSS consumer citations
 
 | Project | Kind | Location | Concrete pain solved |
