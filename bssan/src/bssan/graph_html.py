@@ -1696,7 +1696,6 @@ _HTML_JS = r"""
     filter = 'sink';
     selected = null;
     refresh();
-    copySelection();
   }
   function inspect(n, reveal = false) {
     if (!(n.mask & mode)) mode = 3;
@@ -1709,7 +1708,6 @@ _HTML_JS = r"""
     refresh(false);
     if (reveal && n.spacing * camera.k < 14) camera.k = Math.max(camera.k, Math.min(4, 20 / n.spacing));
     if ((reveal && camera.k > 1) || !onScreen(n)) center(n);
-    copySelection();
   }
   function clear() {
     if (selected) {
@@ -2918,7 +2916,7 @@ def render_header_graph_html(
         <span class="key bridge">Bridge</span><span class="key cut diff">Cut</span>
         <span class="key cured diff">Cured</span><span class="key added diff">Added</span>
       </div>
-      <p>Click a header to inspect its path and copy a CLI command. Drag to pan, scroll to zoom, press / to search, F to fit or Esc to clear.</p>
+      <p>Click a header to inspect its path. Press ⌘C or Ctrl+C to copy the CLI command. Drag to pan, scroll to zoom, press / to search, F to fit or Esc to clear.</p>
       <p>Arrows point to included headers. Dashed edges were removed. The highlighted example follows real includes in one snapshot.</p>
       <p>Bars count headers reaching each sink. The colored end shows the net change. Unchanged counts appear once.</p>
       <p>Top bridges rank by exclusive headers (higher of Before and After in Diff), then reach. Click a bridge count to compare all routes.</p>

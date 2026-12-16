@@ -70,6 +70,74 @@ class TestExplore(unittest.TestCase):
         shutil.which("node") and os.environ.get("BSSAN_CHROME"),
         "set BSSAN_CHROME and install Node to run the browser capture test",
     )
+    def test_split_grid_keeps_scale_selection_and_replay(self) -> None:
+        def trace(**times):
+            return {"trace": {"top_families_by_self_time": [
+                {"family": name, "self_ms": ms} for name, ms in times.items()
+            ]}}
+
+        html = render_template_grid_html(trace(up=16, gone=0), trace(up=1, old=4))
+        probe = """<script>
+        const api = window.bssanView, writes = [];
+        Object.defineProperty(navigator, 'clipboard', {value: {writeText: s => writes.push(s)}});
+        window.bssanView = {...api, async step(action) {
+          await api.step(action);
+          const controls = document.getElementById('layout');
+          const [left, right] = document.querySelectorAll('.matrix canvas');
+          if (controls.hidden) return {narrow: !right.clientWidth, ...api.observe()};
+          const initial = api.observe().layout;
+          controls.querySelector('[data-val=split]').click();
+          const box = right.getBoundingClientRect();
+          const pixel = (c, x) => [...c.getContext('2d').getImageData(
+            c.width * x / 8, c.height / 16, 1, 1).data];
+          const empty = pixel(left, 5.5);
+          const sizes = [left.clientWidth, right.clientWidth, document.getElementById('totals').clientWidth];
+          const samples = [pixel(left, .2), pixel(right, .2), pixel(left, 1.5), pixel(right, 1.5)];
+          const cell = {bubbles: true, clientX: box.left + box.width/16, clientY: box.top + box.height/16};
+          right.dispatchEvent(new PointerEvent('pointermove', cell));
+          const cursors = document.querySelectorAll('.pane i:not([hidden])').length;
+          right.dispatchEvent(new MouseEvent('click', cell));
+          const linked = document.querySelectorAll('#bars .slice').length;
+          document.body.dispatchEvent(new KeyboardEvent('keydown', {key:'c', metaKey:true, bubbles:true}));
+          const saved = api.observe();
+          controls.querySelector('[data-val=combined]').click();
+          const combined = api.observe();
+          const restored = await api.step({restore: saved});
+          return {initial, sizes, empty, samples, cursors, linked, writes, saved, combined, restored};
+        }};
+        </script>"""
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "grid.html"
+            report.write_text(html.replace("</body>", probe + "</body>"), encoding="utf-8")
+            result, = self.explore(report, [{"size": 8, "capture": False}], "--viewport", "1280x900")
+            state = result["state"]
+            self.assertEqual(state["initial"], "combined")
+            left, right, bar = state["sizes"]
+            self.assertEqual(left, right)
+            self.assertAlmostEqual(left / 4, bar, delta=1)
+            small, large, old, absent = state["samples"]
+            self.assertEqual(small, state["empty"])
+            self.assertNotEqual(large, state["empty"])
+            self.assertNotEqual(old, state["empty"])
+            self.assertEqual(absent, state["empty"])
+            self.assertEqual(state["cursors"], 2)
+            self.assertGreaterEqual(state["linked"], 2)
+            self.assertEqual(state["combined"]["selected"], "up")
+            self.assertEqual(state["combined"]["layout"], "combined")
+            self.assertEqual(state["saved"]["layout"], "split")
+            self.assertEqual(state["restored"], state["saved"])
+            command, = state["writes"]
+            replay = json.loads(shlex.split(command)[4])
+            self.assertEqual(replay["layout"], "split")
+            narrow, = self.explore(report, [{"restore": replay, "capture": False}], "--viewport", "728x762")
+            self.assertTrue(narrow["state"]["narrow"])
+            self.assertEqual(narrow["state"]["layout"], "combined")
+            self.assertEqual(narrow["state"]["selected"], "up")
+
+    @unittest.skipUnless(
+        shutil.which("node") and os.environ.get("BSSAN_CHROME"),
+        "set BSSAN_CHROME and install Node to run the browser capture test",
+    )
     def test_one_sided_tints_follow_square_scale_and_fill_to_the_grid_rule(self) -> None:
         def trace(prefix):
             return {"trace": {"top_families_by_self_time": [
@@ -254,7 +322,6 @@ class TestExplore(unittest.TestCase):
         html = render_template_grid_html(trace, trace)
         probe = """<script>
         const api = window.bssanView;
-        Object.defineProperty(navigator, 'clipboard', {value: {writeText: () => {}}});
         window.bssanView = {...api, async step(action) {
           await api.step(action);
           const press = (key, shiftKey = false) => document.activeElement.dispatchEvent(
@@ -347,7 +414,7 @@ class TestExplore(unittest.TestCase):
             state = result["state"]
             self.assertEqual(state["navigating"], "down")
             self.assertEqual(state["pins"], ["down", "up"])
-            self.assertEqual(state["copies"], 2)
+            self.assertEqual(state["copies"], 0)
             self.assertIn("down", state["label"])
             self.assertNotEqual(state["pinned"], state["over"])
             self.assertEqual(state["pinned"], state["restored"])
@@ -357,7 +424,7 @@ class TestExplore(unittest.TestCase):
         shutil.which("node") and os.environ.get("BSSAN_CHROME"),
         "set BSSAN_CHROME and install Node to run the browser capture test",
     )
-    def test_click_copies_a_standalone_replay_command(self) -> None:
+    def test_copy_shortcut_only_copies_a_standalone_replay_command(self) -> None:
         family = "demo::T<'x', $value>"
         grid = render_template_grid_html({"trace": {"top_families_by_self_time": [
             {"family": "first", "self_ms": 5},
@@ -384,7 +451,17 @@ class TestExplore(unittest.TestCase):
             }));
           } else document.querySelector('#scope button').click();
           await Promise.resolve();
-          return {writes, clicked: api.observe()};
+          const shortcut = (target, key) => target.dispatchEvent(
+            new KeyboardEvent('keydown', {key: 'c', [key]: true, cancelable: true, bubbles: true}));
+          const search = document.getElementById('search');
+          const input = shortcut(search, 'ctrlKey');
+          const text = window.getSelection();
+          text.selectAllChildren(document.querySelector('button:not(:empty)'));
+          const native = shortcut(document.body, 'metaKey');
+          text.removeAllRanges();
+          const before = writes.length;
+          const handled = !shortcut(document.body, grid ? 'metaKey' : 'ctrlKey');
+          return {writes, before, input, native, handled, clicked: api.observe()};
         }};
         </script>"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -395,7 +472,10 @@ class TestExplore(unittest.TestCase):
                 if name == "grid":
                     self.assertEqual(result["state"]["clicked"]["selectedIds"], ["first", family])
                     self.assertEqual(result["state"]["clicked"]["selection"]["after_ms"], 8)
-                command = result["state"]["writes"][-1]
+                state = result["state"]
+                self.assertEqual(state["before"], 0)
+                self.assertTrue(state["input"] and state["native"] and state["handled"])
+                command, = state["writes"]
                 args = shlex.split(command)
                 self.assertEqual(args[:3], ["bssan", "explore", str(report)])
                 self.assertEqual(args[-2:], ["--viewport", "728x762"])

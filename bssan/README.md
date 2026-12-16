@@ -109,6 +109,12 @@ recorded on only one side. Its tint grows stronger with the square's size under
 larger time. **Change** ranks by absolute difference and puts unmatched families last.
 Press `/` to find a family or click a square to pin its measurements.
 
+On wide screens, use the icons beside the sliders to switch between one combined
+grid and **Before** and **After** side by side. Both grids share the same scale,
+positions, hover and selection. Each square shows its own run's cost. A blank
+position opposite a tinted cell means that run didn't report the family.
+Narrowing the window hides the toggle and returns to one grid until there's room again.
+
 **LLVM** shows optimizer time per symbol family. **ELF** shows the sizes of
 defined symbols in bytes. These buttons appear when the data is available.
 Raw Clang traces lack object files, so use a TU with `--target` and `--vs` for
@@ -248,8 +254,9 @@ The helper uses Chromium's private debugging pipe and requires no npm packages.
 
 ### 8. Shared screenshots and sessions (`bssan explore`)
 
-Click a template, bar section, header or sink to copy a **`bssan explore --replay`
-command**. Paste it into chat with your question. The command includes the report
+Select a template, bar section, header or sink, then press **⌘C** or **Ctrl+C**
+to copy a **`bssan explore --replay` command**. Highlighted text takes precedence.
+Paste the command into chat with your question. It includes the report
 path, selection, view settings and viewport. It needs access to the same trusted
 HTML file, Node.js 18+ and Chromium (set `BSSAN_CHROME` if needed). If the browser
 blocks copying, copy the selected text at the bottom of the report.
@@ -272,8 +279,10 @@ bssan explore grid.html replay --restore grid-state.json </dev/null
 ```
 
 The grid accepts `mode` (`inclusive`, `self`, `optimizer` or `elf`), `scale` (`area` or `linear`),
-`size` (8, 12, 16 or `"all"`), `display` (`compare`, `before` or `after`) and
-`rank` (`cost` or `change`). Pass a full ID from `state.matches` to `select`.
+`size` (8, 12, 16 or `"all"`), `layout` (`combined` or `split`), `display` (`compare`,
+`before` or `after` in the combined grid) and `rank` (`cost` or `change`).
+Split requires two traces and at least 1004 CSS pixels of available width.
+Pass a full ID from `state.matches` to `select`.
 Selecting a family outside the current grid expands it to show all families.
 Use `{"segment":"increase","export":true}` to highlight the contributing families
 and export each one's `contribution_ms`. Other sections are `shared`, `decrease`,

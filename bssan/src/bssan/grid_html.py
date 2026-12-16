@@ -2,7 +2,7 @@
 """
 Standalone interactive HTML5 <canvas> Template Cost Square-Grid visualizer for BSSan.
 
-Compare, Before and After share a single layout and scale. Tinted cells
+Combined and split grids share the same family order and scale. Tinted cells
 distinguish one-sided observations from changes between two measured costs.
 
 Zero external dependencies; zero workbench coupling.
@@ -122,6 +122,11 @@ def render_template_grid_html(
     tu = escape(payload["tu"])
     before = escape(payload["before_label"])
     after = escape(payload["after_label"])
+    second_pane = """
+      <div class="pane" id="afterPane" hidden>
+        <canvas id="gridAfter" tabindex="-1" aria-describedby="hint"></canvas>
+        <i hidden></i>
+      </div>""" if payload["has_before"] else ""
     return f"""<!doctype html>
 <html lang="en" data-theme="tokyo-night">
 <head>
@@ -162,8 +167,10 @@ def render_template_grid_html(
     </figure>
     <div class="matrix zone">
       <button class="enter" aria-controls="grid" aria-label="Enter template grid">Grid ↵</button>
-      <canvas id="grid" tabindex="-1" aria-label="Template cost grid" aria-describedby="hint"></canvas>
-      <i hidden></i>
+      <div class="pane">
+        <canvas id="grid" tabindex="-1" aria-label="Template cost grid" aria-describedby="hint"></canvas>
+        <i hidden></i>
+      </div>{second_pane}
       <span class="sr" id="cellStatus" role="status"></span>
     </div>
   </div>
@@ -203,9 +210,19 @@ def render_template_grid_html(
         <button data-val="16">16×16</button>
         <button data-val="all" id="allBtn">All</button>
       </div>
-      <button id="options" title="View options and trace details" aria-label="View options and trace details" aria-controls="settings" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
-      </button>
+      <div class="layout-controls">
+        <div class="seg" id="layout" role="group" aria-label="Grid layout" data-key="layout" hidden>
+          <button data-val="combined" title="Combined grid" aria-label="Combined grid">
+            <svg viewBox="0 0 24 20" aria-hidden="true"><rect x="4" y="2" width="16" height="16" rx="1.5"/></svg>
+          </button>
+          <button data-val="split" title="Before and After side by side" aria-label="Before and After side by side">
+            <svg viewBox="0 0 24 20" aria-hidden="true"><rect x="1" y="5.5" width="9" height="9" rx="1"/><rect x="14" y="5.5" width="9" height="9" rx="1"/></svg>
+          </button>
+        </div>
+        <button id="options" title="View options and trace details" aria-label="View options and trace details" aria-controls="settings" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+        </button>
+      </div>
     </div>
     <section id="settings" hidden>
       <div class="views paired">
@@ -238,8 +255,8 @@ def render_template_grid_html(
         <div class="paired">Bars sum the visible families. Inclusive times can overlap.
           Click a section to highlight its families, or a square to see its share of each bar.</div>
         <div>Tab between sections · Enter to explore · Esc to leave or clear</div>
-        <div>Arrows or H J K L to move · Shift + arrows to select a block · Click or Enter to pin and copy · Shift to toggle a pin</div>
-        <div>/ to find · + and − to resize · F for all</div>
+        <div>Arrows or H J K L to move · Shift + arrows to select a block · Click or Enter to pin · Shift to toggle a pin</div>
+        <div>/ to find · + and − to resize · F for all · ⌘C or Ctrl+C to copy the CLI command</div>
       </aside>
     </section>
   </div>
@@ -278,7 +295,7 @@ main {
   margin: 18px auto;
 }
 .comparison { width: min(100% - 32px, max(620px, var(--side) * 1.25 + var(--gap))); }
-footer, .search, .summary, .refs, .controls, .views, .seg, .legend, .legend span, .detail {
+footer, .search, .summary, .refs, .controls, .layout-controls, .views, .seg, .legend, .legend span, .detail {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -335,6 +352,8 @@ b { color: var(--soft); font-weight: normal; }
 .flat { color: var(--soft); }
 #options { color: var(--soft); width: 32px; height: 32px; display: grid; place-items: center; flex: none; }
 #options svg { width: 20px; height: 20px; }
+#layout button { display: grid; place-items: center; padding-inline: 7px; }
+#layout svg { width: 22px; height: 18px; }
 #settings { margin-top: 12px; }
 .seg { gap: 1px; color: var(--soft); font-size: 12px; }
 .seg button { padding: 5px 10px; white-space: nowrap; }
@@ -354,7 +373,33 @@ b { color: var(--soft); font-weight: normal; }
   gap: var(--gap);
   width: min(100%, var(--side) * 1.25 + var(--gap));
 }
-.zone { position: relative; min-width: 0; }
+main[data-layout="split"] {
+  width: min(100% - 32px, max(416px, var(--side)) * 2.25 + 2 * var(--gap));
+  --bar: calc((100% - 2 * var(--gap)) / 9);
+}
+[data-layout="split"] .plots {
+  width: 100%;
+  grid-template-columns: var(--bar) repeat(2, minmax(0, 1fr));
+}
+[data-layout="split"] .matrix {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+[data-layout="split"] .summary {
+  display: grid;
+  grid-template-columns: var(--bar) calc(4 * var(--bar)) minmax(0, 1fr) auto;
+  gap: var(--gap);
+}
+[data-layout="split"] .refs { display: contents; }
+[data-layout="split"] .refs svg { justify-self: end; }
+[data-layout="split"] .refs b, [data-layout="split"] [data-key="display"] { display: none; }
+[data-layout="split"] .refs span::before { margin-right: 10px; color: var(--soft); }
+[data-layout="split"] .refs span.paired:not([title="Before"])::before { content: "Before"; }
+[data-layout="split"] .refs span:last-child:not([title="After"])::before { content: "After"; }
+[data-layout="split"] .views { justify-content: flex-end; }
+.zone, .pane { position: relative; min-width: 0; }
 .enter, .sr {
   position: absolute;
   width: 1px;
@@ -439,7 +484,7 @@ b { color: var(--soft); font-weight: normal; }
   .column span::first-letter { font-size: 10px; }
 }
 .matrix i { position: absolute; pointer-events: none; outline: 1px solid var(--hover); outline-offset: -1px; }
-#grid { display: block; width: 100%; aspect-ratio: 1; cursor: crosshair; outline: none; }
+.pane canvas { display: block; width: 100%; aspect-ratio: 1; cursor: crosshair; outline: none; }
 .legend { flex-wrap: wrap; justify-content: center; gap: 5px 16px; color: var(--soft); padding: 14px 0; font-size: 12px; }
 .legend span { gap: 6px; }
 .legend i { width: 10px; height: 10px; background: var(--blue); }
@@ -473,7 +518,7 @@ b { color: var(--soft); font-weight: normal; }
   .controls button { padding-inline: 8px; }
   .controls [data-key=size] { order: 1; }
   .controls .seg { padding: 2px; }
-  #options { order: 2; }
+  .layout-controls { order: 2; }
   .views { flex-wrap: wrap; gap: 2px; }
   .views button { padding-inline: 5px; }
   .views svg { display: none; }
@@ -489,6 +534,7 @@ b { color: var(--soft); font-weight: normal; }
 _GRID_JS = """\
 const $ = id => document.getElementById(id);
 const canvas = $("grid");
+const panes = [...document.querySelectorAll(".matrix canvas")];
 let metric = "nonrec";
 const metricNames = {self: "Self time", nonrec: "Inclusive time", optimizer: "LLVM optimization time", elf: "ELF symbol size"};
 for (const key of ["optimizer", "elf"]) {
@@ -515,6 +561,27 @@ let drawnHover = null;
 let rows = DATA[metric].rows;
 let display = DATA.has_before ? "compare" : "after";
 let rank = "cost";
+// Remember the chosen layout while a narrow viewport forces a single grid.
+let layout = "combined";
+let split = false;
+
+function updateLayout() {
+  // Two 416px grids, a quarter-width bar chart, two gaps and page margins.
+  const available = DATA.has_before && rows.length > 0 && document.documentElement.clientWidth >= 1004;
+  split = available && layout === "split";
+  if (!available && $("layout").contains(document.activeElement)) $("options").focus();
+  if (!split && document.activeElement === $("gridAfter")) canvas.focus();
+  $("layout").hidden = !available;
+  if (DATA.has_before) $("afterPane").hidden = !split;
+  const main = document.querySelector("main");
+  main.dataset.layout = split ? "split" : "combined";
+  main.dataset.display = split ? "compare" : display;
+  $("costLabel").textContent = main.dataset.display === "compare" ? "Shared"
+    : !DATA.has_before ? "Cost" : display === "before" ? "Before" : "After";
+  const label = metricNames[metric] + " by family";
+  canvas.setAttribute("aria-label", split ? "Before · " + label : label);
+  if (split) $("gridAfter").setAttribute("aria-label", "After · " + label);
+}
 
 function visibleCount() {
   return Math.min(gridN * gridN, rows.length);
@@ -531,8 +598,14 @@ function gridHover() {
 
 function drawGrid() {
   drawnHover = gridHover();
-  canvas.hidden = !rows.length;
-  if (canvas.hidden) return;
+  if (!rows.length) return;
+  // Keep the same units across orderings and views, even if the peak is offscreen.
+  const maxCost = rows.reduce((peak, row) => Math.max(peak, row[2] ?? 0, row[4] ?? 0), 1e-6);
+  drawPane(canvas, split ? "before" : display, maxCost);
+  if (split) drawPane($("gridAfter"), "after", maxCost);
+}
+
+function drawPane(canvas, side, maxCost) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = canvas.getBoundingClientRect().width;
   canvas.width = canvas.height = Math.round(width * dpr);
@@ -548,8 +621,6 @@ function drawGrid() {
     return `color-mix(in srgb, ${cost} ${100 * alpha}%, ${tile})`;
   }
 
-  // Keep the same units across orderings and views, even if the peak is offscreen.
-  const maxCost = rows.reduce((peak, row) => Math.max(peak, row[2] ?? 0, row[4] ?? 0), 1e-6);
   const pitch = canvas.width / dpr / gridN;
   const cell = pitch - Math.min(5, pitch * 0.18);
   // Snap fills and rules to the same device pixels. A second inset on the
@@ -574,7 +645,10 @@ function drawGrid() {
     const matched = pinnedSegments.find(key => segments[key].parts.has(i));
     const opacity = pinnedSegments.length && !selectedFamilies.has(i) ? .16 : 1;
     ctx.globalAlpha = opacity;
-    const oneSided = display === "compare" && (a === null || b === null);
+    const value = side === "before" ? b : side === "after" ? a : Math.max(b, a);
+    if (value === null) continue;
+    const compare = split || side === "compare";
+    const oneSided = compare && (a === null || b === null);
     if (matched || oneSided) {
       const left = edge(col) + (col ? rule : 0), top = edge(row) + (row ? rule : 0);
       ctx.fillStyle = matched === "decrease" ? beforeOnly : matched === "increase" ? afterOnly : tint;
@@ -595,14 +669,13 @@ function drawGrid() {
       ctx.fillRect(x - side / 2, y - side / 2, side, side);
     }
     const blue = value => grayOverPaper(0.55 + 0.45 * scaleFrac(value, maxCost));
-    if (display !== "compare") {
-      const value = display === "before" ? b : a;
+    if (!compare) {
       square(value, blue(value));
     } else if (oneSided) {
       square(a ?? b, a === null ? saved : growth);
     } else {
       const shared = Math.min(b, a);
-      if (a !== b) square(Math.max(b, a), a < b ? saved : growth);
+      if (value > shared) square(value, a < b ? saved : growth);
       square(shared, blue(shared));
     }
   }
@@ -801,12 +874,13 @@ function inspect() {
     part.classList.toggle("preview", !!slice);
     if (slice) positionSlice(part, slice, group.amount);
   }
-  const cursor = canvas.nextElementSibling;
-  // Keyboard focus belongs to a cell, never to the perimeter of the canvas.
-  const focusFirst = !selectedFamilies.size && visibleCount() && canvas.matches(":focus-visible");
+  // Both panes share one keyboard cursor.
+  const focusFirst = !selectedFamilies.size && visibleCount() && panes.some(c => c.matches(":focus-visible"));
   const idx = hoveredIdx >= 0 ? hoveredIdx : focusFirst ? 0 : -1;
-  cursor.hidden = idx < 0 || pinnedCells.includes(idx);
-  if (!cursor.hidden) {
+  for (const pane of panes) {
+    const cursor = pane.nextElementSibling;
+    cursor.hidden = idx < 0 || pinnedCells.includes(idx);
+    if (cursor.hidden) continue;
     cursor.style.width = cursor.style.height = 100 / gridN + "%";
     cursor.style.left = (idx % gridN) * 100 / gridN + "%";
     cursor.style.top = Math.floor(idx / gridN) * 100 / gridN + "%";
@@ -890,7 +964,6 @@ function pin(item, extend) {
   if (typeof item === "number") pinnedCells = toggle(pinnedCells, item);
   if (typeof item === "string") pinnedSegments = toggle(pinnedSegments, item);
   updateSelection();
-  if (selectedFamilies.size) copySelection();
 }
 
 function render() {
@@ -902,7 +975,7 @@ function render() {
   const symbols = metric === "elf" || metric === "optimizer";
   search.placeholder = symbols ? "Find symbol" : "Find template";
   search.setAttribute("aria-label", search.placeholder);
-  canvas.setAttribute("aria-label", metricNames[metric] + " by family");
+  updateLayout();
   const visible = rows.slice(0, visibleCount());
   document.querySelector(".plots").hidden = !visible.length;
   if (DATA.has_before) {
@@ -913,8 +986,6 @@ function render() {
   }
   $("beforeOnly").hidden = !visible.some(row => row[4] === null);
   $("afterOnly").hidden = !visible.some(row => row[2] === null);
-  $("costLabel").textContent = display === "compare" ? "Shared" : !DATA.has_before ? "Cost" : display === "before" ? "Before" : "After";
-  document.querySelector("main").dataset.display = display;
   updateSelection();
   if (focusedPart) {
     const replacement = column.querySelector(`[data-segment="${focusedPart.dataset.segment}"]`) ?? $("bars").querySelector("button");
@@ -988,10 +1059,9 @@ function clearBarPreview() {
 }
 $("totals").onpointerleave = clearBarPreview;
 $("bars").addEventListener("focusout", clearBarPreview);
-canvas.addEventListener("focus", inspect);
-canvas.addEventListener("pointermove", ev => {
+function hoverCell(ev) {
   if (ev.pointerType === "touch") return;
-  const idx = cellAt(canvas, ev);
+  const idx = cellAt(ev.currentTarget, ev);
   if (idx !== hoveredIdx) {
     selectionRange = null;
     hoveredIdx = idx;
@@ -999,7 +1069,7 @@ canvas.addEventListener("pointermove", ev => {
   }
   if (idx < 0) tip.hidden = true;
   else showTip(ev);
-});
+}
 function showTip(ev) {
   tip.hidden = false;
   const x = Math.min(innerWidth - tip.offsetWidth - 8, ev.clientX + 14);
@@ -1014,12 +1084,17 @@ function clearCellPreview() {
   tip.hidden = true;
   inspect();
 }
-canvas.addEventListener("pointerleave", clearCellPreview);
-canvas.addEventListener("blur", clearCellPreview);
-canvas.addEventListener("click", ev => {
-  const idx = cellAt(canvas, ev);
-  pin(idx < 0 ? null : idx, ev.shiftKey);
-});
+for (const pane of panes) {
+  pane.addEventListener("focus", inspect);
+  pane.addEventListener("pointermove", hoverCell);
+  pane.addEventListener("pointerleave", clearCellPreview);
+  pane.addEventListener("blur", clearCellPreview);
+  pane.addEventListener("keydown", navigateGrid);
+  pane.addEventListener("click", ev => {
+    const idx = cellAt(pane, ev);
+    pin(idx < 0 ? null : idx, ev.shiftKey);
+  });
+}
 // Keep movement keys local to the charts and settings buttons.
 function direction(ev) {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing || ev.defaultPrevented) return;
@@ -1033,7 +1108,8 @@ function previewCell(i) {
   hoveredIdx = i;
   inspect();
   $("cellStatus").textContent = $("tipName").textContent + " · " + $("tipTimes").textContent;
-  const rect = canvas.getBoundingClientRect(), pitch = rect.width / gridN;
+  const pane = panes.includes(document.activeElement) ? document.activeElement : canvas;
+  const rect = pane.getBoundingClientRect(), pitch = rect.width / gridN;
   showTip({clientX: rect.left + (i % gridN + .5) * pitch,
            clientY: rect.top + (Math.floor(i / gridN) + .5) * pitch});
 }
@@ -1056,10 +1132,9 @@ function selectBlock(from, to) {
   cells.delete(to);
   pinnedCells = [...cells, to];
   updateSelection();
-  copySelection();
 }
 
-canvas.addEventListener("keydown", ev => {
+function navigateGrid(ev) {
   if (!visibleCount() || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
   const current = hoveredIdx >= 0 ? hoveredIdx : pinnedCells.at(-1) ?? 0;
   if (ev.key === "Enter") {
@@ -1085,7 +1160,7 @@ canvas.addEventListener("keydown", ev => {
     selectionRange = null;
     previewCell(next);
   }
-});
+}
 
 // Keep a single native entry button per section. Inside, ordinary controls use
 // browser Tab order, including Tab out of the first and last controls.
@@ -1187,7 +1262,6 @@ search.oninput = () => {
       else apply({select: id});
       showOptions(false);
       canvas.focus();
-      if (selectedFamilies.size) copySelection();
     };
     results.append(button);
   }
@@ -1204,7 +1278,7 @@ document.addEventListener("pointerdown", ev => {
 document.addEventListener("click", ev => {
   if (!selectedFamilies.size || !window.getSelection().isCollapsed) return;
   // A click can rebuild its own bar or search result before it bubbles here.
-  const interactive = "button, input, select, option, a, [title], #grid, #net, .column, .search";
+  const interactive = "button, input, select, option, a, [title], .matrix canvas, #net, .column, .search";
   if (!ev.composedPath().some(node => node instanceof Element && node.matches(interactive))) pin(null, false);
 });
 document.addEventListener("keydown", ev => {
@@ -1259,12 +1333,12 @@ function apply(action) {
       const {mode, scale, size, selected} = saved;
       if ([mode, scale, size, selected].includes(undefined)) throw Error("Incomplete grid state");
       action = {theme: saved.theme, mode, size, scale, select: saved.selectedIds ?? selected,
-                search: saved.search, display: saved.display, rank: saved.rank,
+                search: saved.search, display: saved.display, layout: saved.layout ?? "combined", rank: saved.rank,
                 segment: saved.selectedSegments ?? saved.segment};
     }
   }
   for (const key of Object.keys(action)) {
-    if (!["mode", "size", "scale", "display", "rank", "select", "segment", "search", "theme", "fit"].includes(key))
+    if (!["mode", "size", "scale", "display", "layout", "rank", "select", "segment", "search", "theme", "fit"].includes(key))
       throw Error("Unknown action field: " + key);
   }
   const {mode = modeName(), scale = scaleMode,
@@ -1278,8 +1352,9 @@ function apply(action) {
   if (action.search !== undefined && typeof action.search !== "string") throw Error("Expected search text");
 
   const nextMetric = mode === "inclusive" ? "nonrec" : mode;
-  const {display: nextDisplay = display, rank: nextRank = rank} = action;
+  const {display: nextDisplay = display, layout: nextLayout = layout, rank: nextRank = rank} = action;
   const displays = DATA.has_before ? ["compare", "before", "after"] : ["after"];
+  if (nextLayout !== "combined" && !(nextLayout === "split" && DATA.has_before)) throw Error("Unavailable layout");
   if (!displays.includes(nextDisplay)) throw Error("Unavailable display");
   if (nextRank !== "cost" && !(nextRank === "change" && DATA.has_before)) throw Error("Unavailable rank");
 
@@ -1324,10 +1399,11 @@ function apply(action) {
   size = nextSize;
   scaleMode = scale;
   display = nextDisplay;
+  layout = nextLayout;
   rank = nextRank;
   rows = nextRows;
   $("theme").value = document.documentElement.dataset.theme = theme;
-  const values = {mode, scale, size, display, rank};
+  const values = {mode, scale, size, display, layout, rank};
   for (const group of groups) {
     for (const button of group.querySelectorAll("button"))
       button.setAttribute("aria-pressed", String(values[group.dataset.key]) === button.dataset.val);
@@ -1370,7 +1446,7 @@ function exportTotals() {
 function observe() {
   const last = pinnedCells.at(-1);
   return {
-    version: 1, view: "grid", display, rank, mode: modeName(), unit: unit(), size, scale: scaleMode,
+    version: 1, view: "grid", layout: split ? "split" : "combined", display, rank, mode: modeName(), unit: unit(), size, scale: scaleMode,
     theme: $("theme").value, shown: visibleCount(), total: rows.length,
     ...(DATA.has_before && {totals: exportTotals(), segment: pinnedSegments.at(-1) ?? null}),
     ...(pinnedSegments.length && {contributors: contributorCount}),
@@ -1403,6 +1479,9 @@ function exportView() {
   };
 }
 window.bssanView = window.bssanGrid = Object.freeze({version: 1, observe, step, exportView});
-window.addEventListener("resize", drawGrid);
+window.addEventListener("resize", () => {
+  updateLayout();
+  drawGrid();
+});
 apply({});
 """

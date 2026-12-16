@@ -30,11 +30,11 @@ REPLAY_CSS = """
 
 
 REPLAY_JS = r"""
-const copySelection = (() => {
+(() => {
   const notice = document.getElementById('replayNotice');
   const message = notice.querySelector('span');
   const field = notice.querySelector('input');
-  let timer, pending = false, revision = 0;
+  let timer, revision = 0;
 
   function reportPath(view) {
     // Prefer the file actually open, even if it has been renamed or moved.
@@ -46,11 +46,10 @@ const copySelection = (() => {
     return notice.dataset.report || (name && decodeURIComponent(name)) || view + '.html';
   }
 
-  function command() {
+  function command(state) {
     // Keep only restore inputs. Counts, paths and other computed data stay in the report.
-    const state = window.bssanView.observe();
     const keys = ['version', 'view', 'theme', 'mode', 'selected', 'selectedIds', 'segment', 'selectedSegments', 'size',
-                  'scale', 'display', 'rank', 'scope', 'sink', 'camera', 'canvas'];
+                  'scale', 'display', 'layout', 'rank', 'scope', 'sink', 'camera', 'canvas'];
     // Keep quotes in C++ IDs inside the JSON string, even when pasted into a shell.
     const json = JSON.stringify(state, keys.concat('x', 'y', 'k', 'width', 'height'))
       .replace(/['\u2018-\u201b]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
@@ -70,10 +69,9 @@ const copySelection = (() => {
     if (e.key === 'Escape') field.blur();
   };
 
-  async function copy() {
-    pending = false;
+  async function copy(state) {
     const id = ++revision;
-    const text = command();
+    const text = command(state);
     clearTimeout(timer);
     try {
       await navigator.clipboard.writeText(text);
@@ -100,10 +98,16 @@ const copySelection = (() => {
     timer = setTimeout(() => { notice.hidden = true; }, 1400);
   }
 
-  // A single graph click can choose a sink and then a header. Copy the final selection once.
-  return () => {
-    if (!pending) queueMicrotask(copy);
-    pending = true;
-  };
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.shiftKey ||
+        !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'c') return;
+    // Let the browser copy text normally, including the manual fallback above.
+    if (e.target.isContentEditable || e.target.closest?.('input, textarea, select') ||
+        !window.getSelection().isCollapsed) return;
+    const state = window.bssanView.observe();
+    if (state.selected == null && state.segment == null && state.sink == null) return;
+    e.preventDefault();
+    copy(state);
+  });
 })();
 """
