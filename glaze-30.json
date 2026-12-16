@@ -1,13 +1,13 @@
 {
   "description": "Speedup = Glaze median time / reflect-cpp median time. Each case has equal weight in the geometric mean. Wins count lower reported median time, without a significance threshold. Hashes and bytes per iteration differ on some cases. Compare error handling and key policies before drawing conclusions.",
-  "source": "https://github.com/clockblocker/refl-cpp-workbench/issues/129",
-  "harness": "https://github.com/clockblocker/refl-cpp-workbench/tree/602249adc60bdd250505367837bfa1d004a60a49/benchmarks/json-maxxing",
+  "source": "https://github.com/clockblocker/refl-cpp-workbench/tree/e2c26250f0ea7f16c3f7a7411f6a8a1e97976a34/benchmarks/json-maxxing/results",
+  "harness": "https://github.com/clockblocker/refl-cpp-workbench/tree/e2c26250f0ea7f16c3f7a7411f6a8a1e97976a34/benchmarks/json-maxxing",
   "commits": {
-    "Without yyjson": "1b9edbd33deebfda4ace20cc608933dfe53ef9c2",
+    "Without yyjson": "68f138175b21cd9bfead4d3cbabb3b7b7c7d0105",
     "Glaze": "bc55f19d8d55a62b7d491eb3cb79e8de63970f5f"
   },
   "alloc": {
-    "timestamp_utc": "2026-12-16T04:43:39.542777+00:00",
+    "timestamp_utc": "2026-12-16T09:04:09.068138+00:00",
     "host": {
       "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
       "machine": "x86_64",
@@ -20,58 +20,58 @@
     "rounds": 30,
     "golden_exact_matches": 13,
     "source_file": "stack4_4way_glaze_main30_30r.json",
-    "source_sha256": "f43e22ebdceab5ce9ea0b54a42fa8c19034e5746587e94790b02ed26d7d59545",
+    "source_sha256": "bca952cdc017bdd6b3d5e3bc9b31d64cbd2889abc93b410d7bdb578df6c8836e",
     "results": {
       "Glaze_strict": {
         "all": {
           "count": 30,
-          "speedup": 1.314221,
-          "wins": 29
+          "speedup": 1.329406,
+          "wins": 28
         },
         "same_hash": {
           "count": 13,
-          "speedup": 1.387288,
+          "speedup": 1.435638,
           "wins": 13
         },
         "read": {
           "count": 16,
-          "speedup": 1.10654,
-          "wins": 15
+          "speedup": 1.079568,
+          "wins": 14
         },
         "write": {
           "count": 14,
-          "speedup": 1.59971,
+          "speedup": 1.686478,
           "wins": 14
         },
         "losses": [
+          "fanuc_rmi_read",
           "fanuc_rmi_probe_miss"
         ]
       },
       "Glaze_default": {
         "all": {
           "count": 30,
-          "speedup": 1.290179,
-          "wins": 27
+          "speedup": 1.296634,
+          "wins": 28
         },
         "same_hash": {
           "count": 13,
-          "speedup": 1.357081,
+          "speedup": 1.392638,
           "wins": 13
         },
         "read": {
           "count": 16,
-          "speedup": 1.081968,
+          "speedup": 1.052178,
           "wins": 14
         },
         "write": {
           "count": 14,
-          "speedup": 1.577629,
-          "wins": 13
+          "speedup": 1.646291,
+          "wins": 14
         },
         "losses": [
           "fanuc_rmi_read",
-          "fanuc_rmi_probe_miss",
-          "wolf_openapi_build"
+          "fanuc_rmi_probe_miss"
         ]
       }
     },
@@ -79,20 +79,20 @@
       "citm_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 611.5608,
-          "iqr_us_pct": 2.19,
+          "med_us": 644.5381,
+          "iqr_us_pct": 0.99,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 1727204.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 727.6039,
-          "iqr_us_pct": 1.16,
+          "med_us": 722.3658,
+          "iqr_us_pct": 0.98,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 1727204.0
         },
         "Glaze defaults": {
-          "med_us": 715.3741,
-          "iqr_us_pct": 1.98,
+          "med_us": 708.3675,
+          "iqr_us_pct": 0.42,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 1727204.0
         }
@@ -100,20 +100,20 @@
       "citm_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 119.4848,
-          "iqr_us_pct": 2.78,
+          "med_us": 116.9048,
+          "iqr_us_pct": 1.14,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 479887.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 210.3047,
-          "iqr_us_pct": 1.99,
+          "med_us": 207.5231,
+          "iqr_us_pct": 0.41,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 479887.0
         },
         "Glaze defaults": {
-          "med_us": 206.9396,
-          "iqr_us_pct": 0.97,
+          "med_us": 206.527,
+          "iqr_us_pct": 0.48,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 479887.0
         }
@@ -121,20 +121,20 @@
       "canada_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 1574.1273,
-          "iqr_us_pct": 1.46,
+          "med_us": 1578.9003,
+          "iqr_us_pct": 0.6,
           "golden": "c6571715f790dcdd",
           "bytes_per_iter": 2251060.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 2010.6083,
-          "iqr_us_pct": 0.46,
+          "med_us": 2005.6365,
+          "iqr_us_pct": 0.39,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2251060.0
         },
         "Glaze defaults": {
-          "med_us": 2003.5302,
-          "iqr_us_pct": 0.77,
+          "med_us": 2004.1367,
+          "iqr_us_pct": 0.51,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2251060.0
         }
@@ -142,20 +142,20 @@
       "canada_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 2141.8197,
-          "iqr_us_pct": 1.09,
+          "med_us": 2144.662,
+          "iqr_us_pct": 0.29,
           "golden": "c6571715f790dcdd",
           "bytes_per_iter": 2090326.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 2516.7565,
-          "iqr_us_pct": 1.53,
+          "med_us": 2368.8355,
+          "iqr_us_pct": 0.46,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2090234.0
         },
         "Glaze defaults": {
-          "med_us": 2523.1717,
-          "iqr_us_pct": 1.58,
+          "med_us": 2368.9955,
+          "iqr_us_pct": 0.32,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2090234.0
         }
@@ -163,20 +163,20 @@
       "licenses_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 61.5098,
-          "iqr_us_pct": 0.7,
+          "med_us": 63.9364,
+          "iqr_us_pct": 1.26,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 91245.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 74.3818,
-          "iqr_us_pct": 0.89,
+          "med_us": 75.2064,
+          "iqr_us_pct": 0.53,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 91245.0
         },
         "Glaze defaults": {
-          "med_us": 72.7023,
-          "iqr_us_pct": 0.84,
+          "med_us": 73.9127,
+          "iqr_us_pct": 0.57,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 91245.0
         }
@@ -184,20 +184,20 @@
       "licenses_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 17.5085,
-          "iqr_us_pct": 0.29,
+          "med_us": 9.0327,
+          "iqr_us_pct": 0.8,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 39934.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 19.8843,
-          "iqr_us_pct": 0.51,
+          "med_us": 20.9765,
+          "iqr_us_pct": 1.09,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 39934.0
         },
         "Glaze defaults": {
-          "med_us": 20.4087,
-          "iqr_us_pct": 0.71,
+          "med_us": 19.9056,
+          "iqr_us_pct": 0.26,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 39934.0
         }
@@ -205,20 +205,20 @@
       "person_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 0.2237,
-          "iqr_us_pct": 1.29,
+          "med_us": 0.229,
+          "iqr_us_pct": 1.54,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 523.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.3135,
-          "iqr_us_pct": 0.86,
+          "med_us": 0.314,
+          "iqr_us_pct": 0.48,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 523.0
         },
         "Glaze defaults": {
-          "med_us": 0.2621,
-          "iqr_us_pct": 0.54,
+          "med_us": 0.2603,
+          "iqr_us_pct": 0.8,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 523.0
         }
@@ -227,19 +227,19 @@
         "direction": "write",
         "Without yyjson": {
           "med_us": 0.0776,
-          "iqr_us_pct": 0.75,
+          "iqr_us_pct": 0.56,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 233.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.1513,
-          "iqr_us_pct": 0.71,
+          "med_us": 0.1502,
+          "iqr_us_pct": 0.67,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 233.0
         },
         "Glaze defaults": {
-          "med_us": 0.1419,
-          "iqr_us_pct": 0.46,
+          "med_us": 0.1413,
+          "iqr_us_pct": 0.55,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 233.0
         }
@@ -247,20 +247,20 @@
       "record2_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 231.4553,
-          "iqr_us_pct": 1.13,
+          "med_us": 231.4809,
+          "iqr_us_pct": 0.61,
           "golden": "c0303539d39bd57b",
           "bytes_per_iter": 348353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 238.6333,
-          "iqr_us_pct": 0.73,
+          "med_us": 237.9774,
+          "iqr_us_pct": 0.41,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         },
         "Glaze defaults": {
-          "med_us": 235.4972,
-          "iqr_us_pct": 0.92,
+          "med_us": 234.3081,
+          "iqr_us_pct": 0.38,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         }
@@ -268,20 +268,20 @@
       "record2_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 226.9181,
-          "iqr_us_pct": 0.4,
+          "med_us": 230.9405,
+          "iqr_us_pct": 0.34,
           "golden": "c0303539d39bd57b",
           "bytes_per_iter": 348353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 292.1638,
-          "iqr_us_pct": 0.41,
+          "med_us": 292.5267,
+          "iqr_us_pct": 0.89,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         },
         "Glaze defaults": {
-          "med_us": 292.1398,
-          "iqr_us_pct": 0.32,
+          "med_us": 292.5897,
+          "iqr_us_pct": 0.86,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         }
@@ -289,20 +289,20 @@
       "record16_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 1299.011,
-          "iqr_us_pct": 1.05,
+          "med_us": 1330.1655,
+          "iqr_us_pct": 0.77,
           "golden": "aac06e5bf1d4e54b",
           "bytes_per_iter": 2288353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 2988.6833,
-          "iqr_us_pct": 1.89,
+          "med_us": 2970.007,
+          "iqr_us_pct": 3.32,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         },
         "Glaze defaults": {
-          "med_us": 2937.3388,
-          "iqr_us_pct": 6.25,
+          "med_us": 2935.7873,
+          "iqr_us_pct": 0.44,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         }
@@ -310,20 +310,20 @@
       "record16_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 797.6774,
-          "iqr_us_pct": 1.27,
+          "med_us": 802.6002,
+          "iqr_us_pct": 0.58,
           "golden": "aac06e5bf1d4e54b",
           "bytes_per_iter": 2288353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 2579.7056,
-          "iqr_us_pct": 1.61,
+          "med_us": 2625.0843,
+          "iqr_us_pct": 0.25,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         },
         "Glaze defaults": {
-          "med_us": 2568.5698,
-          "iqr_us_pct": 0.97,
+          "med_us": 2561.9867,
+          "iqr_us_pct": 0.43,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         }
@@ -331,20 +331,20 @@
       "telemetry_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 1.4327,
-          "iqr_us_pct": 1.0,
+          "med_us": 1.4336,
+          "iqr_us_pct": 0.77,
           "golden": "42625b102d7e51a2",
           "bytes_per_iter": 1850.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 1.6776,
-          "iqr_us_pct": 0.7,
+          "med_us": 1.6921,
+          "iqr_us_pct": 0.77,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         },
         "Glaze defaults": {
-          "med_us": 1.5985,
-          "iqr_us_pct": 0.55,
+          "med_us": 1.6155,
+          "iqr_us_pct": 0.71,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         }
@@ -352,20 +352,20 @@
       "telemetry_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 0.8879,
-          "iqr_us_pct": 0.82,
+          "med_us": 0.8816,
+          "iqr_us_pct": 0.52,
           "golden": "42625b102d7e51a2",
           "bytes_per_iter": 1850.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 1.6274,
-          "iqr_us_pct": 0.94,
+          "med_us": 1.611,
+          "iqr_us_pct": 0.45,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         },
         "Glaze defaults": {
-          "med_us": 1.6422,
-          "iqr_us_pct": 0.45,
+          "med_us": 1.6201,
+          "iqr_us_pct": 0.59,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         }
@@ -373,20 +373,20 @@
       "fanuc_rmi_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 0.962,
-          "iqr_us_pct": 0.7,
+          "med_us": 1.0331,
+          "iqr_us_pct": 0.6,
           "golden": "145120d8d07d4630",
           "bytes_per_iter": 992.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 1.0139,
-          "iqr_us_pct": 2.7,
+          "med_us": 1.0311,
+          "iqr_us_pct": 1.14,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         },
         "Glaze defaults": {
-          "med_us": 0.9176,
-          "iqr_us_pct": 2.48,
+          "med_us": 0.9291,
+          "iqr_us_pct": 2.69,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         }
@@ -394,20 +394,20 @@
       "fanuc_rmi_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 0.3185,
-          "iqr_us_pct": 1.92,
+          "med_us": 0.3128,
+          "iqr_us_pct": 0.78,
           "golden": "145120d8d07d4630",
           "bytes_per_iter": 992.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.8169,
-          "iqr_us_pct": 0.86,
+          "med_us": 0.8374,
+          "iqr_us_pct": 0.57,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         },
         "Glaze defaults": {
-          "med_us": 0.8081,
-          "iqr_us_pct": 1.3,
+          "med_us": 0.8202,
+          "iqr_us_pct": 0.7,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         }
@@ -415,20 +415,20 @@
       "fanuc_rmi_probe_miss": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 1.9907,
-          "iqr_us_pct": 0.61,
+          "med_us": 2.1568,
+          "iqr_us_pct": 0.84,
           "golden": "80ddc6a46a54a51e",
           "bytes_per_iter": 3130.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.2944,
-          "iqr_us_pct": 1.93,
+          "med_us": 0.2939,
+          "iqr_us_pct": 0.98,
           "golden": "e363ca67a50a34d7",
           "bytes_per_iter": 3060.0
         },
         "Glaze defaults": {
-          "med_us": 0.3014,
-          "iqr_us_pct": 1.35,
+          "med_us": 0.3055,
+          "iqr_us_pct": 2.99,
           "golden": "e363ca67a50a34d7",
           "bytes_per_iter": 3060.0
         }
@@ -436,20 +436,20 @@
       "wolf_config_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 9.9601,
-          "iqr_us_pct": 4.57,
+          "med_us": 9.8283,
+          "iqr_us_pct": 0.91,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 12.4834,
-          "iqr_us_pct": 3.53,
+          "med_us": 12.1387,
+          "iqr_us_pct": 0.77,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze defaults": {
-          "med_us": 12.4895,
-          "iqr_us_pct": 6.71,
+          "med_us": 12.0366,
+          "iqr_us_pct": 1.23,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         }
@@ -457,20 +457,20 @@
       "wolf_config_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 4.7388,
-          "iqr_us_pct": 4.9,
+          "med_us": 4.6555,
+          "iqr_us_pct": 0.67,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 5.4526,
-          "iqr_us_pct": 13.02,
+          "med_us": 5.2848,
+          "iqr_us_pct": 0.36,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze defaults": {
-          "med_us": 5.5907,
-          "iqr_us_pct": 8.2,
+          "med_us": 5.2472,
+          "iqr_us_pct": 0.52,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         }
@@ -478,20 +478,20 @@
       "wolf_openapi_build": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 413.2472,
-          "iqr_us_pct": 2.76,
+          "med_us": 379.4013,
+          "iqr_us_pct": 2.94,
           "golden": "5506a836100d5ccb",
           "bytes_per_iter": 25059.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 444.5294,
-          "iqr_us_pct": 2.22,
+          "med_us": 440.8668,
+          "iqr_us_pct": 1.95,
           "golden": "2f33c85e9c518b22",
           "bytes_per_iter": 37109.0
         },
         "Glaze defaults": {
-          "med_us": 392.0318,
-          "iqr_us_pct": 2.34,
+          "med_us": 391.9823,
+          "iqr_us_pct": 2.69,
           "golden": "d384fd502f7c62e8",
           "bytes_per_iter": 33198.0
         }
@@ -499,20 +499,20 @@
       "wolf_api_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 20.2551,
-          "iqr_us_pct": 4.43,
+          "med_us": 20.39,
+          "iqr_us_pct": 0.75,
           "golden": "ea903b59eeb20b95",
           "bytes_per_iter": 17677.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 22.2891,
-          "iqr_us_pct": 2.44,
+          "med_us": 21.6717,
+          "iqr_us_pct": 1.02,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         },
         "Glaze defaults": {
-          "med_us": 21.2492,
-          "iqr_us_pct": 1.56,
+          "med_us": 20.8851,
+          "iqr_us_pct": 1.16,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         }
@@ -520,20 +520,20 @@
       "wolf_api_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 5.4214,
-          "iqr_us_pct": 1.05,
+          "med_us": 5.3791,
+          "iqr_us_pct": 1.04,
           "golden": "ea903b59eeb20b95",
           "bytes_per_iter": 17677.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 8.3263,
-          "iqr_us_pct": 1.3,
+          "med_us": 8.3176,
+          "iqr_us_pct": 1.19,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         },
         "Glaze defaults": {
-          "med_us": 8.2901,
-          "iqr_us_pct": 1.11,
+          "med_us": 8.2892,
+          "iqr_us_pct": 0.69,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         }
@@ -541,20 +541,20 @@
       "moqx_schema_generic_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 97.0348,
-          "iqr_us_pct": 2.75,
+          "med_us": 103.5752,
+          "iqr_us_pct": 0.97,
           "golden": "78a571f33c529d04",
           "bytes_per_iter": 84620.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 126.3963,
-          "iqr_us_pct": 1.74,
+          "med_us": 125.7975,
+          "iqr_us_pct": 1.59,
           "golden": "78a571f33c529d04",
           "bytes_per_iter": 84620.0
         },
         "Glaze defaults": {
-          "med_us": 122.0601,
-          "iqr_us_pct": 2.64,
+          "med_us": 121.0225,
+          "iqr_us_pct": 0.98,
           "golden": "78a571f33c529d04",
           "bytes_per_iter": 84620.0
         }
@@ -562,20 +562,20 @@
       "holoscan_generic_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 213.5847,
-          "iqr_us_pct": 2.12,
+          "med_us": 220.5663,
+          "iqr_us_pct": 1.17,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 90144.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 278.3695,
+          "med_us": 276.1924,
           "iqr_us_pct": 1.37,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 90144.0
         },
         "Glaze defaults": {
-          "med_us": 270.2396,
-          "iqr_us_pct": 1.58,
+          "med_us": 272.7536,
+          "iqr_us_pct": 1.15,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 90144.0
         }
@@ -583,20 +583,20 @@
       "holoscan_generic_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 32.6784,
-          "iqr_us_pct": 2.62,
+          "med_us": 32.6837,
+          "iqr_us_pct": 2.27,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 63098.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 60.2553,
-          "iqr_us_pct": 1.53,
+          "med_us": 59.3037,
+          "iqr_us_pct": 1.13,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 63098.0
         },
         "Glaze defaults": {
-          "med_us": 61.6731,
-          "iqr_us_pct": 1.38,
+          "med_us": 60.4029,
+          "iqr_us_pct": 0.69,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 63098.0
         }
@@ -604,20 +604,20 @@
       "holoscan_generic_lookup": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 2.741,
-          "iqr_us_pct": 1.64,
+          "med_us": 2.7847,
+          "iqr_us_pct": 0.43,
           "golden": "5113e3bcf8f507fe",
           "bytes_per_iter": 6168.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 3.7353,
-          "iqr_us_pct": 1.17,
+          "med_us": 3.9153,
+          "iqr_us_pct": 0.91,
           "golden": "083fa24bd7e41b87",
           "bytes_per_iter": 6168.0
         },
         "Glaze defaults": {
-          "med_us": 4.2095,
-          "iqr_us_pct": 1.41,
+          "med_us": 4.1664,
+          "iqr_us_pct": 0.69,
           "golden": "083fa24bd7e41b87",
           "bytes_per_iter": 6168.0
         }
@@ -625,20 +625,20 @@
       "glaze_obj_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 0.7197,
-          "iqr_us_pct": 2.2,
+          "med_us": 0.725,
+          "iqr_us_pct": 0.6,
           "golden": "71ede48e54e6121e",
           "bytes_per_iter": 671.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.873,
-          "iqr_us_pct": 3.73,
+          "med_us": 0.8911,
+          "iqr_us_pct": 1.56,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 671.0
         },
         "Glaze defaults": {
-          "med_us": 0.8335,
-          "iqr_us_pct": 2.48,
+          "med_us": 0.8318,
+          "iqr_us_pct": 0.57,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 671.0
         }
@@ -646,20 +646,20 @@
       "glaze_obj_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 0.5693,
-          "iqr_us_pct": 1.4,
+          "med_us": 0.579,
+          "iqr_us_pct": 0.56,
           "golden": "71ede48e54e6121e",
           "bytes_per_iter": 748.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.7672,
-          "iqr_us_pct": 1.73,
+          "med_us": 0.7798,
+          "iqr_us_pct": 0.54,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 670.0
         },
         "Glaze defaults": {
-          "med_us": 0.7666,
-          "iqr_us_pct": 1.0,
+          "med_us": 0.772,
+          "iqr_us_pct": 0.6,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 670.0
         }
@@ -667,20 +667,20 @@
       "glaze_abc_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 80.1318,
-          "iqr_us_pct": 0.78,
+          "med_us": 79.653,
+          "iqr_us_pct": 1.25,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 93.8125,
-          "iqr_us_pct": 0.66,
+          "med_us": 92.8839,
+          "iqr_us_pct": 0.64,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze defaults": {
-          "med_us": 99.3027,
-          "iqr_us_pct": 1.06,
+          "med_us": 98.2642,
+          "iqr_us_pct": 0.94,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         }
@@ -688,20 +688,20 @@
       "glaze_abc_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 38.5238,
-          "iqr_us_pct": 0.85,
+          "med_us": 37.8788,
+          "iqr_us_pct": 0.48,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 65.3909,
-          "iqr_us_pct": 0.66,
+          "med_us": 64.0588,
+          "iqr_us_pct": 0.45,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze defaults": {
-          "med_us": 61.9429,
-          "iqr_us_pct": 1.38,
+          "med_us": 60.3036,
+          "iqr_us_pct": 0.67,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         }
@@ -709,7 +709,7 @@
     }
   },
   "reuse": {
-    "timestamp_utc": "2026-12-16T04:51:38.444655+00:00",
+    "timestamp_utc": "2026-12-16T09:11:21.865875+00:00",
     "host": {
       "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
       "machine": "x86_64",
@@ -722,57 +722,58 @@
     "rounds": 30,
     "golden_exact_matches": 13,
     "source_file": "stack4_4way_glaze_main30_reuse_30r.json",
-    "source_sha256": "b66987494bf0c0b66b334496b05e66ce414ca2c515c12978df7c105a47993c36",
+    "source_sha256": "36c606c7fe34543b473088dd45b09ea892e7d355c6ab780604fe8914928b3198",
     "results": {
       "Glaze_strict": {
         "all": {
           "count": 30,
-          "speedup": 1.299233,
-          "wins": 29
+          "speedup": 1.293236,
+          "wins": 28
         },
         "same_hash": {
           "count": 13,
-          "speedup": 1.390271,
+          "speedup": 1.389902,
           "wins": 13
         },
         "read": {
           "count": 16,
-          "speedup": 1.091087,
-          "wins": 15
+          "speedup": 1.059618,
+          "wins": 14
         },
         "write": {
           "count": 14,
-          "speedup": 1.586159,
+          "speedup": 1.623931,
           "wins": 14
         },
         "losses": [
+          "fanuc_rmi_read",
           "fanuc_rmi_probe_miss"
         ]
       },
       "Glaze_default": {
         "all": {
           "count": 30,
-          "speedup": 1.284696,
+          "speedup": 1.278245,
           "wins": 28
         },
         "same_hash": {
           "count": 13,
-          "speedup": 1.39028,
+          "speedup": 1.387696,
           "wins": 13
         },
         "read": {
           "count": 16,
-          "speedup": 1.068945,
-          "wins": 15
+          "speedup": 1.040197,
+          "wins": 14
         },
         "write": {
           "count": 14,
-          "speedup": 1.585083,
-          "wins": 13
+          "speedup": 1.617702,
+          "wins": 14
         },
         "losses": [
-          "fanuc_rmi_probe_miss",
-          "wolf_openapi_build"
+          "fanuc_rmi_read",
+          "fanuc_rmi_probe_miss"
         ]
       }
     },
@@ -780,20 +781,20 @@
       "citm_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 637.0438,
-          "iqr_us_pct": 4.57,
+          "med_us": 666.3312,
+          "iqr_us_pct": 1.21,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 1727204.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 705.4293,
-          "iqr_us_pct": 7.01,
+          "med_us": 696.6801,
+          "iqr_us_pct": 1.14,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 1727204.0
         },
         "Glaze defaults": {
-          "med_us": 683.8053,
-          "iqr_us_pct": 2.61,
+          "med_us": 673.7645,
+          "iqr_us_pct": 0.84,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 1727204.0
         }
@@ -801,20 +802,20 @@
       "citm_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 114.5205,
-          "iqr_us_pct": 17.44,
+          "med_us": 110.2555,
+          "iqr_us_pct": 1.02,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 479887.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 196.6436,
-          "iqr_us_pct": 11.13,
+          "med_us": 189.027,
+          "iqr_us_pct": 0.4,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 479887.0
         },
         "Glaze defaults": {
-          "med_us": 198.8159,
-          "iqr_us_pct": 10.02,
+          "med_us": 192.3034,
+          "iqr_us_pct": 0.48,
           "golden": "7fe74b7442acd041",
           "bytes_per_iter": 479887.0
         }
@@ -822,20 +823,20 @@
       "canada_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 1598.8087,
-          "iqr_us_pct": 1.91,
+          "med_us": 1564.0772,
+          "iqr_us_pct": 0.29,
           "golden": "c6571715f790dcdd",
           "bytes_per_iter": 2251060.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 2046.3433,
-          "iqr_us_pct": 1.59,
+          "med_us": 2006.6183,
+          "iqr_us_pct": 0.82,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2251060.0
         },
         "Glaze defaults": {
-          "med_us": 2014.9835,
-          "iqr_us_pct": 2.44,
+          "med_us": 1988.2868,
+          "iqr_us_pct": 0.59,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2251060.0
         }
@@ -843,20 +844,20 @@
       "canada_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 2137.1597,
-          "iqr_us_pct": 3.46,
+          "med_us": 2123.017,
+          "iqr_us_pct": 0.43,
           "golden": "c6571715f790dcdd",
           "bytes_per_iter": 2090326.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 2278.676,
-          "iqr_us_pct": 3.27,
+          "med_us": 2245.9115,
+          "iqr_us_pct": 0.76,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2090234.0
         },
         "Glaze defaults": {
-          "med_us": 2265.2115,
-          "iqr_us_pct": 2.2,
+          "med_us": 2241.5217,
+          "iqr_us_pct": 0.43,
           "golden": "e168927a6fc2b985",
           "bytes_per_iter": 2090234.0
         }
@@ -864,20 +865,20 @@
       "licenses_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 64.2662,
-          "iqr_us_pct": 2.35,
+          "med_us": 60.9861,
+          "iqr_us_pct": 0.82,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 91245.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 74.9542,
-          "iqr_us_pct": 2.67,
+          "med_us": 74.3836,
+          "iqr_us_pct": 0.58,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 91245.0
         },
         "Glaze defaults": {
-          "med_us": 75.0389,
-          "iqr_us_pct": 2.62,
+          "med_us": 74.615,
+          "iqr_us_pct": 1.15,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 91245.0
         }
@@ -885,20 +886,20 @@
       "licenses_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 8.5404,
-          "iqr_us_pct": 2.63,
+          "med_us": 8.4693,
+          "iqr_us_pct": 0.59,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 39934.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 19.1345,
-          "iqr_us_pct": 1.24,
+          "med_us": 19.2334,
+          "iqr_us_pct": 1.09,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 39934.0
         },
         "Glaze defaults": {
-          "med_us": 18.8387,
-          "iqr_us_pct": 2.13,
+          "med_us": 18.1978,
+          "iqr_us_pct": 0.84,
           "golden": "6a04c9ea8f9b1a86",
           "bytes_per_iter": 39934.0
         }
@@ -906,20 +907,20 @@
       "person_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 0.2367,
-          "iqr_us_pct": 9.66,
+          "med_us": 0.2306,
+          "iqr_us_pct": 1.58,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 523.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.2837,
-          "iqr_us_pct": 15.23,
+          "med_us": 0.2637,
+          "iqr_us_pct": 0.48,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 523.0
         },
         "Glaze defaults": {
-          "med_us": 0.2743,
-          "iqr_us_pct": 8.16,
+          "med_us": 0.2541,
+          "iqr_us_pct": 0.35,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 523.0
         }
@@ -927,20 +928,20 @@
       "person_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 0.0694,
-          "iqr_us_pct": 4.59,
+          "med_us": 0.0668,
+          "iqr_us_pct": 0.7,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 233.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.1249,
-          "iqr_us_pct": 1.96,
+          "med_us": 0.1221,
+          "iqr_us_pct": 0.76,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 233.0
         },
         "Glaze defaults": {
-          "med_us": 0.1239,
-          "iqr_us_pct": 1.11,
+          "med_us": 0.1211,
+          "iqr_us_pct": 0.21,
           "golden": "4accbdf54370341e",
           "bytes_per_iter": 233.0
         }
@@ -948,20 +949,20 @@
       "record2_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 237.3785,
-          "iqr_us_pct": 2.57,
+          "med_us": 233.1784,
+          "iqr_us_pct": 0.71,
           "golden": "c0303539d39bd57b",
           "bytes_per_iter": 348353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 245.0636,
-          "iqr_us_pct": 1.24,
+          "med_us": 240.423,
+          "iqr_us_pct": 0.51,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         },
         "Glaze defaults": {
-          "med_us": 244.045,
-          "iqr_us_pct": 1.08,
+          "med_us": 239.7177,
+          "iqr_us_pct": 0.41,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         }
@@ -969,20 +970,20 @@
       "record2_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 234.465,
-          "iqr_us_pct": 12.64,
+          "med_us": 224.19,
+          "iqr_us_pct": 0.62,
           "golden": "c0303539d39bd57b",
           "bytes_per_iter": 348353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 295.6757,
-          "iqr_us_pct": 17.48,
+          "med_us": 287.3208,
+          "iqr_us_pct": 0.41,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         },
         "Glaze defaults": {
-          "med_us": 301.7487,
-          "iqr_us_pct": 11.05,
+          "med_us": 287.1583,
+          "iqr_us_pct": 0.57,
           "golden": "3331aa6f19fba6e3",
           "bytes_per_iter": 333353.0
         }
@@ -990,20 +991,20 @@
       "record16_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 1401.22,
-          "iqr_us_pct": 11.71,
+          "med_us": 1359.6002,
+          "iqr_us_pct": 0.61,
           "golden": "aac06e5bf1d4e54b",
           "bytes_per_iter": 2288353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 3104.1545,
-          "iqr_us_pct": 4.68,
+          "med_us": 3015.5468,
+          "iqr_us_pct": 1.53,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         },
         "Glaze defaults": {
-          "med_us": 3173.0442,
-          "iqr_us_pct": 8.48,
+          "med_us": 3021.3067,
+          "iqr_us_pct": 0.55,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         }
@@ -1011,20 +1012,20 @@
       "record16_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 802.2013,
-          "iqr_us_pct": 5.68,
+          "med_us": 769.4676,
+          "iqr_us_pct": 0.75,
           "golden": "aac06e5bf1d4e54b",
           "bytes_per_iter": 2288353.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 2516.1981,
-          "iqr_us_pct": 3.82,
+          "med_us": 2448.2706,
+          "iqr_us_pct": 0.64,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         },
         "Glaze defaults": {
-          "med_us": 2500.4641,
-          "iqr_us_pct": 3.33,
+          "med_us": 2441.2789,
+          "iqr_us_pct": 0.43,
           "golden": "b94c3767ff02f743",
           "bytes_per_iter": 1993353.0
         }
@@ -1032,20 +1033,20 @@
       "telemetry_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 1.4644,
-          "iqr_us_pct": 53.99,
+          "med_us": 1.4482,
+          "iqr_us_pct": 0.64,
           "golden": "42625b102d7e51a2",
           "bytes_per_iter": 1850.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 1.7645,
-          "iqr_us_pct": 32.8,
+          "med_us": 1.7001,
+          "iqr_us_pct": 0.98,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         },
         "Glaze defaults": {
-          "med_us": 1.6289,
-          "iqr_us_pct": 2.73,
+          "med_us": 1.568,
+          "iqr_us_pct": 0.42,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         }
@@ -1053,20 +1054,20 @@
       "telemetry_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 0.8486,
-          "iqr_us_pct": 2.08,
+          "med_us": 0.8289,
+          "iqr_us_pct": 0.67,
           "golden": "42625b102d7e51a2",
           "bytes_per_iter": 1850.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 1.5315,
-          "iqr_us_pct": 2.93,
+          "med_us": 1.5083,
+          "iqr_us_pct": 0.33,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         },
         "Glaze defaults": {
-          "med_us": 1.5457,
-          "iqr_us_pct": 5.42,
+          "med_us": 1.5118,
+          "iqr_us_pct": 0.5,
           "golden": "600fb1c1df185a5c",
           "bytes_per_iter": 1848.0
         }
@@ -1074,20 +1075,20 @@
       "fanuc_rmi_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 0.9373,
-          "iqr_us_pct": 3.18,
+          "med_us": 1.0369,
+          "iqr_us_pct": 0.85,
           "golden": "145120d8d07d4630",
           "bytes_per_iter": 992.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 1.0897,
-          "iqr_us_pct": 3.47,
+          "med_us": 1.0197,
+          "iqr_us_pct": 2.19,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         },
         "Glaze defaults": {
-          "med_us": 0.9699,
-          "iqr_us_pct": 3.92,
+          "med_us": 0.9352,
+          "iqr_us_pct": 0.83,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         }
@@ -1095,20 +1096,20 @@
       "fanuc_rmi_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 0.2773,
-          "iqr_us_pct": 1.42,
+          "med_us": 0.2665,
+          "iqr_us_pct": 0.91,
           "golden": "145120d8d07d4630",
           "bytes_per_iter": 992.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.6816,
-          "iqr_us_pct": 0.66,
+          "med_us": 0.6788,
+          "iqr_us_pct": 0.85,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         },
         "Glaze defaults": {
-          "med_us": 0.686,
-          "iqr_us_pct": 1.08,
+          "med_us": 0.6843,
+          "iqr_us_pct": 0.85,
           "golden": "a8d0d42bcbe47ff2",
           "bytes_per_iter": 966.0
         }
@@ -1116,20 +1117,20 @@
       "fanuc_rmi_probe_miss": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 2.0446,
-          "iqr_us_pct": 5.14,
+          "med_us": 2.176,
+          "iqr_us_pct": 0.46,
           "golden": "80ddc6a46a54a51e",
           "bytes_per_iter": 3130.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.3193,
-          "iqr_us_pct": 12.79,
+          "med_us": 0.2956,
+          "iqr_us_pct": 2.29,
           "golden": "e363ca67a50a34d7",
           "bytes_per_iter": 3060.0
         },
         "Glaze defaults": {
-          "med_us": 0.3072,
-          "iqr_us_pct": 11.11,
+          "med_us": 0.297,
+          "iqr_us_pct": 2.49,
           "golden": "e363ca67a50a34d7",
           "bytes_per_iter": 3060.0
         }
@@ -1137,20 +1138,20 @@
       "wolf_config_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 10.1132,
-          "iqr_us_pct": 1.36,
+          "med_us": 9.7368,
+          "iqr_us_pct": 0.8,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 12.2637,
-          "iqr_us_pct": 1.24,
+          "med_us": 12.0382,
+          "iqr_us_pct": 0.94,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze defaults": {
-          "med_us": 12.1612,
-          "iqr_us_pct": 2.3,
+          "med_us": 11.9383,
+          "iqr_us_pct": 0.76,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         }
@@ -1158,20 +1159,20 @@
       "wolf_config_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 4.4162,
-          "iqr_us_pct": 1.11,
+          "med_us": 4.2312,
+          "iqr_us_pct": 0.72,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 4.6784,
-          "iqr_us_pct": 1.48,
+          "med_us": 4.6035,
+          "iqr_us_pct": 0.61,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         },
         "Glaze defaults": {
-          "med_us": 4.6482,
-          "iqr_us_pct": 1.39,
+          "med_us": 4.6414,
+          "iqr_us_pct": 0.61,
           "golden": "20a967f066ae0d87",
           "bytes_per_iter": 15046.0
         }
@@ -1179,20 +1180,20 @@
       "wolf_openapi_build": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 429.4033,
-          "iqr_us_pct": 4.38,
+          "med_us": 374.4391,
+          "iqr_us_pct": 1.67,
           "golden": "5506a836100d5ccb",
           "bytes_per_iter": 25059.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 448.9529,
-          "iqr_us_pct": 6.89,
+          "med_us": 435.0564,
+          "iqr_us_pct": 1.16,
           "golden": "2f33c85e9c518b22",
           "bytes_per_iter": 37109.0
         },
         "Glaze defaults": {
-          "med_us": 404.5507,
-          "iqr_us_pct": 5.75,
+          "med_us": 394.9278,
+          "iqr_us_pct": 1.55,
           "golden": "d384fd502f7c62e8",
           "bytes_per_iter": 33198.0
         }
@@ -1200,20 +1201,20 @@
       "wolf_api_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 20.4054,
-          "iqr_us_pct": 1.57,
+          "med_us": 20.2532,
+          "iqr_us_pct": 1.32,
           "golden": "ea903b59eeb20b95",
           "bytes_per_iter": 17677.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 21.9958,
-          "iqr_us_pct": 1.65,
+          "med_us": 21.7777,
+          "iqr_us_pct": 1.32,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         },
         "Glaze defaults": {
-          "med_us": 21.8874,
-          "iqr_us_pct": 1.42,
+          "med_us": 21.2016,
+          "iqr_us_pct": 1.24,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         }
@@ -1221,20 +1222,20 @@
       "wolf_api_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 5.1774,
-          "iqr_us_pct": 2.49,
+          "med_us": 5.0151,
+          "iqr_us_pct": 0.8,
           "golden": "ea903b59eeb20b95",
           "bytes_per_iter": 17677.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 6.8042,
-          "iqr_us_pct": 2.53,
+          "med_us": 6.8079,
+          "iqr_us_pct": 0.98,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         },
         "Glaze defaults": {
-          "med_us": 6.8873,
-          "iqr_us_pct": 1.75,
+          "med_us": 6.7781,
+          "iqr_us_pct": 1.08,
           "golden": "6d7865d06e0861dd",
           "bytes_per_iter": 17553.0
         }
@@ -1242,20 +1243,20 @@
       "moqx_schema_generic_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 101.3639,
-          "iqr_us_pct": 7.22,
+          "med_us": 104.8014,
+          "iqr_us_pct": 0.79,
           "golden": "78a571f33c529d04",
           "bytes_per_iter": 84620.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 124.3292,
-          "iqr_us_pct": 2.93,
+          "med_us": 121.7163,
+          "iqr_us_pct": 1.21,
           "golden": "78a571f33c529d04",
           "bytes_per_iter": 84620.0
         },
         "Glaze defaults": {
-          "med_us": 130.0547,
-          "iqr_us_pct": 7.21,
+          "med_us": 127.7521,
+          "iqr_us_pct": 0.98,
           "golden": "78a571f33c529d04",
           "bytes_per_iter": 84620.0
         }
@@ -1263,20 +1264,20 @@
       "holoscan_generic_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 223.0412,
-          "iqr_us_pct": 4.71,
+          "med_us": 220.2138,
+          "iqr_us_pct": 1.64,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 90144.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 272.4171,
-          "iqr_us_pct": 5.39,
+          "med_us": 267.8188,
+          "iqr_us_pct": 2.03,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 90144.0
         },
         "Glaze defaults": {
-          "med_us": 281.0526,
-          "iqr_us_pct": 5.0,
+          "med_us": 276.8121,
+          "iqr_us_pct": 1.34,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 90144.0
         }
@@ -1284,20 +1285,20 @@
       "holoscan_generic_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 31.2012,
-          "iqr_us_pct": 3.61,
+          "med_us": 30.4123,
+          "iqr_us_pct": 1.8,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 63098.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 57.5617,
-          "iqr_us_pct": 4.56,
+          "med_us": 56.512,
+          "iqr_us_pct": 0.53,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 63098.0
         },
         "Glaze defaults": {
-          "med_us": 57.7635,
-          "iqr_us_pct": 3.15,
+          "med_us": 56.2618,
+          "iqr_us_pct": 0.62,
           "golden": "b2a7141620ed7a49",
           "bytes_per_iter": 63098.0
         }
@@ -1305,20 +1306,20 @@
       "holoscan_generic_lookup": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 2.7804,
-          "iqr_us_pct": 1.4,
+          "med_us": 2.7766,
+          "iqr_us_pct": 0.67,
           "golden": "5113e3bcf8f507fe",
           "bytes_per_iter": 6168.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 3.8724,
-          "iqr_us_pct": 2.37,
+          "med_us": 3.8236,
+          "iqr_us_pct": 1.17,
           "golden": "083fa24bd7e41b87",
           "bytes_per_iter": 6168.0
         },
         "Glaze defaults": {
-          "med_us": 3.8296,
-          "iqr_us_pct": 2.11,
+          "med_us": 3.7801,
+          "iqr_us_pct": 1.2,
           "golden": "083fa24bd7e41b87",
           "bytes_per_iter": 6168.0
         }
@@ -1326,20 +1327,20 @@
       "glaze_obj_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 0.7186,
-          "iqr_us_pct": 3.6,
+          "med_us": 0.7406,
+          "iqr_us_pct": 0.56,
           "golden": "71ede48e54e6121e",
           "bytes_per_iter": 671.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.8805,
-          "iqr_us_pct": 3.24,
+          "med_us": 0.8695,
+          "iqr_us_pct": 2.49,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 671.0
         },
         "Glaze defaults": {
-          "med_us": 0.8555,
-          "iqr_us_pct": 1.78,
+          "med_us": 0.8396,
+          "iqr_us_pct": 0.48,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 671.0
         }
@@ -1347,20 +1348,20 @@
       "glaze_obj_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 0.6045,
-          "iqr_us_pct": 1.66,
+          "med_us": 0.5722,
+          "iqr_us_pct": 1.17,
           "golden": "71ede48e54e6121e",
           "bytes_per_iter": 748.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 0.7088,
-          "iqr_us_pct": 1.33,
+          "med_us": 0.7035,
+          "iqr_us_pct": 1.39,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 670.0
         },
         "Glaze defaults": {
-          "med_us": 0.7146,
-          "iqr_us_pct": 0.57,
+          "med_us": 0.7128,
+          "iqr_us_pct": 0.79,
           "golden": "23daf375edca0fd8",
           "bytes_per_iter": 670.0
         }
@@ -1368,20 +1369,20 @@
       "glaze_abc_read": {
         "direction": "read",
         "Without yyjson": {
-          "med_us": 81.3171,
-          "iqr_us_pct": 1.87,
+          "med_us": 79.4647,
+          "iqr_us_pct": 0.97,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 99.0277,
-          "iqr_us_pct": 1.88,
+          "med_us": 98.5279,
+          "iqr_us_pct": 0.6,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze defaults": {
-          "med_us": 93.7649,
-          "iqr_us_pct": 1.85,
+          "med_us": 93.2057,
+          "iqr_us_pct": 0.79,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         }
@@ -1389,20 +1390,20 @@
       "glaze_abc_write": {
         "direction": "write",
         "Without yyjson": {
-          "med_us": 37.2188,
-          "iqr_us_pct": 0.63,
+          "med_us": 35.1973,
+          "iqr_us_pct": 0.56,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze with missing-key checks": {
-          "med_us": 58.2239,
-          "iqr_us_pct": 0.83,
+          "med_us": 55.9714,
+          "iqr_us_pct": 0.68,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         },
         "Glaze defaults": {
-          "med_us": 62.2063,
-          "iqr_us_pct": 0.8,
+          "med_us": 60.1404,
+          "iqr_us_pct": 0.32,
           "golden": "b966a3d5be20f540",
           "bytes_per_iter": 101297.0
         }
