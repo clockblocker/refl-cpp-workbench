@@ -19,6 +19,78 @@ refl-wb --help
 refl-wb list
 ```
 
+## JSON impact reports
+
+Use `refl-wb json-impact` on Linux or WSL with Git, Clang, CMake, Ninja and
+`taskset`. It exports the reflect-cpp commits, a [pinned benchmark
+harness](https://github.com/clockblocker/refl-cpp-workbench/tree/602249adc60bdd250505367837bfa1d004a60a49/benchmarks/json-maxxing)
+and pinned consumer headers into a temporary directory. Missing dependencies
+are fetched on demand. Local edits in the source checkouts stay out of the run.
+
+```bash
+refl-wb fetch --tier 0 --refresh
+refl-wb json-impact run origin/perf/json-zero-yyjson --vs origin/main \
+  --before-label origin/main --after-label '#356 without yyjson' \
+  --require-native --core 0 --out results/json-comparison
+
+# Regenerate both themes and interactive reports without compiling again
+refl-wb json-impact render results/json-comparison
+
+# Add the revision that compiled both JSON engines (#353)
+refl-wb json-impact run origin/perf/json-zero-yyjson --vs origin/main \
+  --two-engines origin/perf/json-fast-error-and-micro \
+  --before-label origin/main --after-label '#356 without yyjson' \
+  --core 0 --out results/json-three
+refl-wb json-impact render results/json-three
+```
+
+All refs must resolve in the workbench mirror or a local Git repository
+supplied with `--repo`. Use a new output directory for each run. Omit
+`--require-native` for candidates that still use yyjson. To run a short local
+check, pass `--repeats 1 --rounds 3`.
+
+The run saves revision labels for the overview charts and HTML reports.
+The SVG descriptions and both HTML reports include the measured commit IDs.
+Pass `--before-label` or `--after-label` to `render` to override a label for one export.
+
+The `site/` subdirectory contains the files to publish. The CLI keeps them local.
+
+| Output | What it measures |
+| --- | --- |
+| `downstream-{light,dark}.svg` | Compilation of one benchmark translation unit per project and JSON runtime on 19 cases from slang-server, FANUC, Wolf and moqx. The harness uses project headers and isolated fixtures, including standalone Wolf API types. The results apply to the isolated workloads. |
+| `reflect-cpp-{light,dark}.svg` | Clean static library build, compile time for the JSON benchmark translation unit, and read/write speedups on six reflect-cpp datasets. |
+| `grid.html` | Interactive bssan template costs for the JSON benchmark translation unit. |
+| `graph.html` | Interactive bssan header dependencies for both revisions with the standard workbench C++20 exclusions. |
+| `measurements.json` | Git revisions, input pins, compiler, host, per-run timings, verification hashes and chart values. |
+| `40-workloads.md` with `--two-engines` | Three rows of speedups, serial compile times and object sizes across all eight benchmark files. |
+| `compile_matrix_{wide,inrepo}` with `--two-engines` | Clang and GCC compile time, peak memory and object size for all three revisions. Each matrix includes JSON and dark and light SVGs. |
+
+`--two-engines` requires `g++`, the `bssan` CLI and a tip without yyjson.
+It rotates the order of the three revisions across builds. The opening charts
+and interactive reports still compare the baseline and tip. The suite table
+uses the median of each revision's per-build totals, excluding the library
+build and link. The separate compiler matrices measure each translation unit
+once per compiler and revision. Both use C++20 with GCC `-O2`. Clang uses
+`-O2` for the nested and wide structs and `-O3` for the three JSON workloads.
+
+By default, the harness runs three clean, single-core build pairs in alternating
+order. Build times are medians. Library wall time comes from the Ninja log and
+excludes CMake configuration. Benchmark files use C++20, Clang `-O3` and the
+allocating JSON write API. Each build interleaves 30 rounds. A case's speedup
+is the median of the paired baseline/candidate latency ratios, then the median
+across builds. Each group uses the geometric mean of its case speedups. A
+value above 1× means the candidate ran faster. A negative compile-time change
+means it compiled faster. The command also prints the largest median
+interquartile range of the paired speedups in each group. Check noisy cases
+in the receipts before publishing a comparison.
+
+The runner requires successful checks and matching harness hashes for all
+40 cases before rendering. Some checks normalize results, including the Wolf
+OpenAPI schema. The runtime charts exclude the generic-only Holoscan replay,
+synthetic telemetry and Glaze examples. The timed benchmark file
+`suite_official.cpp` also compiles the telemetry fixture. Keep the entire run
+directory for offline regeneration, including the bssan inputs and logs.
+
 ## Common Presets
 
 | Command | Typical Time | What It Runs | Defaults |

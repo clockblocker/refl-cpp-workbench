@@ -92,6 +92,7 @@ Presets (start here):
                         (alias: battle; add --parallel-targets for fast correctness sweeps)
   tracked-bench         Automated tracked A/B + interleaved receipts, GitHub issue publishing & PR sync
   bssan [candidate]     HeaderBS & compile-time pitfall sanitizer (includes, hygiene, AST/symbol bloat)
+  json-impact           Compare two or three reflect-cpp revisions and generate JSON benchmark charts and bssan reports
 
 Setup & Discovery:
   doctor                Check host CPUs, RAM, disk, compilers, and caches
@@ -1113,6 +1114,12 @@ def cmd_queue(args: argparse.Namespace) -> int:
     return 2
 
 
+def cmd_json_impact(args: argparse.Namespace) -> int:
+    from workbench.json_impact import command
+
+    return command(args, _work_dir(args), _results_dir(args))
+
+
 def cmd_bssan(args: argparse.Namespace) -> int:
     import shutil
 
@@ -1569,6 +1576,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--work-dir", help="Override .work directory location")
     p.add_argument("--results-dir", help="Override gitignored results/ output root directory")
     sub = p.add_subparsers(dest="cmd", metavar="<command>")
+
+    from workbench.json_impact import add_parser as add_json_impact_parser
+
+    add_json_impact_parser(sub, cmd_json_impact)
 
     for preset in PRESETS.values():
         _add_preset_subparser(sub, preset)
