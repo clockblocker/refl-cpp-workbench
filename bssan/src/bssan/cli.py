@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -63,7 +64,12 @@ Commands:
                                         dep-hash cached by default; --no-cache to bypass), Pass 3
                                         AST/ELF/Peak-RSS/Parse-Inst-BE & smells (--json - for stdout)
   bssan trace <tu|trace.json|->         Deep interval-stack SELF/inclusive template & LLVM backend
-                                        OptFunction/RunPass profile (--vs, --ladder, -p, --svg, --grid-html)
+                                        OptFunction/RunPass profile + cross-stage family_attribution
+                                        (--vs, --ladder, -p, --svg, --grid-html)
+  bssan trace after.json --vs before.json --json -
+                                        Read family_attribution (cross-stage) and family_diffs for costs,
+                                        counts, per-event cost and units. A null value or delta means a
+                                        stage or side did not record that family (not zero).
   bssan matrix --refs a=ref,b=ref       Single-threaded (-j1) wall/RSS/.o/AST comparison with
                                         -fsyntax-only preflight, per-row checkpointing, --merge/--only
                                         (pass --suite-header <hdr>, --tu <f> --suite none, or --suite-kind rfl)
@@ -83,7 +89,8 @@ Qualitative Verification Rules:
   - Start with `bssan build <build_dir>` to spot long-pole TUs and idle tails before profiling a single TU.
   - Always separate Parse (Total Source), Inst (InstantiateClass+Function), and Backend (Opt/CodeGen)
     before optimizing; cutting headers does not fix backend-dominated codegen and vice versa.
-  - Prefer deterministic counters (PP LOC, AST bytes, ClsTpl, MaxCFG, .o/.text/.strtab) for A/B
+  - MaxCFG counts Sema AST blocks. Check OptFunction and emitted symbols for actual backend impact.
+  - Prefer deterministic counters (PP LOC, AST bytes, ClsTpl, .o/.text/.strtab) for A/B
     decisions; treat wall-clock timings as noisy unless measured single-threaded (-j1).
   - Use `what-if-drop` and Pass 1 cut-edge dominators before refactoring headers to confirm a
     single edge actually dominates transitive bloat rather than being re-included via a sibling.
@@ -233,6 +240,44 @@ def run_scan_cli(argv: list[str], *, prog: str = "bssan") -> int:
     return 1 if violations else 0
 
 
+def _find_chromium() -> str | None:
+    """Prefer a configured executable, then system and locally installed browsers."""
+    if os.environ.get("BSSAN_CHROME"):
+        return os.environ["BSSAN_CHROME"]
+    for name in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable",
+                 "chrome", "chrome-headless-shell", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
+
+    home = Path.home()
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache")
+    candidates = []
+    if sys.platform == "darwin":
+        cache = home / "Library/Caches"
+        for app in ("Google Chrome", "Chromium", "Microsoft Edge"):
+            candidates.append(Path("/Applications") / f"{app}.app/Contents/MacOS" / app)
+    elif sys.platform == "win32":
+        cache = Path(os.environ.get("LOCALAPPDATA") or home / "AppData/Local")
+        for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            if os.environ.get(key):
+                root = Path(os.environ[key])
+                candidates.extend([root / "Google/Chrome/Application/chrome.exe",
+                                   root / "Microsoft/Edge/Application/msedge.exe"])
+
+    playwright = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or cache / "ms-playwright")
+    for pattern in ("chromium_headless_shell-*/chrome-*/chrome-headless-shell",
+                    "chromium_headless_shell-*/chrome-*/chrome-headless-shell.exe",
+                    "chromium_headless_shell-*/chrome-*/headless_shell",
+                    "chromium_headless_shell-*/chrome-*/headless_shell.exe",
+                    "chromium-*/chrome-*/chrome", "chromium-*/chrome-*/chrome.exe",
+                    "chromium-*/chrome-*/*.app/Contents/MacOS/Google Chrome for Testing"):
+        candidates.extend(sorted(playwright.glob(pattern), reverse=True))
+    shells = home / ".t3/tools/chrome-headless-shell"
+    candidates.extend(sorted(shells.glob("*/*/chrome-headless-shell"), reverse=True))
+    return next((str(p) for p in candidates if p.is_absolute() and p.is_file() and os.access(p, os.X_OK)), None)
+
+
 def run_explore_cli(argv: list[str], *, prog: str = "bssan explore") -> int:
     ap = argparse.ArgumentParser(
         prog=prog,
@@ -267,7 +312,10 @@ def run_explore_cli(argv: list[str], *, prog: str = "bssan explore") -> int:
         if args.save_state.resolve() == args.report.resolve():
             ap.error("--save-state cannot overwrite the HTML report")
         cmd.extend(["--save-state", str(args.save_state)])
-    return subprocess.run(cmd).returncode
+    chrome = _find_chromium()
+    if not chrome:
+        ap.error("install Chromium or set BSSAN_CHROME to the browser executable")
+    return subprocess.run(cmd, env={**os.environ, "BSSAN_CHROME": chrome}).returncode
 
 
 def run_guide_cli() -> int:

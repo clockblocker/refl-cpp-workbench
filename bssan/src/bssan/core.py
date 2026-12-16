@@ -2685,6 +2685,7 @@ def inspect_object_symbols(
     clang: str,
     top_n: int = 8,
     *,
+    all_families: bool = False,
     timeout_s: float | None = 30.0,
 ) -> dict[str, Any]:
     """Deterministic `.o` bloat & quadratic mangled-symbol-name analyzer."""
@@ -2714,6 +2715,10 @@ def inspect_object_symbols(
 
     raw_lines = p_raw.stdout.splitlines()
     dem_lines = p_dem.stdout.splitlines()
+    # Never attach a size to the wrong family if one listing was truncated
+    # or the tool sorted the demangled symbols differently.
+    if len(raw_lines) != len(dem_lines):
+        return out
 
     total_mangled_bytes = 0
     max_mangled_len = 0
@@ -2727,12 +2732,14 @@ def inspect_object_symbols(
         if len(rparts) < 3 or len(dparts) < 3:
             continue
         if len(rparts) == 4:
+            if len(dparts) != 4 or rparts[:3] != dparts[:3]:
+                return out
             try:
                 sz = int(rparts[1], 16)
             except ValueError:
-                sz = 0
+                return out
             stype, mname = rparts[2], rparts[3]
-            dname = dparts[3] if len(dparts) == 4 else mname
+            dname = dparts[3]
         else:
             sz = 0
             stype, mname = rparts[1], rparts[2]
@@ -2772,7 +2779,7 @@ def inspect_object_symbols(
             if vals[2] > 0
         ),
         key=lambda kv: (-kv[1][2], -kv[1][0], kv[0]),
-    )[: max(top_n, 25)]
+    )[: None if all_families else max(top_n, 25)]
 
     out.update(
         {

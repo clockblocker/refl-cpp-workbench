@@ -642,8 +642,9 @@ def compute_multi_diff(
                                 "cur": int(cv),
                                 "ratio": ratio,
                                 "summary": (
-                                    f"MaxCFG cliff (>2x regression) in {tu_name} [{labels[idx]}]: "
-                                    f"{int(base_v):,} -> {int(cv):,} blocks ({ratio:.2f}x)"
+                                    f"MaxCFG cliff (>2x Sema AST growth) in {tu_name} [{labels[idx]}]: "
+                                    f"{int(base_v):,} -> {int(cv):,} blocks ({ratio:.2f}x). "
+                                    "Check backend time and emitted code before attributing a slowdown."
                                 ),
                             }
                         )

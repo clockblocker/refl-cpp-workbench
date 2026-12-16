@@ -49,7 +49,7 @@ const copySelection = (() => {
   function command() {
     // Keep only restore inputs. Counts, paths and other computed data stay in the report.
     const state = window.bssanView.observe();
-    const keys = ['version', 'view', 'theme', 'mode', 'selected', 'segment', 'size',
+    const keys = ['version', 'view', 'theme', 'mode', 'selected', 'selectedIds', 'segment', 'selectedSegments', 'size',
                   'scale', 'display', 'rank', 'scope', 'sink', 'camera', 'canvas'];
     // Keep quotes in C++ IDs inside the JSON string, even when pasted into a shell.
     const json = JSON.stringify(state, keys.concat('x', 'y', 'k', 'width', 'height'))

@@ -43,6 +43,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .attribution import attribute_families
+from .attribution_report import format_attribution_section
+from .families import METRICS, family_values, has_symbol_sizes
+
 SCHEMA_VERSION = 1
 DEFAULT_TIMEOUT_S = 120.0
 
@@ -637,15 +641,16 @@ def parse_time_trace(
     top_n: int = 12,
     display_roots: list[Path] | None = None,
     clang: str = "clang++",
+    all_families: bool = False,
 ) -> dict[str, Any]:
     """Parse Clang `-ftime-trace` JSON with interval-stack self/inclusive + LLVM backend profiling."""
     if not trace_path.is_file():
         return {}
     roots = list(display_roots or [])
     data = json.loads(trace_path.read_text(encoding="utf-8", errors="replace"))
-    events = data.get("traceEvents", [])
-    if not isinstance(events, list):
-        events = []
+    events = data.get("traceEvents") if isinstance(data, dict) else None
+    if not isinstance(events, list) or not events:
+        return {}
 
     def _valid_ts_num(v: Any) -> float | None:
         if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -871,15 +876,18 @@ def parse_time_trace(
     top_by_count = sorted(tpl_agg.items(), key=lambda kv: (-kv[1][0], -kv[1][1]))[:top_n]
     top_sources = sorted(src_agg.items(), key=lambda kv: kv[1][1], reverse=True)[:top_n]
 
-    top_fam_self = sorted(self_by_fam.items(), key=lambda kv: -kv[1][1])[:top_n]
-    top_fam_incl = sorted(outer_by_fam.items(), key=lambda kv: -kv[1][1])[:top_n]
+    # For comparisons and grids, rank after matching both traces. A top-N
+    # cutoff on either side would turn a rank change into a missing measurement.
+    family_limit = None if all_families else top_n
+    top_fam_self = sorted(self_by_fam.items(), key=lambda kv: -kv[1][1])[:family_limit]
+    top_fam_incl = sorted(outer_by_fam.items(), key=lambda kv: -kv[1][1])[:family_limit]
     top_fam_count = sorted(
         self_by_fam.items(), key=lambda kv: (-kv[1][0], -kv[1][1])
     )[:top_n]
 
-    # 3. LLVM Backend OptFunction (batch-demangled top 250 for family aggregation)
+    # 3. LLVM Backend OptFunction (group symbols after demangling)
     optfn_sorted = sorted(optfn_agg.items(), key=lambda kv: -kv[1][1])
-    demangle_pool_n = max(250, top_n)
+    demangle_pool_n = None if all_families else max(250, top_n)
     optfn_pool = optfn_sorted[:demangle_pool_n]
     dem_map = demangle_symbols([sym for sym, _ in optfn_pool], clang=clang)
 
@@ -911,10 +919,10 @@ def parse_time_trace(
             "family": shorten(fam, 130),
             "full_family": fam,
             "count": int(vals[0]),
-            "total_ms": round(vals[1] / 1000.0, 2),
+            "total_ms": _us_to_ms(vals[1]),
             "pct": _pct(vals[1] / 1000.0),
         }
-        for fam, vals in sorted(optfn_fam_agg.items(), key=lambda kv: -kv[1][1])[:top_n]
+        for fam, vals in sorted(optfn_fam_agg.items(), key=lambda kv: -kv[1][1])[:family_limit]
     ]
 
     top_run_passes = [
@@ -1008,7 +1016,7 @@ def parse_time_trace(
                 "family": shorten(f, 120),
                 "full_family": f,
                 "count": int(v[0]),
-                "self_ms": round(v[1] / 1000.0, 2),
+                "self_ms": _us_to_ms(v[1]),
                 "pct": _pct(v[1] / 1000.0),
             }
             for (k, f), v in top_fam_self
@@ -1020,7 +1028,7 @@ def parse_time_trace(
                 "full_family": f,
                 "outer_count": int(v[0]),
                 "total_count": int(self_by_fam[(k, f)][0]),
-                "inclusive_ms": round(v[1] / 1000.0, 2),
+                "inclusive_ms": _us_to_ms(v[1]),
                 "pct": _pct(v[1] / 1000.0),
             }
             for (k, f), v in top_fam_incl
@@ -1138,7 +1146,7 @@ def analyze_pass3_smells(
       1. `dual-path-instantiation`
       2. `std-tuple-recursive-blowup`
       3. `backend-dominated-codegen`
-      4. `max-cfg-cliff` (`MaxCFG > 500` LLVM RegAlloc/ISel cliff proxy)
+      4. `max-cfg-cliff` (`MaxCFG > 500` Sema AST block count, before folding)
       5. `lambda-pack-explosion` (`::operator()` closure family instantiated >50x)
     """
     tr = trace or {}
@@ -1463,6 +1471,7 @@ def compile_and_trace_tu(
     display_roots: list[Path] | None = None,
     timeout_s: float | None = DEFAULT_TIMEOUT_S,
     label_override: str | None = None,
+    all_families: bool = False,
 ) -> dict[str, Any]:
     """Compile a single TU with -print-stats, -ftime-trace, Peak RSS, and ELF inspection."""
     from .core import inspect_object_symbols, parse_clang_print_stats
@@ -1531,10 +1540,10 @@ def compile_and_trace_tu(
 
         ast_stats = parse_clang_print_stats(proc.stderr)
         trace = parse_time_trace(
-            trace_path, top_n=top_n, display_roots=roots, clang=clang
+            trace_path, top_n=top_n, display_roots=roots, clang=clang, all_families=all_families
         )
         obj = inspect_object_symbols(
-            obj_path, clang, top_n=min(top_n, 10), timeout_s=timeout_s
+            obj_path, clang, top_n=min(top_n, 10), timeout_s=timeout_s, all_families=all_families
         )
         smells = analyze_pass3_smells(trace=trace, obj=obj, ast_stats=ast_stats)
         return {
@@ -1725,10 +1734,13 @@ def analyze_trace_json(
     clang: str = "clang++",
     top_n: int = 15,
     display_roots: list[Path] | None = None,
+    all_families: bool = False,
 ) -> dict[str, Any]:
     """Directly analyze an existing Clang `-ftime-trace` JSON file."""
     tp = trace_path.resolve()
-    trace = parse_time_trace(tp, top_n=top_n, display_roots=display_roots, clang=clang)
+    trace = parse_time_trace(
+        tp, top_n=top_n, display_roots=display_roots, clang=clang, all_families=all_families
+    )
     smells = analyze_pass3_smells(trace=trace)
     return {
         "schema_version": SCHEMA_VERSION,
@@ -1739,7 +1751,7 @@ def analyze_trace_json(
         "label": tp.name,
         "ok": bool(trace),
         "timed_out": False,
-        "error": "" if trace else f"Trace file not found or empty: {tp}",
+        "error": "" if trace else f"Expected a Clang JSON trace with non-empty traceEvents: {tp}",
         "timing": {},
         "ast_stats": {},
         "trace": trace,
@@ -1760,6 +1772,37 @@ def _fmt_delta_str(before: float | None, after: float | None) -> str:
         return ""
     sign = "+" if dp > 0 else ""
     return f" ({sign}{dp:.1f}%)"
+
+
+def compare_trace_families(
+    before: dict[str, Any], after: dict[str, Any]
+) -> dict[str, list[dict[str, Any]]]:
+    """Compare recorded values only. A missing event has no measurable delta."""
+    def rank(row: dict[str, Any]) -> tuple[bool, float, str, str]:
+        delta = row["delta"]
+        magnitude = abs(delta) if delta is not None else row["before"] or row["after"] or 0
+        return delta is None, -magnitude, row["kind"], row["family"]
+
+    diffs = {}
+    for mode in METRICS:
+        if mode == "elf" and not has_symbol_sizes(before, after):
+            continue
+        left, right = family_values(before, mode), family_values(after, mode)
+        rows = []
+        for key in left.keys() | right.keys():
+            bc, b = left.get(key, (None, None))
+            ac, a = right.get(key, (None, None))
+            if a == b and ac == bc:
+                continue
+            delta = round(a - b, 6) if b is not None and a is not None else None
+            rows.append({
+                "kind": key[0], "family": key[1],
+                "unit": "bytes" if mode == "elf" else "ms",
+                "before": b, "after": a, "before_cnt": bc, "after_cnt": ac,
+                "delta": delta, "pct": _pct_delta(b, a),
+            })
+        diffs[mode] = sorted(rows, key=rank)
+    return diffs
 
 
 def format_trace_report(
@@ -1796,85 +1839,39 @@ def format_trace_report(
     parse_ms, inst_ms, be_ms = extract_parse_inst_be_ms(tr)
     b_parse_ms, b_inst_ms, b_be_ms = extract_parse_inst_be_ms(b_tr) if before else (None, None, None)
 
-    def _diff_family_rows(
-        b_rows: list[dict[str, Any]],
-        a_rows: list[dict[str, Any]],
-        *,
-        key_fn: Any,
-        label_fn: Any,
-        val_key: str,
-        cnt_key: str = "count",
-        min_abs_delta: float = 1.0,
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        b_map: dict[Any, dict[str, Any]] = {}
-        a_map: dict[Any, dict[str, Any]] = {}
-        for r in b_rows:
-            k = key_fn(r)
-            if k not in b_map:
-                b_map[k] = r
-        for r in a_rows:
-            k = key_fn(r)
-            if k not in a_map:
-                a_map[k] = r
-        deltas_all: list[dict[str, Any]] = []
-        for k in set(b_map) | set(a_map):
-            br = b_map.get(k)
-            ar = a_map.get(k)
-            bv = float(br.get(val_key) or 0.0) if br else 0.0
-            av = float(ar.get(val_key) or 0.0) if ar else 0.0
-            dv = av - bv
-            if abs(dv) < min_abs_delta:
-                continue
-            deltas_all.append(
-                {
-                    "label": label_fn(ar or br),
-                    "before": bv,
-                    "after": av,
-                    "delta": dv,
-                    "before_cnt": int(br.get(cnt_key) or 0) if br else 0,
-                    "after_cnt": int(ar.get(cnt_key) or 0) if ar else 0,
-                    "pct": _pct_delta(bv, av) if bv > 0 else None,
-                }
-            )
-        regs = sorted(
-            (d for d in deltas_all if d["delta"] > 0), key=lambda d: (-d["delta"], d["label"])
-        )
-        wins = sorted(
-            (d for d in deltas_all if d["delta"] < 0), key=lambda d: (d["delta"], d["label"])
-        )
+    diffs = result.get("family_diffs") or (compare_trace_families(before, result) if before else {})
+    attribution = result.get("family_attribution")
+    if attribution is None:
+        attribution = attribute_families(result, before)
+    diff_cap = min(top_n, 8)
+    one_sided = []
+
+    def changes(mode: str, threshold: float) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        regs, wins = [], []
+        # Cap each metric independently so template rows cannot hide symbol bloat.
+        shown = 0
+        for r in diffs.get(mode, []):
+            delta = r["delta"]
+            name = r["family"]
+            if len(name) > 160:
+                name = name[:80] + "..." + name[-77:]
+            label = f"[{r['kind']}] {name}" if r["kind"] else name
+            if delta is None:
+                side = "after" if r["before"] is None else "before"
+                value = r[side]
+                if value >= threshold and shown < diff_cap:
+                    amount = f"{value:,} B" if mode == "elf" else f"{value:.2f} ms"
+                    one_sided.append((mode, side.title(), label, amount, r[side + "_cnt"]))
+                    shown += 1
+            elif abs(delta) >= threshold:
+                group = regs if delta > 0 else wins
+                if len(group) < diff_cap:
+                    group.append(dict(r, label=label))
         return regs, wins
 
-    fe_regs: list[dict[str, Any]] = []
-    fe_wins: list[dict[str, Any]] = []
-    opt_regs: list[dict[str, Any]] = []
-    opt_wins: list[dict[str, Any]] = []
-    elf_regs: list[dict[str, Any]] = []
-    elf_wins: list[dict[str, Any]] = []
-    if before:
-        fe_regs, fe_wins = _diff_family_rows(
-            b_tr.get("top_families_by_self_time") or [],
-            tr.get("top_families_by_self_time") or [],
-            key_fn=lambda r: (r.get("kind", ""), r.get("full_family") or r.get("family", "")),
-            label_fn=lambda r: f"[{r.get('kind', '')}] {shorten(r.get('family', ''), 88)}",
-            val_key="self_ms",
-            min_abs_delta=2.0,
-        )
-        opt_regs, opt_wins = _diff_family_rows(
-            b_tr.get("top_opt_function_families") or [],
-            tr.get("top_opt_function_families") or [],
-            key_fn=lambda r: r.get("family", ""),
-            label_fn=lambda r: shorten(r.get("family", ""), 95),
-            val_key="total_ms",
-            min_abs_delta=2.0,
-        )
-        elf_regs, elf_wins = _diff_family_rows(
-            b_obj.get("top_code_symbol_families") or [],
-            obj.get("top_code_symbol_families") or [],
-            key_fn=lambda r: r.get("full_family") or r.get("family", ""),
-            label_fn=lambda r: shorten(r.get("family", ""), 90),
-            val_key="total_code_bytes",
-            min_abs_delta=64.0,
-        )
+    fe_regs, fe_wins = changes("self", 2.0)
+    opt_regs, opt_wins = changes("optimizer", 2.0)
+    elf_regs, elf_wins = changes("elf", 64)
 
     if markdown:
         title = f"## BSSan Trace: `{label}`"
@@ -1931,7 +1928,13 @@ def format_trace_report(
                     )
             lines.append("")
 
-        def _md_table(heading: str, cols: list[str], rows: list[list[str]]) -> None:
+        attr_md = format_attribution_section(
+            attribution, is_vs=before is not None, top_n=top_n, markdown=True
+        )
+        if attr_md:
+            lines.append(attr_md)
+
+        def _md_table(heading: str, cols: list[str], rows: list[list[str]], *, limit: int | None = top_n) -> None:
             if not rows:
                 return
             lines.append(f"### {heading}")
@@ -1941,7 +1944,7 @@ def format_trace_report(
                 + " | ".join("---:" if idx > 0 else "---" for idx in range(len(cols)))
                 + " |"
             )
-            for r in rows[:top_n]:
+            for r in rows[:limit]:
                 lines.append("| " + " | ".join(r) + " |")
             lines.append("")
 
@@ -1956,7 +1959,7 @@ def format_trace_report(
                     f"{r['self_ms']:.1f}",
                     f"{r['pct']:.1f}%",
                 ]
-                for r in (tr.get("top_families_by_self_time") or [])
+                for r in (tr.get("top_families_by_self_time") or [])[:top_n]
             ],
         )
         _md_table(
@@ -1971,7 +1974,7 @@ def format_trace_report(
                     f"{r['inclusive_ms']:.1f}",
                     f"{r['pct']:.1f}%",
                 ]
-                for r in (tr.get("top_families_by_inclusive_time") or [])
+                for r in (tr.get("top_families_by_inclusive_time") or [])[:top_n]
             ],
         )
         _md_table(
@@ -1984,7 +1987,7 @@ def format_trace_report(
                     f"{r['total_ms']:.1f}",
                     f"{r['pct']:.1f}%",
                 ]
-                for r in (tr.get("top_opt_function_families") or [])
+                for r in (tr.get("top_opt_function_families") or [])[:top_n]
             ],
         )
         _md_table(
@@ -2010,24 +2013,24 @@ def format_trace_report(
             ],
         )
         if before:
-            md_diff_cap = min(top_n, 8)
             for heading, rows, unit in (
-                ("Biggest Frontend Template Regressions (SELF ms)", fe_regs[:md_diff_cap], "ms"),
-                ("Biggest Frontend Template Wins (SELF ms)", fe_wins[:md_diff_cap], "ms"),
-                ("Biggest Backend OptFunction Regressions (ms)", opt_regs[:md_diff_cap], "ms"),
-                ("Biggest Backend OptFunction Wins (ms)", opt_wins[:md_diff_cap], "ms"),
-                ("Biggest ELF Symbol Family Code Regressions", elf_regs[:md_diff_cap], "B"),
-                ("Biggest ELF Symbol Family Code Wins", elf_wins[:md_diff_cap], "B"),
+                ("Biggest Frontend Template Regressions (SELF ms)", fe_regs, "ms"),
+                ("Biggest Frontend Template Wins (SELF ms)", fe_wins, "ms"),
+                ("Biggest Backend OptFunction Regressions (ms)", opt_regs, "ms"),
+                ("Biggest Backend OptFunction Wins (ms)", opt_wins, "ms"),
+                ("Biggest ELF Symbol Family Code Regressions", elf_regs, "B"),
+                ("Biggest ELF Symbol Family Code Wins", elf_wins, "B"),
             ):
                 if not rows:
                     continue
                 if unit == "ms":
                     _md_table(
                         heading,
-                        ["Family", "Before", "After", "Delta"],
+                        ["Family", "Count", "Before", "After", "Delta"],
                         [
                             [
                                 f"`{r['label']}`",
+                                f"{fmt_int(r['before_cnt'])}->{fmt_int(r['after_cnt'])}",
                                 f"{r['before']:.1f} ms",
                                 f"{r['after']:.1f} ms",
                                 f"{r['delta']:+.1f} ms"
@@ -2043,7 +2046,7 @@ def format_trace_report(
                         [
                             [
                                 f"`{r['label']}`",
-                                f"{r['before_cnt']}->{r['after_cnt']}",
+                                f"{fmt_int(r['before_cnt'])}->{fmt_int(r['after_cnt'])}",
                                 fmt_kb(int(r["before"])),
                                 fmt_kb(int(r["after"])),
                                 f"{r['delta']:+.0f} B",
@@ -2051,6 +2054,14 @@ def format_trace_report(
                             for r in rows
                         ],
                     )
+            if one_sided:
+                _md_table(
+                    "Observed on one side only (delta unknown)",
+                    ["Metric", "Observed in", "Family", "Value", "Count"],
+                    [[mode, side, f"`{label}`", value, fmt_int(count)]
+                     for mode, side, label, value, count in one_sided],
+                    limit=None,
+                )
         if smells:
             lines.append("### Detected Pass 3 Smells")
             for sm in smells:
@@ -2139,6 +2150,12 @@ def format_trace_report(
                 f"  {ph:<36} {row['ms']:9.1f} ms ({row['pct']:5.1f}%){delta_txt}"
             )
 
+    attr_txt = format_attribution_section(
+        attribution, is_vs=before is not None, top_n=top_n, markdown=False, colors=c
+    )
+    if attr_txt:
+        lines.append(attr_txt)
+
     self_fams = tr.get("top_families_by_self_time") or []
     if self_fams:
         lines.append(
@@ -2192,7 +2209,7 @@ def format_trace_report(
     if opt_fams:
         lines.append(
             c.bold(
-                f"\nTop {min(top_n, len(opt_fams))} Backend OptFunction (by demangled family, top 250):"
+                f"\nTop {min(top_n, len(opt_fams))} Backend OptFunction (by demangled family):"
             )
         )
         for r in opt_fams[:top_n]:
@@ -2229,12 +2246,11 @@ def format_trace_report(
             lines.append(f"  {r['total_ms']:8.1f} ms ({r['count']:3d}x)  {r['file']}")
 
     if before:
-        diff_cap = min(top_n, 8)
         for heading, rows, col_fn in (
-            ("\nBiggest Frontend Template Regressions (SELF ms, Before -> After):", fe_regs[:diff_cap], c.red),
-            ("\nBiggest Frontend Template Wins (SELF ms, Before -> After):", fe_wins[:diff_cap], c.green),
-            ("\nBiggest Backend OptFunction Regressions (ms, Before -> After):", opt_regs[:diff_cap], c.red),
-            ("\nBiggest Backend OptFunction Wins (ms, Before -> After):", opt_wins[:diff_cap], c.green),
+            ("\nBiggest Frontend Template Regressions (SELF ms, Before -> After):", fe_regs, c.red),
+            ("\nBiggest Frontend Template Wins (SELF ms, Before -> After):", fe_wins, c.green),
+            ("\nBiggest Backend OptFunction Regressions (ms, Before -> After):", opt_regs, c.red),
+            ("\nBiggest Backend OptFunction Wins (ms, Before -> After):", opt_wins, c.green),
         ):
             if not rows:
                 continue
@@ -2243,12 +2259,12 @@ def format_trace_report(
                 dp_s = f" ({r['pct']:+.1f}%)" if r["pct"] is not None else ""
                 d_ms_s = f"{r['delta']:+8.1f} ms"
                 lines.append(
-                    f"  {col_fn(d_ms_s)}  "
+                    f"  {col_fn(d_ms_s)}  {fmt_int(r['before_cnt']):>4}->{fmt_int(r['after_cnt']):<4}x  "
                     f"({r['before']:7.1f} -> {r['after']:7.1f} ms{dp_s})  {r['label']}"
                 )
         for heading, rows, col_fn in (
-            ("\nBiggest ELF Symbol Family Code Regressions (Before -> After):", elf_regs[:diff_cap], c.red),
-            ("\nBiggest ELF Symbol Family Code Wins (Before -> After):", elf_wins[:diff_cap], c.green),
+            ("\nBiggest ELF Symbol Family Code Regressions (Before -> After):", elf_regs, c.red),
+            ("\nBiggest ELF Symbol Family Code Wins (Before -> After):", elf_wins, c.green),
         ):
             if not rows:
                 continue
@@ -2260,9 +2276,14 @@ def format_trace_report(
                     else f"{r['delta']:+.0f} B"
                 )
                 lines.append(
-                    f"  {col_fn(f'{db_s:>10}')}  {r['before_cnt']:>4}->{r['after_cnt']:<4}x  "
+                    f"  {col_fn(f'{db_s:>10}')}  {fmt_int(r['before_cnt']):>4}->{fmt_int(r['after_cnt']):<4}x  "
                     f"({fmt_kb(int(r['before']))} -> {fmt_kb(int(r['after']))})  {r['label']}"
                 )
+
+        if one_sided:
+            lines.append(c.bold("\nObserved on one side only (delta unknown):"))
+            for mode, side, name, amount, count in one_sided:
+                lines.append(f"  {mode:>9}  {side:>6}  {amount:>12}  {fmt_int(count):>5}x  {name}")
 
     if smells:
         lines.append(c.bold(c.red("\nDetected Pass 3 Smells:")))
@@ -2363,7 +2384,7 @@ def build_trace_parser(prog: str = "bssan trace") -> argparse.ArgumentParser:
     ap.add_argument(
         "--clang", default="clang++", help="clang++ executable (default: clang++)"
     )
-    ap.add_argument("--top", type=int, default=15, help="Rows in top-N tables (default: 15)")
+    ap.add_argument("--top", type=int, default=15, help="Rows per table (default: 15, up to 8 per change list or attribution section and 5 related lambdas). Matches all recorded families.")
     ap.add_argument(
         "--save-trace",
         type=Path,
@@ -2498,15 +2519,15 @@ def run_trace_cli(
 
         assert input_path is not None
 
-        parse_top = max(args.top, 1024) if args.grid_html else (
-            max(args.top, 60) if (args.vs or args.svg) else args.top
-        )
+        parse_top = max(args.top, 60) if (args.vs or args.svg) else args.top
+        # Match all recorded families before applying any display limits.
 
         if is_json:
             result = analyze_trace_json(
                 input_path,
                 clang=args.clang,
                 top_n=parse_top,
+                all_families=True,
                 display_roots=[Path.cwd().resolve()],
             )
             if args.vs:
@@ -2520,6 +2541,7 @@ def run_trace_cli(
                     vs_path,
                     clang=args.clang,
                     top_n=parse_top,
+                    all_families=True,
                     display_roots=[Path.cwd().resolve()],
                 )
         else:
@@ -2594,6 +2616,7 @@ def run_trace_cli(
                 extra_flags=extra_flags,
                 granularity=args.granularity,
                 top_n=parse_top,
+                all_families=True,
                 save_trace=args.save_trace,
                 display_roots=[*cand_includes, Path.cwd().resolve()],
                 timeout_s=args.timeout,
@@ -2610,6 +2633,7 @@ def run_trace_cli(
                         vs_p,
                         clang=args.clang,
                         top_n=parse_top,
+                        all_families=True,
                         display_roots=[Path.cwd().resolve()],
                     )
                 else:
@@ -2635,6 +2659,7 @@ def run_trace_cli(
                         extra_flags=extra_flags,
                         granularity=args.granularity,
                         top_n=parse_top,
+                        all_families=True,
                         save_trace=None,
                         display_roots=[*base_includes, Path.cwd().resolve()],
                         timeout_s=args.timeout,
@@ -2648,6 +2673,13 @@ def run_trace_cli(
     payload: dict[str, Any] = dict(result)
     if before_res is not None:
         payload["before"] = before_res
+        if not before_res.get("ok"):
+            payload.update(ok=False, error=f"Baseline failed: {before_res.get('error', '')}")
+        elif result.get("ok"):
+            payload["family_diffs"] = compare_trace_families(before_res, result)
+
+    if payload.get("ok"):
+        payload["family_attribution"] = attribute_families(result, before_res)
 
     if args.json_out:
         raw_json = json.dumps(payload, indent=2) + "\n"
@@ -2657,6 +2689,10 @@ def run_trace_cli(
             out_p = Path(args.json_out)
             out_p.parent.mkdir(parents=True, exist_ok=True)
             out_p.write_text(raw_json, encoding="utf-8")
+
+    if before_res is not None and not before_res.get("ok"):
+        print(f"error: baseline --vs failed:\n{before_res.get('error', '')}", file=sys.stderr)
+        return 1
 
     if args.svg and result.get("ok"):
         from .svg import render_trace_svg, write_svg_outputs
@@ -2684,7 +2720,7 @@ def run_trace_cli(
         )
         sys.stdout.write(
             format_trace_report(
-                result,
+                payload,
                 before=before_res,
                 top_n=args.top,
                 markdown=args.markdown,
@@ -2693,11 +2729,5 @@ def run_trace_cli(
         )
 
     if not result.get("ok"):
-        return 1
-    if before_res is not None and not before_res.get("ok"):
-        print(
-            f"error: baseline --vs failed:\n{before_res.get('error', '')}",
-            file=sys.stderr,
-        )
         return 1
     return 0

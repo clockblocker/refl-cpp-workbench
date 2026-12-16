@@ -35,7 +35,7 @@ bssan build build-after/ --vs build-before/ --svg build-diff.svg --theme both
 
 ### 3. Deep `-ftime-trace` & TU Profiler (`bssan trace <tu|trace.json|->`)
 - Computes interval-stack **exclusive (self) time** and **non-recursive inclusive time** per `(event, family)` across `InstantiateClass`, `InstantiateFunction`, `EvaluateAsConstantExpr`, `EvaluateAsRValue`, and `EvaluateAsBooleanCondition`.
-- Profiles LLVM backend `OptFunction` (batch-demangled specific symbols + top-250 family rollup), `RunPass`, `CodeGen Function`, and `Source` (`Parse / Inst / BE`).
+- Profiles LLVM backend `OptFunction`, `RunPass`, `CodeGen Function`, and `Source`. Comparisons and grids group all recorded optimizer symbols after demangling.
 - Supports stdin (`bssan trace -`), `-p/--cdb`, `--vs <before.json_or_ref>`, `--ladder` (`-O2` → `+ASan/UBSan` → `+gline+ASan/UBSan` → `+g+ASan/UBSan`), `--timeout`, and `--svg PATH --theme dark|light|both`.
 
 ```bash
@@ -43,7 +43,62 @@ bssan trace path/to/tu.cpp -p build/ --ladder
 bssan trace - -I include < snippet.cpp
 bssan trace after.json --vs before.json --svg trace-diff.svg --theme both
 bssan trace after.json --vs before.json --grid-html grid.html
+bssan trace after.json --vs before.json --json - | jq '.family_diffs.self[:5]'
+bssan trace after.json --vs before.json --json - | jq '[.family_attribution[] | select(.optimizer.delta > 0)] | sort_by(-.optimizer.delta)[:5]'
+bssan trace trace.json --json - | jq '[.family_attribution[] | select(.self and .optimizer)] | sort_by(-.self.after)[:5]'
 ```
+
+**Reading a comparison.** Supply raw Clang `-ftime-trace` files or compile a TU
+against two revisions. BSSan matches full family names and event kinds before
+ranking. A family moving from rank 60 to 61 keeps its measured cost.
+The terminal and Markdown tables show changes of at least 2 ms or 64 bytes,
+up to eight per list. Use `--top` to show fewer.
+
+The JSON `family_diffs` object records every change in cost or count, including
+small changes. Its lists are `self`, `inclusive`, `optimizer`, and, when both
+objects were inspected, `elf`. Each row includes the full family name, unit,
+before and after values and counts, delta, and percentage. A missing measurement
+leaves the delta and percentage null. Trace granularity can hide short events.
+Check the event counts to distinguish repeated work from a slower individual
+instantiation. MaxCFG measures Sema AST blocks, which can disappear during
+constant evaluation. Check optimizer time and emitted symbols before drawing
+conclusions about code generation.
+
+**Cross-stage family attribution.** The terminal and Markdown reports link a
+frontend family to LLVM `OptFunction` events and emitted ELF symbols. To see all
+three stages, compile the TU against both revisions. For example, to find the
+largest increases in emitted bytes and inspect the associated timings, run
+
+```bash
+bssan trace path/to/tu.cpp --repo . --target HEAD --vs HEAD~1 --json report.json
+jq '[.family_attribution[] | select(.elf.delta > 0)] | sort_by(-.elf.delta)[:5]' report.json
+```
+
+`family_attribution` keeps all recorded families before the report applies
+`--top`. The report interleaves the largest changes in each metric, with
+increases first. It shows up to eight families and five related lambdas.
+Each row includes the full `family`, frontend event `kind` (empty for
+backend-only rows), `match`, `related_to`, and four independent measurements.
+
+| Field | Total | Count |
+| --- | --- | --- |
+| `self` | Exclusive frontend ms | Recorded events |
+| `inclusive` | Non-recursive inclusive ms | Recorded events, including nested instances |
+| `optimizer` | LLVM optimization ms | OptFunction events, which may repeat for a symbol |
+| `elf` | Defined symbol bytes | Symbols |
+
+Each measurement preserves its source `family` and `unit`, totals (`before`,
+`after`, `delta`), counts (`before_cnt`, `after_cnt`), and averages per count
+(`before_avg`, `after_avg`, `avg_delta`). A missing stage or value is `null`.
+Single runs leave the baseline and deltas null. Raw Clang traces lack an
+object file, so they provide no ELF measurements.
+
+An `exact` or `normalized` match indicates a name association. Return types
+and parameter lists can differ across stages. Ambiguous candidates stay
+separate and carry `ambiguous`. A family with no counterpart is `unmatched`.
+A nested lambda can point to its enclosing frontend family through
+`related_to` while keeping its own measurements. Inlining and outlining can
+shift work between families. These associations alone cannot establish cause.
 
 The standalone template grid opens in Tokyo Night. Use the sliders button below
 the grid for trace details, view, ordering and theme. By default **Compare** shows shared
@@ -54,17 +109,33 @@ recorded on only one side. Its tint grows stronger with the square's size under
 larger time. **Change** ranks by absolute difference and puts unmatched families last.
 Press `/` to find a family or click a square to pin its measurements.
 
-The stacked bars sum the visible families using the selected timing metric.
+**LLVM** shows optimizer time per symbol family. **ELF** shows the sizes of
+defined symbols in bytes. These buttons appear when the data is available.
+Raw Clang traces lack object files, so use a TU with `--target` and `--vs` for
+an ELF comparison. With no selection the ELF header shows object file size,
+which also includes metadata and other sections.
+
+The stacked bars sum the visible families using the selected metric.
 Colors follow the grid legend. Muted segments show time reported on just one
 side. The difference above the bars is
-After minus Before. Inclusive times can overlap, so use the trace details for
+After minus Before. Inclusive times can overlap, so use the grid header for
 whole-file compile time. The larger total sets the bar scale. Both grid views
 use the largest family cost in either trace, even when it falls outside the grid.
 
-Hover a square to outline its slices in the bars. Hover a bar section to outline
-the families that contribute to it. Click either to pin the selection and dim
-unrelated items. Click it again or press Esc to clear. A slice smaller than one
-pixel appears as a thin line in the selection color.
+Hover a square to outline its slices in the bars. Hover a pinned slice to find
+its square, or a bar section to see all contributing families. Click to pin.
+The header sums each selected family once using the active time metric. A dash
+means no selected family was recorded on that side. Hover leaves the totals
+unchanged. Click empty space to clear the selection and restore whole-file timings.
+A slice smaller than one pixel appears as a thin line in the selection color.
+
+**Tab** and **Shift+Tab** move between the bars, grid, and settings. Press
+**Enter** to navigate within a section, then Tab through its items. **Esc**
+closes open options, leaves the section, then clears pins on the next press.
+Use the arrows or **H J K L** to move left, down, up, or right. In the grid,
+hold **Shift** while moving to select a rectangle. Reverse direction to shrink
+it. **Enter** pins the current item. **Shift+Enter** or **Shift-click** toggles
+one pin without disturbing the rest.
 
 ### 4. Single-TU Compile-Time & Peak-RSS Matrix (`bssan matrix`)
 - Single-threaded (`-j1`) multi-variant × multi-compiler × multi-TU benchmark matrix with **fail-fast `-fsyntax-only` preflight** (`--no-preflight` escape hatch), **per-row atomic JSON checkpointing**, **`--merge EXISTING.json` + `--only v1,v2`**, and process-group `--timeout`.
@@ -125,7 +196,11 @@ model the recorded include graph. Verify candidate edits with a fresh scan.
 #### Run a WebP capture loop
 
 Run the optional helper with Node.js 18+ and Chromium.
-Set `BSSAN_CHROME` to the browser executable if it isn't called `chromium`.
+Set `BSSAN_CHROME` to choose a browser executable. Otherwise the CLI searches
+PATH, common system locations, Playwright caches (including
+`PLAYWRIGHT_BROWSERS_PATH`), and the local T3 headless shell. Run Chromium as a
+regular user with its sandbox available. Trace comparisons and JSON output
+require no browser.
 Use a trusted local report generated with the agent API.
 
 ```bash
@@ -196,13 +271,18 @@ EOF
 bssan explore grid.html replay --restore grid-state.json </dev/null
 ```
 
-The grid accepts `mode` (`inclusive` or `self`), `scale` (`area` or `linear`),
+The grid accepts `mode` (`inclusive`, `self`, `optimizer` or `elf`), `scale` (`area` or `linear`),
 `size` (8, 12, 16 or `"all"`), `display` (`compare`, `before` or `after`) and
 `rank` (`cost` or `change`). Pass a full ID from `state.matches` to `select`.
 Selecting a family outside the current grid expands it to show all families.
 Use `{"segment":"increase","export":true}` to highlight the contributing families
 and export each one's `contribution_ms`. Other sections are `shared`, `decrease`,
-`before-only` and `after-only`. Selecting a family clears the pinned section.
+`before-only` and `after-only`. Both `select` and `segment` also accept arrays.
+Supply both in one action to combine families and sections. `state.selection`
+reports the unique family count, before and after values, and delta.
+Check `state.unit` for `ms` or `bytes`. ELF exports use byte fields such as
+`before_bytes`, `delta_bytes`, and `contribution_bytes`.
+The export marks each selected template with `selected: true`.
 
 `--save-state` writes the latest successful observation after each step.
 `--restore` accepts that file or a full export and captures the restored view before

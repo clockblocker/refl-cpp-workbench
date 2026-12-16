@@ -49,7 +49,7 @@ class TestExplore(unittest.TestCase):
 
     def test_comparison_keeps_both_tails_and_measured_zero(self) -> None:
         def trace(*items):
-            return {"time_trace": {"top_families_by_inclusive_time": [
+            return {"trace": {"top_families_by_inclusive_time": [
                 {"family": "truncated...", "full_family": name, "kind": kind,
                  "inclusive_ms": ms, "total_count": 1}
                 for name, kind, ms in items
@@ -72,7 +72,7 @@ class TestExplore(unittest.TestCase):
     )
     def test_one_sided_tints_follow_square_scale_and_fill_to_the_grid_rule(self) -> None:
         def trace(prefix):
-            return {"time_trace": {"top_families_by_self_time": [
+            return {"trace": {"top_families_by_self_time": [
                 {"family": prefix + str(ms), "self_ms": ms} for ms in (100, 25, 0)
             ]}}
 
@@ -120,9 +120,45 @@ class TestExplore(unittest.TestCase):
         shutil.which("node") and os.environ.get("BSSAN_CHROME"),
         "set BSSAN_CHROME and install Node to run the browser capture test",
     )
+    def test_symbol_selection_switches_units_and_restores(self) -> None:
+        def result(ms, size):
+            return {
+                "trace": {"top_opt_function_families": [
+                    {"family": "work", "total_ms": ms, "count": 2},
+                ]},
+                "object": {"obj_bytes": 2048, "top_code_symbol_families": [
+                    {"family": "work", "total_code_bytes": size, "count": 1},
+                    {"family": "other", "total_code_bytes": 10, "count": 1},
+                ]},
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            grid = Path(tmp) / "grid.html"
+            grid.write_text(render_template_grid_html(result(4, 600), result(6, 100)), encoding="utf-8")
+            optimizer, elf, section = self.explore(grid, [
+                {"mode": "optimizer", "select": "work", "capture": False},
+                {"mode": "elf", "export": True},
+                {"segment": "increase", "capture": False, "export": True},
+            ])
+            self.assertEqual(optimizer["state"]["selection"]["delta_ms"], -2)
+            self.assertEqual(elf["state"]["selection"], {
+                "count": 1, "before_bytes": 100, "after_bytes": 600, "delta_bytes": 500,
+            })
+            self.assertEqual(elf["state"]["totals"]["after"]["total_bytes"], 610)
+            self.assertEqual(elf["state"]["template"]["after"], {"bytes": 600, "count": 1})
+            saved = json.loads(Path(section["json"]).read_text(encoding="utf-8"))
+            self.assertEqual(saved["templates"][0]["contribution_bytes"], 500)
+            self.assertNotIn("_ms", json.dumps(saved))
+            replay, = self.explore(grid, [], "--restore", elf["json"])
+            self.assertEqual(replay["state"], elf["state"])
+
+    @unittest.skipUnless(
+        shutil.which("node") and os.environ.get("BSSAN_CHROME"),
+        "set BSSAN_CHROME and install Node to run the browser capture test",
+    )
     def test_grid_totals_follow_visible_families_in_either_direction(self) -> None:
         def trace(items):
-            return {"time_trace": {
+            return {"trace": {
                 "top_families_by_self_time": [
                     {"family": name, "self_ms": ms} for name, ms in items
                 ],
@@ -162,7 +198,7 @@ class TestExplore(unittest.TestCase):
     )
     def test_bar_selection_links_families_and_replays(self) -> None:
         def trace(**times):
-            return {"time_trace": {"top_families_by_self_time": [
+            return {"trace": {"top_families_by_self_time": [
                 {"family": name, "self_ms": ms} for name, ms in times.items()
             ]}}
 
@@ -171,12 +207,16 @@ class TestExplore(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             grid = Path(tmp) / "grid.html"
             grid.write_text(render_template_grid_html(after, before), encoding="utf-8")
-            section, error, current, cell, shared = self.explore(grid, [
+            section, error, current, cell, shared, mixed, sorted_view, missing, clear = self.explore(grid, [
                 {"mode": "self", "segment": "decrease", "export": True},
                 {"segment": "unknown", "theme": "latte"},
                 {"capture": False},
                 {"select": "down", "capture": False},
                 {"segment": "shared", "export": True, "capture": False},
+                {"segment": ["shared", "decrease"], "select": ["down", "new"], "export": True},
+                {"rank": "change", "capture": False},
+                {"select": "gone", "capture": False},
+                {"select": None, "capture": False},
             ])
             self.assertEqual(section["state"]["contributors"], 1)
             self.assertIn("error", error)
@@ -185,6 +225,15 @@ class TestExplore(unittest.TestCase):
             self.assertEqual(cell["state"]["selected"], "down")
             self.assertIsNone(shared["state"]["selected"])
             self.assertEqual(shared["state"]["contributors"], 3)
+            self.assertEqual(mixed["state"]["contributors"], 3)
+            self.assertEqual(mixed["state"]["selection"], {
+                "count": 4, "before_ms": 16, "after_ms": 20, "delta_ms": 4,
+            })
+            self.assertEqual(sorted_view["state"]["selection"], mixed["state"]["selection"])
+            self.assertIsNone(missing["state"]["selection"]["after_ms"])
+            self.assertNotIn("selection", clear["state"])
+            restored_mixed, = self.explore(grid, [], "--restore", mixed["json"])
+            self.assertEqual(restored_mixed["state"], mixed["state"])
             for result, expected in [(section, {"down": 10}), (shared, {"same": 3, "down": 2, "up": 1})]:
                 view = json.loads(Path(result["json"]).read_text(encoding="utf-8"))
                 self.assertEqual({t["id"]: t["contribution_ms"] for t in view["templates"]
@@ -198,9 +247,120 @@ class TestExplore(unittest.TestCase):
         shutil.which("node") and os.environ.get("BSSAN_CHROME"),
         "set BSSAN_CHROME and install Node to run the browser capture test",
     )
+    def test_grid_section_navigation_and_shift_range(self) -> None:
+        trace = {"trace": {"top_families_by_self_time": [
+            {"family": str(i), "self_ms": 16 - i} for i in range(16)
+        ]}}
+        html = render_template_grid_html(trace, trace)
+        probe = """<script>
+        const api = window.bssanView;
+        Object.defineProperty(navigator, 'clipboard', {value: {writeText: () => {}}});
+        window.bssanView = {...api, async step(action) {
+          await api.step(action);
+          const press = (key, shiftKey = false) => document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown', {key, shiftKey, bubbles: true, cancelable: true}));
+          const stops = () => [...document.querySelectorAll('main button, main input, main select, canvas')]
+            .filter(b => b.tabIndex >= 0 && !b.disabled && b.getClientRects().length)
+            .map(b => b.getAttribute('aria-controls'));
+          const entry = document.querySelector('.matrix .enter');
+          const initial = stops();
+          entry.focus();
+          entry.click();
+          const atStart = press('Tab', true);
+          press('Tab');
+          press('Tab');
+          press('Tab', true);
+          press('j');
+          press('k');
+          press('h');
+          press('l');
+          const preview = api.observe().selected;
+          press('ArrowRight', true);
+          press('ArrowDown', true);
+          const block = api.observe().selectedIds;
+          press('H', true);
+          const shrunk = api.observe().selectedIds;
+          press('Escape');
+          return {initial, atStart, preview, block, shrunk, final: stops(),
+                  returned: document.activeElement === entry, kept: api.observe().selectedIds};
+        }};
+        </script>"""
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "grid.html"
+            report.write_text(html.replace("</body>", probe + "</body>"), encoding="utf-8")
+            result, = self.explore(report, [{"size": 8, "capture": False}])
+            state = result["state"]
+            self.assertEqual(state["initial"], ["bars", "grid", "controls settings"])
+            self.assertTrue(state["atStart"])  # Shift+Tab can leave the first cell.
+            self.assertIsNone(state["preview"])
+            self.assertEqual(state["block"], ["1", "2", "9", "10"])
+            self.assertEqual(state["shrunk"], ["1", "9"])
+            self.assertEqual(state["kept"], state["shrunk"])
+            self.assertTrue(state["returned"])
+            self.assertEqual(state["final"], state["initial"])
+
+    @unittest.skipUnless(
+        shutil.which("node") and os.environ.get("BSSAN_CHROME"),
+        "set BSSAN_CHROME and install Node to run the browser capture test",
+    )
+    def test_grid_keyboard_pins_slice_hover_and_click_away(self) -> None:
+        def trace(**times):
+            return {"trace": {"top_families_by_self_time": [
+                {"family": name, "self_ms": ms} for name, ms in times.items()
+            ]}}
+
+        html = render_template_grid_html(trace(down=2, up=6), trace(down=12, up=1))
+        probe = """<script>
+        const api = window.bssanView, writes = [];
+        Object.defineProperty(navigator, 'clipboard', {value: {writeText: s => writes.push(s)}});
+        window.bssanView = {...api, async step(action) {
+          await api.step(action);
+          const c = document.getElementById('grid');
+          const key = async (key, shiftKey = false) => c.dispatchEvent(
+            new KeyboardEvent('keydown', {key, shiftKey, bubbles: true}));
+          const border = () => [...c.getContext('2d').getImageData(c.width/16, 0, 1, 1).data];
+          c.focus();
+          await key('Enter');
+          await key('ArrowRight');
+          const navigating = api.observe().selected;
+          await key('Enter', true);
+          const pinned = border();
+          const box = document.querySelector('#beforeBar .changed .slice').getBoundingClientRect();
+          const x = box.x + box.width/2, y = box.y + box.height/2;
+          document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointermove', {
+            bubbles: true, clientX: x, clientY: y, pointerType: 'mouse'
+          }));
+          const over = border(), label = document.getElementById('tipName').textContent;
+          document.getElementById('totals').dispatchEvent(new PointerEvent('pointerleave'));
+          const restored = border();
+          document.getElementById('options').click();
+          const pins = api.observe().selectedIds;
+          document.body.click();
+          return {navigating, pins, pinned, over, label, restored,
+                  cleared: !api.observe().selection, copies: writes.length};
+        }};
+        </script>"""
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "grid.html"
+            report.write_text(html.replace("</body>", probe + "</body>"), encoding="utf-8")
+            result, = self.explore(report, [{"size": 8, "capture": False}])
+            state = result["state"]
+            self.assertEqual(state["navigating"], "down")
+            self.assertEqual(state["pins"], ["down", "up"])
+            self.assertEqual(state["copies"], 2)
+            self.assertIn("down", state["label"])
+            self.assertNotEqual(state["pinned"], state["over"])
+            self.assertEqual(state["pinned"], state["restored"])
+            self.assertTrue(state["cleared"])
+
+    @unittest.skipUnless(
+        shutil.which("node") and os.environ.get("BSSAN_CHROME"),
+        "set BSSAN_CHROME and install Node to run the browser capture test",
+    )
     def test_click_copies_a_standalone_replay_command(self) -> None:
         family = "demo::T<'x', $value>"
-        grid = render_template_grid_html({"time_trace": {"top_families_by_self_time": [
+        grid = render_template_grid_html({"trace": {"top_families_by_self_time": [
+            {"family": "first", "self_ms": 5},
             {"family": family, "self_ms": 3},
         ]}})
         graph = render_header_graph_html(build_graph_payload(graph_from_pass1_report({
@@ -218,6 +378,10 @@ class TestExplore(unittest.TestCase):
           if (grid) {
             const rect = grid.getBoundingClientRect();
             grid.dispatchEvent(new MouseEvent('click', {clientX: rect.left + 5, clientY: rect.top + 5}));
+            await Promise.resolve();
+            grid.dispatchEvent(new MouseEvent('click', {
+              clientX: rect.left + rect.width / 12 + 5, clientY: rect.top + 5, shiftKey: true
+            }));
           } else document.querySelector('#scope button').click();
           await Promise.resolve();
           return {writes, clicked: api.observe()};
@@ -228,7 +392,10 @@ class TestExplore(unittest.TestCase):
                 report = Path(tmp) / f"report's {name}.html"
                 report.write_text(html.replace("</body>", probe + "</body>"), encoding="utf-8")
                 result, = self.explore(report, [{"capture": False}], "--viewport", "728x762")
-                command, = result["state"]["writes"]
+                if name == "grid":
+                    self.assertEqual(result["state"]["clicked"]["selectedIds"], ["first", family])
+                    self.assertEqual(result["state"]["clicked"]["selection"]["after_ms"], 8)
+                command = result["state"]["writes"][-1]
                 args = shlex.split(command)
                 self.assertEqual(args[:3], ["bssan", "explore", str(report)])
                 self.assertEqual(args[-2:], ["--viewport", "728x762"])
@@ -258,7 +425,7 @@ class TestExplore(unittest.TestCase):
                 {"family": f"demo::T{i}<...>", "count": 1, "self_ms": 100 - i}
                 for i in range(80)
             ]
-            before = {"time_trace": {"top_families_by_self_time": families}}
+            before = {"trace": {"top_families_by_self_time": families}}
             grid.write_text(render_template_grid_html({}, before), encoding="utf-8")
             payload = build_graph_payload(graph_from_pass1_report({"results": [{"header": "demo.hpp"}]}))
             graph.write_text(render_header_graph_html(payload), encoding="utf-8")
