@@ -28,8 +28,13 @@ int main() {
     return 1;
   }
   const auto r_dir = rfl::json::read<ImGuiConfig>(w_dir);
+#if __has_include(<rfl/json/Flags.hpp>)
+  const auto r_ora =
+      rfl::json::internal::read_dom_fallback<ImGuiConfig>(w_dir, 0);
+#else
   const auto r_ora =
       rfl::json::internal::read_yyjson_fallback<ImGuiConfig>(w_dir, 0);
+#endif
   if (!r_dir || !r_ora || r_dir->name != "imgui" ||
       r_dir->ptr.value() != nullptr) {
     std::cerr << "LR-1 read mismatch\n";

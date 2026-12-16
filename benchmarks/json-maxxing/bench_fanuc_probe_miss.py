@@ -290,6 +290,9 @@ def main() -> None:
     ap.add_argument("--v0", type=Path, required=True)
     ap.add_argument("--v1", type=Path, required=True)
     ap.add_argument("--vjm", type=Path, required=True)
+    ap.add_argument("--vjm-label", default="V_json_max")
+    ap.add_argument("--v4", type=Path, default=None)
+    ap.add_argument("--v4-label", default="V_new_only")
     ap.add_argument("--glaze", type=Path, required=True)
     ap.add_argument("--lib-dir", type=Path, required=True)
     ap.add_argument("--build-dir", type=Path, required=True)
@@ -311,8 +314,16 @@ def main() -> None:
     drv_bin = args.build_dir / "probe_driver"
     subprocess.check_call([args.cxx, "-std=c++20", "-O3", "-DNDEBUG", str(drv_src), "-ldl", "-o", str(drv_bin)])
 
+    rfl_variants: list[tuple[str, Path]] = [
+        ("V0_main", args.v0),
+        ("V1_uq", args.v1),
+        (args.vjm_label, args.vjm),
+    ]
+    if args.v4 is not None:
+        rfl_variants.append((args.v4_label, args.v4))
+
     so_paths: dict[str, Path] = {}
-    for label, repo in [("V0_main", args.v0), ("V1_uq", args.v1), ("V_json_max", args.vjm)]:
+    for label, repo in rfl_variants:
         lib_a = args.lib_dir / f"lib_{label}" / "libreflectcpp.a"
         if not lib_a.exists():
             raise FileNotFoundError(f"Missing prebuilt library: {lib_a}")
@@ -331,7 +342,8 @@ def main() -> None:
     ])
 
     cmd = ["taskset", "-c", str(args.core), str(drv_bin), str(args.rounds)]
-    for label in ("V0_main", "V1_uq", "V_json_max"):
+    rfl_labels = [label for label, _ in rfl_variants]
+    for label in rfl_labels:
         for mode, sym in [("default", "run_default"), ("no_extra_fields", "run_no_extra"), ("no_extra_fields_fail_fast", "run_no_extra_ff")]:
             cmd.extend([f"{label}:{mode}", str(so_paths[label]), sym])
     cmd.extend(["Glaze_strict:strict", str(glz_so), "run_glaze_strict"])
@@ -342,7 +354,7 @@ def main() -> None:
     # Compute speedups vs V0_main per mode
     for mode in ("default", "no_extra_fields", "no_extra_fields_fail_fast"):
         base_us = results[f"V0_main:{mode}"]["med_us"]
-        for label in ("V0_main", "V1_uq", "V_json_max"):
+        for label in rfl_labels:
             results[f"{label}:{mode}"]["speedup_vs_v0"] = round(base_us / results[f"{label}:{mode}"]["med_us"], 2)
     results["Glaze_strict:strict"]["speedup_vs_v0_default"] = round(
         results["V0_main:default"]["med_us"] / results["Glaze_strict:strict"]["med_us"], 2
@@ -351,6 +363,8 @@ def main() -> None:
         results["V0_main:no_extra_fields"]["med_us"] / results["Glaze_strict:strict"]["med_us"], 2
     )
 
+    commits = {label: git_head(repo) for label, repo in rfl_variants}
+    commits["Glaze_strict"] = git_head(args.glaze)
     out_doc = {
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "rounds": args.rounds,
@@ -362,12 +376,7 @@ def main() -> None:
             "flags": "-O3 -DNDEBUG (portable SSE2)",
             "core": args.core,
         },
-        "commits": {
-            "V0_main": git_head(args.v0),
-            "V1_uq": git_head(args.v1),
-            "V_json_max": git_head(args.vjm),
-            "Glaze_strict": git_head(args.glaze),
-        },
+        "commits": commits,
         "results": results,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

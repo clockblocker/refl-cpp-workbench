@@ -24,11 +24,19 @@ struct OuterBoxExtra {
   rfl::Box<InnerWithExtra> inner = rfl::Box<InnerWithExtra>::make();
 };
 
+template <class T>
+auto read_dom_oracle(const std::string_view _js) {
+#if __has_include(<rfl/json/Flags.hpp>)
+  return rfl::json::internal::read_dom_fallback<T>(_js, 0);
+#else
+  return rfl::json::internal::read_yyjson_fallback<T>(_js, 0);
+#endif
+}
+
 int main() {
   const std::string js = R"({"inner":{"x":5,"k":9}})";
   const auto r1 = rfl::json::read<OuterDefaultValExtra>(js);
-  const auto o1 =
-      rfl::json::internal::read_yyjson_fallback<OuterDefaultValExtra>(js, 0);
+  const auto o1 = read_dom_oracle<OuterDefaultValExtra>(js);
   if (!r1 || !o1 || r1->inner.value().x != 5 ||
       r1->inner.value().extra.size() != 1u) {
     std::cerr << "NEW-1 DefaultVal<InnerWithExtra> read mismatch\n";
@@ -36,8 +44,7 @@ int main() {
   }
 
   const auto r2 = rfl::json::read<OuterBoxExtra>(js);
-  const auto o2 =
-      rfl::json::internal::read_yyjson_fallback<OuterBoxExtra>(js, 0);
+  const auto o2 = read_dom_oracle<OuterBoxExtra>(js);
   if (!r2 || !o2 || r2->inner->x != 5 || r2->inner->extra.size() != 1u) {
     std::cerr << "NEW-1 Box<InnerWithExtra> read mismatch\n";
     return 1;

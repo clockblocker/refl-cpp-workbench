@@ -30,7 +30,11 @@ namespace rfl_conformance {
 template <class T, class... Ps>
 rfl::Result<rfl::internal::wrap_in_rfl_array_t<T>> read_oracle_yyjson_flag0(
     const std::string_view _json) {
+#if __has_include(<rfl/json/Flags.hpp>)
+  return rfl::json::internal::read_dom_fallback<T, Ps...>(_json, 0);
+#else
   return rfl::json::internal::read_yyjson_fallback<T, Ps...>(_json, 0);
+#endif
 }
 
 template <class... Ps, class T>
