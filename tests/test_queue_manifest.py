@@ -1473,6 +1473,22 @@ class TestQueueManifest(unittest.TestCase):
         self.assertEqual(_preserve_human_prefix(rendered, rendered), rendered)
         self.assertEqual(_preserve_human_prefix("legacy body without marker", rendered), rendered)
 
+    def test_queue_manifest_reexports_pr_audit_api(self) -> None:
+        from workbench.queue_manifest import (
+            audit_description_text,
+            audit_diff_static,
+            format_audit_findings,
+        )
+
+        findings = audit_description_text(
+            "Adds tests in `tests/json/test_fake.cpp`.",
+            pr_label="#999",
+            diff_files=["include/rfl/AllOf.hpp"],
+        )
+        self.assertTrue(any(f.code == "FAKE_TEST_CLAIM" for f in findings))
+        self.assertIn("FAKE_TEST_CLAIM", format_audit_findings(findings))
+        self.assertEqual(audit_diff_static("", [], pr_label="#999"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

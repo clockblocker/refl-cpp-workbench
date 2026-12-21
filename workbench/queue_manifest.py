@@ -14,6 +14,16 @@ from typing import Any, Union
 from urllib.parse import urlparse
 
 from .gh_cli import bgh_supports, find_bgh, find_gh, run_bgh_json
+from .pr_audit import (
+    AuditFinding,
+    audit_description_text,
+    audit_diff_static,
+    audit_git_pr,
+    audit_queue_manifest,
+    compile_check_description_snippets,
+    extract_compilable_cpp_snippets,
+    format_audit_findings,
+)
 
 DEFAULT_MANIFEST_REL = Path("queue/upstream-queue.json")
 DEFAULT_MIRROR_REL = Path(".work/reflect-cpp/mirror.git")

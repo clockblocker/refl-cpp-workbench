@@ -174,6 +174,28 @@ bgh issue comment <ISSUE_NUMBER> --body-file results/<run-dir>/issue-comment.md
 
 # Check live GitHub status (CI, conflicts, merged-upstream PRs) of the upstream queue
 refl-wb queue status --problems-only
+
+# Run static PR diff, prod-only test, NOMINMAX/CUDA/CMake, description-truth & merge-tree audits
+refl-wb queue validate --audit --pr 408
+```
+
+## Cross-Platform Qualification (`refl-wb qualify`)
+
+Run `refl-wb qualify` on Linux, macOS, and Windows before filing upstream PRs or cutting a release. It auto-detects the host OS, installed compilers (Clang, GCC, support-floor Clang 14/15, AppleClang + Homebrew GCC, MSVC + Clang-CL, and `nvcc` if present), installed format libraries (YAML, XML, BSON, Cap'n Proto, CBOR, UBJSON, FlexBuffers, Avro, TOML, GTest), and platform-supported OSS consumers:
+
+```bash
+# Preview the resolved OS / compiler / format / consumer matrix without compiling
+refl-wb qualify origin/queue/my-pr --vs origin/main --pr 408 --dry-run
+
+# Fast pre-flight (~1-3 min): static audit + C++20/23 hostile-header torture (NOMINMAX, Qt,
+# -fno-char8_t, -D__CUDACC__) + CMake/ABI DSO symbol-leak smoke + all-format queue-tests + per-PR .o delta
+refl-wb qualify origin/queue/my-pr --vs origin/main --pr 408 --profile fast
+
+# Standard (adds all-format upstream self-tests + Tier 0-1 OS consumers + CUDA-Q YAML canary)
+refl-wb qualify origin/upstream-queue --profile standard
+
+# Combine receipts collected across Linux, macOS, and Windows machines into one Markdown matrix
+refl-wb qualify --merge results/qualify-*-linux-* results/qualify-*-macos-* results/qualify-*-windows-* -o results/qualify-matrix.md
 ```
 
 ## Methodology & Standalone Harnesses

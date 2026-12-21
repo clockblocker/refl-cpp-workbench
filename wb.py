@@ -9,17 +9,40 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from workbench.bssan import (
-    BSSAN_SUBCOMMANDS,
-    Colors as BssanColors,
-    add_bssan_flags,
-    compute_diff as bssan_compute_diff,
-    configure_for_repo_dir as bssan_configure_for_repo,
-    dispatch_workbench_bssan_subcommand,
-    evaluate_budgets as bssan_evaluate_budgets,
-    print_report as bssan_print_report,
-    run_scan as bssan_run_scan,
-)
+try:
+    from workbench.bssan import (
+        BSSAN_SUBCOMMANDS,
+        Colors as BssanColors,
+        add_bssan_flags,
+        compute_diff as bssan_compute_diff,
+        configure_for_repo_dir as bssan_configure_for_repo,
+        dispatch_workbench_bssan_subcommand,
+        evaluate_budgets as bssan_evaluate_budgets,
+        print_report as bssan_print_report,
+        run_scan as bssan_run_scan,
+    )
+    _HAS_PY_BSSAN = True
+except ImportError:
+    _HAS_PY_BSSAN = False
+    BSSAN_SUBCOMMANDS = (
+        "build",
+        "trace",
+        "matrix",
+        "diff",
+        "what-if-drop",
+        "guide",
+        "scan",
+        "graph",
+        "explore",
+    )
+    BssanColors = None  # type: ignore[assignment]
+    add_bssan_flags = None  # type: ignore[assignment]
+    bssan_compute_diff = None  # type: ignore[assignment]
+    bssan_configure_for_repo = None  # type: ignore[assignment]
+    dispatch_workbench_bssan_subcommand = None  # type: ignore[assignment]
+    bssan_evaluate_budgets = None  # type: ignore[assignment]
+    bssan_print_report = None  # type: ignore[assignment]
+    bssan_run_scan = None  # type: ignore[assignment]
 from workbench.build import RunResult, run_target_variant
 from workbench.config import load_corpus, select_targets
 from workbench.env import (
@@ -39,11 +62,20 @@ from workbench.git_ops import (
 from workbench.inject import prepare_injection
 from workbench.interleaved import parse_variant_specs, run_interleaved
 from workbench.presets import PRESETS, RunPreset, resolve_preset_targets
+from workbench.qualify import (
+    ALL_STAGES as QUALIFY_ALL_STAGES,
+    PROFILE_STAGES as QUALIFY_PROFILE_STAGES,
+    merge_qualify_receipts,
+    run_qualify,
+)
 from workbench.queue_manifest import (
     DEFAULT_MANIFEST_REL,
     DEFAULT_MIRROR_REL,
     assign_ranks,
+    audit_queue_manifest,
+    compile_check_description_snippets,
     fetch_queue_status,
+    format_audit_findings,
     format_queue_status,
     load_manifest,
     mark_merged,
@@ -91,6 +123,7 @@ Presets (start here):
   full  <candidate>     Full battle-test (~30-60 min): cold clean A/B across Tier 0-2 OSS targets
                         (alias: battle; add --parallel-targets for fast correctness sweeps)
   tracked-bench         Automated tracked A/B + interleaved receipts, GitHub issue publishing & PR sync
+  qualify [candidate]   Cross-platform (Linux/macOS/Windows) PR & release qualification matrix
   bssan [candidate]     HeaderBS & compile-time pitfall sanitizer (includes, hygiene, AST/symbol bloat)
   json-impact           Compare two or three reflect-cpp revisions and generate JSON benchmark charts and bssan reports
 
@@ -116,6 +149,7 @@ Examples:
   refl-wb bench my-branch --compiler clang++ --issue 14
   refl-wb full  my-branch --parallel-targets --dry-run
   refl-wb tracked-bench origin/upstream-queue --summary-issue 34 --dry-run
+  refl-wb qualify origin/queue/my-pr --vs origin/main --profile fast --dry-run
   refl-wb bssan
   refl-wb bssan origin/upstream-queue --vs upstream/main
 
@@ -944,7 +978,18 @@ def cmd_queue(args: argparse.Namespace) -> int:
         or eff_target in ("body", "descriptions")
         else None
     )
-    errors = validate_manifest(data, git_dir=git_dir, queue_dir=check_queue_dir)
+    # When auditing specific fork PRs (`queue validate --audit --pr N`), validate schema & local
+    # descriptions without letting an un-folded `#209` branch tip block per-PR branch audits.
+    scoped_pr_audit = (
+        action == "validate"
+        and (bool(getattr(args, "audit", False)) or bool(getattr(args, "check_snippets", False)))
+        and bool(getattr(args, "pr", None))
+    )
+    errors = validate_manifest(
+        data,
+        git_dir=None if scoped_pr_audit else git_dir,
+        queue_dir=check_queue_dir,
+    )
     if errors:
         print(
             f"ERROR: manifest validation failed ({len(errors)} error(s)) for {manifest_path}:",
@@ -957,6 +1002,90 @@ def cmd_queue(args: argparse.Namespace) -> int:
     if action == "validate":
         n_items = len(data["items"])
         n_merged = len(data["merged"])
+        want_audit = bool(getattr(args, "audit", False))
+        want_snippets = bool(getattr(args, "check_snippets", False))
+        if want_audit or want_snippets:
+            pr_filter = getattr(args, "pr", None) or None
+            audit_findings = []
+            if want_audit:
+                if not git_dir:
+                    print(
+                        "ERROR: `--audit` requires the reflect-cpp git mirror "
+                        "(pass --git-dir PATH or run `refl-wb fetch`).",
+                        file=sys.stderr,
+                    )
+                    return 2
+                audit_findings.extend(
+                    audit_queue_manifest(
+                        data,
+                        git_dir=git_dir,
+                        queue_dir=manifest_path.parent,
+                        pr_numbers=pr_filter,
+                        check_merge_conflicts=not bool(getattr(args, "no_merge_check", False)),
+                    )
+                )
+            if want_snippets:
+                corpus = load_corpus(ROOT)
+                tc = detect_toolchain(cxx_override=getattr(args, "compiler", None), use_msvc_env=False)
+                if not tc.cxx:
+                    print("ERROR: `--check-snippets` requires a C++ compiler on PATH.", file=sys.stderr)
+                    return 2
+                env = build_subprocess_env(tc, _work_dir(args))
+                is_msvc = Path(tc.cxx).name.lower() in ("cl", "cl.exe", "clang-cl", "clang-cl.exe")
+                pr_set = set(pr_filter) if pr_filter else None
+                for item in data["items"]:
+                    fpr = item.get("fork_pr")
+                    if pr_set is not None and fpr not in pr_set:
+                        continue
+                    desc_file = (
+                        manifest_path.parent / "descriptions" / f"pr-{fpr}.md"
+                        if isinstance(fpr, int)
+                        else manifest_path.parent / "descriptions" / f"{item.get('commit', '')}.md"
+                    )
+                    if not desc_file.is_file():
+                        continue
+                    branch = item.get("branch")
+                    spec = f"origin/{branch}" if isinstance(branch, str) and branch else str(item.get("full_sha") or "")
+                    if not spec:
+                        continue
+                    var = resolve_reflect_cpp_variant(
+                        label=f"snip-{fpr or item.get('commit', 'x')}",
+                        spec=spec,
+                        rc=corpus.reflect_cpp,
+                        work_dir=_work_dir(args),
+                        env=env,
+                        refresh=False,
+                    )
+                    sn_findings, _ = compile_check_description_snippets(
+                        desc_file.read_text(encoding="utf-8"),
+                        var.path,
+                        tc.cxx,
+                        pr_label=f"#{fpr}" if isinstance(fpr, int) else str(item.get("commit", "?")),
+                        env=env,
+                        is_msvc=is_msvc,
+                    )
+                    audit_findings.extend(sn_findings)
+
+            err_count = sum(1 for f in audit_findings if f.severity == "error")
+            warn_count = sum(1 for f in audit_findings if f.severity != "error")
+            strict_warn = bool(getattr(args, "strict_warnings", False))
+            if getattr(args, "json_out", False):
+                print(
+                    json.dumps(
+                        {
+                            "errors": err_count,
+                            "warnings": warn_count,
+                            "findings": [f.to_dict() for f in audit_findings],
+                        },
+                        indent=2,
+                    )
+                )
+            else:
+                print(format_audit_findings(audit_findings))
+            if err_count > 0 or (strict_warn and warn_count > 0):
+                return 1
+            return 0
+
         if git_dir:
             pr = data["pr"]
             print(
@@ -1120,8 +1249,106 @@ def cmd_json_impact(args: argparse.Namespace) -> int:
     return command(args, _work_dir(args), _results_dir(args))
 
 
+def cmd_qualify(args: argparse.Namespace) -> int:
+    merge_paths = getattr(args, "merge", None) or []
+    if merge_paths:
+        try:
+            merged, md = merge_qualify_receipts([Path(p) for p in merge_paths])
+        except (OSError, ValueError) as ex:
+            print(f"ERROR: {ex}", file=sys.stderr)
+            return 1
+        out_path = getattr(args, "output", None)
+        if out_path:
+            dest = Path(out_path)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(md, encoding="utf-8")
+            print(f"Wrote combined matrix to {dest}")
+        else:
+            sys.stdout.write(md)
+        return 1 if merged.get("overall") == "FAIL" else 0
+
+    cand = getattr(args, "candidate", None) or DEFAULT_CANDIDATE_REF
+    raw_stages = getattr(args, "stages", None)
+    stages: list[str] | None = None
+    if raw_stages:
+        stages = [s.strip() for chunk in raw_stages for s in chunk.split(",") if s.strip()]
+        unknown = sorted(set(stages) - set(QUALIFY_ALL_STAGES))
+        if unknown:
+            print(
+                f"ERROR: unknown qualify stage(s): {', '.join(unknown)} "
+                f"(valid: {', '.join(QUALIFY_ALL_STAGES)})",
+                file=sys.stderr,
+            )
+            return 2
+
+    raw_compilers = getattr(args, "compilers", None)
+    explicit_compilers: list[str] | None = None
+    if raw_compilers:
+        explicit_compilers = [c.strip() for chunk in raw_compilers for c in chunk.split(",") if c.strip()]
+
+    raw_formats = getattr(args, "formats", None)
+    selected_formats: list[str] | None = None
+    if raw_formats:
+        toks = [f.strip().lower() for chunk in raw_formats for f in chunk.split(",") if f.strip()]
+        if "auto" not in toks and "all" not in toks:
+            selected_formats = toks
+
+    raw_consumers = getattr(args, "consumer", None) or []
+    explicit_consumers = [c.strip() for chunk in raw_consumers for c in chunk.split(",") if c.strip()] or None
+
+    extra_prefixes = [Path(p) for p in (getattr(args, "prefix_path", None) or [])] or None
+    san_opt: bool | None = None
+    if getattr(args, "sanitizers", False):
+        san_opt = True
+    elif getattr(args, "no_sanitizers", False):
+        san_opt = False
+
+    out_dir = Path(args.output_dir) if getattr(args, "output_dir", None) else None
+    desc_path = Path(args.description) if getattr(args, "description", None) else None
+
+    rc, _, _ = run_qualify(
+        corpus_root=ROOT,
+        work_dir=_work_dir(args),
+        results_dir=_results_dir(args),
+        candidate_spec=cand,
+        baseline_spec=getattr(args, "vs", None),
+        profile=str(getattr(args, "profile", "fast")),
+        stages=stages,
+        explicit_compilers=explicit_compilers,
+        include_legacy=not bool(getattr(args, "no_legacy_compilers", False)),
+        selected_formats=selected_formats,
+        extra_prefixes=extra_prefixes,
+        explicit_consumers=explicit_consumers,
+        sanitizers=san_opt,
+        jobs=getattr(args, "jobs", None),
+        nice_level=getattr(args, "nice", None),
+        pr_number=getattr(args, "pr", None),
+        description_path=desc_path,
+        check_snippets=not bool(getattr(args, "no_check_snippets", False)),
+        max_obj_growth_pct=float(getattr(args, "max_obj_growth_pct", 15.0)),
+        refresh=bool(getattr(args, "refresh", False)),
+        dry_run=bool(getattr(args, "dry_run", False)),
+        output_dir=out_dir,
+    )
+    return rc
+
+
 def cmd_bssan(args: argparse.Namespace) -> int:
     import shutil
+    import subprocess
+
+    if not _HAS_PY_BSSAN:
+        bssan_bin = shutil.which("bssan")
+        if bssan_bin:
+            extra = list(getattr(args, "bssan_args", []) or [])
+            if getattr(args, "candidate", None):
+                extra = [args.candidate, *extra]
+            return subprocess.run([bssan_bin, *extra], check=False).returncode
+        print(
+            "ERROR: standalone `bssan` binary not found on PATH (install from https://github.com/clockblocker/bssan).",
+            file=sys.stderr,
+        )
+        return 2
 
     if not shutil.which(args.clang):
         print(f"ERROR: compiler '{args.clang}' not found on PATH", file=sys.stderr)
@@ -1577,9 +1804,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--results-dir", help="Override gitignored results/ output root directory")
     sub = p.add_subparsers(dest="cmd", metavar="<command>")
 
-    from workbench.json_impact import add_parser as add_json_impact_parser
-
-    add_json_impact_parser(sub, cmd_json_impact)
+    try:
+        from workbench.json_impact import add_parser as add_json_impact_parser
+    except ImportError:
+        add_json_impact_parser = None
+    if add_json_impact_parser is not None:
+        add_json_impact_parser(sub, cmd_json_impact)
 
     for preset in PRESETS.values():
         _add_preset_subparser(sub, preset)
@@ -1781,6 +2011,48 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_manifest_arg(pq_val)
     _add_git_args(pq_val)
+    pq_val.add_argument(
+        "--audit",
+        "--strict-pr",
+        dest="audit",
+        action="store_true",
+        help=(
+            "Run static PR diff, prod-only test gate, NOMINMAX/placement-new/CUDA/CMake checks, "
+            "description-vs-diff truth checks, LOC drift, and git merge-tree conflict checks"
+        ),
+    )
+    pq_val.add_argument(
+        "--pr",
+        type=int,
+        action="append",
+        default=[],
+        help="Limit --audit / --check-snippets to specific fork PR number(s) (repeatable)",
+    )
+    pq_val.add_argument(
+        "--no-merge-check",
+        action="store_true",
+        help="Skip `git merge-tree` conflict check during --audit",
+    )
+    pq_val.add_argument(
+        "--check-snippets",
+        action="store_true",
+        help="Syntax-check compilable fenced C++ code snippets in queue/descriptions/pr-*.md",
+    )
+    pq_val.add_argument(
+        "--compiler",
+        help="Override C++ compiler for --check-snippets",
+    )
+    pq_val.add_argument(
+        "--strict-warnings",
+        action="store_true",
+        help="Treat --audit warnings as errors (non-zero exit code)",
+    )
+    pq_val.add_argument(
+        "--json",
+        dest="json_out",
+        action="store_true",
+        help="Emit machine-readable JSON audit findings",
+    )
     pq_val.set_defaults(func=cmd_queue)
 
     pq_mm = q_sub.add_parser(
@@ -2109,6 +2381,125 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_tb.set_defaults(func=cmd_tracked_bench)
 
+    p_qual = sub.add_parser(
+        "qualify",
+        description=(
+            "Cross-platform (Linux / macOS / Windows) PR & release qualification runner.\n"
+            "Auto-detects host OS, installed compilers (Clang/GCC/old-Clang/MSVC/AppleClang/nvcc),\n"
+            "installed format libraries, and platform-supported OSS consumers, emitting a portable\n"
+            "qualify.json + qualify.md receipt (combinable across machines with --merge)."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  refl-wb qualify origin/queue/my-pr --vs origin/main --pr 408 --dry-run\n"
+            "  refl-wb qualify origin/queue/my-pr --vs origin/main --profile fast --jobs 1 --nice 10\n"
+            "  refl-wb qualify origin/upstream-queue --profile standard\n"
+            "  refl-wb qualify --merge results/qualify-linux/ results/qualify-macos/ results/qualify-win/"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_qual.add_argument(
+        "candidate",
+        nargs="?",
+        help=f"Candidate reflect-cpp git ref, PR, URL, or local path (default: {DEFAULT_CANDIDATE_REF})",
+    )
+    p_qual.add_argument(
+        "--vs",
+        "--baseline",
+        dest="vs",
+        help="Baseline git ref/path for diff audit, touched-header discovery, and per-PR .o/symbol perf check",
+    )
+    p_qual.add_argument(
+        "--profile",
+        choices=list(QUALIFY_PROFILE_STAGES.keys()),
+        default="fast",
+        help="Qualification depth: fast (default, ~1-3m), standard (~5-15m), full (all Tier 0-2 OS consumers)",
+    )
+    p_qual.add_argument(
+        "--stages",
+        action="append",
+        default=[],
+        help=f"Explicit comma-separated stages to run (choices: {', '.join(QUALIFY_ALL_STAGES)})",
+    )
+    p_qual.add_argument(
+        "--compilers",
+        action="append",
+        default=[],
+        help="Override auto-detected compilers (comma-separated or repeatable, e.g. clang++,g++-13)",
+    )
+    p_qual.add_argument(
+        "--no-legacy-compilers",
+        action="store_true",
+        help="Skip older support-floor compilers (e.g. clang++-15 / clang++-14) during hostile-headers",
+    )
+    p_qual.add_argument(
+        "--formats",
+        action="append",
+        default=[],
+        help="Optional format suites to enable when installed (default: auto; e.g. json,yaml,xml,bson,capnproto)",
+    )
+    p_qual.add_argument(
+        "--prefix-path",
+        action="append",
+        default=[],
+        help="Extra CMake prefix path(s) to probe for GTest and optional format libraries (repeatable)",
+    )
+    p_qual.add_argument(
+        "--consumer",
+        action="append",
+        default=[],
+        help="Explicit corpus consumer target(s) to run in the consumers stage (repeatable/comma-separated)",
+    )
+    san_grp = p_qual.add_mutually_exclusive_group()
+    san_grp.add_argument(
+        "--sanitizers",
+        action="store_true",
+        help="Force-enable ASan+UBSan for queue-tests (default ON for standard/full on POSIX)",
+    )
+    san_grp.add_argument(
+        "--no-sanitizers",
+        action="store_true",
+        help="Disable ASan+UBSan for queue-tests",
+    )
+    p_qual.add_argument("--jobs", type=int, default=None, help="Override parallel build/test jobs")
+    p_qual.add_argument("--nice", type=int, default=None, help="Run build/compile subprocesses under `nice -n N` (POSIX)")
+    p_qual.add_argument(
+        "--pr",
+        type=int,
+        default=None,
+        help="Fork PR number (loads queue/descriptions/pr-<N>.md for static description + snippet checks)",
+    )
+    p_qual.add_argument(
+        "--description",
+        help="Explicit path to PR description Markdown file for static description + snippet checks",
+    )
+    p_qual.add_argument(
+        "--no-check-snippets",
+        action="store_true",
+        help="Skip compiling fenced C++ code snippets from PR description during static-audit",
+    )
+    p_qual.add_argument(
+        "--max-obj-growth-pct",
+        type=float,
+        default=15.0,
+        help="Fail perf-check if a single compiler's .o grows by more than this %% (and >4 KB; default: 15.0)",
+    )
+    p_qual.add_argument("--refresh", action="store_true", help="Fetch latest commits into reflect-cpp mirror")
+    p_qual.add_argument("--dry-run", action="store_true", help="Print resolved OS/compiler/format/stage plan and exit")
+    p_qual.add_argument("--output-dir", help="Override qualification receipt directory inside results/")
+    p_qual.add_argument(
+        "--merge",
+        nargs="+",
+        metavar="RECEIPT",
+        help="Merge multiple cross-machine qualify.json files or run directories into a single OS matrix",
+    )
+    p_qual.add_argument(
+        "-o",
+        "--output",
+        help="Write merged Markdown matrix (with --merge) to PATH instead of stdout",
+    )
+    p_qual.set_defaults(func=cmd_qualify)
+
     p_bs = sub.add_parser(
         "bssan",
         description=(
@@ -2159,7 +2550,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not write results/bssan-<timestamp>/report.json",
     )
-    add_bssan_flags(p_bs, include_target_pos=False)
+    if _HAS_PY_BSSAN and add_bssan_flags is not None:
+        add_bssan_flags(p_bs, include_target_pos=False)
+    else:
+        p_bs.add_argument(
+            "bssan_args",
+            nargs=argparse.REMAINDER,
+            help="Arguments forwarded to standalone `bssan` binary",
+        )
     p_bs.set_defaults(func=cmd_bssan)
 
     return p
@@ -2204,6 +2602,14 @@ def _try_dispatch_bssan_subcommand(raw_argv: list[str]) -> int | None:
             break
     if idx < n and raw_argv[idx] == "bssan" and idx + 1 < n:
         subcmd = raw_argv[idx + 1]
+        if not _HAS_PY_BSSAN:
+            import shutil
+            import subprocess
+
+            bssan_bin = shutil.which("bssan")
+            if bssan_bin:
+                return subprocess.run([bssan_bin, *raw_argv[idx + 1 :]], check=False).returncode
+            return None
         if subcmd in BSSAN_SUBCOMMANDS:
             wd = Path(work_dir_override).resolve() if work_dir_override else (ROOT / ".work")
             return dispatch_workbench_bssan_subcommand(
