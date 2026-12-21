@@ -178,6 +178,8 @@ refl-wb queue status --problems-only
 
 ## Methodology & Standalone Harnesses
 
+Run the [OBS and qBittorrent regression suites](benchmarks/consumers/README.md) to compare compile cost, JSON and MessagePack workloads, and complete request processing. The quick checks need only a reflect-cpp install and a C++20 compiler.
+
 - **Quiet-machine benchmarks (`refl-wb bench` / `interleaved`):** Strictly interleaved `A → B → ...` cycles (`N >= 3`), cold `--no-ccache` compiles, medians + min/max spread % alongside a C++20 no-op control TU, peak RSS, `.o`/binary sizes, and FNV-1a golden hash checks.
 - **Dynamic resource scaling & `--parallel-targets`:** `-j` auto-scales from host CPUs and available RAM (`80%` safety budget) per target `ram_per_job_gib`. For correctness/size sweeps (`run`, `ab`, `quick`, `full`), `--parallel-targets` packs targets via an LPT 2D `(ram_gib, cpu_slots)` + exclusive lock scheduler (`target:<name>`, `vcpkg`) and marks wall timings as non-benchmark.
 - **`benchmarks/oracle/`:** Differential oracle (`TableStructParser` vs `NamedTupleParser`) + custom `Reader`/`Writer` contract test + compile-fail probes.

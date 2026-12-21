@@ -1,0 +1,161 @@
+--- a/tests/plugin_smoke/CMakeLists.txt
++++ b/tests/plugin_smoke/CMakeLists.txt
+@@ -0,0 +1,6 @@
++cmake_minimum_required(VERSION 3.20)
++project(obsbaseline LANGUAGES CXX)
++set(CMAKE_CXX_STANDARD 20)
++set(CMAKE_CXX_EXTENSIONS OFF)
++add_library(obs-websocket-protocol INTERFACE)
++target_include_directories(obs-websocket-protocol SYSTEM INTERFACE "${NLOHMANN_INCLUDE}")
+@@ -77,5 +82,0 @@
+-add_executable(obs-ws-plugin-smoke plugin_smoke_test.cpp)
+-target_link_libraries(obs-ws-plugin-smoke PRIVATE obs-ws-core)
+-target_compile_options(obs-ws-plugin-smoke PRIVATE -Wall -Wextra -Werror)
+-add_test(NAME obs-ws-plugin-smoke COMMAND obs-ws-plugin-smoke)
+-
+@@ -85 +86 @@
+-  target_compile_options(obs-ws-loopback-server PRIVATE -Wall -Wextra -Werror)
++  target_compile_options(obs-ws-loopback-server PRIVATE -Wall -Wextra)
+@@ -86,0 +88,3 @@
++# Give the loopback driver access to the original private ProcessMessage
++# entry point. Production sources compile with normal access checking.
++target_compile_options(obs-ws-loopback-server PRIVATE -fno-access-control)
+--- a/tests/plugin_smoke/mock_obs.cpp
++++ b/tests/plugin_smoke/mock_obs.cpp
+@@ -17,2 +16,0 @@
+-#include <rfl/Generic.hpp>
+-#include <rfl/json.hpp>
+@@ -23 +20,0 @@
+-#include "protocol/events/General.h"
+@@ -582,9 +579,3 @@
+-		constexpr auto &meta = ObsWebSocket::Protocol::EventRuntimeInfo<ObsWebSocket::Protocol::VendorEventEvent>::meta;
+-		ObsWebSocket::Protocol::VendorEventEventData payload{
+-			.vendorName = std::move(vendorName),
+-			.eventType = std::move(eventType),
+-			.eventData = Utils::Json::ObsDataToRawJson(eventData),
+-		};
+-		const std::string payloadJson = rfl::json::write(payload);
+-		State().webSocketServer->BroadcastEvent(meta.subscription, std::string(meta.eventType), payloadJson);
+-		State().webSocketApi->BroadcastEvent(meta.subscription, std::string(meta.eventType), payloadJson);
++		json payload{{"vendorName",vendorName},{"eventType",eventType},{"eventData",Utils::Json::ObsDataToJson(eventData)}};
++		State().webSocketServer->BroadcastEvent(EventSubscription::Vendors, "VendorEvent", payload);
++		State().webSocketApi->BroadcastEvent(EventSubscription::Vendors, "VendorEvent", payload);
+@@ -594 +585 @@
+-	st.eventHandler->SetEventCallback([](uint64_t intent, std::string eventType, std::string eventDataJson, uint8_t rpcVersion) {
++	st.eventHandler->SetEventCallback([](uint64_t intent, std::string eventType, json eventDataJson, uint8_t rpcVersion) {
+@@ -704,12 +695,4 @@
+-		auto env = rfl::json::read<ObsWebSocket::Protocol::IncomingWireEnvelope>(wireJson);
+-		if (!env || !env->d.has_value())
+-			return;
+-		auto d = rfl::json::read<ObsWebSocket::Protocol::EventData>(env->d->str());
+-		if (!d)
+-			return;
+-		MockObs::CapturedEvent ev{
+-			d->eventIntent,
+-			d->eventType.value(),
+-			d->eventData.has_value() ? d->eventData->str() : std::string{},
+-			0,
+-		};
++		json env = json::parse(wireJson);
++		const auto &d = env.at("d");
++		MockObs::CapturedEvent ev{d.at("eventIntent").get<uint64_t>(), d.at("eventType").get<std::string>(),
++					     wireJson, 0};
+@@ -1102 +1085 @@
+-	data->jsonCache = rfl::json::write(rfl::Generic(Utils::Json::ObsDataToGenericObject(data)));
++	data->jsonCache = Utils::Json::ObsDataToJson(data).dump();
+--- a/tests/plugin_smoke/ws_loopback_server.cpp
++++ b/tests/plugin_smoke/ws_loopback_server.cpp
+@@ -25 +25 @@
+-#include "protocol/MsgPack.h"
++#include "obs-websocket.h"
+@@ -150 +150 @@
+-bool SendEncodedMessage(int fd, std::mutex &sendMtx, bool useMsgPack, const std::string &jsonMsg)
++bool SendEncodedMessage(int fd, std::mutex &sendMtx, bool useMsgPack, const json &message)
+@@ -153,5 +153,3 @@
+-		return SendWsFrame(fd, sendMtx, 0x01, jsonMsg);
+-	auto mp = ObsWebSocket::Protocol::MsgPack::EncodeFromJson(jsonMsg);
+-	if (!mp)
+-		return false;
+-	return SendWsFrame(fd, sendMtx, 0x02, *mp);
++		return SendWsFrame(fd, sendMtx, 0x01, message.dump());
++	auto mp = json::to_msgpack(message);
++	return SendWsFrame(fd, sendMtx, 0x02, std::string_view(reinterpret_cast<const char*>(mp.data()), mp.size()));
+@@ -249,2 +247,16 @@
+-	const std::string helloJson = WebSocketServer::BuildHelloMessage(conn->session, authSecret, authSalt);
+-	if (!SendEncodedMessage(clientFd, conn->sendMtx, useMsgPack, helloJson)) {
++	json helloMessageData;
++	helloMessageData["obsStudioVersion"] = obs_get_version_string();
++	helloMessageData["obsWebSocketVersion"] = OBS_WEBSOCKET_VERSION;
++	helloMessageData["rpcVersion"] = OBS_WEBSOCKET_RPC_VERSION;
++	if (conn->session->AuthenticationRequired()) {
++		conn->session->SetSecret(authSecret);
++		std::string sessionChallenge = Utils::Crypto::GenerateSalt();
++		conn->session->SetChallenge(sessionChallenge);
++		helloMessageData["authentication"] = json::object();
++		helloMessageData["authentication"]["challenge"] = sessionChallenge;
++		helloMessageData["authentication"]["salt"] = authSalt;
++	}
++	json helloMessage;
++	helloMessage["op"] = 0;
++	helloMessage["d"] = helloMessageData;
++	if (!SendEncodedMessage(clientFd, conn->sendMtx, useMsgPack, helloMessage)) {
+@@ -301,11 +313,10 @@
+-		std::string jsonPayload;
+-		if (useMsgPack) {
+-			auto decoded = ObsWebSocket::Protocol::MsgPack::DecodeToJson(payload);
+-			if (!decoded) {
+-				SendWsClose(clientFd, conn->sendMtx, WebSocketCloseCode::MessageDecodeError,
+-					    "Unable to decode MsgPack payload.");
+-				break;
+-			}
+-			jsonPayload = std::move(*decoded);
+-		} else {
+-			jsonPayload = std::move(payload);
++		auto incomingMessage = useMsgPack ? json::from_msgpack(payload.begin(), payload.end(), true, false)
++						 : json::parse(payload, nullptr, false);
++		auto &session = conn->session;
++		WebSocketServer::ProcessResult procRes;
++
++		// Verify incoming message is an object
++		if (!incomingMessage.is_object()) {
++			procRes.closeCode = WebSocketCloseCode::MessageDecodeError;
++			procRes.closeReason = "You sent a non-object payload.";
++			goto skipProcessing;
+@@ -314,2 +325,26 @@
+-		WebSocketServer::ProcessResult procRes;
+-		GetWebSocketServer()->HandleWireMessage(conn->session, procRes, jsonPayload);
++		// Disconnect client if 4.x protocol is detected
++		if (!session->IsIdentified() && incomingMessage.contains("request-type")) {
++			blog(LOG_WARNING, "[WebSocketServer::onMessage] Client %s appears to be running a pre-5.0.0 protocol.",
++			     session->RemoteAddress().c_str());
++			procRes.closeCode = WebSocketCloseCode::UnsupportedRpcVersion;
++			procRes.closeReason =
++				"You appear to be attempting to connect with the pre-5.0.0 plugin protocol. Check to make sure your client is updated.";
++			goto skipProcessing;
++		}
++
++		// Validate op code
++		if (!incomingMessage.contains("op")) {
++			procRes.closeCode = WebSocketCloseCode::UnknownOpCode;
++			procRes.closeReason = "Your request is missing an `op`.";
++			goto skipProcessing;
++		}
++
++		if (!incomingMessage["op"].is_number()) {
++			procRes.closeCode = WebSocketCloseCode::UnknownOpCode;
++			procRes.closeReason = "Your `op` is not a number.";
++			goto skipProcessing;
++		}
++
++		GetWebSocketServer()->ProcessMessage(session, procRes, incomingMessage["op"], incomingMessage["d"]);
++
++	skipProcessing:
+@@ -321,2 +356,2 @@
+-		if (!procRes.resultJson.empty()) {
+-			if (!SendEncodedMessage(clientFd, conn->sendMtx, useMsgPack, procRes.resultJson))
++		if (!procRes.result.is_null()) {
++			if (!SendEncodedMessage(clientFd, conn->sendMtx, useMsgPack, procRes.result))
+@@ -365,2 +400 @@
+-		const std::string wireJson =
+-			WebSocketServer::BuildEventMessage(ev.requiredIntent, ev.eventType, ev.eventDataJson);
++		const auto wireJson = json::parse(ev.eventDataJson);
