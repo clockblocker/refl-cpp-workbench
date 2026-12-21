@@ -2855,6 +2855,24 @@ def _sync_single_comment(
     return 0, (created.get("url") or None)
 
 
+_AI_AUTHORED_MARKER = "> *AI-authored below this line.*"
+
+
+def _preserve_human_prefix(live_body: str, rendered: str) -> str:
+    """Preserve any human-authored text above the AI-authored demarcation line."""
+    if not live_body or _AI_AUTHORED_MARKER not in rendered:
+        return rendered
+    norm_live = live_body.replace("\r\n", "\n")
+    idx = norm_live.find(_AI_AUTHORED_MARKER)
+    if idx <= 0:
+        return rendered
+    prefix = norm_live[:idx]
+    if not prefix.strip():
+        return rendered
+    r_idx = rendered.find(_AI_AUTHORED_MARKER)
+    return prefix + rendered[r_idx:]
+
+
 def _sync_pr_body(
     *,
     repo: str,
@@ -2866,6 +2884,7 @@ def _sync_pr_body(
     check_only: bool,
     dry_run: bool,
 ) -> int:
+    rendered = _preserve_human_prefix(live_body, rendered)
     live_norm = _normalize_md(live_body)
     expected_norm = _normalize_md(rendered)
     if live_norm == expected_norm:
@@ -3012,6 +3031,9 @@ def _sync_comment_via_bgh_sync(
             source_label=source_label,
             comment_urls=live_urls,
         )
+        live_pr = _fetch_fork_prs_batch(repo, [number]).get(number)
+        if live_pr:
+            rendered_body = _preserve_human_prefix(live_pr.get("body") or "", rendered_body)
         body_rc, payload = _run_bgh_sync_plan(
             {"repo": repo, "items": [{"number": number, "kind": "pr", "body": rendered_body}]},
             check_only=check_only,
@@ -3425,6 +3447,7 @@ def sync_fork_prs(
         return 0
 
     if _queue_gh_transport() == "bgh-sync":
+        live_map = _fetch_fork_prs_batch(repo, [it["fork_pr"] for _, it in targets])
         sync_items: list[dict[str, Any]] = []
         item_by_fp: dict[int, dict[str, Any]] = {}
         for rank, item in targets:
@@ -3433,6 +3456,9 @@ def sync_fork_prs(
             expected = render_fork_pr_body(
                 data, item, rank, qdir, by_key=by_key, source_label=source_label
             )
+            live = live_map.get(fp)
+            if live:
+                expected = _preserve_human_prefix(live.get("body") or "", expected)
             sync_items.append({"number": fp, "kind": "pr", "body": expected})
         step_rc, payload = _run_bgh_sync_plan(
             {"repo": repo, "items": sync_items},
@@ -3487,6 +3513,7 @@ def sync_fork_prs(
         expected = render_fork_pr_body(
             data, item, rank, qdir, by_key=by_key, source_label=source_label
         )
+        expected = _preserve_human_prefix(live.get("body") or "", expected)
         live_norm = _normalize_md(live["body"])
         expected_norm = _normalize_md(expected)
         if live_norm == expected_norm:

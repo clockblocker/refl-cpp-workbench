@@ -1457,6 +1457,22 @@ class TestQueueManifest(unittest.TestCase):
                 self.assertEqual(m_gh.call_count, 2)
                 self.assertEqual(m_gh.call_args_list[1].args[1]["pullRequestId"], "PR_302")
 
+    def test_preserve_human_prefix_above_ai_marker(self) -> None:
+        from workbench.queue_manifest import _preserve_human_prefix
+
+        rendered = "> *AI-authored below this line.*\n\n## Problem\nNew body.\n"
+        live_with_human = (
+            "My custom note above the line.\n\n"
+            "> *AI-authored below this line.*\n\n## Problem\nOld body.\n"
+        )
+        merged = _preserve_human_prefix(live_with_human, rendered)
+        self.assertTrue(merged.startswith("My custom note above the line.\n\n> *AI-authored below this line.*"))
+        self.assertIn("New body.", merged)
+        self.assertNotIn("Old body.", merged)
+        # No human prefix -> unchanged
+        self.assertEqual(_preserve_human_prefix(rendered, rendered), rendered)
+        self.assertEqual(_preserve_human_prefix("legacy body without marker", rendered), rendered)
+
 
 if __name__ == "__main__":
     unittest.main()
