@@ -70,4 +70,11 @@ TEST(ubjson, test_object_lookup_empty_object) {
                    .has_value());
 }
 
+TEST(ubjson, test_object_lookup_non_object_returns_error) {
+  jsoncons::json j(42);
+  const rfl::ubjson::Reader reader;
+  const rfl::ubjson::Reader::InputObjectType non_obj{&j};
+  EXPECT_FALSE(reader.get_field_from_object("x", non_obj).has_value());
+}
+
 }  // namespace test_object_lookup

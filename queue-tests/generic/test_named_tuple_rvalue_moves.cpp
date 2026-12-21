@@ -62,6 +62,16 @@ TEST(generic, test_named_tuple_rvalue_mutators_zero_copy_and_move_only) {
   EXPECT_EQ(*rfl::get<"p2">(mo3), 222);
   EXPECT_EQ(*rfl::get<"p3">(mo3), 33);
   EXPECT_EQ(*rfl::get<"p4">(mo3), 44);
+
+  // Multi-arg replace with rfl::default_value (must work on GCC 13 and Clang).
+  auto def_nt = rfl::make_field<"a">(42) * rfl::make_field<"b">(std::string("hi")) *
+                rfl::make_field<"c">(7);
+  auto def_rep = std::move(def_nt).replace(
+      rfl::make_field<"a">(rfl::default_value),
+      rfl::make_field<"b">(rfl::default_value));
+  EXPECT_EQ(rfl::get<"a">(def_rep), 0);
+  EXPECT_EQ(rfl::get<"b">(def_rep), "");
+  EXPECT_EQ(rfl::get<"c">(def_rep), 7);
 }
 
 }  // namespace test_named_tuple_rvalue_moves
