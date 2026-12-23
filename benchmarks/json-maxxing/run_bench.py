@@ -758,9 +758,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--suite",
-        choices=("main", "glaze-inrepo"),
+        choices=("main", "glaze-inrepo", "forum", "base64"),
         default="main",
-        help="Benchmark suite to build & run: 'main' (default) or 'glaze-inrepo' (Glaze in-repo suite)",
+        help="Run the historical suite, Glaze comparison, V2EX forum replay or Bytestring codec",
     )
     parser.add_argument(
         "--cross-lib",
@@ -773,7 +773,13 @@ def main() -> int:
         default="alloc",
         help="Write API mode: 'alloc' (1-arg write(obj), default) or 'reuse' (2-arg write(obj, buf) reusing capacity)",
     )
+    parser.add_argument("--forum-snapshot", type=Path, help="Local V2EX cache for --suite forum")
     args = parser.parse_args()
+
+    if args.suite in ("forum", "base64"):
+        from replay_suite import run_suite
+        variants = [parse_variant_arg(v) for v in args.variants]
+        return run_suite(args, variants, build_libreflectcpp, get_compiler_version(args.cxx))
 
     write_reuse = args.write_mode == "reuse"
 
