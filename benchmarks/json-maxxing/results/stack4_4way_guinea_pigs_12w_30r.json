@@ -1,0 +1,680 @@
+{
+  "timestamp_utc": "2026-12-16T08:56:56.074067+00:00",
+  "host": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "cxx": "clang++",
+    "cxx_version": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+    "pinned_core": 0
+  },
+  "rounds": 30,
+  "golden_parity": true,
+  "variants": [
+    "V0_main",
+    "V1_uq",
+    "V_2eng",
+    "V_new_only"
+  ],
+  "build": {
+    "V0_main": {
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-A",
+      "lib": {
+        "cached": false,
+        "git_head": "aaa991b54d21",
+        "lib_build_s": 12.905,
+        "lib_bytes": 1534172
+      },
+      "suite": {
+        "tus": {
+          "transmission": {
+            "file": "suite_transmission.cpp",
+            "compile_s": 15.212,
+            "obj_bytes": 1579920
+          },
+          "solidity": {
+            "file": "suite_solidity.cpp",
+            "compile_s": 6.824,
+            "obj_bytes": 1276400
+          },
+          "obs_ws": {
+            "file": "suite_obs_ws.cpp",
+            "compile_s": 8.854,
+            "obj_bytes": 1392960
+          },
+          "osmium": {
+            "file": "suite_osmium.cpp",
+            "compile_s": 3.604,
+            "obj_bytes": 505624
+          },
+          "registry": {
+            "file": "suite_registry.cpp",
+            "compile_s": 0.274,
+            "obj_bytes": 13976
+          }
+        },
+        "total_compile_s": 34.768,
+        "total_obj_bytes": 4768880,
+        "link_s": 0.149,
+        "so_bytes": 3640320
+      }
+    },
+    "V1_uq": {
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-B",
+      "lib": {
+        "cached": false,
+        "git_head": "c4474acc0957",
+        "lib_build_s": 7.491,
+        "lib_bytes": 800026
+      },
+      "suite": {
+        "tus": {
+          "transmission": {
+            "file": "suite_transmission.cpp",
+            "compile_s": 11.796,
+            "obj_bytes": 1546480
+          },
+          "solidity": {
+            "file": "suite_solidity.cpp",
+            "compile_s": 5.971,
+            "obj_bytes": 1127704
+          },
+          "obs_ws": {
+            "file": "suite_obs_ws.cpp",
+            "compile_s": 7.795,
+            "obj_bytes": 1271416
+          },
+          "osmium": {
+            "file": "suite_osmium.cpp",
+            "compile_s": 3.195,
+            "obj_bytes": 448656
+          },
+          "registry": {
+            "file": "suite_registry.cpp",
+            "compile_s": 0.274,
+            "obj_bytes": 13976
+          }
+        },
+        "total_compile_s": 29.031,
+        "total_obj_bytes": 4408232,
+        "link_s": 0.146,
+        "so_bytes": 2968440
+      }
+    },
+    "V_2eng": {
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-stack-work",
+      "lib": {
+        "cached": false,
+        "git_head": "7e90f286cd02",
+        "lib_build_s": 8.476,
+        "lib_bytes": 1019382
+      },
+      "suite": {
+        "tus": {
+          "transmission": {
+            "file": "suite_transmission.cpp",
+            "compile_s": 12.248,
+            "obj_bytes": 2024736
+          },
+          "solidity": {
+            "file": "suite_solidity.cpp",
+            "compile_s": 7.74,
+            "obj_bytes": 1644864
+          },
+          "obs_ws": {
+            "file": "suite_obs_ws.cpp",
+            "compile_s": 9.866,
+            "obj_bytes": 1983288
+          },
+          "osmium": {
+            "file": "suite_osmium.cpp",
+            "compile_s": 4.072,
+            "obj_bytes": 714016
+          },
+          "registry": {
+            "file": "suite_registry.cpp",
+            "compile_s": 0.278,
+            "obj_bytes": 13976
+          }
+        },
+        "total_compile_s": 34.204,
+        "total_obj_bytes": 6380880,
+        "link_s": 0.184,
+        "so_bytes": 4068880
+      }
+    },
+    "V_new_only": {
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-zero-yyjson",
+      "lib": {
+        "cached": false,
+        "git_head": "68f138175b21",
+        "lib_build_s": 6.312,
+        "lib_bytes": 761766
+      },
+      "suite": {
+        "tus": {
+          "transmission": {
+            "file": "suite_transmission.cpp",
+            "compile_s": 5.82,
+            "obj_bytes": 908856
+          },
+          "solidity": {
+            "file": "suite_solidity.cpp",
+            "compile_s": 5.232,
+            "obj_bytes": 979936
+          },
+          "obs_ws": {
+            "file": "suite_obs_ws.cpp",
+            "compile_s": 5.35,
+            "obj_bytes": 971800
+          },
+          "osmium": {
+            "file": "suite_osmium.cpp",
+            "compile_s": 2.834,
+            "obj_bytes": 394536
+          },
+          "registry": {
+            "file": "suite_registry.cpp",
+            "compile_s": 0.273,
+            "obj_bytes": 13976
+          }
+        },
+        "total_compile_s": 19.509,
+        "total_obj_bytes": 3269104,
+        "link_s": 0.128,
+        "so_bytes": 2175680
+      }
+    }
+  },
+  "geomeans": {
+    "V0_main": {
+      "all_vs_v0": 1.0,
+      "read_vs_v0": 1.0,
+      "write_vs_v0": 1.0
+    },
+    "V1_uq": {
+      "all_vs_v0": 1.0501,
+      "read_vs_v0": 1.0873,
+      "write_vs_v0": 1.0141
+    },
+    "V_2eng": {
+      "all_vs_v0": 2.5154,
+      "read_vs_v0": 2.3924,
+      "write_vs_v0": 2.6447
+    },
+    "V_new_only": {
+      "all_vs_v0": 2.496,
+      "read_vs_v0": 2.3708,
+      "write_vs_v0": 2.6279
+    }
+  },
+  "cases": [
+    {
+      "name": "transmission_torrent_get_read",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "read",
+      "bytes_per_iter": 195959.0,
+      "iters": 24,
+      "golden": "c02d817ab7267fe6",
+      "variants": {
+        "V0_main": {
+          "med_us": 233.5249,
+          "iqr_us_pct": 0.72,
+          "med_mb_s": 839.14,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 238.2055,
+          "iqr_us_pct": 0.4,
+          "med_mb_s": 822.65,
+          "speedup_vs_v0": 0.9807,
+          "iqr_ratio_v0_pct": 0.88
+        },
+        "V_2eng": {
+          "med_us": 147.0919,
+          "iqr_us_pct": 0.68,
+          "med_mb_s": 1332.22,
+          "speedup_vs_v0": 1.5886,
+          "iqr_ratio_v0_pct": 1.15
+        },
+        "V_new_only": {
+          "med_us": 147.2104,
+          "iqr_us_pct": 0.96,
+          "med_mb_s": 1331.15,
+          "speedup_vs_v0": 1.5911,
+          "iqr_ratio_v0_pct": 1.29
+        }
+      }
+    },
+    {
+      "name": "transmission_torrent_get_write",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "write",
+      "bytes_per_iter": 195959.0,
+      "iters": 74,
+      "golden": "c02d817ab7267fe6",
+      "variants": {
+        "V0_main": {
+          "med_us": 142.3694,
+          "iqr_us_pct": 0.74,
+          "med_mb_s": 1376.41,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 142.1664,
+          "iqr_us_pct": 0.59,
+          "med_mb_s": 1378.38,
+          "speedup_vs_v0": 0.9998,
+          "iqr_ratio_v0_pct": 0.63
+        },
+        "V_2eng": {
+          "med_us": 48.0161,
+          "iqr_us_pct": 0.92,
+          "med_mb_s": 4081.11,
+          "speedup_vs_v0": 2.9569,
+          "iqr_ratio_v0_pct": 0.76
+        },
+        "V_new_only": {
+          "med_us": 49.5169,
+          "iqr_us_pct": 0.91,
+          "med_mb_s": 3957.42,
+          "speedup_vs_v0": 2.866,
+          "iqr_ratio_v0_pct": 0.7
+        }
+      }
+    },
+    {
+      "name": "transmission_session_rpc_read",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "read",
+      "bytes_per_iter": 2970.0,
+      "iters": 1813,
+      "golden": "0ce0c769259e6f70",
+      "variants": {
+        "V0_main": {
+          "med_us": 3.8087,
+          "iqr_us_pct": 0.71,
+          "med_mb_s": 779.79,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 3.8148,
+          "iqr_us_pct": 1.11,
+          "med_mb_s": 778.54,
+          "speedup_vs_v0": 1.0004,
+          "iqr_ratio_v0_pct": 1.27
+        },
+        "V_2eng": {
+          "med_us": 1.9148,
+          "iqr_us_pct": 0.61,
+          "med_mb_s": 1551.06,
+          "speedup_vs_v0": 1.9888,
+          "iqr_ratio_v0_pct": 0.77
+        },
+        "V_new_only": {
+          "med_us": 1.9352,
+          "iqr_us_pct": 1.11,
+          "med_mb_s": 1534.74,
+          "speedup_vs_v0": 1.9688,
+          "iqr_ratio_v0_pct": 1.54
+        }
+      }
+    },
+    {
+      "name": "transmission_session_rpc_write",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "write",
+      "bytes_per_iter": 2970.0,
+      "iters": 3695,
+      "golden": "0ce0c769259e6f70",
+      "variants": {
+        "V0_main": {
+          "med_us": 2.4649,
+          "iqr_us_pct": 0.69,
+          "med_mb_s": 1204.91,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 2.4374,
+          "iqr_us_pct": 0.44,
+          "med_mb_s": 1218.51,
+          "speedup_vs_v0": 1.0121,
+          "iqr_ratio_v0_pct": 0.97
+        },
+        "V_2eng": {
+          "med_us": 0.9675,
+          "iqr_us_pct": 0.43,
+          "med_mb_s": 3069.85,
+          "speedup_vs_v0": 2.5496,
+          "iqr_ratio_v0_pct": 0.73
+        },
+        "V_new_only": {
+          "med_us": 0.9536,
+          "iqr_us_pct": 1.33,
+          "med_mb_s": 3114.37,
+          "speedup_vs_v0": 2.5802,
+          "iqr_ratio_v0_pct": 1.0
+        }
+      }
+    },
+    {
+      "name": "solidity_yul_ast_read",
+      "category": "guinea-pig",
+      "consumer": "solidity",
+      "direction": "read",
+      "bytes_per_iter": 89002.0,
+      "iters": 17,
+      "golden": "e350aeea3aa6b2a5",
+      "variants": {
+        "V0_main": {
+          "med_us": 410.5207,
+          "iqr_us_pct": 0.74,
+          "med_mb_s": 216.8,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 403.9684,
+          "iqr_us_pct": 0.51,
+          "med_mb_s": 220.32,
+          "speedup_vs_v0": 1.0157,
+          "iqr_ratio_v0_pct": 1.03
+        },
+        "V_2eng": {
+          "med_us": 212.2952,
+          "iqr_us_pct": 0.93,
+          "med_mb_s": 419.24,
+          "speedup_vs_v0": 1.9337,
+          "iqr_ratio_v0_pct": 1.38
+        },
+        "V_new_only": {
+          "med_us": 212.3535,
+          "iqr_us_pct": 0.64,
+          "med_mb_s": 419.12,
+          "speedup_vs_v0": 1.9322,
+          "iqr_ratio_v0_pct": 1.16
+        }
+      }
+    },
+    {
+      "name": "solidity_yul_ast_write",
+      "category": "guinea-pig",
+      "consumer": "solidity",
+      "direction": "write",
+      "bytes_per_iter": 89002.0,
+      "iters": 104,
+      "golden": "e350aeea3aa6b2a5",
+      "variants": {
+        "V0_main": {
+          "med_us": 105.0015,
+          "iqr_us_pct": 1.17,
+          "med_mb_s": 847.63,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 103.2846,
+          "iqr_us_pct": 1.01,
+          "med_mb_s": 861.72,
+          "speedup_vs_v0": 1.0161,
+          "iqr_ratio_v0_pct": 1.05
+        },
+        "V_2eng": {
+          "med_us": 32.874,
+          "iqr_us_pct": 1.13,
+          "med_mb_s": 2707.37,
+          "speedup_vs_v0": 3.1881,
+          "iqr_ratio_v0_pct": 1.45
+        },
+        "V_new_only": {
+          "med_us": 32.6008,
+          "iqr_us_pct": 1.1,
+          "med_mb_s": 2730.06,
+          "speedup_vs_v0": 3.2178,
+          "iqr_ratio_v0_pct": 2.41
+        }
+      }
+    },
+    {
+      "name": "obs_ws_frames_read",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "read",
+      "bytes_per_iter": 2026.0,
+      "iters": 545,
+      "golden": "3d41553162a50062",
+      "variants": {
+        "V0_main": {
+          "med_us": 78.9269,
+          "iqr_us_pct": 2.0,
+          "med_mb_s": 25.67,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 50.2304,
+          "iqr_us_pct": 2.02,
+          "med_mb_s": 40.33,
+          "speedup_vs_v0": 1.5652,
+          "iqr_ratio_v0_pct": 0.71
+        },
+        "V_2eng": {
+          "med_us": 6.3823,
+          "iqr_us_pct": 1.37,
+          "med_mb_s": 317.44,
+          "speedup_vs_v0": 12.3786,
+          "iqr_ratio_v0_pct": 2.06
+        },
+        "V_new_only": {
+          "med_us": 6.4835,
+          "iqr_us_pct": 0.75,
+          "med_mb_s": 312.48,
+          "speedup_vs_v0": 12.1706,
+          "iqr_ratio_v0_pct": 1.39
+        }
+      }
+    },
+    {
+      "name": "obs_ws_frames_write",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "write",
+      "bytes_per_iter": 2026.0,
+      "iters": 3892,
+      "golden": "3d41553162a50062",
+      "variants": {
+        "V0_main": {
+          "med_us": 3.153,
+          "iqr_us_pct": 1.36,
+          "med_mb_s": 642.55,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 2.9744,
+          "iqr_us_pct": 0.7,
+          "med_mb_s": 681.14,
+          "speedup_vs_v0": 1.0595,
+          "iqr_ratio_v0_pct": 1.06
+        },
+        "V_2eng": {
+          "med_us": 0.9266,
+          "iqr_us_pct": 0.81,
+          "med_mb_s": 2186.43,
+          "speedup_vs_v0": 3.4236,
+          "iqr_ratio_v0_pct": 1.35
+        },
+        "V_new_only": {
+          "med_us": 0.9022,
+          "iqr_us_pct": 0.99,
+          "med_mb_s": 2245.63,
+          "speedup_vs_v0": 3.5011,
+          "iqr_ratio_v0_pct": 1.44
+        }
+      }
+    },
+    {
+      "name": "obs_ws_rpc_read",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "read",
+      "bytes_per_iter": 2560.0,
+      "iters": 1672,
+      "golden": "d8b7a55152a77dba",
+      "variants": {
+        "V0_main": {
+          "med_us": 3.1719,
+          "iqr_us_pct": 0.85,
+          "med_mb_s": 807.09,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 3.0623,
+          "iqr_us_pct": 1.28,
+          "med_mb_s": 835.98,
+          "speedup_vs_v0": 1.0374,
+          "iqr_ratio_v0_pct": 1.44
+        },
+        "V_2eng": {
+          "med_us": 2.101,
+          "iqr_us_pct": 0.51,
+          "med_mb_s": 1218.49,
+          "speedup_vs_v0": 1.5086,
+          "iqr_ratio_v0_pct": 0.89
+        },
+        "V_new_only": {
+          "med_us": 2.1708,
+          "iqr_us_pct": 1.42,
+          "med_mb_s": 1179.27,
+          "speedup_vs_v0": 1.4532,
+          "iqr_ratio_v0_pct": 1.09
+        }
+      }
+    },
+    {
+      "name": "obs_ws_rpc_write",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "write",
+      "bytes_per_iter": 2560.0,
+      "iters": 5199,
+      "golden": "d8b7a55152a77dba",
+      "variants": {
+        "V0_main": {
+          "med_us": 1.984,
+          "iqr_us_pct": 0.23,
+          "med_mb_s": 1290.34,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 1.9818,
+          "iqr_us_pct": 0.42,
+          "med_mb_s": 1291.77,
+          "speedup_vs_v0": 1.0017,
+          "iqr_ratio_v0_pct": 0.57
+        },
+        "V_2eng": {
+          "med_us": 0.6516,
+          "iqr_us_pct": 1.62,
+          "med_mb_s": 3928.95,
+          "speedup_vs_v0": 3.0485,
+          "iqr_ratio_v0_pct": 1.86
+        },
+        "V_new_only": {
+          "med_us": 0.6782,
+          "iqr_us_pct": 0.6,
+          "med_mb_s": 3774.45,
+          "speedup_vs_v0": 2.9287,
+          "iqr_ratio_v0_pct": 0.55
+        }
+      }
+    },
+    {
+      "name": "osmium_extract_read",
+      "category": "guinea-pig",
+      "consumer": "osmium-tool",
+      "direction": "read",
+      "bytes_per_iter": 13063.0,
+      "iters": 317,
+      "golden": "7d665940d6a14d6f",
+      "variants": {
+        "V0_main": {
+          "med_us": 18.1755,
+          "iqr_us_pct": 0.53,
+          "med_mb_s": 718.71,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 17.8134,
+          "iqr_us_pct": 0.44,
+          "med_mb_s": 733.32,
+          "speedup_vs_v0": 1.0213,
+          "iqr_ratio_v0_pct": 0.74
+        },
+        "V_2eng": {
+          "med_us": 11.0756,
+          "iqr_us_pct": 0.45,
+          "med_mb_s": 1179.44,
+          "speedup_vs_v0": 1.6435,
+          "iqr_ratio_v0_pct": 0.62
+        },
+        "V_new_only": {
+          "med_us": 10.961,
+          "iqr_us_pct": 0.38,
+          "med_mb_s": 1191.77,
+          "speedup_vs_v0": 1.6586,
+          "iqr_ratio_v0_pct": 0.59
+        }
+      }
+    },
+    {
+      "name": "osmium_extract_write",
+      "category": "guinea-pig",
+      "consumer": "osmium-tool",
+      "direction": "write",
+      "bytes_per_iter": 13063.0,
+      "iters": 279,
+      "golden": "7d665940d6a14d6f",
+      "variants": {
+        "V0_main": {
+          "med_us": 17.0093,
+          "iqr_us_pct": 0.36,
+          "med_mb_s": 767.99,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V1_uq": {
+          "med_us": 17.0646,
+          "iqr_us_pct": 0.55,
+          "med_mb_s": 765.5,
+          "speedup_vs_v0": 0.9968,
+          "iqr_ratio_v0_pct": 0.45
+        },
+        "V_2eng": {
+          "med_us": 12.4599,
+          "iqr_us_pct": 0.24,
+          "med_mb_s": 1048.4,
+          "speedup_vs_v0": 1.3641,
+          "iqr_ratio_v0_pct": 0.41
+        },
+        "V_new_only": {
+          "med_us": 12.5912,
+          "iqr_us_pct": 0.36,
+          "med_mb_s": 1037.47,
+          "speedup_vs_v0": 1.35,
+          "iqr_ratio_v0_pct": 0.45
+        }
+      }
+    }
+  ]
+}

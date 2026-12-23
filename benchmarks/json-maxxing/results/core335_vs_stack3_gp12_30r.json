@@ -1,0 +1,548 @@
+{
+  "timestamp_utc": "2026-12-15T22:02:35.149686+00:00",
+  "host": {
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "cxx": "clang++",
+    "cxx_version": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+    "pinned_core": 0
+  },
+  "rounds": 30,
+  "golden_parity": true,
+  "variants": [
+    "V0_main",
+    "V_core335",
+    "V_json_max"
+  ],
+  "build": {
+    "V0_main": {
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-A",
+      "lib": {
+        "cached": true,
+        "git_head": "aaa991b54d21",
+        "lib_build_s": 0.0,
+        "lib_bytes": 1534172
+      },
+      "suite": {
+        "tus": {
+          "transmission": {
+            "file": "suite_transmission.cpp",
+            "compile_s": 16.65,
+            "obj_bytes": 1579920
+          },
+          "solidity": {
+            "file": "suite_solidity.cpp",
+            "compile_s": 8.058,
+            "obj_bytes": 1276400
+          },
+          "obs_ws": {
+            "file": "suite_obs_ws.cpp",
+            "compile_s": 10.174,
+            "obj_bytes": 1392960
+          },
+          "osmium": {
+            "file": "suite_osmium.cpp",
+            "compile_s": 4.264,
+            "obj_bytes": 505624
+          },
+          "registry": {
+            "file": "suite_registry.cpp",
+            "compile_s": 0.341,
+            "obj_bytes": 13976
+          }
+        },
+        "total_compile_s": 39.487,
+        "total_obj_bytes": 4768880,
+        "link_s": 0.159,
+        "so_bytes": 3640320
+      }
+    },
+    "V_core335": {
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-json-max",
+      "lib": {
+        "cached": false,
+        "git_head": "b0df63da14fc",
+        "lib_build_s": 5.046,
+        "lib_bytes": 902540
+      },
+      "suite": {
+        "tus": {
+          "transmission": {
+            "file": "suite_transmission.cpp",
+            "compile_s": 13.565,
+            "obj_bytes": 1998352
+          },
+          "solidity": {
+            "file": "suite_solidity.cpp",
+            "compile_s": 9.169,
+            "obj_bytes": 1622120
+          },
+          "obs_ws": {
+            "file": "suite_obs_ws.cpp",
+            "compile_s": 11.532,
+            "obj_bytes": 1933400
+          },
+          "osmium": {
+            "file": "suite_osmium.cpp",
+            "compile_s": 4.135,
+            "obj_bytes": 680056
+          },
+          "registry": {
+            "file": "suite_registry.cpp",
+            "compile_s": 0.281,
+            "obj_bytes": 13976
+          }
+        },
+        "total_compile_s": 38.682,
+        "total_obj_bytes": 6247904,
+        "link_s": 0.173,
+        "so_bytes": 3951272
+      }
+    },
+    "V_json_max": {
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-stack-work",
+      "lib": {
+        "cached": true,
+        "git_head": "4a65ee9ecb4a",
+        "lib_build_s": 0.0,
+        "lib_bytes": 963848
+      },
+      "suite": {
+        "tus": {
+          "transmission": {
+            "file": "suite_transmission.cpp",
+            "compile_s": 13.272,
+            "obj_bytes": 2011192
+          },
+          "solidity": {
+            "file": "suite_solidity.cpp",
+            "compile_s": 8.854,
+            "obj_bytes": 1636528
+          },
+          "obs_ws": {
+            "file": "suite_obs_ws.cpp",
+            "compile_s": 11.137,
+            "obj_bytes": 1951320
+          },
+          "osmium": {
+            "file": "suite_osmium.cpp",
+            "compile_s": 4.367,
+            "obj_bytes": 708936
+          },
+          "registry": {
+            "file": "suite_registry.cpp",
+            "compile_s": 0.331,
+            "obj_bytes": 13976
+          }
+        },
+        "total_compile_s": 37.961,
+        "total_obj_bytes": 6321952,
+        "link_s": 0.178,
+        "so_bytes": 4033264
+      }
+    }
+  },
+  "geomeans": {
+    "V0_main": {
+      "all_vs_v0": 1.0,
+      "read_vs_v0": 1.0,
+      "write_vs_v0": 1.0
+    },
+    "V_core335": {
+      "all_vs_v0": 2.2602,
+      "read_vs_v0": 2.2284,
+      "write_vs_v0": 2.2924
+    },
+    "V_json_max": {
+      "all_vs_v0": 2.5294,
+      "read_vs_v0": 2.4158,
+      "write_vs_v0": 2.6483
+    }
+  },
+  "cases": [
+    {
+      "name": "transmission_torrent_get_read",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "read",
+      "bytes_per_iter": 195959.0,
+      "iters": 25,
+      "golden": "c02d817ab7267fe6",
+      "variants": {
+        "V0_main": {
+          "med_us": 234.0006,
+          "iqr_us_pct": 0.8,
+          "med_mb_s": 837.43,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 149.3746,
+          "iqr_us_pct": 1.05,
+          "med_mb_s": 1311.86,
+          "speedup_vs_v0": 1.5687,
+          "iqr_ratio_v0_pct": 1.01
+        },
+        "V_json_max": {
+          "med_us": 145.5612,
+          "iqr_us_pct": 1.58,
+          "med_mb_s": 1346.23,
+          "speedup_vs_v0": 1.609,
+          "iqr_ratio_v0_pct": 1.58
+        }
+      }
+    },
+    {
+      "name": "transmission_torrent_get_write",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "write",
+      "bytes_per_iter": 195959.0,
+      "iters": 73,
+      "golden": "c02d817ab7267fe6",
+      "variants": {
+        "V0_main": {
+          "med_us": 142.5966,
+          "iqr_us_pct": 0.37,
+          "med_mb_s": 1374.22,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 60.1832,
+          "iqr_us_pct": 0.53,
+          "med_mb_s": 3256.04,
+          "speedup_vs_v0": 2.3702,
+          "iqr_ratio_v0_pct": 0.9
+        },
+        "V_json_max": {
+          "med_us": 49.0865,
+          "iqr_us_pct": 0.76,
+          "med_mb_s": 3992.11,
+          "speedup_vs_v0": 2.9036,
+          "iqr_ratio_v0_pct": 1.11
+        }
+      }
+    },
+    {
+      "name": "transmission_session_rpc_read",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "read",
+      "bytes_per_iter": 2970.0,
+      "iters": 1823,
+      "golden": "0ce0c769259e6f70",
+      "variants": {
+        "V0_main": {
+          "med_us": 3.9147,
+          "iqr_us_pct": 0.66,
+          "med_mb_s": 758.69,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 1.9445,
+          "iqr_us_pct": 0.95,
+          "med_mb_s": 1527.37,
+          "speedup_vs_v0": 2.0153,
+          "iqr_ratio_v0_pct": 1.21
+        },
+        "V_json_max": {
+          "med_us": 1.9096,
+          "iqr_us_pct": 0.85,
+          "med_mb_s": 1555.32,
+          "speedup_vs_v0": 2.0486,
+          "iqr_ratio_v0_pct": 1.14
+        }
+      }
+    },
+    {
+      "name": "transmission_session_rpc_write",
+      "category": "guinea-pig",
+      "consumer": "transmission",
+      "direction": "write",
+      "bytes_per_iter": 2970.0,
+      "iters": 3670,
+      "golden": "0ce0c769259e6f70",
+      "variants": {
+        "V0_main": {
+          "med_us": 2.5107,
+          "iqr_us_pct": 0.73,
+          "med_mb_s": 1182.93,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 1.0058,
+          "iqr_us_pct": 0.8,
+          "med_mb_s": 2952.81,
+          "speedup_vs_v0": 2.4961,
+          "iqr_ratio_v0_pct": 1.42
+        },
+        "V_json_max": {
+          "med_us": 0.9567,
+          "iqr_us_pct": 0.76,
+          "med_mb_s": 3104.55,
+          "speedup_vs_v0": 2.628,
+          "iqr_ratio_v0_pct": 1.17
+        }
+      }
+    },
+    {
+      "name": "solidity_yul_ast_read",
+      "category": "guinea-pig",
+      "consumer": "solidity",
+      "direction": "read",
+      "bytes_per_iter": 89002.0,
+      "iters": 17,
+      "golden": "e350aeea3aa6b2a5",
+      "variants": {
+        "V0_main": {
+          "med_us": 409.1872,
+          "iqr_us_pct": 1.04,
+          "med_mb_s": 217.51,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 208.3409,
+          "iqr_us_pct": 1.0,
+          "med_mb_s": 427.19,
+          "speedup_vs_v0": 1.9627,
+          "iqr_ratio_v0_pct": 1.54
+        },
+        "V_json_max": {
+          "med_us": 214.8359,
+          "iqr_us_pct": 1.41,
+          "med_mb_s": 414.28,
+          "speedup_vs_v0": 1.8972,
+          "iqr_ratio_v0_pct": 1.51
+        }
+      }
+    },
+    {
+      "name": "solidity_yul_ast_write",
+      "category": "guinea-pig",
+      "consumer": "solidity",
+      "direction": "write",
+      "bytes_per_iter": 89002.0,
+      "iters": 107,
+      "golden": "e350aeea3aa6b2a5",
+      "variants": {
+        "V0_main": {
+          "med_us": 105.4479,
+          "iqr_us_pct": 0.46,
+          "med_mb_s": 844.04,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 38.9351,
+          "iqr_us_pct": 0.75,
+          "med_mb_s": 2285.9,
+          "speedup_vs_v0": 2.7097,
+          "iqr_ratio_v0_pct": 1.05
+        },
+        "V_json_max": {
+          "med_us": 33.1589,
+          "iqr_us_pct": 0.81,
+          "med_mb_s": 2684.11,
+          "speedup_vs_v0": 3.178,
+          "iqr_ratio_v0_pct": 0.75
+        }
+      }
+    },
+    {
+      "name": "obs_ws_frames_read",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "read",
+      "bytes_per_iter": 2026.0,
+      "iters": 562,
+      "golden": "3d41553162a50062",
+      "variants": {
+        "V0_main": {
+          "med_us": 79.5079,
+          "iqr_us_pct": 0.72,
+          "med_mb_s": 25.48,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 9.2137,
+          "iqr_us_pct": 0.77,
+          "med_mb_s": 219.89,
+          "speedup_vs_v0": 8.6461,
+          "iqr_ratio_v0_pct": 1.04
+        },
+        "V_json_max": {
+          "med_us": 6.1353,
+          "iqr_us_pct": 0.83,
+          "med_mb_s": 330.22,
+          "speedup_vs_v0": 12.973,
+          "iqr_ratio_v0_pct": 1.15
+        }
+      }
+    },
+    {
+      "name": "obs_ws_frames_write",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "write",
+      "bytes_per_iter": 2026.0,
+      "iters": 3873,
+      "golden": "3d41553162a50062",
+      "variants": {
+        "V0_main": {
+          "med_us": 3.0751,
+          "iqr_us_pct": 0.29,
+          "med_mb_s": 658.83,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 1.1012,
+          "iqr_us_pct": 0.53,
+          "med_mb_s": 1839.79,
+          "speedup_vs_v0": 2.7935,
+          "iqr_ratio_v0_pct": 0.79
+        },
+        "V_json_max": {
+          "med_us": 0.9044,
+          "iqr_us_pct": 0.72,
+          "med_mb_s": 2240.24,
+          "speedup_vs_v0": 3.4049,
+          "iqr_ratio_v0_pct": 0.8
+        }
+      }
+    },
+    {
+      "name": "obs_ws_rpc_read",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "read",
+      "bytes_per_iter": 2560.0,
+      "iters": 1674,
+      "golden": "d8b7a55152a77dba",
+      "variants": {
+        "V0_main": {
+          "med_us": 3.1887,
+          "iqr_us_pct": 0.98,
+          "med_mb_s": 802.85,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 2.1037,
+          "iqr_us_pct": 0.56,
+          "med_mb_s": 1216.89,
+          "speedup_vs_v0": 1.5163,
+          "iqr_ratio_v0_pct": 1.07
+        },
+        "V_json_max": {
+          "med_us": 2.1231,
+          "iqr_us_pct": 0.54,
+          "med_mb_s": 1205.81,
+          "speedup_vs_v0": 1.4996,
+          "iqr_ratio_v0_pct": 1.11
+        }
+      }
+    },
+    {
+      "name": "obs_ws_rpc_write",
+      "category": "guinea-pig",
+      "consumer": "obs-websocket",
+      "direction": "write",
+      "bytes_per_iter": 2560.0,
+      "iters": 5188,
+      "golden": "d8b7a55152a77dba",
+      "variants": {
+        "V0_main": {
+          "med_us": 1.9932,
+          "iqr_us_pct": 0.36,
+          "med_mb_s": 1284.39,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 0.7968,
+          "iqr_us_pct": 1.12,
+          "med_mb_s": 3212.69,
+          "speedup_vs_v0": 2.5032,
+          "iqr_ratio_v0_pct": 1.23
+        },
+        "V_json_max": {
+          "med_us": 0.6506,
+          "iqr_us_pct": 0.91,
+          "med_mb_s": 3934.95,
+          "speedup_vs_v0": 3.0643,
+          "iqr_ratio_v0_pct": 1.1
+        }
+      }
+    },
+    {
+      "name": "osmium_extract_read",
+      "category": "guinea-pig",
+      "consumer": "osmium-tool",
+      "direction": "read",
+      "bytes_per_iter": 13063.0,
+      "iters": 319,
+      "golden": "7d665940d6a14d6f",
+      "variants": {
+        "V0_main": {
+          "med_us": 18.1555,
+          "iqr_us_pct": 0.25,
+          "med_mb_s": 719.51,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 12.0727,
+          "iqr_us_pct": 0.83,
+          "med_mb_s": 1082.03,
+          "speedup_vs_v0": 1.5054,
+          "iqr_ratio_v0_pct": 0.74
+        },
+        "V_json_max": {
+          "med_us": 11.1099,
+          "iqr_us_pct": 1.16,
+          "med_mb_s": 1175.8,
+          "speedup_vs_v0": 1.6337,
+          "iqr_ratio_v0_pct": 1.08
+        }
+      }
+    },
+    {
+      "name": "osmium_extract_write",
+      "category": "guinea-pig",
+      "consumer": "osmium-tool",
+      "direction": "write",
+      "bytes_per_iter": 13063.0,
+      "iters": 279,
+      "golden": "7d665940d6a14d6f",
+      "variants": {
+        "V0_main": {
+          "med_us": 17.1491,
+          "iqr_us_pct": 0.58,
+          "med_mb_s": 761.73,
+          "speedup_vs_v0": 1.0,
+          "iqr_ratio_v0_pct": 0.0
+        },
+        "V_core335": {
+          "med_us": 13.2603,
+          "iqr_us_pct": 0.38,
+          "med_mb_s": 985.12,
+          "speedup_vs_v0": 1.2947,
+          "iqr_ratio_v0_pct": 0.71
+        },
+        "V_json_max": {
+          "med_us": 12.5972,
+          "iqr_us_pct": 0.74,
+          "med_mb_s": 1036.97,
+          "speedup_vs_v0": 1.3635,
+          "iqr_ratio_v0_pct": 0.61
+        }
+      }
+    }
+  ]
+}

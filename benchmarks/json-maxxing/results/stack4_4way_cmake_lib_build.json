@@ -1,0 +1,1738 @@
+{
+  "timestamp_utc": "2026-12-16T08:44:17Z",
+  "compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+  "cmake_flags": "-G Ninja -DCMAKE_BUILD_TYPE=Release -DREFLECTCPP_USE_VCPKG=OFF -DREFLECTCPP_BUILD_TESTS=OFF -j1",
+  "variants": {
+    "V0_main": {
+      "git_head": "aaa991b54d21",
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-A",
+      "wall_s": 11.376,
+      "lib_bytes": 1571970,
+      "bssan_build": {
+        "schema_version": 1,
+        "tool": "bssan",
+        "subcommand": "build",
+        "label": "V0_main",
+        "log_path": "/tmp/r2-136-cmake-lib/V0_main/.ninja_log",
+        "ninja_log_version": 5,
+        "runs_detected": 1,
+        "selected_run_index": 0,
+        "all_runs": false,
+        "filter": null,
+        "tu_count": 3,
+        "pch_count": 1,
+        "link_count": 1,
+        "other_count": 0,
+        "total_targets": 5,
+        "wall_ms": 11367,
+        "total_cpu_ms": 11366,
+        "compile_cpu_ms": 9805,
+        "pch_cpu_ms": 1516,
+        "link_cpu_ms": 45,
+        "other_cpu_ms": 0,
+        "effective_parallelism": 1.0,
+        "peak_concurrency": 1,
+        "idle_tail_ms": 0,
+        "p50_ms": 2457.0,
+        "p90_ms": 5530.6,
+        "p99_ms": 6222.2,
+        "max_tu": {
+          "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+          "source_rel": "src/reflectcpp_json.cpp",
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 6299,
+          "rel_start_ms": 2565,
+          "rel_end_ms": 8864,
+          "lane": 0
+        },
+        "top_tus": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 6299,
+            "pct_total_cpu": 55.42,
+            "pct_compile_cpu": 64.24,
+            "rel_start_ms": 2565,
+            "rel_end_ms": 8864,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 2457,
+            "pct_total_cpu": 21.62,
+            "pct_compile_cpu": 25.06,
+            "rel_start_ms": 8864,
+            "rel_end_ms": 11321,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1049,
+            "pct_total_cpu": 9.23,
+            "pct_compile_cpu": 10.7,
+            "rel_start_ms": 1516,
+            "rel_end_ms": 2565,
+            "lane": 0
+          }
+        ],
+        "by_directory": [
+          {
+            "directory": "src",
+            "count": 3,
+            "cpu_ms": 9805,
+            "pct_cpu": 86.27,
+            "max_ms": 6299
+          },
+          {
+            "directory": ".",
+            "count": 2,
+            "cpu_ms": 1561,
+            "pct_cpu": 13.73,
+            "max_ms": 1516
+          }
+        ],
+        "by_target": [
+          {
+            "target": "reflectcpp",
+            "count": 4,
+            "cpu_ms": 11321,
+            "pct_cpu": 99.6,
+            "max_ms": 6299
+          },
+          {
+            "target": "(root)",
+            "count": 1,
+            "cpu_ms": 45,
+            "pct_cpu": 0.4,
+            "max_ms": 45
+          }
+        ],
+        "events": [
+          {
+            "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+            "display_name": "reflectcpp: cmake_pch.hxx.pch",
+            "source_rel": "cmake_pch.hxx.pch",
+            "target": "reflectcpp",
+            "directory": ".",
+            "kind": "pch",
+            "start_ms": 0,
+            "end_ms": 1516,
+            "dur_ms": 1516,
+            "mtime": 1797410660899127981,
+            "cmd_hash": "303e762d9f9af6e2",
+            "rel_start_ms": 0,
+            "rel_end_ms": 1516,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 1516,
+            "end_ms": 2565,
+            "dur_ms": 1049,
+            "mtime": 1797410661959127773,
+            "cmd_hash": "da31b4b38e130cf7",
+            "rel_start_ms": 1516,
+            "rel_end_ms": 2565,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 2565,
+            "end_ms": 8864,
+            "dur_ms": 6299,
+            "mtime": 1797410668235126539,
+            "cmd_hash": "d8e1733f272cfd53",
+            "rel_start_ms": 2565,
+            "rel_end_ms": 8864,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 8864,
+            "end_ms": 11321,
+            "dur_ms": 2457,
+            "mtime": 1797410670715126048,
+            "cmd_hash": "fff9c7a20eec84cc",
+            "rel_start_ms": 8864,
+            "rel_end_ms": 11321,
+            "lane": 0
+          },
+          {
+            "output": "libreflectcpp.a",
+            "display_name": "libreflectcpp.a",
+            "source_rel": "libreflectcpp.a",
+            "target": "(root)",
+            "directory": ".",
+            "kind": "link",
+            "start_ms": 11322,
+            "end_ms": 11367,
+            "dur_ms": 45,
+            "mtime": 1797410670767126038,
+            "cmd_hash": "4098987ed0f76b79",
+            "rel_start_ms": 11322,
+            "rel_end_ms": 11367,
+            "lane": 0
+          }
+        ]
+      }
+    },
+    "V1_uq": {
+      "git_head": "c4474acc0957",
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-B",
+      "wall_s": 5.949,
+      "lib_bytes": 836574,
+      "bssan_build": {
+        "schema_version": 1,
+        "tool": "bssan",
+        "subcommand": "build",
+        "label": "V1_uq",
+        "log_path": "/tmp/r2-136-cmake-lib/V1_uq/.ninja_log",
+        "ninja_log_version": 5,
+        "runs_detected": 1,
+        "selected_run_index": 0,
+        "all_runs": false,
+        "filter": null,
+        "tu_count": 3,
+        "pch_count": 1,
+        "link_count": 1,
+        "other_count": 0,
+        "total_targets": 5,
+        "wall_ms": 5939,
+        "total_cpu_ms": 5939,
+        "compile_cpu_ms": 4478,
+        "pch_cpu_ms": 1419,
+        "link_cpu_ms": 42,
+        "other_cpu_ms": 0,
+        "effective_parallelism": 1.0,
+        "peak_concurrency": 1,
+        "idle_tail_ms": 0,
+        "p50_ms": 1413.0,
+        "p90_ms": 2303.4,
+        "p99_ms": 2503.7,
+        "max_tu": {
+          "display_name": "reflectcpp: src/yyjson.c",
+          "source_rel": "src/yyjson.c",
+          "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 2526,
+          "rel_start_ms": 3371,
+          "rel_end_ms": 5897,
+          "lane": 0
+        },
+        "top_tus": [
+          {
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 2526,
+            "pct_total_cpu": 42.53,
+            "pct_compile_cpu": 56.41,
+            "rel_start_ms": 3371,
+            "rel_end_ms": 5897,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1413,
+            "pct_total_cpu": 23.79,
+            "pct_compile_cpu": 31.55,
+            "rel_start_ms": 1419,
+            "rel_end_ms": 2832,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 539,
+            "pct_total_cpu": 9.08,
+            "pct_compile_cpu": 12.04,
+            "rel_start_ms": 2832,
+            "rel_end_ms": 3371,
+            "lane": 0
+          }
+        ],
+        "by_directory": [
+          {
+            "directory": "src",
+            "count": 3,
+            "cpu_ms": 4478,
+            "pct_cpu": 75.4,
+            "max_ms": 2526
+          },
+          {
+            "directory": ".",
+            "count": 2,
+            "cpu_ms": 1461,
+            "pct_cpu": 24.6,
+            "max_ms": 1419
+          }
+        ],
+        "by_target": [
+          {
+            "target": "reflectcpp",
+            "count": 4,
+            "cpu_ms": 5897,
+            "pct_cpu": 99.29,
+            "max_ms": 2526
+          },
+          {
+            "target": "(root)",
+            "count": 1,
+            "cpu_ms": 42,
+            "pct_cpu": 0.71,
+            "max_ms": 42
+          }
+        ],
+        "events": [
+          {
+            "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+            "display_name": "reflectcpp: cmake_pch.hxx.pch",
+            "source_rel": "cmake_pch.hxx.pch",
+            "target": "reflectcpp",
+            "directory": ".",
+            "kind": "pch",
+            "start_ms": 0,
+            "end_ms": 1419,
+            "dur_ms": 1419,
+            "mtime": 1797410673991125407,
+            "cmd_hash": "9ea96eb876b41f90",
+            "rel_start_ms": 0,
+            "rel_end_ms": 1419,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 1419,
+            "end_ms": 2832,
+            "dur_ms": 1413,
+            "mtime": 1797410675415125129,
+            "cmd_hash": "29b64ded91021a1d",
+            "rel_start_ms": 1419,
+            "rel_end_ms": 2832,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 2832,
+            "end_ms": 3371,
+            "dur_ms": 539,
+            "mtime": 1797410675955125023,
+            "cmd_hash": "1de4647e58ae663",
+            "rel_start_ms": 2832,
+            "rel_end_ms": 3371,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 3371,
+            "end_ms": 5897,
+            "dur_ms": 2526,
+            "mtime": 1797410678479124529,
+            "cmd_hash": "eb914efb19157416",
+            "rel_start_ms": 3371,
+            "rel_end_ms": 5897,
+            "lane": 0
+          },
+          {
+            "output": "libreflectcpp.a",
+            "display_name": "libreflectcpp.a",
+            "source_rel": "libreflectcpp.a",
+            "target": "(root)",
+            "directory": ".",
+            "kind": "link",
+            "start_ms": 5897,
+            "end_ms": 5939,
+            "dur_ms": 42,
+            "mtime": 1797410678527124519,
+            "cmd_hash": "4098987ed0f76b79",
+            "rel_start_ms": 5897,
+            "rel_end_ms": 5939,
+            "lane": 0
+          }
+        ]
+      }
+    },
+    "V_2eng": {
+      "git_head": "7e90f286cd02",
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-stack-work",
+      "wall_s": 6.767,
+      "lib_bytes": 1057308,
+      "bssan_build": {
+        "schema_version": 1,
+        "tool": "bssan",
+        "subcommand": "build",
+        "label": "V_2eng",
+        "log_path": "/tmp/r2-136-cmake-lib/V_2eng/.ninja_log",
+        "ninja_log_version": 5,
+        "runs_detected": 1,
+        "selected_run_index": 0,
+        "all_runs": false,
+        "filter": null,
+        "tu_count": 3,
+        "pch_count": 1,
+        "link_count": 1,
+        "other_count": 0,
+        "total_targets": 5,
+        "wall_ms": 6758,
+        "total_cpu_ms": 6757,
+        "compile_cpu_ms": 5256,
+        "pch_cpu_ms": 1458,
+        "link_cpu_ms": 43,
+        "other_cpu_ms": 0,
+        "effective_parallelism": 1.0,
+        "peak_concurrency": 1,
+        "idle_tail_ms": 0,
+        "p50_ms": 1588.0,
+        "p90_ms": 2329.6,
+        "p99_ms": 2496.5,
+        "max_tu": {
+          "display_name": "reflectcpp: src/yyjson.c",
+          "source_rel": "src/yyjson.c",
+          "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 2515,
+          "rel_start_ms": 4200,
+          "rel_end_ms": 6715,
+          "lane": 0
+        },
+        "top_tus": [
+          {
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 2515,
+            "pct_total_cpu": 37.22,
+            "pct_compile_cpu": 47.85,
+            "rel_start_ms": 4200,
+            "rel_end_ms": 6715,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1588,
+            "pct_total_cpu": 23.5,
+            "pct_compile_cpu": 30.21,
+            "rel_start_ms": 1459,
+            "rel_end_ms": 3047,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1153,
+            "pct_total_cpu": 17.06,
+            "pct_compile_cpu": 21.94,
+            "rel_start_ms": 3047,
+            "rel_end_ms": 4200,
+            "lane": 0
+          }
+        ],
+        "by_directory": [
+          {
+            "directory": "src",
+            "count": 3,
+            "cpu_ms": 5256,
+            "pct_cpu": 77.79,
+            "max_ms": 2515
+          },
+          {
+            "directory": ".",
+            "count": 2,
+            "cpu_ms": 1501,
+            "pct_cpu": 22.21,
+            "max_ms": 1458
+          }
+        ],
+        "by_target": [
+          {
+            "target": "reflectcpp",
+            "count": 4,
+            "cpu_ms": 6714,
+            "pct_cpu": 99.36,
+            "max_ms": 2515
+          },
+          {
+            "target": "(root)",
+            "count": 1,
+            "cpu_ms": 43,
+            "pct_cpu": 0.64,
+            "max_ms": 43
+          }
+        ],
+        "events": [
+          {
+            "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+            "display_name": "reflectcpp: cmake_pch.hxx.pch",
+            "source_rel": "cmake_pch.hxx.pch",
+            "target": "reflectcpp",
+            "directory": ".",
+            "kind": "pch",
+            "start_ms": 0,
+            "end_ms": 1458,
+            "dur_ms": 1458,
+            "mtime": 1797410681807123881,
+            "cmd_hash": "668d18b6a825fe13",
+            "rel_start_ms": 0,
+            "rel_end_ms": 1458,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 1459,
+            "end_ms": 3047,
+            "dur_ms": 1588,
+            "mtime": 1797410683407123572,
+            "cmd_hash": "d7f015d4eef32dbb",
+            "rel_start_ms": 1459,
+            "rel_end_ms": 3047,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 3047,
+            "end_ms": 4200,
+            "dur_ms": 1153,
+            "mtime": 1797410684559123347,
+            "cmd_hash": "2033ada3a51d925d",
+            "rel_start_ms": 3047,
+            "rel_end_ms": 4200,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 4200,
+            "end_ms": 6715,
+            "dur_ms": 2515,
+            "mtime": 1797410687075122860,
+            "cmd_hash": "5bf7b00bce716f7b",
+            "rel_start_ms": 4200,
+            "rel_end_ms": 6715,
+            "lane": 0
+          },
+          {
+            "output": "libreflectcpp.a",
+            "display_name": "libreflectcpp.a",
+            "source_rel": "libreflectcpp.a",
+            "target": "(root)",
+            "directory": ".",
+            "kind": "link",
+            "start_ms": 6715,
+            "end_ms": 6758,
+            "dur_ms": 43,
+            "mtime": 1797410687123122850,
+            "cmd_hash": "4098987ed0f76b79",
+            "rel_start_ms": 6715,
+            "rel_end_ms": 6758,
+            "lane": 0
+          }
+        ]
+      }
+    },
+    "V_new_only": {
+      "git_head": "68f138175b21",
+      "source_dir": "/root/refl-cpp-workbench/.work/reflect-cpp/wt-zero-yyjson",
+      "wall_s": 4.626,
+      "lib_bytes": 781952,
+      "bssan_build": {
+        "schema_version": 1,
+        "tool": "bssan",
+        "subcommand": "build",
+        "label": "V_new_only",
+        "log_path": "/tmp/r2-136-cmake-lib/V_new_only/.ninja_log",
+        "ninja_log_version": 5,
+        "runs_detected": 1,
+        "selected_run_index": 0,
+        "all_runs": false,
+        "filter": null,
+        "tu_count": 2,
+        "pch_count": 1,
+        "link_count": 1,
+        "other_count": 0,
+        "total_targets": 4,
+        "wall_ms": 4616,
+        "total_cpu_ms": 4615,
+        "compile_cpu_ms": 3499,
+        "pch_cpu_ms": 1076,
+        "link_cpu_ms": 40,
+        "other_cpu_ms": 0,
+        "effective_parallelism": 1.0,
+        "peak_concurrency": 1,
+        "idle_tail_ms": 0,
+        "p50_ms": 1749.5,
+        "p90_ms": 1856.3,
+        "p99_ms": 1880.3,
+        "max_tu": {
+          "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+          "source_rel": "src/reflectcpp_json.cpp",
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 1883,
+          "rel_start_ms": 2693,
+          "rel_end_ms": 4576,
+          "lane": 0
+        },
+        "top_tus": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1883,
+            "pct_total_cpu": 40.8,
+            "pct_compile_cpu": 53.82,
+            "rel_start_ms": 2693,
+            "rel_end_ms": 4576,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1616,
+            "pct_total_cpu": 35.02,
+            "pct_compile_cpu": 46.18,
+            "rel_start_ms": 1077,
+            "rel_end_ms": 2693,
+            "lane": 0
+          }
+        ],
+        "by_directory": [
+          {
+            "directory": "src",
+            "count": 2,
+            "cpu_ms": 3499,
+            "pct_cpu": 75.82,
+            "max_ms": 1883
+          },
+          {
+            "directory": ".",
+            "count": 2,
+            "cpu_ms": 1116,
+            "pct_cpu": 24.18,
+            "max_ms": 1076
+          }
+        ],
+        "by_target": [
+          {
+            "target": "reflectcpp",
+            "count": 3,
+            "cpu_ms": 4575,
+            "pct_cpu": 99.13,
+            "max_ms": 1883
+          },
+          {
+            "target": "(root)",
+            "count": 1,
+            "cpu_ms": 40,
+            "pct_cpu": 0.87,
+            "max_ms": 40
+          }
+        ],
+        "events": [
+          {
+            "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+            "display_name": "reflectcpp: cmake_pch.hxx.pch",
+            "source_rel": "cmake_pch.hxx.pch",
+            "target": "reflectcpp",
+            "directory": ".",
+            "kind": "pch",
+            "start_ms": 0,
+            "end_ms": 1076,
+            "dur_ms": 1076,
+            "mtime": 1797410690007122284,
+            "cmd_hash": "22560ea3f97b334e",
+            "rel_start_ms": 0,
+            "rel_end_ms": 1076,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 1077,
+            "end_ms": 2693,
+            "dur_ms": 1616,
+            "mtime": 1797410691631121966,
+            "cmd_hash": "8c2c77ef81b7b5c4",
+            "rel_start_ms": 1077,
+            "rel_end_ms": 2693,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 2693,
+            "end_ms": 4576,
+            "dur_ms": 1883,
+            "mtime": 1797410693515121594,
+            "cmd_hash": "7696175849436734",
+            "rel_start_ms": 2693,
+            "rel_end_ms": 4576,
+            "lane": 0
+          },
+          {
+            "output": "libreflectcpp.a",
+            "display_name": "libreflectcpp.a",
+            "source_rel": "libreflectcpp.a",
+            "target": "(root)",
+            "directory": ".",
+            "kind": "link",
+            "start_ms": 4576,
+            "end_ms": 4616,
+            "dur_ms": 40,
+            "mtime": 1797410693563121586,
+            "cmd_hash": "f7a903f179f124a",
+            "rel_start_ms": 4576,
+            "rel_end_ms": 4616,
+            "lane": 0
+          }
+        ]
+      }
+    }
+  },
+  "vs": {
+    "V_new_only_vs_V0_main": {
+      "schema_version": 1,
+      "tool": "bssan",
+      "subcommand": "build",
+      "label": "V_new_only",
+      "log_path": "/tmp/r2-136-cmake-lib/V_new_only/.ninja_log",
+      "ninja_log_version": 5,
+      "runs_detected": 1,
+      "selected_run_index": 0,
+      "all_runs": false,
+      "filter": null,
+      "tu_count": 2,
+      "pch_count": 1,
+      "link_count": 1,
+      "other_count": 0,
+      "total_targets": 4,
+      "wall_ms": 4616,
+      "total_cpu_ms": 4615,
+      "compile_cpu_ms": 3499,
+      "pch_cpu_ms": 1076,
+      "link_cpu_ms": 40,
+      "other_cpu_ms": 0,
+      "effective_parallelism": 1.0,
+      "peak_concurrency": 1,
+      "idle_tail_ms": 0,
+      "p50_ms": 1749.5,
+      "p90_ms": 1856.3,
+      "p99_ms": 1880.3,
+      "max_tu": {
+        "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+        "source_rel": "src/reflectcpp_json.cpp",
+        "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+        "target": "reflectcpp",
+        "directory": "src",
+        "kind": "compile",
+        "dur_ms": 1883,
+        "rel_start_ms": 2693,
+        "rel_end_ms": 4576,
+        "lane": 0
+      },
+      "top_tus": [
+        {
+          "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+          "source_rel": "src/reflectcpp_json.cpp",
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 1883,
+          "pct_total_cpu": 40.8,
+          "pct_compile_cpu": 53.82,
+          "rel_start_ms": 2693,
+          "rel_end_ms": 4576,
+          "lane": 0
+        },
+        {
+          "display_name": "reflectcpp: src/reflectcpp.cpp",
+          "source_rel": "src/reflectcpp.cpp",
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 1616,
+          "pct_total_cpu": 35.02,
+          "pct_compile_cpu": 46.18,
+          "rel_start_ms": 1077,
+          "rel_end_ms": 2693,
+          "lane": 0
+        }
+      ],
+      "by_directory": [
+        {
+          "directory": "src",
+          "count": 2,
+          "cpu_ms": 3499,
+          "pct_cpu": 75.82,
+          "max_ms": 1883
+        },
+        {
+          "directory": ".",
+          "count": 2,
+          "cpu_ms": 1116,
+          "pct_cpu": 24.18,
+          "max_ms": 1076
+        }
+      ],
+      "by_target": [
+        {
+          "target": "reflectcpp",
+          "count": 3,
+          "cpu_ms": 4575,
+          "pct_cpu": 99.13,
+          "max_ms": 1883
+        },
+        {
+          "target": "(root)",
+          "count": 1,
+          "cpu_ms": 40,
+          "pct_cpu": 0.87,
+          "max_ms": 40
+        }
+      ],
+      "events": [
+        {
+          "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+          "display_name": "reflectcpp: cmake_pch.hxx.pch",
+          "source_rel": "cmake_pch.hxx.pch",
+          "target": "reflectcpp",
+          "directory": ".",
+          "kind": "pch",
+          "start_ms": 0,
+          "end_ms": 1076,
+          "dur_ms": 1076,
+          "mtime": 1797410690007122284,
+          "cmd_hash": "22560ea3f97b334e",
+          "rel_start_ms": 0,
+          "rel_end_ms": 1076,
+          "lane": 0
+        },
+        {
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+          "display_name": "reflectcpp: src/reflectcpp.cpp",
+          "source_rel": "src/reflectcpp.cpp",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "start_ms": 1077,
+          "end_ms": 2693,
+          "dur_ms": 1616,
+          "mtime": 1797410691631121966,
+          "cmd_hash": "8c2c77ef81b7b5c4",
+          "rel_start_ms": 1077,
+          "rel_end_ms": 2693,
+          "lane": 0
+        },
+        {
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+          "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+          "source_rel": "src/reflectcpp_json.cpp",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "start_ms": 2693,
+          "end_ms": 4576,
+          "dur_ms": 1883,
+          "mtime": 1797410693515121594,
+          "cmd_hash": "7696175849436734",
+          "rel_start_ms": 2693,
+          "rel_end_ms": 4576,
+          "lane": 0
+        },
+        {
+          "output": "libreflectcpp.a",
+          "display_name": "libreflectcpp.a",
+          "source_rel": "libreflectcpp.a",
+          "target": "(root)",
+          "directory": ".",
+          "kind": "link",
+          "start_ms": 4576,
+          "end_ms": 4616,
+          "dur_ms": 40,
+          "mtime": 1797410693563121586,
+          "cmd_hash": "f7a903f179f124a",
+          "rel_start_ms": 4576,
+          "rel_end_ms": 4616,
+          "lane": 0
+        }
+      ],
+      "before": {
+        "schema_version": 1,
+        "tool": "bssan",
+        "subcommand": "build",
+        "label": "V0_main",
+        "log_path": "/tmp/r2-136-cmake-lib/V0_main/.ninja_log",
+        "ninja_log_version": 5,
+        "runs_detected": 1,
+        "selected_run_index": 0,
+        "all_runs": false,
+        "filter": null,
+        "tu_count": 3,
+        "pch_count": 1,
+        "link_count": 1,
+        "other_count": 0,
+        "total_targets": 5,
+        "wall_ms": 11367,
+        "total_cpu_ms": 11366,
+        "compile_cpu_ms": 9805,
+        "pch_cpu_ms": 1516,
+        "link_cpu_ms": 45,
+        "other_cpu_ms": 0,
+        "effective_parallelism": 1.0,
+        "peak_concurrency": 1,
+        "idle_tail_ms": 0,
+        "p50_ms": 2457.0,
+        "p90_ms": 5530.6,
+        "p99_ms": 6222.2,
+        "max_tu": {
+          "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+          "source_rel": "src/reflectcpp_json.cpp",
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 6299,
+          "rel_start_ms": 2565,
+          "rel_end_ms": 8864,
+          "lane": 0
+        },
+        "top_tus": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 6299,
+            "pct_total_cpu": 55.42,
+            "pct_compile_cpu": 64.24,
+            "rel_start_ms": 2565,
+            "rel_end_ms": 8864,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 2457,
+            "pct_total_cpu": 21.62,
+            "pct_compile_cpu": 25.06,
+            "rel_start_ms": 8864,
+            "rel_end_ms": 11321,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1049,
+            "pct_total_cpu": 9.23,
+            "pct_compile_cpu": 10.7,
+            "rel_start_ms": 1516,
+            "rel_end_ms": 2565,
+            "lane": 0
+          }
+        ],
+        "by_directory": [
+          {
+            "directory": "src",
+            "count": 3,
+            "cpu_ms": 9805,
+            "pct_cpu": 86.27,
+            "max_ms": 6299
+          },
+          {
+            "directory": ".",
+            "count": 2,
+            "cpu_ms": 1561,
+            "pct_cpu": 13.73,
+            "max_ms": 1516
+          }
+        ],
+        "by_target": [
+          {
+            "target": "reflectcpp",
+            "count": 4,
+            "cpu_ms": 11321,
+            "pct_cpu": 99.6,
+            "max_ms": 6299
+          },
+          {
+            "target": "(root)",
+            "count": 1,
+            "cpu_ms": 45,
+            "pct_cpu": 0.4,
+            "max_ms": 45
+          }
+        ],
+        "events": [
+          {
+            "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+            "display_name": "reflectcpp: cmake_pch.hxx.pch",
+            "source_rel": "cmake_pch.hxx.pch",
+            "target": "reflectcpp",
+            "directory": ".",
+            "kind": "pch",
+            "start_ms": 0,
+            "end_ms": 1516,
+            "dur_ms": 1516,
+            "mtime": 1797410660899127981,
+            "cmd_hash": "303e762d9f9af6e2",
+            "rel_start_ms": 0,
+            "rel_end_ms": 1516,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 1516,
+            "end_ms": 2565,
+            "dur_ms": 1049,
+            "mtime": 1797410661959127773,
+            "cmd_hash": "da31b4b38e130cf7",
+            "rel_start_ms": 1516,
+            "rel_end_ms": 2565,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 2565,
+            "end_ms": 8864,
+            "dur_ms": 6299,
+            "mtime": 1797410668235126539,
+            "cmd_hash": "d8e1733f272cfd53",
+            "rel_start_ms": 2565,
+            "rel_end_ms": 8864,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 8864,
+            "end_ms": 11321,
+            "dur_ms": 2457,
+            "mtime": 1797410670715126048,
+            "cmd_hash": "fff9c7a20eec84cc",
+            "rel_start_ms": 8864,
+            "rel_end_ms": 11321,
+            "lane": 0
+          },
+          {
+            "output": "libreflectcpp.a",
+            "display_name": "libreflectcpp.a",
+            "source_rel": "libreflectcpp.a",
+            "target": "(root)",
+            "directory": ".",
+            "kind": "link",
+            "start_ms": 11322,
+            "end_ms": 11367,
+            "dur_ms": 45,
+            "mtime": 1797410670767126038,
+            "cmd_hash": "4098987ed0f76b79",
+            "rel_start_ms": 11322,
+            "rel_end_ms": 11367,
+            "lane": 0
+          }
+        ]
+      },
+      "comparison": {
+        "before_label": "V0_main",
+        "after_label": "V_new_only",
+        "wall_ms": {
+          "before": 11367,
+          "after": 4616,
+          "delta": -6751,
+          "pct": -59.4
+        },
+        "total_cpu_ms": {
+          "before": 11366,
+          "after": 4615,
+          "delta": -6751,
+          "pct": -59.4
+        },
+        "compile_cpu_ms": {
+          "before": 9805,
+          "after": 3499,
+          "delta": -6306,
+          "pct": -64.3
+        },
+        "tu_count": {
+          "before": 3,
+          "after": 2,
+          "delta": -1
+        },
+        "effective_parallelism": {
+          "before": 1.0,
+          "after": 1.0,
+          "delta": 0.0,
+          "pct": 0.0
+        },
+        "idle_tail_ms": {
+          "before": 0,
+          "after": 0,
+          "delta": 0,
+          "pct": null
+        },
+        "matched_tu_count": 2,
+        "removed_tu_count": 1,
+        "added_tu_count": 0,
+        "top_speedups": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 6299,
+            "after_ms": 1883,
+            "delta_ms": -4416,
+            "pct": -70.1
+          }
+        ],
+        "top_regressions": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 1049,
+            "after_ms": 1616,
+            "delta_ms": 567,
+            "pct": 54.1
+          }
+        ],
+        "removed_tus": [
+          {
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 2457,
+            "after_ms": null,
+            "delta_ms": -2457,
+            "pct": -100.0,
+            "status": "removed"
+          }
+        ],
+        "added_tus": [],
+        "matched_tus": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 6299,
+            "after_ms": 1883,
+            "delta_ms": -4416,
+            "pct": -70.1
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 1049,
+            "after_ms": 1616,
+            "delta_ms": 567,
+            "pct": 54.1
+          }
+        ]
+      }
+    },
+    "V_new_only_vs_V_2eng": {
+      "schema_version": 1,
+      "tool": "bssan",
+      "subcommand": "build",
+      "label": "V_new_only",
+      "log_path": "/tmp/r2-136-cmake-lib/V_new_only/.ninja_log",
+      "ninja_log_version": 5,
+      "runs_detected": 1,
+      "selected_run_index": 0,
+      "all_runs": false,
+      "filter": null,
+      "tu_count": 2,
+      "pch_count": 1,
+      "link_count": 1,
+      "other_count": 0,
+      "total_targets": 4,
+      "wall_ms": 4616,
+      "total_cpu_ms": 4615,
+      "compile_cpu_ms": 3499,
+      "pch_cpu_ms": 1076,
+      "link_cpu_ms": 40,
+      "other_cpu_ms": 0,
+      "effective_parallelism": 1.0,
+      "peak_concurrency": 1,
+      "idle_tail_ms": 0,
+      "p50_ms": 1749.5,
+      "p90_ms": 1856.3,
+      "p99_ms": 1880.3,
+      "max_tu": {
+        "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+        "source_rel": "src/reflectcpp_json.cpp",
+        "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+        "target": "reflectcpp",
+        "directory": "src",
+        "kind": "compile",
+        "dur_ms": 1883,
+        "rel_start_ms": 2693,
+        "rel_end_ms": 4576,
+        "lane": 0
+      },
+      "top_tus": [
+        {
+          "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+          "source_rel": "src/reflectcpp_json.cpp",
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 1883,
+          "pct_total_cpu": 40.8,
+          "pct_compile_cpu": 53.82,
+          "rel_start_ms": 2693,
+          "rel_end_ms": 4576,
+          "lane": 0
+        },
+        {
+          "display_name": "reflectcpp: src/reflectcpp.cpp",
+          "source_rel": "src/reflectcpp.cpp",
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 1616,
+          "pct_total_cpu": 35.02,
+          "pct_compile_cpu": 46.18,
+          "rel_start_ms": 1077,
+          "rel_end_ms": 2693,
+          "lane": 0
+        }
+      ],
+      "by_directory": [
+        {
+          "directory": "src",
+          "count": 2,
+          "cpu_ms": 3499,
+          "pct_cpu": 75.82,
+          "max_ms": 1883
+        },
+        {
+          "directory": ".",
+          "count": 2,
+          "cpu_ms": 1116,
+          "pct_cpu": 24.18,
+          "max_ms": 1076
+        }
+      ],
+      "by_target": [
+        {
+          "target": "reflectcpp",
+          "count": 3,
+          "cpu_ms": 4575,
+          "pct_cpu": 99.13,
+          "max_ms": 1883
+        },
+        {
+          "target": "(root)",
+          "count": 1,
+          "cpu_ms": 40,
+          "pct_cpu": 0.87,
+          "max_ms": 40
+        }
+      ],
+      "events": [
+        {
+          "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+          "display_name": "reflectcpp: cmake_pch.hxx.pch",
+          "source_rel": "cmake_pch.hxx.pch",
+          "target": "reflectcpp",
+          "directory": ".",
+          "kind": "pch",
+          "start_ms": 0,
+          "end_ms": 1076,
+          "dur_ms": 1076,
+          "mtime": 1797410690007122284,
+          "cmd_hash": "22560ea3f97b334e",
+          "rel_start_ms": 0,
+          "rel_end_ms": 1076,
+          "lane": 0
+        },
+        {
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+          "display_name": "reflectcpp: src/reflectcpp.cpp",
+          "source_rel": "src/reflectcpp.cpp",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "start_ms": 1077,
+          "end_ms": 2693,
+          "dur_ms": 1616,
+          "mtime": 1797410691631121966,
+          "cmd_hash": "8c2c77ef81b7b5c4",
+          "rel_start_ms": 1077,
+          "rel_end_ms": 2693,
+          "lane": 0
+        },
+        {
+          "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+          "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+          "source_rel": "src/reflectcpp_json.cpp",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "start_ms": 2693,
+          "end_ms": 4576,
+          "dur_ms": 1883,
+          "mtime": 1797410693515121594,
+          "cmd_hash": "7696175849436734",
+          "rel_start_ms": 2693,
+          "rel_end_ms": 4576,
+          "lane": 0
+        },
+        {
+          "output": "libreflectcpp.a",
+          "display_name": "libreflectcpp.a",
+          "source_rel": "libreflectcpp.a",
+          "target": "(root)",
+          "directory": ".",
+          "kind": "link",
+          "start_ms": 4576,
+          "end_ms": 4616,
+          "dur_ms": 40,
+          "mtime": 1797410693563121586,
+          "cmd_hash": "f7a903f179f124a",
+          "rel_start_ms": 4576,
+          "rel_end_ms": 4616,
+          "lane": 0
+        }
+      ],
+      "before": {
+        "schema_version": 1,
+        "tool": "bssan",
+        "subcommand": "build",
+        "label": "V_2eng",
+        "log_path": "/tmp/r2-136-cmake-lib/V_2eng/.ninja_log",
+        "ninja_log_version": 5,
+        "runs_detected": 1,
+        "selected_run_index": 0,
+        "all_runs": false,
+        "filter": null,
+        "tu_count": 3,
+        "pch_count": 1,
+        "link_count": 1,
+        "other_count": 0,
+        "total_targets": 5,
+        "wall_ms": 6758,
+        "total_cpu_ms": 6757,
+        "compile_cpu_ms": 5256,
+        "pch_cpu_ms": 1458,
+        "link_cpu_ms": 43,
+        "other_cpu_ms": 0,
+        "effective_parallelism": 1.0,
+        "peak_concurrency": 1,
+        "idle_tail_ms": 0,
+        "p50_ms": 1588.0,
+        "p90_ms": 2329.6,
+        "p99_ms": 2496.5,
+        "max_tu": {
+          "display_name": "reflectcpp: src/yyjson.c",
+          "source_rel": "src/yyjson.c",
+          "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+          "target": "reflectcpp",
+          "directory": "src",
+          "kind": "compile",
+          "dur_ms": 2515,
+          "rel_start_ms": 4200,
+          "rel_end_ms": 6715,
+          "lane": 0
+        },
+        "top_tus": [
+          {
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 2515,
+            "pct_total_cpu": 37.22,
+            "pct_compile_cpu": 47.85,
+            "rel_start_ms": 4200,
+            "rel_end_ms": 6715,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1588,
+            "pct_total_cpu": 23.5,
+            "pct_compile_cpu": 30.21,
+            "rel_start_ms": 1459,
+            "rel_end_ms": 3047,
+            "lane": 0
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "dur_ms": 1153,
+            "pct_total_cpu": 17.06,
+            "pct_compile_cpu": 21.94,
+            "rel_start_ms": 3047,
+            "rel_end_ms": 4200,
+            "lane": 0
+          }
+        ],
+        "by_directory": [
+          {
+            "directory": "src",
+            "count": 3,
+            "cpu_ms": 5256,
+            "pct_cpu": 77.79,
+            "max_ms": 2515
+          },
+          {
+            "directory": ".",
+            "count": 2,
+            "cpu_ms": 1501,
+            "pct_cpu": 22.21,
+            "max_ms": 1458
+          }
+        ],
+        "by_target": [
+          {
+            "target": "reflectcpp",
+            "count": 4,
+            "cpu_ms": 6714,
+            "pct_cpu": 99.36,
+            "max_ms": 2515
+          },
+          {
+            "target": "(root)",
+            "count": 1,
+            "cpu_ms": 43,
+            "pct_cpu": 0.64,
+            "max_ms": 43
+          }
+        ],
+        "events": [
+          {
+            "output": "CMakeFiles/reflectcpp.dir/cmake_pch.hxx.pch",
+            "display_name": "reflectcpp: cmake_pch.hxx.pch",
+            "source_rel": "cmake_pch.hxx.pch",
+            "target": "reflectcpp",
+            "directory": ".",
+            "kind": "pch",
+            "start_ms": 0,
+            "end_ms": 1458,
+            "dur_ms": 1458,
+            "mtime": 1797410681807123881,
+            "cmd_hash": "668d18b6a825fe13",
+            "rel_start_ms": 0,
+            "rel_end_ms": 1458,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 1459,
+            "end_ms": 3047,
+            "dur_ms": 1588,
+            "mtime": 1797410683407123572,
+            "cmd_hash": "d7f015d4eef32dbb",
+            "rel_start_ms": 1459,
+            "rel_end_ms": 3047,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/reflectcpp_json.cpp.o",
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 3047,
+            "end_ms": 4200,
+            "dur_ms": 1153,
+            "mtime": 1797410684559123347,
+            "cmd_hash": "2033ada3a51d925d",
+            "rel_start_ms": 3047,
+            "rel_end_ms": 4200,
+            "lane": 0
+          },
+          {
+            "output": "CMakeFiles/reflectcpp.dir/src/yyjson.c.o",
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "target": "reflectcpp",
+            "directory": "src",
+            "kind": "compile",
+            "start_ms": 4200,
+            "end_ms": 6715,
+            "dur_ms": 2515,
+            "mtime": 1797410687075122860,
+            "cmd_hash": "5bf7b00bce716f7b",
+            "rel_start_ms": 4200,
+            "rel_end_ms": 6715,
+            "lane": 0
+          },
+          {
+            "output": "libreflectcpp.a",
+            "display_name": "libreflectcpp.a",
+            "source_rel": "libreflectcpp.a",
+            "target": "(root)",
+            "directory": ".",
+            "kind": "link",
+            "start_ms": 6715,
+            "end_ms": 6758,
+            "dur_ms": 43,
+            "mtime": 1797410687123122850,
+            "cmd_hash": "4098987ed0f76b79",
+            "rel_start_ms": 6715,
+            "rel_end_ms": 6758,
+            "lane": 0
+          }
+        ]
+      },
+      "comparison": {
+        "before_label": "V_2eng",
+        "after_label": "V_new_only",
+        "wall_ms": {
+          "before": 6758,
+          "after": 4616,
+          "delta": -2142,
+          "pct": -31.7
+        },
+        "total_cpu_ms": {
+          "before": 6757,
+          "after": 4615,
+          "delta": -2142,
+          "pct": -31.7
+        },
+        "compile_cpu_ms": {
+          "before": 5256,
+          "after": 3499,
+          "delta": -1757,
+          "pct": -33.4
+        },
+        "tu_count": {
+          "before": 3,
+          "after": 2,
+          "delta": -1
+        },
+        "effective_parallelism": {
+          "before": 1.0,
+          "after": 1.0,
+          "delta": 0.0,
+          "pct": 0.0
+        },
+        "idle_tail_ms": {
+          "before": 0,
+          "after": 0,
+          "delta": 0,
+          "pct": null
+        },
+        "matched_tu_count": 2,
+        "removed_tu_count": 1,
+        "added_tu_count": 0,
+        "top_speedups": [],
+        "top_regressions": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 1153,
+            "after_ms": 1883,
+            "delta_ms": 730,
+            "pct": 63.3
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 1588,
+            "after_ms": 1616,
+            "delta_ms": 28,
+            "pct": 1.8
+          }
+        ],
+        "removed_tus": [
+          {
+            "display_name": "reflectcpp: src/yyjson.c",
+            "source_rel": "src/yyjson.c",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 2515,
+            "after_ms": null,
+            "delta_ms": -2515,
+            "pct": -100.0,
+            "status": "removed"
+          }
+        ],
+        "added_tus": [],
+        "matched_tus": [
+          {
+            "display_name": "reflectcpp: src/reflectcpp_json.cpp",
+            "source_rel": "src/reflectcpp_json.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 1153,
+            "after_ms": 1883,
+            "delta_ms": 730,
+            "pct": 63.3
+          },
+          {
+            "display_name": "reflectcpp: src/reflectcpp.cpp",
+            "source_rel": "src/reflectcpp.cpp",
+            "target": "reflectcpp",
+            "directory": "src",
+            "before_ms": 1588,
+            "after_ms": 1616,
+            "delta_ms": 28,
+            "pct": 1.8
+          }
+        ]
+      }
+    }
+  }
+}

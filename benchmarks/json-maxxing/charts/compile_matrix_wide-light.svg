@@ -1,0 +1,438 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="1156" viewBox="0 0 980 1156" role="img" aria-label="Nested and wide structs — main → Full series">
+  <title>Nested and wide structs — main → Full series</title>
+  <defs>
+    <clipPath id="matrix-object-0" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="674.000000" width="167.010206" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-1" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="700.000000" width="192.000000" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-2" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="756.000000" width="73.708015" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-3" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="782.000000" width="57.707503" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-4" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="838.000000" width="127.293553" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-5" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="864.000000" width="95.403104" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-6" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="920.000000" width="146.754631" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-7" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="946.000000" width="179.167237" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-8" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="1002.000000" width="77.232059" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-9" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="1028.000000" width="65.982147" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-10" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="1084.000000" width="123.503311" height="14.000000" rx="2.500000"/>
+    </clipPath>
+    <clipPath id="matrix-object-11" clipPathUnits="userSpaceOnUse">
+      <rect x="600.000000" y="1110.000000" width="120.872052" height="14.000000" rx="2.500000"/>
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="980" height="1156" rx="10" fill="#f9faff"/>
+  <g data-role="hero" data-state="warn">
+    <title>Aggregate wall comparison (main → Full series) · 56.2453s → 32.0249s · Δ −24.2204s · −43.1% · 6/6 matched · Materially slower: medium [Clang -O2], medium [GCC -O2]</title>
+    <rect x="751.000" y="13.000" width="209.000" height="26.000" rx="13.000" fill="#ffeadb" stroke="#9a4905" stroke-width="1"/>
+    <text x="855.500" y="30.500" text-anchor="middle" fill="#9a4905" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">Total compile time −43.1%</text>
+  </g>
+  <text data-role="card-title" x="20.000" y="31.000" fill="#4c4f69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="18" font-weight="700">Nested and wide structs</text>
+  <g data-role="subtitle">
+    <title>main aaa991b5 · Full series 4a65ee9e · Clang -O2, GCC -O2 · 3 translation units</title>
+    <text x="20.000" y="54.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">main aaa991b5 → Full series 4a65ee9e · Clang 23.1.6 and GCC 13.4.0</text>
+  </g>
+  <g data-role="panel" data-metric="wall_s">
+    <rect x="20.000" y="68.000" width="940.000" height="530.000" rx="8.000" fill="#eff1f5" stroke="#ccd0da" stroke-width="1"/>
+    <text data-role="panel-title" x="34.000" y="91.000" fill="#4c4f69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="14" font-weight="600">Compile time</text>
+  <g data-role="legend">
+    <rect x="798.991" y="82.500" width="10.000" height="10.000" rx="2.000" fill="#71758e"/>
+    <text x="813.991" y="91.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">main</text>
+    <rect x="858.151" y="82.500" width="10.000" height="10.000" rx="2.000" fill="#1b52c4"/>
+    <text x="946.000" y="91.000" text-anchor="end" textLength="72.849" lengthAdjust="spacingAndGlyphs" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">Full series</text>
+  </g>
+    <text x="712.000" y="119.000" text-anchor="end" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">max 25.23s</text>
+    <text data-role="section-heading" x="34.000" y="119.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">Nested · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="Nested · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>Nested · Clang -O2 · main · Wall 4.4483s (baseline)</title>
+      <text x="42.000" y="143.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="160.000" y="132.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="132.000" width="97.339295" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="790.000" y="143.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">4.45s</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="Nested · Clang -O2" data-variant="Full series" data-baseline="false" data-state="bad">
+      <title>Nested · Clang -O2 · Full series · Wall 4.4483s → 4.7068s · Δ +0.2585s · +5.8%</title>
+      <text x="42.000" y="169.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="160.000" y="158.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="158.000" width="102.995885" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="790.000" y="169.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">4.71s</text>
+      <text x="946.000" y="169.000" text-anchor="end" fill="#b21d3a" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">+5.8%</text>
+    </g>
+    <line x1="34.000" y1="182.000" x2="946.000" y2="182.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="201.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">64 fields · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="64 fields · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>64 fields · Clang -O2 · main · Wall 3.3476s (baseline)</title>
+      <text x="42.000" y="225.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="160.000" y="214.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="214.000" width="73.253383" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="790.000" y="225.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">3.35s</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="64 fields · Clang -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>64 fields · Clang -O2 · Full series · Wall 3.3476s → 2.6911s · Δ −0.6565s · −19.6%</title>
+      <text x="42.000" y="251.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="160.000" y="240.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="240.000" width="58.887615" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="790.000" y="251.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">2.69s</text>
+      <text x="946.000" y="251.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−19.6%</text>
+    </g>
+    <line x1="34.000" y1="264.000" x2="946.000" y2="264.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="283.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">128 fields · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="128 fields · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>128 fields · Clang -O2 · main · Wall 7.0620s (baseline)</title>
+      <text x="42.000" y="307.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="160.000" y="296.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="296.000" width="154.533216" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="790.000" y="307.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">7.06s</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="128 fields · Clang -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>128 fields · Clang -O2 · Full series · Wall 7.0620s → 4.2617s · Δ −2.8003s · −39.7%</title>
+      <text x="42.000" y="333.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="160.000" y="322.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="322.000" width="93.256047" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="790.000" y="333.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">4.26s</text>
+      <text x="946.000" y="333.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−39.7%</text>
+    </g>
+    <line x1="34.000" y1="346.000" x2="946.000" y2="346.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="365.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">Nested · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="Nested · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>Nested · GCC -O2 · main · Wall 7.9381s (baseline)</title>
+      <text x="42.000" y="389.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="160.000" y="378.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="378.000" width="173.704350" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="790.000" y="389.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">7.94s</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="Nested · GCC -O2" data-variant="Full series" data-baseline="false" data-state="bad">
+      <title>Nested · GCC -O2 · Full series · Wall 7.9381s → 8.7709s · Δ +0.8328s · +10.5%</title>
+      <text x="42.000" y="415.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="160.000" y="404.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="404.000" width="191.927978" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="790.000" y="415.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">8.77s</text>
+      <text x="946.000" y="415.000" text-anchor="end" fill="#b21d3a" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">+10.5%</text>
+    </g>
+    <line x1="34.000" y1="428.000" x2="946.000" y2="428.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="447.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">64 fields · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="64 fields · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>64 fields · GCC -O2 · main · Wall 8.2235s (baseline)</title>
+      <text x="42.000" y="471.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="160.000" y="460.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="460.000" width="179.949575" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="790.000" y="471.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">8.22s</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="64 fields · GCC -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>64 fields · GCC -O2 · Full series · Wall 8.2235s → 4.4728s · Δ −3.7507s · −45.6%</title>
+      <text x="42.000" y="497.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="160.000" y="486.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="486.000" width="97.875413" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="790.000" y="497.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">4.47s</text>
+      <text x="946.000" y="497.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−45.6%</text>
+    </g>
+    <line x1="34.000" y1="510.000" x2="946.000" y2="510.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="529.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">128 fields · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="128 fields · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>128 fields · GCC -O2 · main · Wall 25.2258s (baseline)</title>
+      <text x="42.000" y="553.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="160.000" y="542.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="542.000" width="552.000000" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="790.000" y="553.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">25.23s</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="wall_s" data-group="128 fields · GCC -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>128 fields · GCC -O2 · Full series · Wall 25.2258s → 7.1216s · Δ −18.1042s · −71.8%</title>
+      <text x="42.000" y="579.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="160.000" y="568.000" width="552.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="160.000" y="568.000" width="155.837405" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="790.000" y="579.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">7.12s</text>
+      <text x="946.000" y="579.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−71.8%</text>
+    </g>
+  </g>
+  <g data-role="panel" data-metric="rss_mb">
+    <rect x="20.000" y="610.000" width="462.000" height="530.000" rx="8.000" fill="#eff1f5" stroke="#ccd0da" stroke-width="1"/>
+    <text data-role="panel-title" x="34.000" y="633.000" fill="#4c4f69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="14" font-weight="600">Peak memory (RSS)</text>
+  <g data-role="legend">
+    <rect x="320.991" y="624.500" width="10.000" height="10.000" rx="2.000" fill="#71758e"/>
+    <text x="335.991" y="633.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">main</text>
+    <rect x="380.151" y="624.500" width="10.000" height="10.000" rx="2.000" fill="#1b52c4"/>
+    <text x="468.000" y="633.000" text-anchor="end" textLength="72.849" lengthAdjust="spacingAndGlyphs" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">Full series</text>
+  </g>
+    <text x="314.000" y="661.000" text-anchor="end" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">max 2,439 MiB</text>
+    <text data-role="section-heading" x="34.000" y="661.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">Nested · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="Nested · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>Nested · Clang -O2 · main · Peak RSS 386.41 MiB (baseline)</title>
+      <text x="40.000" y="685.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="122.000" y="674.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="674.000" width="30.423863" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="398.000" y="685.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">386 MiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="Nested · Clang -O2" data-variant="Full series" data-baseline="false" data-state="noise">
+      <title>Nested · Clang -O2 · Full series · Peak RSS 386.41 MiB → 382.11 MiB · Δ −4.30 MiB · −1.1%</title>
+      <text x="40.000" y="711.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="122.000" y="700.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="700.000" width="30.085304" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="398.000" y="711.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">382 MiB</text>
+      <text x="468.000" y="711.000" text-anchor="end" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−1.1%</text>
+    </g>
+    <line x1="34.000" y1="724.000" x2="468.000" y2="724.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="743.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">64 fields · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="64 fields · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>64 fields · Clang -O2 · main · Peak RSS 416.09 MiB (baseline)</title>
+      <text x="40.000" y="767.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="122.000" y="756.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="756.000" width="32.760708" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="398.000" y="767.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">416 MiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="64 fields · Clang -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>64 fields · Clang -O2 · Full series · Peak RSS 416.09 MiB → 330.84 MiB · Δ −85.25 MiB · −20.5%</title>
+      <text x="40.000" y="793.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="122.000" y="782.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="782.000" width="26.048578" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="398.000" y="793.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">331 MiB</text>
+      <text x="468.000" y="793.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−20.5%</text>
+    </g>
+    <line x1="34.000" y1="806.000" x2="468.000" y2="806.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="825.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">128 fields · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="128 fields · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>128 fields · Clang -O2 · main · Peak RSS 811.25 MiB (baseline)</title>
+      <text x="40.000" y="849.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="122.000" y="838.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="838.000" width="63.873500" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="398.000" y="849.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">811 MiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="128 fields · Clang -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>128 fields · Clang -O2 · Full series · Peak RSS 811.25 MiB → 460.15 MiB · Δ −351.10 MiB · −43.3%</title>
+      <text x="40.000" y="875.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="122.000" y="864.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="864.000" width="36.229758" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="398.000" y="875.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">460 MiB</text>
+      <text x="468.000" y="875.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−43.3%</text>
+    </g>
+    <line x1="34.000" y1="888.000" x2="468.000" y2="888.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="907.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">Nested · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="Nested · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>Nested · GCC -O2 · main · Peak RSS 650.50 MiB (baseline)</title>
+      <text x="40.000" y="931.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="122.000" y="920.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="920.000" width="51.216902" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="398.000" y="931.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">650 MiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="Nested · GCC -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>Nested · GCC -O2 · Full series · Peak RSS 650.50 MiB → 583.79 MiB · Δ −66.71 MiB · −10.3%</title>
+      <text x="40.000" y="957.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="122.000" y="946.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="946.000" width="45.964512" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="398.000" y="957.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">584 MiB</text>
+      <text x="468.000" y="957.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−10.3%</text>
+    </g>
+    <line x1="34.000" y1="970.000" x2="468.000" y2="970.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="989.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">64 fields · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="64 fields · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>64 fields · GCC -O2 · main · Peak RSS 871.22 MiB (baseline)</title>
+      <text x="40.000" y="1013.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="122.000" y="1002.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="1002.000" width="68.595218" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="398.000" y="1013.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">871 MiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="64 fields · GCC -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>64 fields · GCC -O2 · Full series · Peak RSS 871.22 MiB → 438.46 MiB · Δ −432.76 MiB · −49.7%</title>
+      <text x="40.000" y="1039.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="122.000" y="1028.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="1028.000" width="34.522003" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="398.000" y="1039.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">438 MiB</text>
+      <text x="468.000" y="1039.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−49.7%</text>
+    </g>
+    <line x1="34.000" y1="1052.000" x2="468.000" y2="1052.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="34.000" y="1071.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">128 fields · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="128 fields · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>128 fields · GCC -O2 · main · Peak RSS 2438.57 MiB (baseline)</title>
+      <text x="40.000" y="1095.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="122.000" y="1084.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="1084.000" width="192.000000" height="14.000" rx="2.500000" fill="#71758e"/>
+      <text x="398.000" y="1095.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">2,439 MiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="rss_mb" data-group="128 fields · GCC -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>128 fields · GCC -O2 · Full series · Peak RSS 2438.57 MiB → 533.21 MiB · Δ −1905.36 MiB · −78.1%</title>
+      <text x="40.000" y="1121.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="122.000" y="1110.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <rect x="122.000" y="1110.000" width="41.982112" height="14.000" rx="2.500000" fill="#1b52c4"/>
+      <text x="398.000" y="1121.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">533 MiB</text>
+      <text x="468.000" y="1121.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−78.1%</text>
+    </g>
+  </g>
+  <g data-role="panel" data-metric="obj_bytes">
+    <rect x="498.000" y="610.000" width="462.000" height="530.000" rx="8.000" fill="#eff1f5" stroke="#ccd0da" stroke-width="1"/>
+    <text data-role="panel-title" x="512.000" y="633.000" fill="#4c4f69" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="14" font-weight="600">Object file size</text>
+  <g data-role="legend">
+    <rect x="772.537" y="624.500" width="10.000" height="10.000" rx="2.000" fill="#1b52c4"/>
+    <text x="787.537" y="633.000" fill="#5c5f77" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11">.text</text>
+    <rect x="830.377" y="624.500" width="10.000" height="10.000" rx="2.000" fill="#7a33d7"/>
+    <text x="845.377" y="633.000" fill="#5c5f77" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11">.strtab</text>
+    <rect x="899.767" y="624.500" width="10.000" height="10.000" rx="2.000" fill="#71758e"/>
+    <text x="946.000" y="633.000" text-anchor="end" textLength="31.233" lengthAdjust="spacingAndGlyphs" fill="#5c5f77" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11">Other</text>
+  </g>
+    <text x="792.000" y="661.000" text-anchor="end" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="11">max 733 KiB</text>
+    <text data-role="section-heading" x="512.000" y="661.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">Nested · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="Nested · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>Nested · Clang -O2 · main · Object 652,488 B (baseline) · .text 214,181 B, .strtab 124,191 B, .debug 0 B, Other 314,116 B</title>
+      <text x="518.000" y="685.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="600.000" y="674.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-0)">
+        <rect x="600.000000" y="674.000" width="54.821565" height="14.000" fill="#1b52c4"><title>.text: 214,181 B (209 KiB)</title></rect>
+        <rect x="654.821565" y="674.000" width="31.787810" height="14.000" fill="#7a33d7"><title>.strtab: 124,191 B (121 KiB)</title></rect>
+        <rect x="686.609375" y="674.000" width="80.400832" height="14.000" fill="#71758e"><title>Other: 314,116 B (307 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="685.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">637 KiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="Nested · Clang -O2" data-variant="Full series" data-baseline="false" data-state="bad">
+      <title>Nested · Clang -O2 · Full series · Object 652,488 B → 750,120 B · Δ +97,632 B · +15.0% · .text 230,802 B, .strtab 161,434 B, .debug 0 B, Other 357,884 B</title>
+      <text x="518.000" y="711.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="600.000" y="700.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-1)">
+        <rect x="600.000000" y="700.000" width="59.075860" height="14.000" fill="#1b52c4"><title>.text: 230,802 B (225 KiB)</title></rect>
+        <rect x="659.075860" y="700.000" width="41.320493" height="14.000" fill="#7a33d7"><title>.strtab: 161,434 B (158 KiB)</title></rect>
+        <rect x="700.396353" y="700.000" width="91.603647" height="14.000" fill="#71758e"><title>Other: 357,884 B (349 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="711.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">733 KiB</text>
+      <text x="946.000" y="711.000" text-anchor="end" fill="#b21d3a" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">+15.0%</text>
+    </g>
+    <line x1="512.000" y1="724.000" x2="946.000" y2="724.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="512.000" y="743.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">64 fields · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="64 fields · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>64 fields · Clang -O2 · main · Object 287,968 B (baseline) · .text 98,962 B, .strtab 50,775 B, .debug 0 B, Other 138,231 B</title>
+      <text x="518.000" y="767.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="600.000" y="756.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-2)">
+        <rect x="600.000000" y="756.000" width="25.330219" height="14.000" fill="#1b52c4"><title>.text: 98,962 B (96.6 KiB)</title></rect>
+        <rect x="625.330219" y="756.000" width="12.996321" height="14.000" fill="#7a33d7"><title>.strtab: 50,775 B (49.6 KiB)</title></rect>
+        <rect x="638.326540" y="756.000" width="35.381475" height="14.000" fill="#71758e"><title>Other: 138,231 B (135 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="767.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">281 KiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="64 fields · Clang -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>64 fields · Clang -O2 · Full series · Object 287,968 B → 225,456 B · Δ −62,512 B · −21.7% · .text 75,665 B, .strtab 56,061 B, .debug 0 B, Other 93,730 B</title>
+      <text x="518.000" y="793.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="600.000" y="782.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-3)">
+        <rect x="600.000000" y="782.000" width="19.367141" height="14.000" fill="#1b52c4"><title>.text: 75,665 B (73.9 KiB)</title></rect>
+        <rect x="619.367141" y="782.000" width="14.349320" height="14.000" fill="#7a33d7"><title>.strtab: 56,061 B (54.7 KiB)</title></rect>
+        <rect x="633.716461" y="782.000" width="23.991041" height="14.000" fill="#71758e"><title>Other: 93,730 B (91.5 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="793.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">220 KiB</text>
+      <text x="946.000" y="793.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−21.7%</text>
+    </g>
+    <line x1="512.000" y1="806.000" x2="946.000" y2="806.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="512.000" y="825.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">128 fields · Clang -O2</text>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="128 fields · Clang -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>128 fields · Clang -O2 · main · Object 497,320 B (baseline) · .text 178,370 B, .strtab 98,690 B, .debug 0 B, Other 220,260 B</title>
+      <text x="518.000" y="849.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="600.000" y="838.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-4)">
+        <rect x="600.000000" y="838.000" width="45.655415" height="14.000" fill="#1b52c4"><title>.text: 178,370 B (174 KiB)</title></rect>
+        <rect x="645.655415" y="838.000" width="25.260598" height="14.000" fill="#7a33d7"><title>.strtab: 98,690 B (96.4 KiB)</title></rect>
+        <rect x="670.916013" y="838.000" width="56.377540" height="14.000" fill="#71758e"><title>Other: 220,260 B (215 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="849.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">486 KiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="128 fields · Clang -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>128 fields · Clang -O2 · Full series · Object 497,320 B → 372,728 B · Δ −124,592 B · −25.1% · .text 133,683 B, .strtab 96,605 B, .debug 0 B, Other 142,440 B</title>
+      <text x="518.000" y="875.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="600.000" y="864.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-5)">
+        <rect x="600.000000" y="864.000" width="34.217373" height="14.000" fill="#1b52c4"><title>.text: 133,683 B (131 KiB)</title></rect>
+        <rect x="634.217373" y="864.000" width="24.726924" height="14.000" fill="#7a33d7"><title>.strtab: 96,605 B (94.3 KiB)</title></rect>
+        <rect x="658.944297" y="864.000" width="36.458807" height="14.000" fill="#71758e"><title>Other: 142,440 B (139 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="875.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">364 KiB</text>
+      <text x="946.000" y="875.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−25.1%</text>
+    </g>
+    <line x1="512.000" y1="888.000" x2="946.000" y2="888.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="512.000" y="907.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">Nested · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="Nested · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>Nested · GCC -O2 · main · Object 573,352 B (baseline) · .text 211,542 B, .strtab 73,543 B, .debug 0 B, Other 288,267 B</title>
+      <text x="518.000" y="931.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="600.000" y="920.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-6)">
+        <rect x="600.000000" y="920.000" width="54.146089" height="14.000" fill="#1b52c4"><title>.text: 211,542 B (207 KiB)</title></rect>
+        <rect x="654.146089" y="920.000" width="18.823996" height="14.000" fill="#7a33d7"><title>.strtab: 73,543 B (71.8 KiB)</title></rect>
+        <rect x="672.970085" y="920.000" width="73.784546" height="14.000" fill="#71758e"><title>Other: 288,267 B (282 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="931.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">560 KiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="Nested · GCC -O2" data-variant="Full series" data-baseline="false" data-state="bad">
+      <title>Nested · GCC -O2 · Full series · Object 573,352 B → 699,984 B · Δ +126,632 B · +22.1% · .text 258,882 B, .strtab 96,329 B, .debug 0 B, Other 344,773 B</title>
+      <text x="518.000" y="957.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="600.000" y="946.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-7)">
+        <rect x="600.000000" y="946.000" width="66.263190" height="14.000" fill="#1b52c4"><title>.text: 258,882 B (253 KiB)</title></rect>
+        <rect x="666.263190" y="946.000" width="24.656279" height="14.000" fill="#7a33d7"><title>.strtab: 96,329 B (94.1 KiB)</title></rect>
+        <rect x="690.919469" y="946.000" width="88.247768" height="14.000" fill="#71758e"><title>Other: 344,773 B (337 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="957.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">684 KiB</text>
+      <text x="946.000" y="957.000" text-anchor="end" fill="#b21d3a" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">+22.1%</text>
+    </g>
+    <line x1="512.000" y1="970.000" x2="946.000" y2="970.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="512.000" y="989.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">64 fields · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="64 fields · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>64 fields · GCC -O2 · main · Object 301,736 B (baseline) · .text 81,557 B, .strtab 47,424 B, .debug 0 B, Other 172,755 B</title>
+      <text x="518.000" y="1013.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="600.000" y="1002.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-8)">
+        <rect x="600.000000" y="1002.000" width="20.875252" height="14.000" fill="#1b52c4"><title>.text: 81,557 B (79.6 KiB)</title></rect>
+        <rect x="620.875252" y="1002.000" width="12.138602" height="14.000" fill="#7a33d7"><title>.strtab: 47,424 B (46.3 KiB)</title></rect>
+        <rect x="633.013854" y="1002.000" width="44.218205" height="14.000" fill="#71758e"><title>Other: 172,755 B (169 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="1013.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">295 KiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="64 fields · GCC -O2" data-variant="Full series" data-baseline="false" data-state="good">
+      <title>64 fields · GCC -O2 · Full series · Object 301,736 B → 257,784 B · Δ −43,952 B · −14.6% · .text 89,799 B, .strtab 36,613 B, .debug 0 B, Other 131,372 B</title>
+      <text x="518.000" y="1039.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="600.000" y="1028.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-9)">
+        <rect x="600.000000" y="1028.000" width="22.984866" height="14.000" fill="#1b52c4"><title>.text: 89,799 B (87.7 KiB)</title></rect>
+        <rect x="622.984866" y="1028.000" width="9.371429" height="14.000" fill="#7a33d7"><title>.strtab: 36,613 B (35.8 KiB)</title></rect>
+        <rect x="632.356295" y="1028.000" width="33.625852" height="14.000" fill="#71758e"><title>Other: 131,372 B (128 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="1039.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">252 KiB</text>
+      <text x="946.000" y="1039.000" text-anchor="end" fill="#226822" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−14.6%</text>
+    </g>
+    <line x1="512.000" y1="1052.000" x2="946.000" y2="1052.000" stroke="#ccd0da" stroke-width="1" stroke-opacity="0.8"/>
+    <text data-role="section-heading" x="512.000" y="1071.000" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">128 fields · GCC -O2</text>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="128 fields · GCC -O2" data-variant="main" data-baseline="true" data-state="baseline">
+      <title>128 fields · GCC -O2 · main · Object 482,512 B (baseline) · .text 143,902 B, .strtab 69,579 B, .debug 0 B, Other 269,031 B</title>
+      <text x="518.000" y="1095.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">main</text>
+      <rect x="600.000" y="1084.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-10)">
+        <rect x="600.000000" y="1084.000" width="36.833019" height="14.000" fill="#1b52c4"><title>.text: 143,902 B (141 KiB)</title></rect>
+        <rect x="636.833019" y="1084.000" width="17.809375" height="14.000" fill="#7a33d7"><title>.strtab: 69,579 B (67.9 KiB)</title></rect>
+        <rect x="654.642393" y="1084.000" width="68.860918" height="14.000" fill="#71758e"><title>Other: 269,031 B (263 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="1095.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">471 KiB</text>
+    </g>
+    <g data-role="matrix-bar" data-metric="obj_bytes" data-group="128 fields · GCC -O2" data-variant="Full series" data-baseline="false" data-state="noise">
+      <title>128 fields · GCC -O2 · Full series · Object 482,512 B → 472,232 B · Δ −10,280 B · −2.1% · .text 151,584 B, .strtab 82,680 B, .debug 0 B, Other 237,968 B</title>
+      <text x="518.000" y="1121.000" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="500">Full series</text>
+      <rect x="600.000" y="1110.000" width="192.000" height="14.000" rx="2.500" fill="#dadde5"/>
+      <g data-role="clipped-bar" clip-path="url(#matrix-object-11)">
+        <rect x="600.000000" y="1110.000" width="38.799296" height="14.000" fill="#1b52c4"><title>.text: 151,584 B (148 KiB)</title></rect>
+        <rect x="638.799296" y="1110.000" width="21.162694" height="14.000" fill="#7a33d7"><title>.strtab: 82,680 B (80.7 KiB)</title></rect>
+        <rect x="659.961990" y="1110.000" width="60.910062" height="14.000" fill="#71758e"><title>Other: 237,968 B (232 KiB)</title></rect>
+      </g>
+      <text x="876.000" y="1121.000" text-anchor="end" fill="#4c4f69" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="500">461 KiB</text>
+      <text x="946.000" y="1121.000" text-anchor="end" fill="#5c5f77" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="600">−2.1%</text>
+    </g>
+  </g>
+</svg>
