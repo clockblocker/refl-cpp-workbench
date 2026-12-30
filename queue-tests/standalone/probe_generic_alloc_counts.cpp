@@ -2,10 +2,18 @@
 // reflect-cpp PRs #423 (Generic writer size-hint reservation) and #425
 // (Object zero-allocation search-key handling in try_get/contains/erase).
 //
-// Build (standalone, non-ASan so custom global operator new intercepts calls):
-//   clang++ -std=c++20 -O0 -DTEST_PR425 -I<rfl>/include -I<rfl>/include/rfl/thirdparty \
+// Build (non-ASan so custom global operator new intercepts calls):
+//   # Standalone PR #423 (enable -DEXPECT_RESERVE_BAD_ALLOC on #423+; omit on pre-#423 baseline):
+//   clang++ -std=c++20 -O0 -DEXPECT_RESERVE_BAD_ALLOC \
+//     -I<rfl>/include -I<rfl>/include/rfl/thirdparty \
 //     <rfl>/src/rfl/Generic.cpp <rfl>/src/rfl/generic/Writer.cpp \
-//     queue-tests/generic/probe_generic_alloc_counts.cpp -o probe_generic_alloc_counts
+//     queue-tests/standalone/probe_generic_alloc_counts.cpp -o probe_generic_alloc_counts
+//
+//   # Combined #209 (adds PR #425 zero-alloc lookup/erase assertions):
+//   clang++ -std=c++20 -O0 -DTEST_PR425 -DEXPECT_RESERVE_BAD_ALLOC \
+//     -I<rfl>/include -I<rfl>/include/rfl/thirdparty \
+//     <rfl>/src/rfl/Generic.cpp <rfl>/src/rfl/generic/Writer.cpp \
+//     queue-tests/standalone/probe_generic_alloc_counts.cpp -o probe_generic_alloc_counts
 //   ./probe_generic_alloc_counts
 
 #include <atomic>

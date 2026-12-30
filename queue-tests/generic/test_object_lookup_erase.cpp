@@ -31,6 +31,19 @@ struct MutLvalStringDualKey {
   operator std::string_view() const noexcept { return "sv_key"; }
 };
 
+struct RefAndValDualKey {
+  std::string store = "str_key";
+  operator const std::string&() const noexcept { return store; }
+  operator std::string() const { return store; }
+  operator std::string_view() const noexcept { return "sv_key"; }
+};
+
+struct RvalRefStringDualKey {
+  std::string store = "str_key";
+  operator std::string&&() && noexcept { return std::move(store); }
+  operator std::string_view() const noexcept { return "sv_key"; }
+};
+
 struct ThrowingViewKey {
   operator std::string_view() const { throw std::runtime_error("boom"); }
 };
@@ -147,13 +160,25 @@ TEST(ObjectLookup, KeyConversionsAndOverloadedAddressOf) {
   EXPECT_TRUE(obj.contains(sk));
   ASSERT_NE(obj.try_get(sk), nullptr);
   EXPECT_EQ(*obj.try_get(sk), 11);
-  // Dual-convertible keys (const, rvalue-only, mutable-lvalue-only) match #310.
+  // Dual-convertible keys (const, rvalue-only, mutable-lvalue-only, ref+val,
+  // and rvalue-ref) preserve base const std::string& precedence.
   ASSERT_NE(obj.try_get(dk), nullptr);
   EXPECT_EQ(*obj.try_get(dk), 11);
   ASSERT_NE(obj.try_get(RvalOnlyStringDualKey{}), nullptr);
   EXPECT_EQ(*obj.try_get(RvalOnlyStringDualKey{}), 11);
   ASSERT_NE(obj.try_get(mut_dk), nullptr);
   EXPECT_EQ(*obj.try_get(mut_dk), 11);
+  const RefAndValDualKey ref_val_dk{};
+  ASSERT_NE(obj.try_get(ref_val_dk), nullptr);
+  EXPECT_EQ(*obj.try_get(ref_val_dk), 11);
+  EXPECT_TRUE(obj.contains(ref_val_dk));
+  ASSERT_NE(obj.try_get(RvalRefStringDualKey{}), nullptr);
+  EXPECT_EQ(*obj.try_get(RvalRefStringDualKey{}), 11);
+  // Erasing via RefAndValDualKey must remove "str_key", leaving "sv_key".
+  EXPECT_EQ(obj.erase(ref_val_dk), 1U);
+  EXPECT_FALSE(obj.contains("str_key"));
+  EXPECT_TRUE(obj.contains("sv_key"));
+  obj["str_key"] = 11;
   EXPECT_EQ(obj.erase(sk), 1U);
   EXPECT_FALSE(obj.contains(sk));
 

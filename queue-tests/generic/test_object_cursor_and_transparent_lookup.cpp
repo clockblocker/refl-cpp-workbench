@@ -31,6 +31,25 @@ struct MutLvalStringDualKey {
   operator std::string_view() const noexcept { return "beta"; }
 };
 
+struct ConstRefOnlyDualKey {
+  std::string store = "alpha";
+  operator const std::string&() const noexcept { return store; }
+  operator std::string_view() const noexcept { return "beta"; }
+};
+
+struct RefAndValDualKey {
+  std::string store = "alpha";
+  operator const std::string&() const noexcept { return store; }
+  operator std::string() const { return store; }
+  operator std::string_view() const noexcept { return "beta"; }
+};
+
+struct RvalRefStringDualKey {
+  std::string store = "alpha";
+  operator std::string&&() && noexcept { return std::move(store); }
+  operator std::string_view() const noexcept { return "beta"; }
+};
+
 struct OnlyStringKey {
   std::string s;
   operator std::string() const { return s; }
@@ -133,8 +152,9 @@ TEST(generic, test_object_string_view_and_overload_disambiguation) {
   EXPECT_EQ(obj.get(dk).value(), 10);
   EXPECT_EQ(obj[dk], 10);
 
-  // Divergent dual-convertible keys (const, rvalue-only, mutable-lvalue-only)
-  // preserve base std::string precedence.
+  // Divergent dual-convertible keys (const, rvalue-only, mutable-lvalue-only,
+  // ref+val dual conversion, and rvalue-ref conversion) preserve base
+  // const std::string& / std::string&& overload precedence.
   EXPECT_EQ(obj.at(ddk), 10);
   EXPECT_EQ(cobj.get(ddk).value(), 10);
   EXPECT_EQ(obj.at(RvalOnlyStringDualKey{}), 10);
@@ -142,6 +162,15 @@ TEST(generic, test_object_string_view_and_overload_disambiguation) {
   MutLvalStringDualKey mut_dk{};
   EXPECT_EQ(obj.at(mut_dk), 10);
   EXPECT_EQ(cobj.get(mut_dk).value(), 10);
+  const ConstRefOnlyDualKey const_ref_dk{};
+  EXPECT_EQ(obj[const_ref_dk], 10);
+  EXPECT_EQ(obj.at(const_ref_dk), 10);
+  const RefAndValDualKey ref_val_dk{};
+  EXPECT_EQ(obj.at(ref_val_dk), 10);
+  EXPECT_EQ(cobj.at(ref_val_dk), 10);
+  EXPECT_EQ(cobj.get(ref_val_dk).value(), 10);
+  EXPECT_EQ(obj.count(ref_val_dk), 1u);
+  EXPECT_EQ(obj[RvalRefStringDualKey{}], 10);
 
   EXPECT_EQ(obj.count(sk), 1u);
   EXPECT_EQ(obj.at(sk), 20);

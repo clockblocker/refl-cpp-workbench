@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <yyjson.h>
+
 #include <optional>
 #include <rfl.hpp>
 #include <rfl/json.hpp>
@@ -214,16 +216,110 @@ TEST(json, test_duplicate_named_tuple_schema_preserves_replacement) {
   EXPECT_TRUE(rfl::holds_alternative<rfl::parsing::schema::Type::Boolean>(
       obj->types_.begin()->second.variant_));
 
-  // Directly constructed schema::Definition with duplicate keys preserves
-  // replacement when emitted via standalone to_schema_internal_schema.
+  // Directly constructed schema::Definition with duplicate keys must preserve
+  // last-wins at first-seen property position (no duplicate JSON keys) and keep
+  // required[] iteration parity for both _no_required values.
   using T = rfl::parsing::schema::Type;
-  T::Object raw_obj;
-  raw_obj.types_.insert(std::string("k"), T{T::Int32{}});
-  raw_obj.types_.insert(std::string("k"), T{T::Boolean{}});
-  rfl::parsing::schema::Definition raw_def{
-      .root_ = T{std::move(raw_obj)}, .definitions_ = {}};
-  const auto raw_json = rfl::json::to_schema_internal_schema(raw_def, 0, true);
-  EXPECT_NE(raw_json.find("\"boolean\""), std::string::npos);
+  auto inspect_schema = [](const std::string& json_str,
+                           std::vector<std::string>& prop_keys,
+                           std::vector<std::string>& prop_types,
+                           std::vector<std::string>& req_keys) {
+    prop_keys.clear();
+    prop_types.clear();
+    req_keys.clear();
+    yyjson_doc* doc = yyjson_read(json_str.data(), json_str.size(), 0);
+    ASSERT_NE(doc, nullptr) << json_str;
+    yyjson_val* root = yyjson_doc_get_root(doc);
+    yyjson_val* props = yyjson_obj_get(root, "properties");
+    ASSERT_NE(props, nullptr) << json_str;
+    yyjson_obj_iter it;
+    yyjson_obj_iter_init(props, &it);
+    yyjson_val* k = nullptr;
+    while ((k = yyjson_obj_iter_next(&it)) != nullptr) {
+      yyjson_val* v = yyjson_obj_iter_get_val(k);
+      prop_keys.emplace_back(yyjson_get_str(k), yyjson_get_len(k));
+      yyjson_val* tv = yyjson_obj_get(v, "type");
+      if (tv && yyjson_is_str(tv)) {
+        prop_types.emplace_back(yyjson_get_str(tv), yyjson_get_len(tv));
+      } else if (yyjson_obj_get(v, "anyOf") != nullptr) {
+        prop_types.emplace_back("anyOf");
+      } else {
+        prop_types.emplace_back("other");
+      }
+    }
+    yyjson_val* req = yyjson_obj_get(root, "required");
+    if (req && yyjson_is_arr(req)) {
+      yyjson_arr_iter ait;
+      yyjson_arr_iter_init(req, &ait);
+      yyjson_val* rv = nullptr;
+      while ((rv = yyjson_arr_iter_next(&ait)) != nullptr) {
+        req_keys.emplace_back(yyjson_get_str(rv), yyjson_get_len(rv));
+      }
+    }
+    yyjson_doc_free(doc);
+  };
+
+  std::vector<std::string> pkeys, ptypes, rkeys;
+
+  // Case 1 & 2: [k: Int32, a: String, k: Boolean] with _no_required true/false.
+  {
+    T::Object raw_obj;
+    raw_obj.types_.insert(std::string("k"), T{T::Int32{}});
+    raw_obj.types_.insert(std::string("a"), T{T::String{}});
+    raw_obj.types_.insert(std::string("k"), T{T::Boolean{}});
+    rfl::parsing::schema::Definition raw_def{
+        .root_ = T{std::move(raw_obj)}, .definitions_ = {}};
+
+    const auto json_no_req =
+        rfl::json::to_schema_internal_schema(raw_def, 0, true);
+    inspect_schema(json_no_req, pkeys, ptypes, rkeys);
+    EXPECT_EQ(pkeys, (std::vector<std::string>{"k", "a"}));
+    EXPECT_EQ(ptypes, (std::vector<std::string>{"boolean", "string"}));
+    EXPECT_TRUE(rkeys.empty());
+
+    const auto json_req =
+        rfl::json::to_schema_internal_schema(raw_def, 0, false);
+    inspect_schema(json_req, pkeys, ptypes, rkeys);
+    EXPECT_EQ(pkeys, (std::vector<std::string>{"k", "a"}));
+    EXPECT_EQ(ptypes, (std::vector<std::string>{"boolean", "string"}));
+    EXPECT_EQ(rkeys, (std::vector<std::string>{"k", "a", "k"}));
+  }
+
+  // Case 3: required -> optional ([k: Int32, a: String, k: Optional<Boolean>]).
+  {
+    T::Object raw_obj;
+    raw_obj.types_.insert(std::string("k"), T{T::Int32{}});
+    raw_obj.types_.insert(std::string("a"), T{T::String{}});
+    raw_obj.types_.insert(
+        std::string("k"),
+        T{T::Optional{rfl::Ref<T>::make(T{T::Boolean{}})}});
+    rfl::parsing::schema::Definition raw_def{
+        .root_ = T{std::move(raw_obj)}, .definitions_ = {}};
+    const auto json_req =
+        rfl::json::to_schema_internal_schema(raw_def, 0, false);
+    inspect_schema(json_req, pkeys, ptypes, rkeys);
+    EXPECT_EQ(pkeys, (std::vector<std::string>{"k", "a"}));
+    EXPECT_EQ(ptypes, (std::vector<std::string>{"anyOf", "string"}));
+    EXPECT_EQ(rkeys, (std::vector<std::string>{"k", "a"}));
+  }
+
+  // Case 4: optional -> required ([k: Optional<Int32>, a: String, k: Boolean]).
+  {
+    T::Object raw_obj;
+    raw_obj.types_.insert(
+        std::string("k"),
+        T{T::Optional{rfl::Ref<T>::make(T{T::Int32{}})}});
+    raw_obj.types_.insert(std::string("a"), T{T::String{}});
+    raw_obj.types_.insert(std::string("k"), T{T::Boolean{}});
+    rfl::parsing::schema::Definition raw_def{
+        .root_ = T{std::move(raw_obj)}, .definitions_ = {}};
+    const auto json_req =
+        rfl::json::to_schema_internal_schema(raw_def, 0, false);
+    inspect_schema(json_req, pkeys, ptypes, rkeys);
+    EXPECT_EQ(pkeys, (std::vector<std::string>{"k", "a"}));
+    EXPECT_EQ(ptypes, (std::vector<std::string>{"boolean", "string"}));
+    EXPECT_EQ(rkeys, (std::vector<std::string>{"a", "k"}));
+  }
 
   // Tuple with 1001 entries preserves modulo-1000 replacement semantics.
   T::Tuple big_tup;
