@@ -229,6 +229,69 @@ TEST(generic, test_generic_with_namespaced_variant_tags_and_schema) {
       rfl::json::write<rfl::AddNamespacedTagsToVariants>(*read_back_null),
       null_tagged_json);
 
+  // Verify JSON write parity against Generic::reflection() across processors
+  // (AddTagsToVariants is intentionally rejected for Generic because Object<Generic>
+  // and vector<Generic> collide when namespaces are stripped; #494).
+  const rfl::Generic sample = make_alternating_generic(6);
+  EXPECT_EQ(rfl::json::write(sample), rfl::json::write(sample.reflection()));
+  EXPECT_EQ(
+      rfl::json::write<rfl::AddNamespacedTagsToVariants>(sample),
+      rfl::json::write<rfl::AddNamespacedTagsToVariants>(sample.reflection()));
+
+  // Verify schema generation remains valid for structs embedding rfl::Generic.
+  const std::string schema_json = rfl::json::to_schema<TaggedGenericHolder>();
+  EXPECT_NE(schema_json.find("TaggedGenericHolder"), std::string::npos);
+  EXPECT_NE(schema_json.find("\"value\""), std::string::npos);
+}
+
+TEST(generic, test_generic_nested_source_assignment_safe) {
+  using G = rfl::Generic;
+  const std::string expected_str(128, 'x');
+
+  // Move-assign nested string owned inside root's Array.
+  G root_str(G::Array{G(std::string(128, 'x'))});
+  auto& child_str = std::get<G::Array>(root_str.variant()).front();
+  auto& text = std::get<std::string>(child_str.variant());
+  const char* const orig_str_ptr = text.data();
+  root_str = std::move(text);
+  ASSERT_NE(std::get_if<std::string>(&root_str.variant()), nullptr);
+  EXPECT_EQ(std::get<std::string>(root_str.variant()), expected_str);
+  EXPECT_EQ(std::get<std::string>(root_str.variant()).data(), orig_str_ptr);
+
+  // Copy-assign nested string owned inside root's Array.
+  G root_copy(G::Array{G(std::string(128, 'y'))});
+  const auto& child_copy =
+      std::get<std::string>(std::get<G::Array>(root_copy.variant()).front().variant());
+  root_copy = child_copy;
+  EXPECT_EQ(std::get<std::string>(root_copy.variant()), std::string(128, 'y'));
+
+  // Move-assign and copy-assign nested bool owned inside root's Array.
+  G root_bool_move(G::Array{G(true)});
+  auto& flag_move =
+      std::get<bool>(std::get<G::Array>(root_bool_move.variant()).front().variant());
+  root_bool_move = std::move(flag_move);
+  ASSERT_NE(std::get_if<bool>(&root_bool_move.variant()), nullptr);
+  EXPECT_TRUE(std::get<bool>(root_bool_move.variant()));
+
+  G root_bool_copy(G::Array{G(false)});
+  const auto& flag_copy =
+      std::get<bool>(std::get<G::Array>(root_bool_copy.variant()).front().variant());
+  root_bool_copy = flag_copy;
+  ASSERT_NE(std::get_if<bool>(&root_bool_copy.variant()), nullptr);
+  EXPECT_FALSE(std::get<bool>(root_bool_copy.variant()));
+
+  // Move-assign nested Object owned inside root's Object.
+  G::Object inner_obj;
+  inner_obj["leaf"] = G(std::string(64, 'q'));
+  G::Object outer_obj;
+  outer_obj["nested"] = G(std::move(inner_obj));
+  G root_obj(std::move(outer_obj));
+  auto& nested_ref =
+      std::get<G::Object>(std::get<G::Object>(root_obj.variant()).at("nested").variant());
+  root_obj = std::move(nested_ref);
+  ASSERT_NE(std::get_if<G::Object>(&root_obj.variant()), nullptr);
+  EXPECT_EQ(std::get<G::Object>(root_obj.variant()).at("leaf").to_string().value(),
+            std::string(64, 'q'));
 }
 
 }  // namespace test_generic_zero_copy

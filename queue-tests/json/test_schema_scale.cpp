@@ -165,6 +165,7 @@ TEST(json, test_schema_type_move_and_copy) {
   obj.types_.insert(std::string("a"), SchemaType{SchemaType::Int32{}});
   obj.types_.insert(std::string("b"), SchemaType{SchemaType::String{}});
   obj.types_.insert(std::string("c"), SchemaType{SchemaType::Boolean{}});
+  const auto* const orig_first = &(*obj.types_.begin());
 
   SchemaType t1{std::move(obj)};
   SchemaType t2{std::move(t1)};
@@ -178,8 +179,62 @@ TEST(json, test_schema_type_move_and_copy) {
   ASSERT_NE(obj4, nullptr);
   ASSERT_EQ(obj3->types_.size(), 3u);
   ASSERT_EQ(obj4->types_.size(), 3u);
+  // Verify heap buffer transferred rather than copied across moves.
+  EXPECT_EQ(&(*obj3->types_.begin()), orig_first);
+  EXPECT_NE(&(*obj4->types_.begin()), orig_first);
   EXPECT_EQ(obj3->types_.begin()->first, "a");
   EXPECT_EQ((obj4->types_.begin() + 2)->first, "c");
+
+  // Nested Type move-assignment: moving child owned inside root must not UAF.
+  SchemaType::Object child_obj;
+  child_obj.types_.insert(std::string("leaf"), SchemaType{SchemaType::String{}});
+  SchemaType::Object root_obj;
+  root_obj.types_.insert(std::string("child"), SchemaType{std::move(child_obj)});
+  SchemaType root{std::move(root_obj)};
+  auto& child_ref = rfl::get<SchemaType::Object>(root.variant_).types_.at("child");
+  root = std::move(child_ref);
+  const auto* moved_child = rfl::get_if<SchemaType::Object>(&root.variant_);
+  ASSERT_NE(moved_child, nullptr);
+  ASSERT_EQ(moved_child->types_.size(), 1u);
+  EXPECT_EQ(moved_child->types_.begin()->first, "leaf");
+}
+
+TEST(json, test_duplicate_named_tuple_schema_preserves_replacement) {
+  using DupTuple =
+      rfl::NamedTuple<rfl::Field<"k", int>, rfl::Field<"k", bool>>;
+  std::map<std::string, rfl::parsing::schema::Type> defs;
+  const auto schema = rfl::parsing::Parser<
+      rfl::json::Reader, rfl::json::Writer, DupTuple,
+      rfl::Processors<>>::to_schema(&defs);
+  const auto* obj =
+      rfl::get_if<rfl::parsing::schema::Type::Object>(&schema.variant_);
+  ASSERT_NE(obj, nullptr);
+  ASSERT_EQ(obj->types_.size(), 1u);
+  EXPECT_EQ(obj->types_.begin()->first, "k");
+  EXPECT_TRUE(rfl::holds_alternative<rfl::parsing::schema::Type::Boolean>(
+      obj->types_.begin()->second.variant_));
+
+  // Directly constructed schema::Definition with duplicate keys preserves
+  // replacement when emitted via standalone to_schema_internal_schema.
+  using T = rfl::parsing::schema::Type;
+  T::Object raw_obj;
+  raw_obj.types_.insert(std::string("k"), T{T::Int32{}});
+  raw_obj.types_.insert(std::string("k"), T{T::Boolean{}});
+  rfl::parsing::schema::Definition raw_def{
+      .root_ = T{std::move(raw_obj)}, .definitions_ = {}};
+  const auto raw_json = rfl::json::to_schema_internal_schema(raw_def, 0, true);
+  EXPECT_NE(raw_json.find("\"boolean\""), std::string::npos);
+
+  // Tuple with 1001 entries preserves modulo-1000 replacement semantics.
+  T::Tuple big_tup;
+  big_tup.types_.reserve(1001);
+  for (size_t i = 0; i < 1000; ++i) {
+    big_tup.types_.emplace_back(T::Int32{});
+  }
+  big_tup.types_.emplace_back(T::Boolean{});
+  const auto big_obj = rfl::parsing::schemaful::tuple_to_object(big_tup);
+  ASSERT_EQ(big_obj.types_.size(), 1000u);
+  EXPECT_TRUE(rfl::holds_alternative<T::Boolean>(big_obj.types_.at("f000").variant_));
 }
 
 TEST(json, test_tuple_to_object_scale) {
